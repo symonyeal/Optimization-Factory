@@ -1,0 +1,6 @@
+data/
+runs/
+flip/target/
+__pycache__/
+.pytest-tmp/
+.ruff_cache/

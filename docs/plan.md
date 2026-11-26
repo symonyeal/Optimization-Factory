@@ -109,6 +109,9 @@ combinatorial search, verified by the official verifiers, before the final deadl
   `tools/gf2mul.py check`: valid for modulus 0x1053.
 - 2026-11-26: building kickmix on the laptop was blocked by the session's permission policy; the kickmix tests
   run in CI.
+- 2026-11-26: CI run 45908117747 (commit 52cb86e) passed: kickmix built from Qualtran f559b12; `pytest` 20
+  passed, none skipped. This confirms kickmix's modulus is 0x1053, its `ixor_gf2_mul` costs 63 Toffolis, and the
+  emitted multiplier matches `GF2Field(12).mul` on 256 random inputs with no phase.
 
 ## Status
 

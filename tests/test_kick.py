@@ -22,9 +22,9 @@ def test_kickmix_multiplier_costs_63_toffolis():
     assert builder.finish_circuit().operation_statistics().num_toffoli_like == 63
 
 
-def test_emitted_multiplier_matches_kickmix_field():
+def test_emitted_tower_multiplier_matches_kickmix_field():
     field = km.GF2Field(M)
-    terms = gf2.reduce(gf2.karatsuba(M), gf2.modulus(M))
+    terms = gf2.tower(gf2.modulus(M), 3)
     builder = km.CircuitBuilder()
     a, b, c = (builder.create_quantum_register(M, name=n) for n in 'abc')
     emit(builder, gf2.circuit(terms, M), a, b, c)

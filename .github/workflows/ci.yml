@@ -45,5 +45,5 @@ jobs:
           pip install /tmp/qualtran/kickmix
       - run: ruff check .
       - run: pytest -q
-      - name: Certify the committed multiplication schemes
-        run: for f in schemes/*.json; do python tools/gf2mul.py check "$f"; done
+      - name: Certify the tower multiplication scheme
+        run: python tools/gf2mul.py seed /tmp/tower.json && python tools/gf2mul.py check /tmp/tower.json

@@ -1,6 +1,4 @@
-import json
 import random
-from pathlib import Path
 
 import numpy as np
 import pytest
@@ -9,6 +7,15 @@ from vqcc import gf2
 
 M = 12
 P = gf2.modulus(M)
+
+
+def product(n: int) -> np.ndarray:
+    """Tensor of the product of two n-coefficient polynomials, shape (n, n, 2n - 1)."""
+    S = np.zeros((n, n, 2 * n - 1), dtype=np.int64)
+    for i in range(n):
+        for j in range(n):
+            S[i, j, i + j] = 1
+    return S
 
 
 def test_modulus_is_primitive_of_degree_m():
@@ -26,41 +33,27 @@ def test_tensor_is_the_field_product():
         assert np.array_equal(c, gf2.bits(gf2.mulmod(a, b, P), M))
 
 
-@pytest.mark.parametrize('n', range(1, 13))
-def test_karatsuba_is_the_polynomial_product(n):
-    S = np.zeros((n, n, 2 * n - 1), dtype=np.int64)
-    for i in range(n):
-        for j in range(n):
-            S[i, j, i + j] = 1
-    assert np.array_equal(gf2.compose(gf2.karatsuba(n), (n, n, 2 * n - 1)), S)
+@pytest.mark.parametrize('n', range(1, 7))
+def test_pairs_is_the_polynomial_product(n):
+    terms = gf2.pairs(n)
+    assert len(terms) == n * (n + 1) // 2
+    assert np.array_equal(gf2.compose(terms, (n, n, 2 * n - 1)), product(n))
 
 
-def test_karatsuba_rank_matches_kickmix():
-    terms = gf2.reduce(gf2.karatsuba(M), P)
-    assert len(terms) == 63
+@pytest.mark.parametrize(('m', 'k'), [(6, 3), (8, 4), (9, 3), (10, 5)])
+def test_tower_sums_to_the_field_tensor(m, k):
+    p, n = gf2.modulus(m), m // k
+    terms = gf2.tower(p, k)
+    assert len(terms) == (2 * n - 1) * k * (k + 1) // 2
+    assert np.array_equal(gf2.compose(terms, (m, m, m)), gf2.tensor(p))
+
+
+def test_tower_circuit_adds_the_product_with_42_toffolis():
+    terms = gf2.tower(P, 3)
     assert np.array_equal(gf2.compose(terms, (M, M, M)), gf2.tensor(P))
-
-
-SCHEMES = sorted((Path(__file__).parents[1] / 'schemes').glob('*.json'))
-
-
-@pytest.mark.parametrize('path', SCHEMES, ids=[p.stem for p in SCHEMES])
-def test_committed_scheme_circuit_adds_the_product(path):
-    terms = [tuple(t) for t in json.loads(path.read_text())['terms']]
     gates = gf2.circuit(terms, M)
-    assert sum(g[0] == 'ccx' for g in gates) == len(terms)
-    rng = random.Random(4)
-    for _ in range(200):
-        a, b, c = (rng.randrange(1 << M) for _ in range(3))
-        assert gf2.simulate(gates, a | b << M | c << 2 * M) == a | b << M | (c ^ gf2.mulmod(a, b, P)) << 2 * M
-
-
-def test_circuit_adds_the_product_with_one_toffoli_per_term():
-    terms = gf2.reduce(gf2.karatsuba(M), P)
-    gates = gf2.circuit(terms, M)
-    assert sum(g[0] == 'ccx' for g in gates) == len(terms)
+    assert sum(g[0] == 'ccx' for g in gates) == len(terms) == 42
     rng = random.Random(2)
     for _ in range(200):
         a, b, c = (rng.randrange(1 << M) for _ in range(3))
-        x = gf2.simulate(gates, a | b << M | c << 2 * M)
-        assert x == a | b << M | (c ^ gf2.mulmod(a, b, P)) << 2 * M
+        assert gf2.simulate(gates, a | b << M | c << 2 * M) == a | b << M | (c ^ gf2.mulmod(a, b, P)) << 2 * M

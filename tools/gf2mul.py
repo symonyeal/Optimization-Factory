@@ -1,8 +1,8 @@
 """GF(2^m) multiplication schemes for the flip search.
 
-    python tools/gf2mul.py seed OUT.json [--m 12]   kickmix's Karatsuba scheme, the search's start
-    python tools/gf2mul.py check IN.json [--m 12]   certificate: the scheme sums to the field tensor
-                                                    of kickmix's modulus; prints rank and Toffolis
+    python tools/gf2mul.py seed OUT.json [--m 12] [--k 3]   the search's start: `gf2.tower` over GF(2^k)
+    python tools/gf2mul.py check IN.json [--m 12]          certificate: the scheme sums to the field tensor
+                                                           of kickmix's modulus; prints rank and Toffolis
 
 Exit status 1 when a scheme fails its check.
 """
@@ -26,11 +26,12 @@ def main() -> int:
     ap.add_argument('action', choices=('seed', 'check'))
     ap.add_argument('path', type=Path)
     ap.add_argument('--m', type=int, default=12)
+    ap.add_argument('--k', type=int, default=3, help='subfield degree of the tower scheme')
     args = ap.parse_args()
     m, p = args.m, gf2.modulus(args.m)
     if args.action == 'seed':
-        terms = gf2.reduce(gf2.karatsuba(m), p)
-        args.path.write_text(json.dumps({'dims': [m, m, m], 'modulus': p, 'terms': terms}) + '\n')
+        terms = gf2.tower(p, args.k)
+        args.path.write_text(json.dumps({'dims': [m, m, m], 'terms': terms}) + '\n')
         print(f'{args.path}: rank {len(terms)}, modulus {p:#x}')
         return 0
     scheme = json.loads(args.path.read_text())

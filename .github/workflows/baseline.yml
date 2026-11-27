@@ -1,7 +1,8 @@
 name: Baselines
 
-# Rebuilds and scores the published baselines with the official verifiers and the competition's kickmix build,
-# taken from the public copies pinned in tools/fetch.py, and writes the dqi cost breakdown by marked block.
+# Scores the published baselines with the official verifiers and the competition's kickmix build (CPython 3.13
+# only), from the public copy pinned in tools/fetch.py, after checking that copy against the committed hashes;
+# writes the dqi cost breakdown by marked block. Outputs go to results/baseline/ in the uploaded artifact.
 on:
   workflow_dispatch:
 
@@ -12,6 +13,10 @@ defaults:
   run:
     shell: bash
 
+env:
+  OUT: results/baseline
+  PYTHONPATH: data/kickmix
+
 jobs:
   baselines:
     runs-on: ubuntu-latest
@@ -20,49 +25,30 @@ jobs:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v5
         with:
-          python-version: |
-            3.10
-            3.11
-            3.13
-            3.12
+          python-version: "3.13"
       - name: Competition files
         run: python tools/fetch.py --mirror
-      - name: Python version that imports the competition's kickmix build
-        run: |
-          for v in 3.12 3.11 3.13 3.10; do
-            if PYTHONPATH=data/kickmix python$v -c 'import kickmix, sys; sys.exit("data/kickmix" not in kickmix.__file__)'; then
-              echo "PY=python$v" >> "$GITHUB_ENV"; exit 0
-            fi
-          done
-          exit 1
+      - name: Hashes of the competition files against results/baseline/data_sha256.txt
+        run: cd data && sha256sum -c "../$OUT/data_sha256.txt"
+      - name: The competition's kickmix build imports
+        run: python -c 'import kickmix, sys; sys.exit("data/kickmix" not in kickmix.__file__)'
       - name: Install the verifiers' dependencies
-        run: $PY -m pip install numpy scipy
-      - name: Hashes of the competition files
-        run: |
-          mkdir -p results
-          (cd data && find . -type f ! -name '*.kmx' | sort | xargs sha256sum) > results/data_sha256.txt
-          cat results/data_sha256.txt
+        run: python -m pip install numpy scipy
       - name: dqi baseline
-        env:
-          PYTHONPATH: data/kickmix
         run: |
-          $PY data/verifiers/dqi/dqi_reference_circuit.py runs/dqi_ref.kmb | tee results/dqi_build.txt
-          /usr/bin/time -v $PY data/verifiers/dqi/verify_submission_dqi.py runs/dqi_ref.kmb --max-workers 1 \
-            > results/dqi_baseline.json 2> results/dqi_time.txt || { cat results/dqi_time.txt; exit 1; }
-          cat results/dqi_baseline.json; grep -E 'Elapsed|Maximum resident' results/dqi_time.txt
+          python data/verifiers/dqi/dqi_reference_circuit.py runs/dqi_ref.kmb | tee "$OUT/dqi_build.txt"
+          /usr/bin/time -v python data/verifiers/dqi/verify_submission_dqi.py runs/dqi_ref.kmb --max-workers 1 \
+            > "$OUT/dqi_baseline.json" 2> "$OUT/dqi_time.txt" || { cat "$OUT/dqi_time.txt"; exit 1; }
+          cat "$OUT/dqi_baseline.json"; grep -E 'Elapsed|Maximum resident' "$OUT/dqi_time.txt"
       - name: dqi cost breakdown
-        env:
-          PYTHONPATH: data/kickmix
-        run: $PY tools/breakdown.py runs/dqi_ref.kmb results/dqi_breakdown.json | tee results/dqi_breakdown.md
+        run: python tools/breakdown.py runs/dqi_ref.kmb "$OUT/dqi_breakdown.json" | tee "$OUT/dqi_breakdown.md"
       - name: dfthcsos baseline
-        env:
-          PYTHONPATH: data/kickmix
         run: |
-          $PY data/verifiers/dfthcsos/verify.py data/sample_submission/dfthcsos > results/dfthcsos_baseline.json \
-            || { cat results/dfthcsos_baseline.json; exit 1; }
-          cat results/dfthcsos_baseline.json
+          python data/verifiers/dfthcsos/verify.py data/sample_submission/dfthcsos > "$OUT/dfthcsos_baseline.json" \
+            || { cat "$OUT/dfthcsos_baseline.json"; exit 1; }
+          cat "$OUT/dfthcsos_baseline.json"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: baselines
-          path: results/
+          path: results/baseline/

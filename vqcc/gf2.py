@@ -6,8 +6,9 @@ The field product c = a b mod p has the tensor
 
 and a rank-r decomposition is a list of r terms (u, v, w) with T = sum_t u_t (x) v_t (x) w_t over
 GF(2), that is c = sum_t (u_t . a)(v_t . b) w_t. `circuit` turns each term into one Toffoli between
-CNOT conjugations, so c ^= a b costs exactly r Toffolis and no workspace. kickmix's `gen_gf_mul`
-uses recursive Karatsuba (`karatsuba`), r = 63 at m = 12.
+CNOT conjugations, so c ^= a b costs exactly r Toffolis and no workspace. At m = 12, kickmix's
+`gen_gf_mul` (recursive Karatsuba) has r = 63; interpolation over the subfield GF(8) (`tower`) has
+r = 42.
 
 Legend
     m        field degree
@@ -107,26 +108,66 @@ def compose(terms: list[tuple[int, int, int]], n: tuple[int, int, int]) -> np.nd
     return np.einsum('ti,tj,tk->ijk', U, V, W) % 2
 
 
-def karatsuba(n: int) -> list[tuple[int, int, int]]:
-    """Recursive Karatsuba for the product of two n-coefficient polynomials (w has 2n - 1 bits).
+def pairs(n: int) -> list[tuple[int, int, int]]:
+    """Product of two n-coefficient polynomials in n(n + 1)/2 products (one-level Karatsuba).
 
-    kickmix `gen_gf2_poly_mul_impl` (gen/gf_arithmetic/gen_gf_mul.cc): a = lo + x^k hi with
-    k = ceil(n / 2), and ab = (1 + x^k) lo lo' + x^k (lo + hi)(lo' + hi') + (x^k + x^2k) hi hi'.
-    Rank K(1) = 1, K(n) = 2 K(k) + K(n - k); K(12) = 63.
+    a_i b_j + a_j b_i = (a_i + a_j)(b_i + b_j) + a_i b_i + a_j b_j for i < j, so a_i b_i enters the
+    coefficients i .. i + n - 1. Rank 3 at n = 2 and 6 at n = 3.
     """
-    if n == 1:
-        return [(1, 1, 1)]
-    k = (n + 1) // 2
-    h = (1 << (n - k)) - 1
-    lo = [(u, v, w ^ w << k) for u, v, w in karatsuba(k)]
-    mid = [(u | (u & h) << k, v | (v & h) << k, w << k) for u, v, w in karatsuba(k)]
-    hi = [(u << k, v << k, w << k ^ w << 2 * k) for u, v, w in karatsuba(n - k)]
-    return lo + mid + hi
+    full = (1 << n) - 1
+    sq = [(1 << i, 1 << i, full << i) for i in range(n)]
+    return sq + [(1 << i | 1 << j, 1 << i | 1 << j, 1 << i + j) for i in range(n) for j in range(i + 1, n)]
 
 
 def reduce(terms: list[tuple[int, int, int]], p: int) -> list[tuple[int, int, int]]:
     """Field terms from polynomial-product terms: w as a polynomial, reduced mod p."""
     return [(u, v, mod(w, p)) for u, v, w in terms]
+
+
+def span(c: int, basis: list[int]) -> int:
+    """sum_i c_i basis_i over GF(2)."""
+    x = 0
+    for i, e in enumerate(basis):
+        x ^= e if c >> i & 1 else 0
+    return x
+
+
+def tower(p: int, k: int) -> list[tuple[int, int, int]]:
+    """Field decomposition through the subfield F = GF(2^k) of K = GF(2)[x]/p, m = k n, by interpolation.
+
+    K = F[x]/g with g of degree n, so a = A(x) with A in F[y] of degree < n, and ab = D(x) with D = AB
+    of degree <= 2n - 2. Lagrange interpolation at 2n - 1 points alpha of F gives
+
+        ab = sum_alpha A(alpha) B(alpha) L_alpha(x),    L_alpha = prod_(beta != alpha) (y - beta)/(alpha - beta),
+
+    one product in F per point, each by `pairs(k)` modulo q, the minimal polynomial of gamma, the
+    generator of F^* (basis 1, gamma, .., gamma^(k-1)). Needs 2n - 1 <= 2^k. Rank (2n - 1) k (k + 1)/2.
+    At m = 12, k = 3 this is 7 * 6 = 42: 2n - 1 = 7 is the bilinear complexity of GF(8^4) over GF(8)
+    (Winograd; de Groote: 2n - 1, attained iff n <= q/2 + 1), and 6 that of GF(8) over GF(2).
+    """
+    m = p.bit_length() - 1
+    n = m // k
+    gamma = powmod(2, ((1 << m) - 1) // ((1 << k) - 1), p)
+    G = [powmod(gamma, j, p) for j in range(k + 1)]
+    q = next(q for q in range(1 << k, 2 << k) if span(q, G) == 0)
+    G.pop()
+    sub = {span(c, G): c for c in range(1 << k)}
+    E = [mulmod(G[j], 1 << i, p) for i in range(n) for j in range(k)]  # K-basis gamma^j x^i over GF(2)
+    coord = {span(c, E): c for c in range(1 << m)}
+    A = [[span(coord[1 << e] >> i * k & (1 << k) - 1, G) for i in range(n)] for e in range(m)]  # A_i of x^e
+    alphas = [0] + [powmod(gamma, e, p) for e in range(2 * n - 2)]
+    terms = []
+    for alpha in alphas:
+        L = 1
+        for beta in alphas:
+            if beta != alpha:  # x is the int 2
+                L = mulmod(L, mulmod(2 ^ beta, powmod(alpha ^ beta, (1 << m) - 2, p), p), p)
+        z = [powmod(alpha, i, p) for i in range(n)]
+        ev = [sub[span((1 << n) - 1, [mulmod(Ai, zi, p) for Ai, zi in zip(Ae, z)])] for Ae in A]  # A(alpha), a = x^e
+        for u, v, w in reduce(pairs(k), q):
+            u2, v2 = (sum(((s & ev[e]).bit_count() & 1) << e for e in range(m)) for s in (u, v))
+            terms.append((u2, v2, mulmod(span(w, G), L, p)))
+    return terms
 
 
 def circuit(terms: list[tuple[int, int, int]], m: int) -> list[tuple]:

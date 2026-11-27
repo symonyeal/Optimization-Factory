@@ -4,9 +4,10 @@
 
 1. Fills data/ with the competition files (kickmix/, verifiers/, sample_submission/). By default they come from
    Kaggle, which needs an API token (~/.kaggle/kaggle.json or KAGGLE_USERNAME / KAGGLE_KEY) and the competition
-   rules accepted on kaggle.com. With --mirror they come from two public GitHub copies at pinned commits (MIRROR,
-   PARTS); CI uses these because it has no Kaggle token. The copies are not official: Phase 1 of docs/plan.md
-   compares their hashes with the Kaggle download. Skipped when data/ already holds the verifiers.
+   rules accepted on kaggle.com. With --mirror they come from a public GitHub copy at a pinned commit (MIRROR);
+   CI uses it because it has no Kaggle token. The copy is not official: results/baseline/data_sha256.txt holds
+   the hashes CI checks it against, for comparison with the Kaggle download. Skipped when data/ already holds
+   the verifiers.
 2. Uses the competition's own kickmix build (the grader's) when it imports on this machine; otherwise builds
    kickmix from Qualtran at QUALTRAN (needs a C++20 compiler) and installs it with pip.
 
@@ -26,18 +27,14 @@ from pathlib import Path
 
 SLUG = 'google-verifiable-quantum-circuit-compilation'
 QUALTRAN = 'f559b12af459e7e97e6c6c382434431c03b903c9'  # Qualtran main, 2026-11-12
-# (repository, commit, path): the competition files as unpacked from Kaggle, minus the FeMoCo FCIDUMP
+# (repository, commit, path): the competition files as unpacked from Kaggle, with the FeMoCo FCIDUMP xz-compressed
+# (the dfthcsos verifier checks its SHA-256 after unpacking)
 MIRROR = (
-    'https://github.com/harshulchess77-arch/Google-Quantum-AI-Verifiable-Quantum-Circuit-Compilation.git',
-    'f080a41d464abe7c0d2420b22b9106c91f5201ac',
-    'third_party/google-verifiable-quantum-circuit-compilation',
+    'https://github.com/maxoubvd/google-quantum-ai.git',
+    'a9effc375527bf0b6962c178530d353eb70a3fcb',
+    'google-verifiable-quantum-circuit-compilation',
 )
-# the FCIDUMP, xz-compressed in 59 parts; the dfthcsos verifier checks its SHA-256 after unpacking
-PARTS = (
-    'https://github.com/Infinity-Coder-2009/qcc-2465-public-portfolio.git',
-    '0c40c0f56d9f51d20582ce6ab85c37818e0dfc81',
-    'parts/comp__verifiers__dfthcsos__FeMoCo76o113e.fcidump.xz.part*',
-)
+FCIDUMP = Path('verifiers/dfthcsos/FeMoCo76o113e.fcidump')
 ROOT = Path(__file__).resolve().parents[1]
 DATA = ROOT / 'data'
 
@@ -67,9 +64,9 @@ def kaggle() -> None:
 def mirror() -> None:
     url, sha, path = MIRROR
     shutil.copytree(clone(url, sha, f'/{path}/') / path, DATA, dirs_exist_ok=True)
-    url, sha, path = PARTS
-    xz = b''.join(p.read_bytes() for p in sorted(clone(url, sha, f'/{path}').glob(path)))
-    (DATA / 'verifiers' / 'dfthcsos' / 'FeMoCo76o113e.fcidump').write_bytes(lzma.decompress(xz))
+    xz = (DATA / FCIDUMP).with_suffix('.fcidump.xz')
+    (DATA / FCIDUMP).write_bytes(lzma.decompress(xz.read_bytes()))
+    xz.unlink()
 
 
 def imports(path: Path | None) -> str:
@@ -97,7 +94,9 @@ def main() -> int:
     if imports(None):
         src = clone('https://github.com/quantumlib/Qualtran.git', QUALTRAN, '/kickmix/')
         subprocess.run([sys.executable, '-m', 'pip', 'install', str(src / 'kickmix')], check=True)
-    print(f'kickmix: Qualtran {QUALTRAN[:7]}')
+        print(f'kickmix: built from Qualtran {QUALTRAN[:7]}')
+    else:
+        print('kickmix: the installed package')
     print(f'PYTHONPATH={verifiers}')
     return 0
 

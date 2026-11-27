@@ -1,68 +1,91 @@
 # VQCC-Optimization
 
-A combinatorial-optimization entry for the Google Quantum AI
+An operations-research entry for the Google Quantum AI
 [Verifiable Quantum Circuit Compilation](https://www.kaggle.com/competitions/google-verifiable-quantum-circuit-compilation)
-Kaggle competition. It covers Benchmark II (`dqi`, a reversible Reed–Solomon decoder for Decoded Quantum
-Interferometry) and Benchmark III (`dfthcsos`, a block encoding of the FeMoCo Hamiltonian). Circuits are kickmix
-circuits, scored by the organizers' verifiers. Lower scores are better.
+competition: Benchmark II (`dqi`, a reversible Reed–Solomon decoder for Decoded Quantum Interferometry) and
+Benchmark III (`dfthcsos`, a block encoding of the FeMoCo Hamiltonian). Circuits are kickmix circuits scored by the
+organizers' verifiers; lower is better. The plan, decisions and evidence are in [docs/plan.md](docs/plan.md).
 
-| Benchmark | Score | Baseline |
+| Benchmark | Score | Baseline (official verifier, `results/baseline/`) |
 | --- | --- | --- |
-| II `dqi` | R(ε⁺) · Q² · T, with R(ε) = ln 2 / −ln(1/2 + 2√ε) | Q = 1,893 qubits, T = 5,725,461 Toffolis, ε⁺ ≈ 8.7 × 10⁻⁴ |
-| III `dfthcsos` | λ_eff · T_total · Q_total | 49.301369 × 93,237 × 730 = 3.356 × 10⁹ |
+| II `dqi` | R(ε⁺) · Q² · T, R(ε) = ln 2 / −ln(1/2 + 2√ε) | 1.19126 × 1,893² × 5,725,108.4 = 2.4440 × 10¹³ |
+| III `dfthcsos` | λ_eff · T_total · Q_total | 49.30137 × 93,237 × 730 = 3.3556 × 10⁹ |
 
-The work plan, decisions and evidence are in [docs/plan.md](docs/plan.md).
+In `dqi`, Q is the circuit's qubit count, T the mean number of Toffoli-like gates (CCX, CCZ, CSWAP) per shot and ε⁺
+the Clopper–Pearson upper bound on the shot failure rate; CNOTs and measurements are free. In `dfthcsos`, T_total and
+Q_total come from the verifier's cost model, and λ_eff from the factorization the circuits load.
 
-## Method so far: GF(2¹²) multiplication by tensor rank
+## GF(2¹²) multiplication: Toffolis equal tensor rank
 
-The `dqi` decoder multiplies in GF(2¹²) throughout: the controlled products in the Euclidean algorithm, and the
-Itoh–Tsujii inversions and divisions in the Chien–Forney stage. kickmix multiplies with recursive Karatsuba, which
-costs 63 Toffolis at m = 12. In the reference decoder, 58,211 products account for 3,667,293 of the 5,725,461
-Toffolis, or 64.1% (`results/baseline/dqi_breakdown.md`).
+The `dqi` decoder multiplies in K = GF(2)[x]/p, p = x¹² + x⁶ + x⁴ + x + 1 (kickmix's modulus 0x1053). In the
+reference decoder 58,211 products c ⊕= ab carry 3,667,293 of the 5,725,461 Toffolis, 64.1%
+([dqi_breakdown.md](results/baseline/dqi_breakdown.md)).
 
-A product c ⊕= a·b in GF(2)[x]/p is a bilinear map. A decomposition of its m × m × m tensor into r rank-one terms
-gives a circuit with exactly r Toffolis and no workspace (`vqcc/gf2.py`, `circuit`). Each term gathers the two
-linear forms into one qubit each with CNOTs, applies one Toffoli, and spreads the result over the output
-coordinates with CNOTs. CNOTs do not enter either score.
+The product is a bilinear map with tensor T[i, j, k] = [x^k](x^(i+j) mod p). A decomposition
+T = Σ_{t=1}^r u_t ⊗ v_t ⊗ w_t over GF(2) gives c ⊕= Σ_t (u_t · a)(v_t · b) w_t, and `gf2.circuit` realizes each term
+with one Toffoli: CNOTs gather u_t · a and v_t · b into one qubit each, spread the output over the support of w_t,
+and are undone. The circuit uses r Toffolis and no workspace, so minimizing Toffolis is minimizing rank.
 
-`flip/` searches for low-rank decompositions by random walks in the flip graph over GF(2). It applies flips,
-reductions and plus transitions as defined by Arai, Ichikawa and Hukushima (arXiv:2312.16960, Definitions 2.5,
-2.6 and 4.1), and starts from kickmix's Karatsuba scheme. A two-minute run on a laptop reached rank 52
-([schemes/gf2_12_rank52.json](schemes/gf2_12_rank52.json)), 17% below 63. `tools/gf2mul.py check` certifies a
-scheme by comparing its sum with the field tensor of kickmix's modulus x¹² + x⁶ + x⁴ + x + 1 (0x1053).
+**Subfield interpolation (`gf2.tower`).** K contains F = GF(8), and K = F[x]/g with deg g = 4. Write a = A(x),
+b = B(x) with A, B ∈ F[y] of degree ≤ 3. The product AB has degree ≤ 6, so Lagrange interpolation at seven points
+α ∈ F gives
 
-Rank 52 is not yet better than the literature. The decoder paper that the baseline follows (arXiv:2510.10967)
-used a hand-tuned 51-Toffoli multiplier, as the competition paper reports (arXiv:2610.23832, Section III.B.2).
-A gain over published work needs rank 50 or less.
+  ab = Σ_α A(α) B(α) L_α(x),  L_α(y) = Π_{β ≠ α} (y − β)/(α − β).
+
+Each A(α)B(α) is one product in F, of rank 6 over GF(2) (`gf2.pairs(3)`), and everything else is GF(2)-linear,
+so r = 7 · 6 = 42. Both factors are optimal for their own map: 2n − 1 = 7 products in GF(8⁴) over GF(8), and 6 in
+GF(8) over GF(2) (Winograd and de Groote: the bilinear complexity of GF(qⁿ) over GF(q) is at least 2n − 1, with
+equality iff n ≤ q/2 + 1).
+
+**Flip graphs (`flip/`).** A random walk on decompositions over GF(2) with flips, reductions and plus transitions
+(Kauers and Moosbauer, arXiv:2212.01175; Arai, Ichikawa and Hukushima, arXiv:2312.16960, Definitions 2.5, 2.6 and
+4.1). A flip needs two terms sharing a factor. No two terms of the tower scheme do, so it has no flips, and only plus
+transitions leave it; `--band B` lets the walk climb to rank best + B.
+
+| Multiplier | Rank = Toffolis | Source |
+| --- | ---: | --- |
+| kickmix `gen_gf_mul`, recursive Karatsuba | 63 | Qualtran f559b12; CI test |
+| Flip graph from Karatsuba, 120 s | 52 | Evidence, 2026-11-26 |
+| Decoder of arXiv:2510.10967 | 51 | Section VI.2: "51 PCTOF gates" (parity-controlled Toffolis) |
+| Subfield interpolation, `gf2.tower(0x1053, 3)` | **42** | certified against T; CI simulates it in kickmix |
+| Flip graph from the tower scheme, 10 walks of 60–90 s | 42 | Evidence, 2026-11-27 |
+
+Every isomorphic copy of K has the same rank, so the scheme carries over to another modulus (such as 0x10EB) by
+a linear change of basis. Rank 42 applied to every product of the reference decoder would give
+T = 5,725,461 − 58,211 × 21 = 4,503,030 Toffolis (static count). This figure is not measured: the decoder's
+controlled products and kickmix's built-in inversion chains do not yet use the scheme.
 
 ## Layout
 
 | Path | Contents |
 | --- | --- |
-| `vqcc/gf2.py` | Field arithmetic, multiplication tensor, kickmix's Karatsuba scheme, certificate, circuit emitter and simulator |
+| `vqcc/gf2.py` | Field arithmetic, multiplication tensor, `pairs`, `tower`, circuit emitter and simulator |
 | `vqcc/kick.py` | Writes emitted gates into a kickmix `CircuitBuilder` |
-| `flip/` | Rust flip-graph search (`flip IN.json OUT.json --seconds S --seed N`) |
-| `tools/fetch.py` | Downloads the competition data (Kaggle, or `--mirror` for the public copies) and makes kickmix importable |
-| `tools/gf2mul.py` | `seed` writes the Karatsuba start scheme; `check` certifies a scheme |
-| `tools/breakdown.py` | Toffolis of a kickmix circuit by marked block (`builder.mark` and kickmix's own routines) |
-| `schemes/` | Certified multiplication schemes (checked in CI) |
-| `results/` | Verifier outputs and cost breakdowns, each with the run that produced it |
-| `tests/` | pytest suite; the kickmix tests run only where kickmix is installed (CI builds it) |
-| `.github/workflows/baseline.yml` | Manual CI job: scores both baselines with the official verifiers and writes the `dqi` breakdown |
+| `flip/` | Rust flip-graph search: `flip IN.json OUT.json [--seconds S] [--seed N] [--plus L] [--restart T] [--band B]` |
+| `tools/gf2mul.py` | `seed` writes the tower scheme (the search's start); `check` certifies a scheme against T |
+| `tools/fetch.py` | Competition data from Kaggle, or `--mirror` from a pinned public copy; makes kickmix importable |
+| `tools/breakdown.py` | Toffolis of a kickmix circuit by marked block |
+| `results/baseline/` | Baseline verifier outputs, breakdown and data hashes, with the run that produced them |
+| `.github/workflows/` | `ci.yml` (Rust, ruff, pytest with kickmix built from Qualtran); `baseline.yml` (manual: both baselines) |
 
-`data/` (competition files) and `runs/` (search output, circuits) are not tracked.
+`data/` (competition files) and `runs/` (search output, circuits, clones) are not tracked.
 
-## Setup
+## Setup and run
 
-1. Join the competition on kaggle.com and accept its rules. Put an API token in `~/.kaggle/kaggle.json`.
+1. Join the competition on kaggle.com, accept its rules and put an API token in `~/.kaggle/kaggle.json`.
 2. `pip install -e ".[dev]" kaggle`
-3. `python tools/fetch.py`. This downloads the data (FeMoCo integrals and verifiers) into `data/`. It then uses the
-   competition's kickmix build if that imports on this machine, or builds kickmix from Qualtran (needs a C++20
-   compiler). It prints the `PYTHONPATH` for the verifiers. The competition's build is a Linux extension for
-   CPython 3.13, so it is used only under Linux (or WSL) with Python 3.13. Without a token,
-   `python tools/fetch.py --mirror` takes the files from two public GitHub copies at pinned commits (about 70 MB of
-   downloads, 128 MB unpacked).
+3. `python tools/fetch.py` downloads the data into `data/` and prints the `PYTHONPATH` for the verifiers. It uses
+   the competition's kickmix build where it imports (Linux, CPython 3.13 only) and otherwise builds kickmix from
+   Qualtran (C++20 compiler). Without a token, `--mirror` uses the public copy pinned in the script.
 4. `cargo build --release --manifest-path flip/Cargo.toml`
+
+```bash
+python tools/gf2mul.py seed runs/start.json          # rank 42
+for s in 1 2 3 4 5 6 7 8; do                         # one walk per core; OUT is rewritten at each new best
+  flip/target/release/flip runs/start.json runs/flip_s$s.json --seconds 14400 --seed $s --band 6 &
+done; wait
+python tools/gf2mul.py check runs/flip_s1.json
+```
 
 The `dqi` baseline and its breakdown, with the competition's kickmix on `PYTHONPATH`:
 
@@ -72,45 +95,27 @@ python data/verifiers/dqi/verify_submission_dqi.py runs/dqi_ref.kmb
 python tools/breakdown.py runs/dqi_ref.kmb runs/dqi_breakdown.json
 ```
 
-## Run
-
-```bash
-python tools/gf2mul.py seed runs/start.json
-# one walk per core, different seeds; each rewrites its output at every new best rank
-for s in 1 2 3 4 5 6 7 8; do
-  flip/target/release/flip runs/start.json runs/flip_s$s.json --seconds 14400 --seed $s &
-done; wait
-python tools/gf2mul.py check runs/flip_s1.json
-```
-
-A walk can restart from an earlier result: pass its output as `IN.json`.
-
-Checks: `ruff check .`, `pytest -q` (Windows needs `--basetemp` inside the work folder), and `cargo fmt --check`,
-`cargo clippy --release --all-targets -- -D warnings` and `cargo test --release` in `flip/`.
+Checks: `ruff check .`, `pytest -q` (on Windows with `--basetemp` inside the work folder), and in `flip/`
+`cargo fmt --check`, `cargo clippy --release --all-targets -- -D warnings`, `cargo test --release`.
 
 ## Limits
 
-- Only the two baselines have been scored by the official verifiers (`results/baseline/`). The rank-52
-  multiplier has been checked against the field tensor and in simulation, but it is not yet wired into a decoder.
-- The kickmix cross-checks (`tests/test_kick.py`, `tests/test_breakdown.py`) run only in CI, where kickmix is
-  built from Qualtran at the commit pinned in `tools/fetch.py`. The baselines job uses the competition's build.
-- The competition files used so far come from two public copies, not from Kaggle:
-  `harshulchess77-arch/Google-Quantum-AI-Verifiable-Quantum-Circuit-Compilation` and
-  `Infinity-Coder-2009/qcc-2465-public-portfolio`. The 17 files under `verifiers/` that both copies hold are
-  byte-identical (equal git blob hashes), and the dfthcsos verifier checks the FCIDUMP's SHA-256. Phase 1 of the
-  plan compares them with the official download (`results/baseline/data_sha256.txt`).
-- `tools/breakdown.py` counts Toffolis statically. Instructions under a classical condition are counted apart;
-  the verifier's per-shot mean is lower by the conditioned instructions that do not run.
+- Only the two baselines have been scored by the official verifiers. The rank-42 multiplier is certified and
+  simulated, but no decoder uses it yet.
+- The kickmix tests (`tests/test_kick.py`, one test in `tests/test_breakdown.py`) run only in CI.
+- The competition files come from a public copy, not from Kaggle; `results/baseline/data_sha256.txt` holds the
+  hashes to compare with the official download.
+- `tools/breakdown.py` counts statically. Conditioned instructions are counted apart; the verifier's per-shot mean
+  is lower by the conditioned instructions that do not run.
 
-## Sources
+## References
 
-| Item | Value | Source |
-| --- | --- | --- |
-| `dqi` score and baseline | R(ε⁺)·Q²·T; Q = 1,893, T = 5,725,461 | arXiv:2610.23832 v2 (2026-10-21); `dqi/verify_submission_dqi.py` |
-| `dfthcsos` score and baseline | 3,355,599,588.3 | `dfthcsos/SCORING_README.md` (competition data) |
-| Earlier GF(2¹²) multiplier | 51 Toffolis, hand-tuned, in the decoder of arXiv:2510.10967 | arXiv:2610.23832 v2, Section III.B.2 |
-| kickmix multiplier | recursive Karatsuba, k = ⌈n/2⌉ | Qualtran `kickmix/src/kickmix/gen/gf_arithmetic/gen_gf_mul.cc` at f559b12 |
-| Field modulus for m = 12 | 0x1053 | Qualtran `kickmix/src/kickmix/util/gf2_field.cc`, `search_primitive_poly` |
-| Flip, reduction, plus transition; plus limit L = 5,000 | Definitions 2.5, 2.6, 4.1; Algorithm 3 | Arai, Ichikawa, Hukushima, arXiv:2312.16960 |
-| Flip graphs | random walks on schemes | Kauers, Moosbauer, arXiv:2212.01175; Chen, Kauers, arXiv:2502.06264 |
-| Published `dqi` frontier | 442,397 Toffolis, 1,837 qubits (field polynomial 0x10EB, fixed record c) | Gu, Kemeny, Yelin, Lukin, arXiv:2610.22367 v1, SI I.1; `andigu/uncompute` 64b5a13 |
+- Competition paper: arXiv:2610.23832 v2 (scores, baselines). Verifiers: `dqi/verify_submission_dqi.py`,
+  `dfthcsos/SCORING_README.md` in the competition data.
+- Khattar et al., arXiv:2510.10967 (the reference decoder; 51-gate multiplier, Section VI.2).
+- Gu, Kemeny, Yelin, Lukin, arXiv:2610.22367 v1, SI I.1; `andigu/uncompute` 64b5a13 (published `dqi` frontier:
+  442,397 Toffolis, 1,837 qubits).
+- Kauers and Moosbauer, arXiv:2212.01175; Arai, Ichikawa and Hukushima, arXiv:2312.16960 (flip graphs, plus
+  transitions); Moosbauer and Poole, arXiv:2502.04514 (flip graphs with symmetry).
+- Ballet, Pieltant, Rambaud and Sijsling, arXiv:1601.00126, Section 1.2 (the Winograd–de Groote bound).
+- kickmix: Qualtran `kickmix/src/kickmix/gen/gf_arithmetic/gen_gf_mul.cc` and `util/gf2_field.cc` at f559b12.

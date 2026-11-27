@@ -5,10 +5,12 @@
 //! arXiv:2212.01175), takes every available reduction (Def. 2.6), and after `plus` flips without a
 //! reduction applies a plus transition (Def. 4.1), which raises the rank by one and makes the flip
 //! graph over GF(2) connected (Thm. 5.2). Restrictions of this implementation: a plus transition is
-//! applied only while the rank is at most the best rank, and after `restart` steps without a new best
-//! the walk resumes from the best scheme.
+//! applied only while the rank is at most the best rank plus `band`, and after `restart` steps without
+//! a new best the walk resumes from the best scheme. A scheme in which no two terms share a factor has
+//! no flips; only plus transitions leave it, and `band` sets how far the walk may climb.
 //!
-//! Usage: flip IN.json OUT.json [--seconds S] [--seed N] [--plus L] [--restart T]
+//! Usage: flip IN.json OUT.json [--seconds S] [--seed N] [--plus L] [--restart T] [--band B]
+//! Defaults: S = 60, N = 1, L = 5000, T = 10^7, B = 0.
 //! JSON: {"dims": [na, nb, nc], "terms": [[a, b, c], ...]}, factors as integer bitmasks (< 64 bits).
 //! OUT.json is rewritten at every new best rank, so a stopped run keeps its result.
 //!
@@ -164,6 +166,7 @@ fn main() {
     };
     let (seconds, seed) = (flag("--seconds", 60.0), flag("--seed", 1.0) as u64);
     let (limit, restart) = (flag("--plus", 5e3) as u64, flag("--restart", 1e7) as u64);
+    let band = flag("--band", 0.0) as usize;
 
     let input: serde_json::Value =
         serde_json::from_str(&std::fs::read_to_string(&args[1]).expect("read IN.json"))
@@ -208,7 +211,7 @@ fn main() {
                 l = 0;
             } else {
                 l += 1;
-                if l > limit && t.len() <= best.len() {
+                if l > limit && t.len() <= best.len() + band {
                     plus(&mut t, &mut rng);
                     l = 0;
                 }

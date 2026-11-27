@@ -135,7 +135,7 @@ Toffolis of c ⊕= ab equal the rank of the decomposition used (README).
 | The multiplier lever is tensor rank (2026-11-26) | `gf2.circuit` uses one Toffoli per term and no workspace |
 | Search in Rust, circuits in Python with kickmix (2026-11-26) | The walk is the hot loop; kickmix's builder is Python |
 | Plus transitions only while rank ≤ best + band, band 0 by default (2026-11-26; band added 2026-11-27) | An unbounded walk lets the rank drift upward; the band lets a walk leave a scheme with no flips |
-| CI takes the competition files from a public copy at a pinned commit and checks them against `results/baseline/data_sha256.txt` (2026-11-26; one copy since 2026-11-27) | CI has no Kaggle token; the first copy was deleted, and the hash check shows the replacement serves the same files |
+| CI takes the competition files from a public copy at a pinned commit and checks them against `results/baseline/data_sha256.txt` (2026-11-26; one copy since 2026-11-27) | CI has no Kaggle token; the first copy returns HTTP 404, and the SHA-256 check tests that the replacement serves the files the baselines used |
 | Phase 2 ports the decoder of arXiv:2610.22367 rather than improving the reference decoder (proposed 2026-11-26, owner to confirm) | That decoder has 12.9× fewer Toffolis and 3% fewer qubits; rank 42 in every reference product gives only 1.27× |
 | The multiplier is built algebraically (subfield interpolation), not by search from Karatsuba (2026-11-27) | Rank 42 against 52 from the flip graph; the Karatsuba scheme only cross-checked kickmix's 63, which a direct kickmix test pins |
 
@@ -174,14 +174,23 @@ Toffolis of c ⊕= ab equal the rank of the decomposition used (README).
   position, and every term has u = v.
 - 2026-11-27: flip from the tower scheme on the laptop, all ending at rank 42: seeds 1–4, 90 s each
   (2.73–2.75 × 10⁹ steps); bands 2, 4, 6, 10, 60 s each; band 10 with restart 10⁹, and band 3 with restart 10⁸
-  and plus limit 5 × 10⁴, 60 s each. Control from Karatsuba, 60 s: 52 at 15.1 s.
+  and plus limit 5 × 10⁴, 60 s each. Control from the Karatsuba seed (removed in 2bc9427), 60 s: 52 at 15.1 s.
 - 2026-11-27: the first public copy (`harshulchess77-arch/Google-Quantum-AI-Verifiable-Quantum-Circuit-Compilation`)
   returns HTTP 404. `maxoubvd/google-quantum-ai` at a9effc3 holds the full Kaggle layout; its 17 files under
   `verifiers/` equal those of `Infinity-Coder-2009/qcc-2465-public-portfolio` at 0c40c0f by git blob hash.
+- 2026-11-27: CI run 46023451043 (2bc9427): kickmix built from Qualtran f559b12; `pytest` 19 passed, none skipped,
+  so the tower multiplier emitted into kickmix matches `GF2Field(12).mul` on 256 random inputs with no phase and
+  42 Toffolis; `tools/gf2mul.py check` on the seeded scheme: valid for 0x1053.
+- 2026-11-27: Baselines run 46023470064 (2bc9427; copy at maxoubvd a9effc3; competition kickmix on CPython 3.13):
+  `sha256sum -c results/baseline/data_sha256.txt`: 33 of 33 files equal the copies used at ecd93f1. `dqi`: PASS,
+  0 failures, score 24,439,463,583,672.93, T 5,725,108.38, Q 1,893, identical to run 45925501760; verification
+  6 min 19 s, 7.3 GB. `dfthcsos`: PASS, score 3,355,599,588.3155, identical.
+- 2026-11-27: after the audit of 2bc9427, `gf2.tower` rejects k not dividing m or 2n − 1 > 2^k (k = 2 had
+  returned 33 terms that do not sum to the tensor); `pytest`: 18 passed, 2 kickmix tests skipped on the laptop.
 
 ## Status
 
 2026-11-27: Multiplier at rank 42 (subfield interpolation over GF(8)), certified, against 51 in the published
-decoder and 63 in kickmix; flip walks from it found nothing lower. `tools/fetch.py --mirror` moved to the one
+decoder and 63 in kickmix; ten 60–90 s flip walks from it found nothing lower. `tools/fetch.py --mirror` moved to the one
 surviving full public copy. Next: the owner confirms Phase 2 (port arXiv:2610.22367), then the port; Phase 3 wires
 rank 42 into it.

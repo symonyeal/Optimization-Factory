@@ -147,6 +147,8 @@ def tower(p: int, k: int) -> list[tuple[int, int, int]]:
     """
     m = p.bit_length() - 1
     n = m // k
+    if m % k or 2 * n - 1 > 1 << k:
+        raise ValueError(f'tower needs k | m and 2n - 1 <= 2^k; m = {m}, k = {k}')
     gamma = powmod(2, ((1 << m) - 1) // ((1 << k) - 1), p)
     G = [powmod(gamma, j, p) for j in range(k + 1)]
     q = next(q for q in range(1 << k, 2 << k) if span(q, G) == 0)

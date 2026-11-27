@@ -48,6 +48,12 @@ def test_tower_sums_to_the_field_tensor(m, k):
     assert np.array_equal(gf2.compose(terms, (m, m, m)), gf2.tensor(p))
 
 
+@pytest.mark.parametrize('k', [1, 2, 5])
+def test_tower_rejects_too_few_points_or_k_not_dividing_m(k):
+    with pytest.raises(ValueError):
+        gf2.tower(P, k)
+
+
 def test_tower_circuit_adds_the_product_with_42_toffolis():
     terms = gf2.tower(P, 3)
     assert np.array_equal(gf2.compose(terms, (M, M, M)), gf2.tensor(P))

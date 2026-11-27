@@ -7,7 +7,7 @@
 //! graph over GF(2) connected (Thm. 5.2). Restrictions of this implementation: a plus transition is
 //! applied only while the rank is at most the best rank plus `band`, and after `restart` steps without
 //! a new best the walk resumes from the best scheme. A scheme in which no two terms share a factor has
-//! no flips; only plus transitions leave it, and `band` sets how far the walk may climb.
+//! no flips; only plus transitions leave it, and the walk then reaches at most rank best + band + 1.
 //!
 //! Usage: flip IN.json OUT.json [--seconds S] [--seed N] [--plus L] [--restart T] [--band B]
 //! Defaults: S = 60, N = 1, L = 5000, T = 10^7, B = 0.

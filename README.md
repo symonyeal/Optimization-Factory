@@ -8,7 +8,7 @@ organizers' verifiers; lower is better. The plan, decisions and evidence are in 
 
 | Benchmark | Score | Baseline (official verifier, `results/baseline/`) |
 | --- | --- | --- |
-| II `dqi` | R(ε⁺) · Q² · T, R(ε) = ln 2 / −ln(1/2 + 2√ε) | 1.19126 × 1,893² × 5,725,108.4 = 2.4440 × 10¹³ |
+| II `dqi` | R(ε⁺) · Q² · T, R(ε) = ln 2 / −ln(1/2 + 2√ε) | 1.19126 × 1,893² × 5,725,108.4 = 2.4439 × 10¹³ |
 | III `dfthcsos` | λ_eff · T_total · Q_total | 49.30137 × 93,237 × 730 = 3.3556 × 10⁹ |
 
 In `dqi`, Q is the circuit's qubit count, T the mean number of Toffoli-like gates (CCX, CCZ, CSWAP) per shot and ε⁺
@@ -33,22 +33,24 @@ b = B(x) with A, B ∈ F[y] of degree ≤ 3. The product AB has degree ≤ 6, so
   ab = Σ_α A(α) B(α) L_α(x),  L_α(y) = Π_{β ≠ α} (y − β)/(α − β).
 
 Each A(α)B(α) is one product in F, of rank 6 over GF(2) (`gf2.pairs(3)`), and everything else is GF(2)-linear,
-so r = 7 · 6 = 42. Both factors are optimal for their own map: 2n − 1 = 7 products in GF(8⁴) over GF(8), and 6 in
-GF(8) over GF(2) (Winograd and de Groote: the bilinear complexity of GF(qⁿ) over GF(q) is at least 2n − 1, with
-equality iff n ≤ q/2 + 1).
+so r = 7 · 6 = 42. Both factors are optimal for their own map. By Winograd and de Groote, the bilinear complexity
+of GF(qⁿ) over GF(q) is at least 2n − 1, with equality iff n ≤ q/2 + 1: GF(8⁴) over GF(8) needs exactly 7
+products, and GF(8) over GF(2) at least 6, since 3 > 2/2 + 1, which `pairs(3)` attains. The product 42 is the
+classical tower bound and is not claimed to be new or optimal; it has been compared only with the multipliers
+below, not with the literature on the bilinear complexity of GF(2¹²).
 
 **Flip graphs (`flip/`).** A random walk on decompositions over GF(2) with flips, reductions and plus transitions
 (Kauers and Moosbauer, arXiv:2212.01175; Arai, Ichikawa and Hukushima, arXiv:2312.16960, Definitions 2.5, 2.6 and
 4.1). A flip needs two terms sharing a factor. No two terms of the tower scheme do, so it has no flips, and only plus
-transitions leave it; `--band B` lets the walk climb to rank best + B.
+transitions leave it; with `--band B` the walk reaches at most rank best + B + 1.
 
 | Multiplier | Rank = Toffolis | Source |
 | --- | ---: | --- |
 | kickmix `gen_gf_mul`, recursive Karatsuba | 63 | Qualtran f559b12; CI test |
-| Flip graph from Karatsuba, 120 s | 52 | Evidence, 2026-11-26 |
+| Flip graph from Karatsuba, 120 s | 52 | Evidence, 2026-11-26; scheme in git at 9acba41 |
 | Decoder of arXiv:2510.10967 | 51 | Section VI.2: "51 PCTOF gates" (parity-controlled Toffolis) |
 | Subfield interpolation, `gf2.tower(0x1053, 3)` | **42** | certified against T; CI simulates it in kickmix |
-| Flip graph from the tower scheme, 10 walks of 60–90 s | 42 | Evidence, 2026-11-27 |
+| Flip graph from the tower scheme, 10 walks of 60–90 s | no gain | Evidence, 2026-11-27 |
 
 Every isomorphic copy of K has the same rank, so the scheme carries over to another modulus (such as 0x10EB) by
 a linear change of basis. Rank 42 applied to every product of the reference decoder would give
@@ -103,8 +105,9 @@ Checks: `ruff check .`, `pytest -q` (on Windows with `--basetemp` inside the wor
 - Only the two baselines have been scored by the official verifiers. The rank-42 multiplier is certified and
   simulated, but no decoder uses it yet.
 - The kickmix tests (`tests/test_kick.py`, one test in `tests/test_breakdown.py`) run only in CI.
-- The competition files come from a public copy, not from Kaggle; `results/baseline/data_sha256.txt` holds the
-  hashes to compare with the official download.
+- The competition files come from a public copy, not from Kaggle. CI checks the copy against
+  `results/baseline/data_sha256.txt` (33 of 33 equal, run 46023470064); comparing with the official download is a
+  Phase 1 home item.
 - `tools/breakdown.py` counts statically. Conditioned instructions are counted apart; the verifier's per-shot mean
   is lower by the conditioned instructions that do not run.
 

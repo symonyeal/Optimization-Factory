@@ -46,7 +46,7 @@ def tally(lines: Iterable[str]) -> dict:
     qubits: dict[str, int] = defaultdict(int)  # section -> 1 + highest qubit index
     depth = 0  # open PUSH_CONDITION blocks
     for line in lines:
-        op, _, rest = line.partition(' ')
+        op, _, rest = line.rstrip('\n').partition(' ')
         if op == 'INFO_TAG':
             kind, _, name = rest.strip().strip('"').partition(':')
             if kind == '@enter':

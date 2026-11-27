@@ -17,15 +17,16 @@ CCZ q0 q1 q5
 POP_CONDITION
 CCX q0 q1 q2 if b1
 CX q0 q7
+CCX q0 q1 q2
 """
 
 
 def test_tally_charges_open_blocks_once_per_name():
     t = tally(TEXT.splitlines(keepends=True))
-    assert (t['toffoli'], t['conditioned']) == (5, 2)
+    assert (t['toffoli'], t['conditioned']) == (6, 2)
     assert t['sections'] == {
         'a': {'toffoli': 3, 'conditioned': 0, 'qubits': 5},
-        '(unmarked)': {'toffoli': 2, 'conditioned': 2, 'qubits': 8},
+        '(unmarked)': {'toffoli': 3, 'conditioned': 2, 'qubits': 8},
     }
     assert t['routines']['a'] == {'a': {'calls': 1, 'toffoli': 3}, 'b': {'calls': 1, 'toffoli': 2}}
     assert t['paths'] == {

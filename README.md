@@ -31,6 +31,10 @@ reductions and plus transitions as defined by Arai, Ichikawa and Hukushima (arXi
 ([schemes/gf2_12_rank52.json](schemes/gf2_12_rank52.json)), 17% below 63. `tools/gf2mul.py check` certifies a
 scheme by comparing its sum with the field tensor of kickmix's modulus x¹² + x⁶ + x⁴ + x + 1 (0x1053).
 
+Rank 52 is not yet better than the literature. The decoder paper that the baseline follows (arXiv:2510.10967)
+used a hand-tuned 51-Toffoli multiplier, as the competition paper reports (arXiv:2610.23832, Section III.B.2).
+A gain over published work needs rank 50 or less.
+
 ## Layout
 
 | Path | Contents |
@@ -38,10 +42,13 @@ scheme by comparing its sum with the field tensor of kickmix's modulus x¹² + x
 | `vqcc/gf2.py` | Field arithmetic, multiplication tensor, kickmix's Karatsuba scheme, certificate, circuit emitter and simulator |
 | `vqcc/kick.py` | Writes emitted gates into a kickmix `CircuitBuilder` |
 | `flip/` | Rust flip-graph search (`flip IN.json OUT.json --seconds S --seed N`) |
-| `tools/fetch.py` | Downloads the competition data and makes kickmix importable |
+| `tools/fetch.py` | Downloads the competition data (Kaggle, or `--mirror` for the public copies) and makes kickmix importable |
 | `tools/gf2mul.py` | `seed` writes the Karatsuba start scheme; `check` certifies a scheme |
+| `tools/breakdown.py` | Toffolis of a kickmix circuit by marked block (`builder.mark` and kickmix's own routines) |
 | `schemes/` | Certified multiplication schemes (checked in CI) |
-| `tests/` | pytest suite; `test_kick.py` runs only where kickmix is installed (CI builds it) |
+| `results/` | Verifier outputs and cost breakdowns, each with the run that produced it |
+| `tests/` | pytest suite; the kickmix tests run only where kickmix is installed (CI builds it) |
+| `.github/workflows/baseline.yml` | Manual CI job: scores both baselines with the official verifiers and writes the `dqi` breakdown |
 
 `data/` (competition files) and `runs/` (search output, circuits) are not tracked.
 
@@ -51,8 +58,17 @@ scheme by comparing its sum with the field tensor of kickmix's modulus x¹² + x
 2. `pip install -e ".[dev]" kaggle`
 3. `python tools/fetch.py`. This downloads the data (FeMoCo integrals and verifiers) into `data/`. It then uses the
    competition's kickmix build if that imports on this machine, or builds kickmix from Qualtran (needs a C++20
-   compiler). It prints the `PYTHONPATH` for the verifiers.
+   compiler). It prints the `PYTHONPATH` for the verifiers. Without a token, `python tools/fetch.py --mirror` takes
+   the files from two public GitHub copies at pinned commits (about 70 MB of downloads, 128 MB unpacked).
 4. `cargo build --release --manifest-path flip/Cargo.toml`
+
+The `dqi` baseline and its breakdown, with the competition's kickmix on `PYTHONPATH`:
+
+```bash
+python data/verifiers/dqi/dqi_reference_circuit.py runs/dqi_ref.kmb
+python data/verifiers/dqi/verify_submission_dqi.py runs/dqi_ref.kmb
+python tools/breakdown.py runs/dqi_ref.kmb runs/dqi_breakdown.json
+```
 
 ## Run
 
@@ -76,9 +92,11 @@ Checks: `ruff check .`, `pytest -q` (Windows needs `--basetemp` inside the work 
   checked against the field tensor and in simulation, but it is not yet wired into a decoder.
 - The kickmix cross-checks (`tests/test_kick.py`) run only in CI, where kickmix is built from Qualtran at the
   commit pinned in `tools/fetch.py`. The competition's kickmix build can differ from that commit.
-- The verifier files read while writing this code came from a public mirror of the competition data
-  (`Infinity-Coder-2009/qcc-2465-public-portfolio`). Phase 1 of the plan checks them against the official
-  download.
+- The verifier files used so far come from two public copies of the competition data, not from Kaggle:
+  `harshulchess77-arch/Google-Quantum-AI-Verifiable-Quantum-Circuit-Compilation` and
+  `Infinity-Coder-2009/qcc-2465-public-portfolio`. The 17 files under `verifiers/` that both copies hold are
+  byte-identical (equal git blob hashes), and the dfthcsos verifier checks the FCIDUMP's SHA-256. Phase 1 of the plan compares
+  them with the official download (`results/data_sha256.txt`).
 
 ## Sources
 
@@ -86,6 +104,7 @@ Checks: `ruff check .`, `pytest -q` (Windows needs `--basetemp` inside the work 
 | --- | --- | --- |
 | `dqi` score and baseline | R(ε⁺)·Q²·T; Q = 1,893, T = 5,725,461 | arXiv:2610.23832 v2 (2026-10-21); `dqi/verify_submission_dqi.py` |
 | `dfthcsos` score and baseline | 3,355,599,588.3 | `dfthcsos/SCORING_README.md` (competition data) |
+| Earlier GF(2¹²) multiplier | 51 Toffolis, hand-tuned, in the decoder of arXiv:2510.10967 | arXiv:2610.23832 v2, Section III.B.2 |
 | kickmix multiplier | recursive Karatsuba, k = ⌈n/2⌉ | Qualtran `kickmix/src/kickmix/gen/gf_arithmetic/gen_gf_mul.cc` at f559b12 |
 | Field modulus for m = 12 | 0x1053 | Qualtran `kickmix/src/kickmix/util/gf2_field.cc`, `search_primitive_poly` |
 | Flip, reduction, plus transition; plus limit L = 5,000 | Definitions 2.5, 2.6, 4.1; Algorithm 3 | Arai, Ichikawa, Hukushima, arXiv:2312.16960 |

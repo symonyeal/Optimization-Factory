@@ -1,0 +1,68 @@
+name: Baselines
+
+# Rebuilds and scores the published baselines with the official verifiers and the competition's kickmix build,
+# taken from the public copies pinned in tools/fetch.py, and writes the dqi cost breakdown by marked block.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  baselines:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v5
+        with:
+          python-version: |
+            3.10
+            3.11
+            3.13
+            3.12
+      - name: Competition files
+        run: python tools/fetch.py --mirror
+      - name: Python version that imports the competition's kickmix build
+        run: |
+          for v in 3.12 3.11 3.13 3.10; do
+            if PYTHONPATH=data/kickmix python$v -c 'import kickmix, sys; sys.exit("data/kickmix" not in kickmix.__file__)'; then
+              echo "PY=python$v" >> "$GITHUB_ENV"; exit 0
+            fi
+          done
+          exit 1
+      - name: Install the verifiers' dependencies
+        run: $PY -m pip install numpy scipy
+      - name: Hashes of the competition files
+        run: |
+          mkdir -p results
+          (cd data && find . -type f ! -name '*.kmx' | sort | xargs sha256sum) > results/data_sha256.txt
+          cat results/data_sha256.txt
+      - name: dqi baseline
+        env:
+          PYTHONPATH: data/kickmix
+        run: |
+          $PY data/verifiers/dqi/dqi_reference_circuit.py runs/dqi_ref.kmb | tee results/dqi_build.txt
+          /usr/bin/time -v $PY data/verifiers/dqi/verify_submission_dqi.py runs/dqi_ref.kmb --max-workers 1 \
+            > results/dqi_baseline.json 2> results/dqi_time.txt || { cat results/dqi_time.txt; exit 1; }
+          cat results/dqi_baseline.json; grep -E 'Elapsed|Maximum resident' results/dqi_time.txt
+      - name: dqi cost breakdown
+        env:
+          PYTHONPATH: data/kickmix
+        run: $PY tools/breakdown.py runs/dqi_ref.kmb results/dqi_breakdown.json | tee results/dqi_breakdown.md
+      - name: dfthcsos baseline
+        env:
+          PYTHONPATH: data/kickmix
+        run: |
+          $PY data/verifiers/dfthcsos/verify.py data/sample_submission/dfthcsos > results/dfthcsos_baseline.json \
+            || { cat results/dfthcsos_baseline.json; exit 1; }
+          cat results/dfthcsos_baseline.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: baselines
+          path: results/

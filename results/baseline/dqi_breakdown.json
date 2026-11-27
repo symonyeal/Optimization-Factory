@@ -1,0 +1,1207 @@
+{
+ "circuit": "dqi_ref.kmb",
+ "num_qubits": 1893,
+ "toffoli": 5725461,
+ "conditioned": 1437345,
+ "sections": {
+  "(unmarked)": {
+   "toffoli": 0,
+   "conditioned": 0,
+   "qubits": 1793
+  },
+  "gf_iadd": {
+   "toffoli": 0,
+   "conditioned": 0,
+   "qubits": 1767
+  },
+  "initial_shift": {
+   "toffoli": 30912,
+   "conditioned": 0,
+   "qubits": 1816
+  },
+  "forward_eea": {
+   "toffoli": 2109450,
+   "conditioned": 0,
+   "qubits": 1893
+  },
+  "chien_forney_mbuc": {
+   "toffoli": 1444737,
+   "conditioned": 1437345,
+   "qubits": 1876
+  },
+  "reverse_eea": {
+   "toffoli": 2109450,
+   "conditioned": 0,
+   "qubits": 1893
+  },
+  "uncompute_initial_shift": {
+   "toffoli": 30912,
+   "conditioned": 0,
+   "qubits": 1828
+  }
+ },
+ "routines": {
+  "gf_iadd": {
+   "gf_iadd": {
+    "calls": 4,
+    "toffoli": 0
+   }
+  },
+  "initial_shift": {
+   "initial_shift": {
+    "calls": 1,
+    "toffoli": 30912
+   },
+   "shift_step": {
+    "calls": 69,
+    "toffoli": 30912
+   },
+   "left_rotate": {
+    "calls": 828,
+    "toffoli": 28980
+   },
+   "c_isub_classical": {
+    "calls": 69,
+    "toffoli": 621
+   },
+   "c_iadd_classical": {
+    "calls": 69,
+    "toffoli": 621
+   },
+   "flip_if_lt": {
+    "calls": 69,
+    "toffoli": 483
+   }
+  },
+  "forward_eea": {
+   "forward_eea": {
+    "calls": 1,
+    "toffoli": 2109450
+   },
+   "eea_step": {
+    "calls": 222,
+    "toffoli": 2109450
+   },
+   "update_flag": {
+    "calls": 222,
+    "toffoli": 32856
+   },
+   "flip_if_lt": {
+    "calls": 888,
+    "toffoli": 8880
+   },
+   "iadd_classical": {
+    "calls": 444,
+    "toffoli": 2664
+   },
+   "isub_classical": {
+    "calls": 222,
+    "toffoli": 1332
+   },
+   "multiply_and_add_or_sub": {
+    "calls": 222,
+    "toffoli": 1613222
+   },
+   "quotient_div": {
+    "calls": 444,
+    "toffoli": 173160
+   },
+   "gf_div": {
+    "calls": 444,
+    "toffoli": 167832
+   },
+   "gf_inverse_chain": {
+    "calls": 444,
+    "toffoli": 139860
+   },
+   "gf_iadd": {
+    "calls": 5328,
+    "toffoli": 0
+   },
+   "gf_ifrobenius": {
+    "calls": 3996,
+    "toffoli": 0
+   },
+   "linear_map": {
+    "calls": 45728,
+    "toffoli": 0
+   },
+   "gf_mul": {
+    "calls": 18868,
+    "toffoli": 1188684
+   },
+   "gf_idiv_x": {
+    "calls": 18868,
+    "toffoli": 0
+   },
+   "gf_idiv_classical": {
+    "calls": 18868,
+    "toffoli": 0
+   },
+   "gf_imul_x": {
+    "calls": 18868,
+    "toffoli": 0
+   },
+   "gf_imul_classical": {
+    "calls": 18868,
+    "toffoli": 0
+   },
+   "gf_ifrobenius_adjoint": {
+    "calls": 3996,
+    "toffoli": 0
+   },
+   "c_gf_iadd": {
+    "calls": 16648,
+    "toffoli": 199776
+   },
+   "gf_undiv": {
+    "calls": 444,
+    "toffoli": 0
+   },
+   "gf_unmul": {
+    "calls": 18868,
+    "toffoli": 0
+   },
+   "gf_phase_by_product": {
+    "calls": 18868,
+    "toffoli": 0
+   },
+   "gf_uninverse_chain": {
+    "calls": 444,
+    "toffoli": 0
+   },
+   "iadd": {
+    "calls": 222,
+    "toffoli": 1554
+   },
+   "sweep_positions": {
+    "calls": 222,
+    "toffoli": 1436954
+   },
+   "c_gf_mul": {
+    "calls": 16204,
+    "toffoli": 1215300
+   },
+   "unary_iteration": {
+    "calls": 98318,
+    "toffoli": 102978
+   },
+   "isub": {
+    "calls": 222,
+    "toffoli": 1554
+   },
+   "shift_b_array_right": {
+    "calls": 222,
+    "toffoli": 237376
+   },
+   "update_metadata": {
+    "calls": 222,
+    "toffoli": 12432
+   },
+   "c_iadd_classical": {
+    "calls": 1554,
+    "toffoli": 13986
+   },
+   "swap_a_and_b": {
+    "calls": 222,
+    "toffoli": 198246
+   },
+   "update_halting_counter": {
+    "calls": 222,
+    "toffoli": 10656
+   }
+  },
+  "chien_forney_mbuc": {
+   "chien_forney_mbuc": {
+    "calls": 1,
+    "toffoli": 1444737
+   },
+   "pre_align_reg_b": {
+    "calls": 1,
+    "toffoli": 3696
+   },
+   "right_rotate": {
+    "calls": 24,
+    "toffoli": 3696
+   },
+   "left_rotate": {
+    "calls": 24,
+    "toffoli": 3696
+   },
+   "forney_step": {
+    "calls": 4095,
+    "toffoli": 1437345
+   },
+   "gf_inverse_chain": {
+    "calls": 4095,
+    "toffoli": 1289925
+   },
+   "gf_iadd": {
+    "calls": 49140,
+    "toffoli": 0
+   },
+   "gf_ifrobenius": {
+    "calls": 36855,
+    "toffoli": 0
+   },
+   "linear_map": {
+    "calls": 397215,
+    "toffoli": 0
+   },
+   "gf_mul": {
+    "calls": 20475,
+    "toffoli": 1289925
+   },
+   "gf_idiv_x": {
+    "calls": 20475,
+    "toffoli": 0
+   },
+   "gf_idiv_classical": {
+    "calls": 20544,
+    "toffoli": 0
+   },
+   "gf_imul_x": {
+    "calls": 20475,
+    "toffoli": 0
+   },
+   "gf_imul_classical": {
+    "calls": 302961,
+    "toffoli": 0
+   },
+   "gf_ifrobenius_adjoint": {
+    "calls": 36855,
+    "toffoli": 0
+   },
+   "gf_phase_by_product": {
+    "calls": 24570,
+    "toffoli": 0
+   },
+   "gf_uninverse_chain": {
+    "calls": 4095,
+    "toffoli": 0
+   },
+   "gf_unmul": {
+    "calls": 20475,
+    "toffoli": 0
+   },
+   "unalign_reg_b": {
+    "calls": 1,
+    "toffoli": 3696
+   }
+  },
+  "reverse_eea": {
+   "reverse_eea": {
+    "calls": 1,
+    "toffoli": 2109450
+   },
+   "eea_step": {
+    "calls": 222,
+    "toffoli": 2109450
+   },
+   "update_halting_counter": {
+    "calls": 222,
+    "toffoli": 10656
+   },
+   "flip_if_lt": {
+    "calls": 888,
+    "toffoli": 8880
+   },
+   "c_isub_classical": {
+    "calls": 222,
+    "toffoli": 1998
+   },
+   "c_iadd_classical": {
+    "calls": 1554,
+    "toffoli": 13986
+   },
+   "swap_a_and_b": {
+    "calls": 222,
+    "toffoli": 198246
+   },
+   "update_metadata": {
+    "calls": 222,
+    "toffoli": 12432
+   },
+   "shift_b_array_right": {
+    "calls": 222,
+    "toffoli": 237376
+   },
+   "unary_iteration": {
+    "calls": 98318,
+    "toffoli": 102978
+   },
+   "multiply_and_add_or_sub": {
+    "calls": 222,
+    "toffoli": 1613222
+   },
+   "quotient_div": {
+    "calls": 444,
+    "toffoli": 173160
+   },
+   "gf_div": {
+    "calls": 444,
+    "toffoli": 167832
+   },
+   "gf_inverse_chain": {
+    "calls": 444,
+    "toffoli": 139860
+   },
+   "gf_iadd": {
+    "calls": 5328,
+    "toffoli": 0
+   },
+   "gf_ifrobenius": {
+    "calls": 3996,
+    "toffoli": 0
+   },
+   "linear_map": {
+    "calls": 45728,
+    "toffoli": 0
+   },
+   "gf_mul": {
+    "calls": 18868,
+    "toffoli": 1188684
+   },
+   "gf_idiv_x": {
+    "calls": 18868,
+    "toffoli": 0
+   },
+   "gf_idiv_classical": {
+    "calls": 18868,
+    "toffoli": 0
+   },
+   "gf_imul_x": {
+    "calls": 18868,
+    "toffoli": 0
+   },
+   "gf_imul_classical": {
+    "calls": 18868,
+    "toffoli": 0
+   },
+   "gf_ifrobenius_adjoint": {
+    "calls": 3996,
+    "toffoli": 0
+   },
+   "c_gf_iadd": {
+    "calls": 16648,
+    "toffoli": 199776
+   },
+   "gf_undiv": {
+    "calls": 444,
+    "toffoli": 0
+   },
+   "gf_unmul": {
+    "calls": 18868,
+    "toffoli": 0
+   },
+   "gf_phase_by_product": {
+    "calls": 18868,
+    "toffoli": 0
+   },
+   "gf_uninverse_chain": {
+    "calls": 444,
+    "toffoli": 0
+   },
+   "iadd": {
+    "calls": 222,
+    "toffoli": 1554
+   },
+   "sweep_positions": {
+    "calls": 222,
+    "toffoli": 1436954
+   },
+   "c_gf_mul": {
+    "calls": 16204,
+    "toffoli": 1215300
+   },
+   "isub": {
+    "calls": 222,
+    "toffoli": 1554
+   },
+   "update_flag": {
+    "calls": 222,
+    "toffoli": 32856
+   },
+   "iadd_classical": {
+    "calls": 444,
+    "toffoli": 2664
+   },
+   "isub_classical": {
+    "calls": 222,
+    "toffoli": 1332
+   }
+  },
+  "uncompute_initial_shift": {
+   "uncompute_initial_shift": {
+    "calls": 1,
+    "toffoli": 30912
+   },
+   "shift_step": {
+    "calls": 69,
+    "toffoli": 30912
+   },
+   "flip_if_lt": {
+    "calls": 69,
+    "toffoli": 483
+   },
+   "c_iadd_classical": {
+    "calls": 69,
+    "toffoli": 621
+   },
+   "right_rotate": {
+    "calls": 828,
+    "toffoli": 28980
+   }
+  }
+ },
+ "paths": {
+  "gf_iadd": {
+   "calls": 4,
+   "toffoli": 0
+  },
+  "initial_shift": {
+   "calls": 1,
+   "toffoli": 30912
+  },
+  "initial_shift/shift_step": {
+   "calls": 69,
+   "toffoli": 30912
+  },
+  "initial_shift/shift_step/left_rotate": {
+   "calls": 828,
+   "toffoli": 28980
+  },
+  "initial_shift/shift_step/c_isub_classical": {
+   "calls": 69,
+   "toffoli": 621
+  },
+  "initial_shift/shift_step/c_isub_classical/c_iadd_classical": {
+   "calls": 69,
+   "toffoli": 621
+  },
+  "initial_shift/shift_step/c_isub_classical/c_iadd_classical/c_iadd_classical": {
+   "calls": 69,
+   "toffoli": 207
+  },
+  "initial_shift/shift_step/flip_if_lt": {
+   "calls": 69,
+   "toffoli": 483
+  },
+  "forward_eea": {
+   "calls": 1,
+   "toffoli": 2109450
+  },
+  "forward_eea/eea_step": {
+   "calls": 222,
+   "toffoli": 2109450
+  },
+  "forward_eea/eea_step/update_flag": {
+   "calls": 222,
+   "toffoli": 32856
+  },
+  "forward_eea/eea_step/update_flag/flip_if_lt": {
+   "calls": 444,
+   "toffoli": 4440
+  },
+  "forward_eea/eea_step/update_flag/iadd_classical": {
+   "calls": 222,
+   "toffoli": 1332
+  },
+  "forward_eea/eea_step/update_flag/iadd_classical/iadd_classical": {
+   "calls": 222,
+   "toffoli": 222
+  },
+  "forward_eea/eea_step/update_flag/isub_classical": {
+   "calls": 222,
+   "toffoli": 1332
+  },
+  "forward_eea/eea_step/update_flag/isub_classical/iadd_classical": {
+   "calls": 222,
+   "toffoli": 1332
+  },
+  "forward_eea/eea_step/update_flag/isub_classical/iadd_classical/iadd_classical": {
+   "calls": 222,
+   "toffoli": 222
+  },
+  "forward_eea/eea_step/multiply_and_add_or_sub": {
+   "calls": 222,
+   "toffoli": 1613222
+  },
+  "forward_eea/eea_step/multiply_and_add_or_sub/quotient_div": {
+   "calls": 444,
+   "toffoli": 173160
+  },
+  "forward_eea/eea_step/multiply_and_add_or_sub/quotient_div/gf_div": {
+   "calls": 444,
+   "toffoli": 167832
+  },
+  "forward_eea/eea_step/multiply_and_add_or_sub/quotient_div/gf_div/gf_inverse_chain": {
+   "calls": 444,
+   "toffoli": 139860
+  },
+  "forward_eea/eea_step/multiply_and_add_or_sub/quotient_div/gf_div/gf_inverse_chain/gf_iadd": {
+   "calls": 2664,
+   "toffoli": 0
+  },
+  "forward_eea/eea_step/multiply_and_add_or_sub/quotient_div/gf_div/gf_inverse_chain/gf_ifrobenius": {
+   "calls": 2664,
+   "toffoli": 0
+  },
+  "forward_eea/eea_step/multiply_and_add_or_sub/quotient_div/gf_div/gf_inverse_chain/gf_ifrobenius/linear_map": {
+   "calls": 2664,
+   "toffoli": 0
+  },
+  "forward_eea/eea_step/multiply_and_add_or_sub/quotient_div/gf_div/gf_inverse_chain/gf_mul": {
+   "calls": 2220,
+   "toffoli": 139860
+  },
+  "forward_eea/eea_step/multiply_and_add_or_sub/quotient_div/gf_div/gf_inverse_chain/gf_mul/gf_idiv_x": {
+   "calls": 2220,
+   "toffoli": 0
+  },
+  "forward_eea/eea_step/multiply_and_add_or_sub/quotient_div/gf_div/gf_inverse_chain/gf_mul/gf_idiv_classical": {
+   "calls": 2220,
+   "toffoli": 0
+  },
+  "forward_eea/eea_step/multiply_and_add_or_sub/quotient_div/gf_div/gf_inverse_chain/gf_mul/gf_idiv_classical/linear_map": {
+   "calls": 2220,
+   "toffoli": 0
+  },
+  "forward_eea/eea_step/multiply_and_add_or_sub/quotient_div/gf_div/gf_inverse_chain/gf_mul/gf_imul_x": {
+   "calls": 2220,
+   "toffoli": 0
+  },
+  "forward_eea/eea_step/multiply_and_add_or_sub/quotient_div/gf_div/gf_inverse_chain/gf_mul/gf_imul_classical": {
+   "calls": 2220,
+   "toffoli": 0
+  },
+  "forward_eea/eea_step/multiply_and_add_or_sub/quotient_div/gf_div/gf_inverse_chain/gf_mul/gf_imul_classical/linear_map": {
+   "calls": 2220,
+   "toffoli": 0
+  },
+  "forward_eea/eea_step/multiply_and_add_or_sub/quotient_div/gf_div/gf_inverse_chain/gf_ifrobenius_adjoint": {
+   "calls": 1332,
+   "toffoli": 0
+  },
+  "forward_eea/eea_step/multiply_and_add_or_sub/quotient_div/gf_div/gf_inverse_chain/gf_ifrobenius_adjoint/linear_map": {
+   "calls": 1332,
+   "toffoli": 0
+  },
+  "forward_eea/eea_step/multiply_and_add_or_sub/quotient_div/gf_div/gf_mul": {
+   "calls": 444,
+   "toffoli": 27972
+  },
+  "forward_eea/eea_step/multiply_and_add_or_sub/quotient_div/gf_div/gf_mul/gf_idiv_x": {
+   "calls": 444,
+   "toffoli": 0
+  },
+  "forward_eea/eea_step/multiply_and_add_or_sub/quotient_div/gf_div/gf_mul/gf_idiv_classical": {
+   "calls": 444,
+   "toffoli": 0
+  },
+  "forward_eea/eea_step/multiply_and_add_or_sub/quotient_div/gf_div/gf_mul/gf_idiv_classical/linear_map": {
+   "calls": 444,
+   "toffoli": 0
+  },
+  "forward_eea/eea_step/multiply_and_add_or_sub/quotient_div/gf_div/gf_mul/gf_imul_x": {
+   "calls": 444,
+   "toffoli": 0
+  },
+  "forward_eea/eea_step/multiply_and_add_or_sub/quotient_div/gf_div/gf_mul/gf_imul_classical": {
+   "calls": 444,
+   "toffoli": 0
+  },
+  "forward_eea/eea_step/multiply_and_add_or_sub/quotient_div/gf_div/gf_mul/gf_imul_classical/linear_map": {
+   "calls": 444,
+   "toffoli": 0
+  },
+  "forward_eea/eea_step/multiply_and_add_or_sub/quotient_div/c_gf_iadd": {
+   "calls": 444,
+   "toffoli": 5328
+  },
+  "forward_eea/eea_step/multiply_and_add_or_sub/quotient_div/gf_undiv": {
+   "calls": 444,
+   "toffoli": 0
+  },
+  "forward_eea/eea_step/multiply_and_add_or_sub/quotient_div/gf_undiv/gf_unmul": {
+   "calls": 444,
+   "toffoli": 0
+  },
+  "forward_eea/eea_step/multiply_and_add_or_sub/quotient_div/gf_undiv/gf_unmul/gf_phase_by_product": {
+   "calls": 444,
+   "toffoli": 0
+  },
+  "forward_eea/eea_step/multiply_and_add_or_sub/quotient_div/gf_undiv/gf_uninverse_chain": {
+   "calls": 444,
+   "toffoli": 0
+  },
+  "forward_eea/eea_step/multiply_and_add_or_sub/quotient_div/gf_undiv/gf_uninverse_chain/gf_ifrobenius_adjoint": {
+   "calls": 2664,
+   "toffoli": 0
+  },
+  "forward_eea/eea_step/multiply_and_add_or_sub/quotient_div/gf_undiv/gf_uninverse_chain/gf_ifrobenius_adjoint/linear_map": {
+   "calls": 2664,
+   "toffoli": 0
+  },
+  "forward_eea/eea_step/multiply_and_add_or_sub/quotient_div/gf_undiv/gf_uninverse_chain/gf_unmul": {
+   "calls": 2220,
+   "toffoli": 0
+  },
+  "forward_eea/eea_step/multiply_and_add_or_sub/quotient_div/gf_undiv/gf_uninverse_chain/gf_unmul/gf_phase_by_product": {
+   "calls": 2220,
+   "toffoli": 0
+  },
+  "forward_eea/eea_step/multiply_and_add_or_sub/quotient_div/gf_undiv/gf_uninverse_chain/gf_iadd": {
+   "calls": 2664,
+   "toffoli": 0
+  },
+  "forward_eea/eea_step/multiply_and_add_or_sub/quotient_div/gf_undiv/gf_uninverse_chain/gf_ifrobenius": {
+   "calls": 1332,
+   "toffoli": 0
+  },
+  "forward_eea/eea_step/multiply_and_add_or_sub/quotient_div/gf_undiv/gf_uninverse_chain/gf_ifrobenius/linear_map": {
+   "calls": 1332,
+   "toffoli": 0
+  },
+  "forward_eea/eea_step/multiply_and_add_or_sub/iadd": {
+   "calls": 222,
+   "toffoli": 1554
+  },
+  "forward_eea/eea_step/multiply_and_add_or_sub/sweep_positions": {
+   "calls": 222,
+   "toffoli": 1436954
+  },
+  "forward_eea/eea_step/multiply_and_add_or_sub/sweep_positions/c_gf_mul": {
+   "calls": 16204,
+   "toffoli": 1215300
+  },
+  "forward_eea/eea_step/multiply_and_add_or_sub/sweep_positions/c_gf_mul/gf_mul": {
+   "calls": 16204,
+   "toffoli": 1020852
+  },
+  "forward_eea/eea_step/multiply_and_add_or_sub/sweep_positions/c_gf_mul/gf_mul/gf_idiv_x": {
+   "calls": 16204,
+   "toffoli": 0
+  },
+  "forward_eea/eea_step/multiply_and_add_or_sub/sweep_positions/c_gf_mul/gf_mul/gf_idiv_classical": {
+   "calls": 16204,
+   "toffoli": 0
+  },
+  "forward_eea/eea_step/multiply_and_add_or_sub/sweep_positions/c_gf_mul/gf_mul/gf_idiv_classical/linear_map": {
+   "calls": 16204,
+   "toffoli": 0
+  },
+  "forward_eea/eea_step/multiply_and_add_or_sub/sweep_positions/c_gf_mul/gf_mul/gf_imul_x": {
+   "calls": 16204,
+   "toffoli": 0
+  },
+  "forward_eea/eea_step/multiply_and_add_or_sub/sweep_positions/c_gf_mul/gf_mul/gf_imul_classical": {
+   "calls": 16204,
+   "toffoli": 0
+  },
+  "forward_eea/eea_step/multiply_and_add_or_sub/sweep_positions/c_gf_mul/gf_mul/gf_imul_classical/linear_map": {
+   "calls": 16204,
+   "toffoli": 0
+  },
+  "forward_eea/eea_step/multiply_and_add_or_sub/sweep_positions/c_gf_mul/c_gf_iadd": {
+   "calls": 16204,
+   "toffoli": 194448
+  },
+  "forward_eea/eea_step/multiply_and_add_or_sub/sweep_positions/c_gf_mul/gf_unmul": {
+   "calls": 16204,
+   "toffoli": 0
+  },
+  "forward_eea/eea_step/multiply_and_add_or_sub/sweep_positions/c_gf_mul/gf_unmul/gf_phase_by_product": {
+   "calls": 16204,
+   "toffoli": 0
+  },
+  "forward_eea/eea_step/multiply_and_add_or_sub/sweep_positions/unary_iteration": {
+   "calls": 54670,
+   "toffoli": 57854
+  },
+  "forward_eea/eea_step/multiply_and_add_or_sub/isub": {
+   "calls": 222,
+   "toffoli": 1554
+  },
+  "forward_eea/eea_step/shift_b_array_right": {
+   "calls": 222,
+   "toffoli": 237376
+  },
+  "forward_eea/eea_step/shift_b_array_right/unary_iteration": {
+   "calls": 43648,
+   "toffoli": 45124
+  },
+  "forward_eea/eea_step/update_metadata": {
+   "calls": 222,
+   "toffoli": 12432
+  },
+  "forward_eea/eea_step/update_metadata/c_iadd_classical": {
+   "calls": 1332,
+   "toffoli": 11988
+  },
+  "forward_eea/eea_step/update_metadata/c_iadd_classical/c_iadd_classical": {
+   "calls": 1332,
+   "toffoli": 3996
+  },
+  "forward_eea/eea_step/swap_a_and_b": {
+   "calls": 222,
+   "toffoli": 198246
+  },
+  "forward_eea/eea_step/update_halting_counter": {
+   "calls": 222,
+   "toffoli": 10656
+  },
+  "forward_eea/eea_step/update_halting_counter/flip_if_lt": {
+   "calls": 444,
+   "toffoli": 4440
+  },
+  "forward_eea/eea_step/update_halting_counter/c_iadd_classical": {
+   "calls": 222,
+   "toffoli": 1998
+  },
+  "forward_eea/eea_step/update_halting_counter/c_iadd_classical/c_iadd_classical": {
+   "calls": 222,
+   "toffoli": 666
+  },
+  "chien_forney_mbuc": {
+   "calls": 1,
+   "toffoli": 1444737
+  },
+  "chien_forney_mbuc/pre_align_reg_b": {
+   "calls": 1,
+   "toffoli": 3696
+  },
+  "chien_forney_mbuc/pre_align_reg_b/right_rotate": {
+   "calls": 12,
+   "toffoli": 1848
+  },
+  "chien_forney_mbuc/pre_align_reg_b/left_rotate": {
+   "calls": 12,
+   "toffoli": 1848
+  },
+  "chien_forney_mbuc/forney_step": {
+   "calls": 4095,
+   "toffoli": 1437345
+  },
+  "chien_forney_mbuc/forney_step/gf_inverse_chain": {
+   "calls": 4095,
+   "toffoli": 1289925
+  },
+  "chien_forney_mbuc/forney_step/gf_inverse_chain/gf_iadd": {
+   "calls": 24570,
+   "toffoli": 0
+  },
+  "chien_forney_mbuc/forney_step/gf_inverse_chain/gf_ifrobenius": {
+   "calls": 24570,
+   "toffoli": 0
+  },
+  "chien_forney_mbuc/forney_step/gf_inverse_chain/gf_ifrobenius/linear_map": {
+   "calls": 24570,
+   "toffoli": 0
+  },
+  "chien_forney_mbuc/forney_step/gf_inverse_chain/gf_mul": {
+   "calls": 20475,
+   "toffoli": 1289925
+  },
+  "chien_forney_mbuc/forney_step/gf_inverse_chain/gf_mul/gf_idiv_x": {
+   "calls": 20475,
+   "toffoli": 0
+  },
+  "chien_forney_mbuc/forney_step/gf_inverse_chain/gf_mul/gf_idiv_classical": {
+   "calls": 20475,
+   "toffoli": 0
+  },
+  "chien_forney_mbuc/forney_step/gf_inverse_chain/gf_mul/gf_idiv_classical/linear_map": {
+   "calls": 20475,
+   "toffoli": 0
+  },
+  "chien_forney_mbuc/forney_step/gf_inverse_chain/gf_mul/gf_imul_x": {
+   "calls": 20475,
+   "toffoli": 0
+  },
+  "chien_forney_mbuc/forney_step/gf_inverse_chain/gf_mul/gf_imul_classical": {
+   "calls": 20475,
+   "toffoli": 0
+  },
+  "chien_forney_mbuc/forney_step/gf_inverse_chain/gf_mul/gf_imul_classical/linear_map": {
+   "calls": 20475,
+   "toffoli": 0
+  },
+  "chien_forney_mbuc/forney_step/gf_inverse_chain/gf_ifrobenius_adjoint": {
+   "calls": 12285,
+   "toffoli": 0
+  },
+  "chien_forney_mbuc/forney_step/gf_inverse_chain/gf_ifrobenius_adjoint/linear_map": {
+   "calls": 12285,
+   "toffoli": 0
+  },
+  "chien_forney_mbuc/forney_step/gf_phase_by_product": {
+   "calls": 4095,
+   "toffoli": 0
+  },
+  "chien_forney_mbuc/forney_step/gf_uninverse_chain": {
+   "calls": 4095,
+   "toffoli": 0
+  },
+  "chien_forney_mbuc/forney_step/gf_uninverse_chain/gf_ifrobenius_adjoint": {
+   "calls": 24570,
+   "toffoli": 0
+  },
+  "chien_forney_mbuc/forney_step/gf_uninverse_chain/gf_ifrobenius_adjoint/linear_map": {
+   "calls": 24570,
+   "toffoli": 0
+  },
+  "chien_forney_mbuc/forney_step/gf_uninverse_chain/gf_unmul": {
+   "calls": 20475,
+   "toffoli": 0
+  },
+  "chien_forney_mbuc/forney_step/gf_uninverse_chain/gf_unmul/gf_phase_by_product": {
+   "calls": 20475,
+   "toffoli": 0
+  },
+  "chien_forney_mbuc/forney_step/gf_uninverse_chain/gf_iadd": {
+   "calls": 24570,
+   "toffoli": 0
+  },
+  "chien_forney_mbuc/forney_step/gf_uninverse_chain/gf_ifrobenius": {
+   "calls": 12285,
+   "toffoli": 0
+  },
+  "chien_forney_mbuc/forney_step/gf_uninverse_chain/gf_ifrobenius/linear_map": {
+   "calls": 12285,
+   "toffoli": 0
+  },
+  "chien_forney_mbuc/forney_step/gf_imul_classical": {
+   "calls": 282486,
+   "toffoli": 0
+  },
+  "chien_forney_mbuc/forney_step/gf_imul_classical/linear_map": {
+   "calls": 282486,
+   "toffoli": 0
+  },
+  "chien_forney_mbuc/gf_idiv_classical": {
+   "calls": 69,
+   "toffoli": 0
+  },
+  "chien_forney_mbuc/gf_idiv_classical/linear_map": {
+   "calls": 69,
+   "toffoli": 0
+  },
+  "chien_forney_mbuc/unalign_reg_b": {
+   "calls": 1,
+   "toffoli": 3696
+  },
+  "chien_forney_mbuc/unalign_reg_b/right_rotate": {
+   "calls": 12,
+   "toffoli": 1848
+  },
+  "chien_forney_mbuc/unalign_reg_b/left_rotate": {
+   "calls": 12,
+   "toffoli": 1848
+  },
+  "reverse_eea": {
+   "calls": 1,
+   "toffoli": 2109450
+  },
+  "reverse_eea/eea_step": {
+   "calls": 222,
+   "toffoli": 2109450
+  },
+  "reverse_eea/eea_step/update_halting_counter": {
+   "calls": 222,
+   "toffoli": 10656
+  },
+  "reverse_eea/eea_step/update_halting_counter/flip_if_lt": {
+   "calls": 444,
+   "toffoli": 4440
+  },
+  "reverse_eea/eea_step/update_halting_counter/c_isub_classical": {
+   "calls": 222,
+   "toffoli": 1998
+  },
+  "reverse_eea/eea_step/update_halting_counter/c_isub_classical/c_iadd_classical": {
+   "calls": 222,
+   "toffoli": 1998
+  },
+  "reverse_eea/eea_step/update_halting_counter/c_isub_classical/c_iadd_classical/c_iadd_classical": {
+   "calls": 222,
+   "toffoli": 666
+  },
+  "reverse_eea/eea_step/swap_a_and_b": {
+   "calls": 222,
+   "toffoli": 198246
+  },
+  "reverse_eea/eea_step/update_metadata": {
+   "calls": 222,
+   "toffoli": 12432
+  },
+  "reverse_eea/eea_step/update_metadata/c_iadd_classical": {
+   "calls": 1332,
+   "toffoli": 11988
+  },
+  "reverse_eea/eea_step/update_metadata/c_iadd_classical/c_iadd_classical": {
+   "calls": 1332,
+   "toffoli": 3996
+  },
+  "reverse_eea/eea_step/shift_b_array_right": {
+   "calls": 222,
+   "toffoli": 237376
+  },
+  "reverse_eea/eea_step/shift_b_array_right/unary_iteration": {
+   "calls": 43648,
+   "toffoli": 45124
+  },
+  "reverse_eea/eea_step/multiply_and_add_or_sub": {
+   "calls": 222,
+   "toffoli": 1613222
+  },
+  "reverse_eea/eea_step/multiply_and_add_or_sub/quotient_div": {
+   "calls": 444,
+   "toffoli": 173160
+  },
+  "reverse_eea/eea_step/multiply_and_add_or_sub/quotient_div/gf_div": {
+   "calls": 444,
+   "toffoli": 167832
+  },
+  "reverse_eea/eea_step/multiply_and_add_or_sub/quotient_div/gf_div/gf_inverse_chain": {
+   "calls": 444,
+   "toffoli": 139860
+  },
+  "reverse_eea/eea_step/multiply_and_add_or_sub/quotient_div/gf_div/gf_inverse_chain/gf_iadd": {
+   "calls": 2664,
+   "toffoli": 0
+  },
+  "reverse_eea/eea_step/multiply_and_add_or_sub/quotient_div/gf_div/gf_inverse_chain/gf_ifrobenius": {
+   "calls": 2664,
+   "toffoli": 0
+  },
+  "reverse_eea/eea_step/multiply_and_add_or_sub/quotient_div/gf_div/gf_inverse_chain/gf_ifrobenius/linear_map": {
+   "calls": 2664,
+   "toffoli": 0
+  },
+  "reverse_eea/eea_step/multiply_and_add_or_sub/quotient_div/gf_div/gf_inverse_chain/gf_mul": {
+   "calls": 2220,
+   "toffoli": 139860
+  },
+  "reverse_eea/eea_step/multiply_and_add_or_sub/quotient_div/gf_div/gf_inverse_chain/gf_mul/gf_idiv_x": {
+   "calls": 2220,
+   "toffoli": 0
+  },
+  "reverse_eea/eea_step/multiply_and_add_or_sub/quotient_div/gf_div/gf_inverse_chain/gf_mul/gf_idiv_classical": {
+   "calls": 2220,
+   "toffoli": 0
+  },
+  "reverse_eea/eea_step/multiply_and_add_or_sub/quotient_div/gf_div/gf_inverse_chain/gf_mul/gf_idiv_classical/linear_map": {
+   "calls": 2220,
+   "toffoli": 0
+  },
+  "reverse_eea/eea_step/multiply_and_add_or_sub/quotient_div/gf_div/gf_inverse_chain/gf_mul/gf_imul_x": {
+   "calls": 2220,
+   "toffoli": 0
+  },
+  "reverse_eea/eea_step/multiply_and_add_or_sub/quotient_div/gf_div/gf_inverse_chain/gf_mul/gf_imul_classical": {
+   "calls": 2220,
+   "toffoli": 0
+  },
+  "reverse_eea/eea_step/multiply_and_add_or_sub/quotient_div/gf_div/gf_inverse_chain/gf_mul/gf_imul_classical/linear_map": {
+   "calls": 2220,
+   "toffoli": 0
+  },
+  "reverse_eea/eea_step/multiply_and_add_or_sub/quotient_div/gf_div/gf_inverse_chain/gf_ifrobenius_adjoint": {
+   "calls": 1332,
+   "toffoli": 0
+  },
+  "reverse_eea/eea_step/multiply_and_add_or_sub/quotient_div/gf_div/gf_inverse_chain/gf_ifrobenius_adjoint/linear_map": {
+   "calls": 1332,
+   "toffoli": 0
+  },
+  "reverse_eea/eea_step/multiply_and_add_or_sub/quotient_div/gf_div/gf_mul": {
+   "calls": 444,
+   "toffoli": 27972
+  },
+  "reverse_eea/eea_step/multiply_and_add_or_sub/quotient_div/gf_div/gf_mul/gf_idiv_x": {
+   "calls": 444,
+   "toffoli": 0
+  },
+  "reverse_eea/eea_step/multiply_and_add_or_sub/quotient_div/gf_div/gf_mul/gf_idiv_classical": {
+   "calls": 444,
+   "toffoli": 0
+  },
+  "reverse_eea/eea_step/multiply_and_add_or_sub/quotient_div/gf_div/gf_mul/gf_idiv_classical/linear_map": {
+   "calls": 444,
+   "toffoli": 0
+  },
+  "reverse_eea/eea_step/multiply_and_add_or_sub/quotient_div/gf_div/gf_mul/gf_imul_x": {
+   "calls": 444,
+   "toffoli": 0
+  },
+  "reverse_eea/eea_step/multiply_and_add_or_sub/quotient_div/gf_div/gf_mul/gf_imul_classical": {
+   "calls": 444,
+   "toffoli": 0
+  },
+  "reverse_eea/eea_step/multiply_and_add_or_sub/quotient_div/gf_div/gf_mul/gf_imul_classical/linear_map": {
+   "calls": 444,
+   "toffoli": 0
+  },
+  "reverse_eea/eea_step/multiply_and_add_or_sub/quotient_div/c_gf_iadd": {
+   "calls": 444,
+   "toffoli": 5328
+  },
+  "reverse_eea/eea_step/multiply_and_add_or_sub/quotient_div/gf_undiv": {
+   "calls": 444,
+   "toffoli": 0
+  },
+  "reverse_eea/eea_step/multiply_and_add_or_sub/quotient_div/gf_undiv/gf_unmul": {
+   "calls": 444,
+   "toffoli": 0
+  },
+  "reverse_eea/eea_step/multiply_and_add_or_sub/quotient_div/gf_undiv/gf_unmul/gf_phase_by_product": {
+   "calls": 444,
+   "toffoli": 0
+  },
+  "reverse_eea/eea_step/multiply_and_add_or_sub/quotient_div/gf_undiv/gf_uninverse_chain": {
+   "calls": 444,
+   "toffoli": 0
+  },
+  "reverse_eea/eea_step/multiply_and_add_or_sub/quotient_div/gf_undiv/gf_uninverse_chain/gf_ifrobenius_adjoint": {
+   "calls": 2664,
+   "toffoli": 0
+  },
+  "reverse_eea/eea_step/multiply_and_add_or_sub/quotient_div/gf_undiv/gf_uninverse_chain/gf_ifrobenius_adjoint/linear_map": {
+   "calls": 2664,
+   "toffoli": 0
+  },
+  "reverse_eea/eea_step/multiply_and_add_or_sub/quotient_div/gf_undiv/gf_uninverse_chain/gf_unmul": {
+   "calls": 2220,
+   "toffoli": 0
+  },
+  "reverse_eea/eea_step/multiply_and_add_or_sub/quotient_div/gf_undiv/gf_uninverse_chain/gf_unmul/gf_phase_by_product": {
+   "calls": 2220,
+   "toffoli": 0
+  },
+  "reverse_eea/eea_step/multiply_and_add_or_sub/quotient_div/gf_undiv/gf_uninverse_chain/gf_iadd": {
+   "calls": 2664,
+   "toffoli": 0
+  },
+  "reverse_eea/eea_step/multiply_and_add_or_sub/quotient_div/gf_undiv/gf_uninverse_chain/gf_ifrobenius": {
+   "calls": 1332,
+   "toffoli": 0
+  },
+  "reverse_eea/eea_step/multiply_and_add_or_sub/quotient_div/gf_undiv/gf_uninverse_chain/gf_ifrobenius/linear_map": {
+   "calls": 1332,
+   "toffoli": 0
+  },
+  "reverse_eea/eea_step/multiply_and_add_or_sub/iadd": {
+   "calls": 222,
+   "toffoli": 1554
+  },
+  "reverse_eea/eea_step/multiply_and_add_or_sub/sweep_positions": {
+   "calls": 222,
+   "toffoli": 1436954
+  },
+  "reverse_eea/eea_step/multiply_and_add_or_sub/sweep_positions/unary_iteration": {
+   "calls": 54670,
+   "toffoli": 57854
+  },
+  "reverse_eea/eea_step/multiply_and_add_or_sub/sweep_positions/c_gf_mul": {
+   "calls": 16204,
+   "toffoli": 1215300
+  },
+  "reverse_eea/eea_step/multiply_and_add_or_sub/sweep_positions/c_gf_mul/gf_mul": {
+   "calls": 16204,
+   "toffoli": 1020852
+  },
+  "reverse_eea/eea_step/multiply_and_add_or_sub/sweep_positions/c_gf_mul/gf_mul/gf_idiv_x": {
+   "calls": 16204,
+   "toffoli": 0
+  },
+  "reverse_eea/eea_step/multiply_and_add_or_sub/sweep_positions/c_gf_mul/gf_mul/gf_idiv_classical": {
+   "calls": 16204,
+   "toffoli": 0
+  },
+  "reverse_eea/eea_step/multiply_and_add_or_sub/sweep_positions/c_gf_mul/gf_mul/gf_idiv_classical/linear_map": {
+   "calls": 16204,
+   "toffoli": 0
+  },
+  "reverse_eea/eea_step/multiply_and_add_or_sub/sweep_positions/c_gf_mul/gf_mul/gf_imul_x": {
+   "calls": 16204,
+   "toffoli": 0
+  },
+  "reverse_eea/eea_step/multiply_and_add_or_sub/sweep_positions/c_gf_mul/gf_mul/gf_imul_classical": {
+   "calls": 16204,
+   "toffoli": 0
+  },
+  "reverse_eea/eea_step/multiply_and_add_or_sub/sweep_positions/c_gf_mul/gf_mul/gf_imul_classical/linear_map": {
+   "calls": 16204,
+   "toffoli": 0
+  },
+  "reverse_eea/eea_step/multiply_and_add_or_sub/sweep_positions/c_gf_mul/c_gf_iadd": {
+   "calls": 16204,
+   "toffoli": 194448
+  },
+  "reverse_eea/eea_step/multiply_and_add_or_sub/sweep_positions/c_gf_mul/gf_unmul": {
+   "calls": 16204,
+   "toffoli": 0
+  },
+  "reverse_eea/eea_step/multiply_and_add_or_sub/sweep_positions/c_gf_mul/gf_unmul/gf_phase_by_product": {
+   "calls": 16204,
+   "toffoli": 0
+  },
+  "reverse_eea/eea_step/multiply_and_add_or_sub/isub": {
+   "calls": 222,
+   "toffoli": 1554
+  },
+  "reverse_eea/eea_step/update_flag": {
+   "calls": 222,
+   "toffoli": 32856
+  },
+  "reverse_eea/eea_step/update_flag/flip_if_lt": {
+   "calls": 444,
+   "toffoli": 4440
+  },
+  "reverse_eea/eea_step/update_flag/iadd_classical": {
+   "calls": 222,
+   "toffoli": 1332
+  },
+  "reverse_eea/eea_step/update_flag/iadd_classical/iadd_classical": {
+   "calls": 222,
+   "toffoli": 222
+  },
+  "reverse_eea/eea_step/update_flag/isub_classical": {
+   "calls": 222,
+   "toffoli": 1332
+  },
+  "reverse_eea/eea_step/update_flag/isub_classical/iadd_classical": {
+   "calls": 222,
+   "toffoli": 1332
+  },
+  "reverse_eea/eea_step/update_flag/isub_classical/iadd_classical/iadd_classical": {
+   "calls": 222,
+   "toffoli": 222
+  },
+  "uncompute_initial_shift": {
+   "calls": 1,
+   "toffoli": 30912
+  },
+  "uncompute_initial_shift/shift_step": {
+   "calls": 69,
+   "toffoli": 30912
+  },
+  "uncompute_initial_shift/shift_step/flip_if_lt": {
+   "calls": 69,
+   "toffoli": 483
+  },
+  "uncompute_initial_shift/shift_step/c_iadd_classical": {
+   "calls": 69,
+   "toffoli": 621
+  },
+  "uncompute_initial_shift/shift_step/c_iadd_classical/c_iadd_classical": {
+   "calls": 69,
+   "toffoli": 207
+  },
+  "uncompute_initial_shift/shift_step/right_rotate": {
+   "calls": 828,
+   "toffoli": 28980
+  }
+ }
+}

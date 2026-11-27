@@ -17,8 +17,8 @@ The work plan, decisions and evidence are in [docs/plan.md](docs/plan.md).
 
 The `dqi` decoder multiplies in GF(2¹²) throughout: the controlled products in the Euclidean algorithm, and the
 Itoh–Tsujii inversions and divisions in the Chien–Forney stage. kickmix multiplies with recursive Karatsuba, which
-costs 63 Toffolis at m = 12. How much of T these multiplications account for has not been measured yet; Phase 1
-of the plan measures it.
+costs 63 Toffolis at m = 12. In the reference decoder, 58,211 products account for 3,667,293 of the 5,725,461
+Toffolis, or 64.1% (`results/baseline/dqi_breakdown.md`).
 
 A product c ⊕= a·b in GF(2)[x]/p is a bilinear map. A decomposition of its m × m × m tensor into r rank-one terms
 gives a circuit with exactly r Toffolis and no workspace (`vqcc/gf2.py`, `circuit`). Each term gathers the two
@@ -58,8 +58,10 @@ A gain over published work needs rank 50 or less.
 2. `pip install -e ".[dev]" kaggle`
 3. `python tools/fetch.py`. This downloads the data (FeMoCo integrals and verifiers) into `data/`. It then uses the
    competition's kickmix build if that imports on this machine, or builds kickmix from Qualtran (needs a C++20
-   compiler). It prints the `PYTHONPATH` for the verifiers. Without a token, `python tools/fetch.py --mirror` takes
-   the files from two public GitHub copies at pinned commits (about 70 MB of downloads, 128 MB unpacked).
+   compiler). It prints the `PYTHONPATH` for the verifiers. The competition's build is a Linux extension for
+   CPython 3.13, so it is used only under Linux (or WSL) with Python 3.13. Without a token,
+   `python tools/fetch.py --mirror` takes the files from two public GitHub copies at pinned commits (about 70 MB of
+   downloads, 128 MB unpacked).
 4. `cargo build --release --manifest-path flip/Cargo.toml`
 
 The `dqi` baseline and its breakdown, with the competition's kickmix on `PYTHONPATH`:
@@ -88,15 +90,17 @@ Checks: `ruff check .`, `pytest -q` (Windows needs `--basetemp` inside the work 
 
 ## Limits
 
-- No circuit in this repository has been scored by an official verifier yet. The rank-52 multiplier has been
-  checked against the field tensor and in simulation, but it is not yet wired into a decoder.
-- The kickmix cross-checks (`tests/test_kick.py`) run only in CI, where kickmix is built from Qualtran at the
-  commit pinned in `tools/fetch.py`. The competition's kickmix build can differ from that commit.
-- The verifier files used so far come from two public copies of the competition data, not from Kaggle:
+- Only the two baselines have been scored by the official verifiers (`results/baseline/`). The rank-52
+  multiplier has been checked against the field tensor and in simulation, but it is not yet wired into a decoder.
+- The kickmix cross-checks (`tests/test_kick.py`, `tests/test_breakdown.py`) run only in CI, where kickmix is
+  built from Qualtran at the commit pinned in `tools/fetch.py`. The baselines job uses the competition's build.
+- The competition files used so far come from two public copies, not from Kaggle:
   `harshulchess77-arch/Google-Quantum-AI-Verifiable-Quantum-Circuit-Compilation` and
   `Infinity-Coder-2009/qcc-2465-public-portfolio`. The 17 files under `verifiers/` that both copies hold are
-  byte-identical (equal git blob hashes), and the dfthcsos verifier checks the FCIDUMP's SHA-256. Phase 1 of the plan compares
-  them with the official download (`results/data_sha256.txt`).
+  byte-identical (equal git blob hashes), and the dfthcsos verifier checks the FCIDUMP's SHA-256. Phase 1 of the
+  plan compares them with the official download (`results/baseline/data_sha256.txt`).
+- `tools/breakdown.py` counts Toffolis statically. Instructions under a classical condition are counted apart;
+  the verifier's per-shot mean is lower by the conditioned instructions that do not run.
 
 ## Sources
 
@@ -109,3 +113,4 @@ Checks: `ruff check .`, `pytest -q` (Windows needs `--basetemp` inside the work 
 | Field modulus for m = 12 | 0x1053 | Qualtran `kickmix/src/kickmix/util/gf2_field.cc`, `search_primitive_poly` |
 | Flip, reduction, plus transition; plus limit L = 5,000 | Definitions 2.5, 2.6, 4.1; Algorithm 3 | Arai, Ichikawa, Hukushima, arXiv:2312.16960 |
 | Flip graphs | random walks on schemes | Kauers, Moosbauer, arXiv:2212.01175; Chen, Kauers, arXiv:2502.06264 |
+| Published `dqi` frontier | 442,397 Toffolis, 1,837 qubits (field polynomial 0x10EB, fixed record c) | Gu, Kemeny, Yelin, Lukin, arXiv:2610.22367 v1, SI I.1; `andigu/uncompute` 64b5a13 |

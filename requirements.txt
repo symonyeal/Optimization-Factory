@@ -3,3 +3,5 @@ pyscipopt==6.2.1
 scipy==1.17.1
 ruff==0.16.7
 truststore==0.10.5
+highspy==1.15.1
+dwave-samplers==1.9.0

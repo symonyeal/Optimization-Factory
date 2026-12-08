@@ -1,0 +1,3 @@
+# MSVC: the cmake crate strips /O flags from the HiGHS build; CL restores them.
+[env]
+CL = "/O2"

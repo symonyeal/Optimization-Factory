@@ -1,0 +1,239 @@
+//! Brute-force checks of the Max-Cut kernels on small random graphs.
+
+use quantum_optimization_factory::maxcut::{Graph, safe_bound};
+
+/// Deterministic xorshift64 stream.
+struct Rng(u64);
+impl Rng {
+    fn next(&mut self) -> u64 {
+        self.0 ^= self.0 << 13;
+        self.0 ^= self.0 >> 7;
+        self.0 ^= self.0 << 17;
+        self.0
+    }
+    fn below(&mut self, k: u64) -> u64 {
+        self.next() % k
+    }
+}
+
+/// Random simple graph on `n` vertices with weights in −5..=5.
+fn graph(r: &mut Rng, n: usize, p: u64) -> Graph {
+    let mut e = Vec::new();
+    for v in 0..n {
+        for u in 0..v {
+            if r.below(100) < p {
+                e.push((u, v, r.below(11) as i64 - 5));
+            }
+        }
+    }
+    Graph::new(n, e).unwrap()
+}
+
+fn sides(n: usize, mask: u64) -> Vec<bool> {
+    (0..n).map(|v| mask >> v & 1 == 1).collect()
+}
+
+fn optimum(g: &Graph) -> i64 {
+    (0..1u64 << g.n)
+        .map(|m| g.value(&sides(g.n, m)))
+        .max()
+        .unwrap()
+}
+
+#[test]
+fn separated_inequalities_hold_for_every_cut() {
+    let mut r = Rng(7);
+    for _ in 0..200 {
+        let n = 3 + r.below(6) as usize;
+        let g = graph(&mut r, n, 60);
+        let x: Vec<f64> = g.e.iter().map(|_| r.below(1001) as f64 / 1000.0).collect();
+        let cuts = g.separate(&x, &g.short_cycles(), 1e-9, usize::MAX);
+        let cuts_exact = g.separate(&x, &[], 1e-9, usize::MAX);
+        for cut in cuts.iter().chain(&cuts_exact) {
+            assert_eq!(cut.rhs() % 2, 0, "|Q| odd");
+            let lhs = |x: &[f64]| cut.terms().map(|(k, a)| a as f64 * x[k]).sum::<f64>();
+            assert!(
+                lhs(&x) > cut.rhs() as f64,
+                "returned inequality is violated"
+            );
+            for m in 0..1u64 << n {
+                let s = sides(n, m);
+                let y: Vec<f64> =
+                    g.e.iter()
+                        .map(|&(u, v, _)| f64::from(s[u] != s[v]))
+                        .collect();
+                assert!(lhs(&y) <= cut.rhs() as f64, "valid for cut {m}");
+            }
+        }
+    }
+}
+
+#[test]
+fn exact_separation_finds_a_violation_whenever_one_exists() {
+    // A 5-cycle with all x = 0.9 violates Q = C (|Q| = 5): 4.5 > 4.
+    let g = Graph::new(5, (0..5).map(|v| (v, (v + 1) % 5, 1)).collect()).unwrap();
+    let cuts = g.separate(&[0.9; 5], &[], 1e-9, usize::MAX);
+    assert_eq!(cuts.len(), 1);
+    assert!(cuts[0].q.iter().all(|&q| q));
+    // x = ½ everywhere satisfies every odd-cycle inequality on this cycle.
+    assert!(g.separate(&[0.5; 5], &[], 1e-9, usize::MAX).is_empty());
+}
+
+#[test]
+fn shrunk_qubo_energy_is_minus_the_lifted_cut() {
+    let mut r = Rng(11);
+    for _ in 0..200 {
+        let n = 2 + r.below(8) as usize;
+        let g = graph(&mut r, n, 50);
+        let order: Vec<(usize, bool)> = (0..g.e.len()).map(|k| (k, r.below(2) == 1)).collect();
+        let k = 1 + r.below(n as u64) as usize;
+        let sh = g.shrink(&order, k).unwrap();
+        let energies: Vec<i64> = sh.qubo.energies().collect();
+        for (mask, &energy) in energies.iter().enumerate() {
+            assert_eq!(energy, -g.value(&sh.lift(mask as u64)));
+        }
+        let best = sh.qubo.solve();
+        assert_eq!(best.energy, *energies.iter().min().unwrap());
+    }
+    // With k = n nothing is imposed, so the shrunk optimum is the global optimum.
+    let mut r = Rng(5);
+    for _ in 0..50 {
+        let n = 2 + r.below(8) as usize;
+        let g = graph(&mut r, n, 50);
+        let sh = g.shrink(&[], n).unwrap();
+        assert_eq!(-sh.qubo.solve().energy, optimum(&g));
+    }
+}
+
+#[test]
+fn safe_bound_holds_for_any_nonnegative_duals_and_box() {
+    let mut r = Rng(13);
+    for _ in 0..200 {
+        let n = 3 + r.below(5) as usize;
+        let g = graph(&mut r, n, 70);
+        let w: Vec<i64> = g.e.iter().map(|e| e.2).collect();
+        let x: Vec<f64> = g.e.iter().map(|_| r.below(1001) as f64 / 1000.0).collect();
+        let cuts = g.separate(&x, &g.short_cycles(), 1e-9, usize::MAX);
+        let y: Vec<f64> = cuts.iter().map(|_| r.below(5000) as f64 / 997.0).collect();
+        // Box: fix a random subset of edges to a random cut's values.
+        let fix = sides(n, r.below(1 << n));
+        let (mut l, mut u) = (vec![0i64; w.len()], vec![1i64; w.len()]);
+        for (k, &(a, b, _)) in g.e.iter().enumerate() {
+            if r.below(3) == 0 {
+                let c = i64::from(fix[a] != fix[b]);
+                (l[k], u[k]) = (c, c);
+            }
+        }
+        let best = (0..1u64 << n)
+            .map(|m| sides(n, m))
+            .filter(|s| {
+                g.e.iter().enumerate().all(|(k, &(a, b, _))| {
+                    let c = i64::from(s[a] != s[b]);
+                    l[k] <= c && c <= u[k]
+                })
+            })
+            .map(|s| g.value(&s))
+            .max()
+            .unwrap();
+        assert!(safe_bound(&w, &cuts, &y, &l, &u) >= best);
+    }
+}
+
+#[test]
+fn descent_and_annealing_are_deterministic_local_optima() {
+    let mut r = Rng(17);
+    for _ in 0..100 {
+        let n = 2 + r.below(9) as usize;
+        let g = graph(&mut r, n, 50);
+        let mut s = sides(n, r.below(1 << n));
+        let before = g.value(&s);
+        let after = g.descend(&mut s);
+        assert!(after >= before && after == g.value(&s));
+        for v in 0..n {
+            let mut t = s.clone();
+            t[v] = !t[v];
+            assert!(g.value(&t) <= after, "no improving flip remains");
+        }
+        assert_eq!(g.anneal(3, 50), g.anneal(3, 50));
+        assert!(g.value(&g.anneal(3, 50)) <= optimum(&g));
+    }
+}
+
+#[cfg(feature = "lp")]
+#[test]
+fn branch_and_cut_certifies_the_brute_force_optimum() {
+    use quantum_optimization_factory::branch::{Settings, solve};
+    let mut r = Rng(19);
+    for case in 0..150 {
+        let n = 2 + r.below(10) as usize;
+        let p = 40 + r.below(60);
+        let g = graph(&mut r, n, p);
+        for (shrink, anneal) in [(0, 0), (1, 0), (4, 20)] {
+            let set = Settings {
+                seconds: 60.0,
+                nodes: u64::MAX,
+                shrink,
+                anneal,
+            };
+            let out = solve(&g, &set);
+            let best = optimum(&g);
+            assert_eq!((out.lower, out.upper), (best, best), "case {case}");
+            assert_eq!(g.value(&out.s), best);
+        }
+    }
+}
+
+#[cfg(feature = "lp")]
+#[test]
+fn node_limit_keeps_a_valid_interval() {
+    use quantum_optimization_factory::branch::{Settings, solve};
+    let mut r = Rng(23);
+    for _ in 0..40 {
+        let g = graph(&mut r, 12, 60);
+        let best = optimum(&g);
+        for nodes in [0, 1, 2] {
+            let set = Settings {
+                seconds: 60.0,
+                nodes,
+                shrink: 0,
+                anneal: 0,
+            };
+            let out = solve(&g, &set);
+            assert!(out.lower <= best && best <= out.upper);
+            assert_eq!(g.value(&out.s), out.lower);
+        }
+    }
+}
+
+#[test]
+fn short_cycles_are_the_lattice_plaquettes() {
+    // Periodic L³ lattice: 3L³ plaquettes; for L = 4 the 3L² straight winding lines are
+    // also chordless 4-cycles.
+    for (l, expect) in [(4usize, 3 * 64 + 3 * 16), (6, 3 * 216)] {
+        let id = |x: usize, y: usize, z: usize| ((x % l) * l + y % l) * l + z % l;
+        let mut e = Vec::new();
+        for x in 0..l {
+            for y in 0..l {
+                for z in 0..l {
+                    let v = id(x, y, z);
+                    for t in [id(x + 1, y, z), id(x, y + 1, z), id(x, y, z + 1)] {
+                        e.push((v.min(t), v.max(t), 1));
+                    }
+                }
+            }
+        }
+        let g = Graph::new(l * l * l, e).unwrap();
+        let cycles = g.short_cycles();
+        assert_eq!(cycles.len(), expect, "L = {l}");
+        let mut keys: Vec<Vec<usize>> = cycles
+            .into_iter()
+            .map(|mut c| {
+                c.sort_unstable();
+                c
+            })
+            .collect();
+        keys.sort();
+        keys.dedup();
+        assert_eq!(keys.len(), expect, "each cycle once");
+    }
+}

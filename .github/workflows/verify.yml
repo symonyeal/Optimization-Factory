@@ -24,13 +24,14 @@ jobs:
           rustup toolchain install "$RUST_VERSION" --profile minimal --component rustfmt --component clippy
           cargo +"$RUST_VERSION" fmt --check
           cargo +"$RUST_VERSION" clippy --locked --release --all-targets -- -D warnings
+          cargo +"$RUST_VERSION" clippy --locked --release --all-targets --no-default-features -- -D warnings
           cargo +"$RUST_VERSION" test --locked --release
           cargo +"$RUST_VERSION" build --locked --release
       - uses: leanprover/lean-action@ba3fdfe5c4476c925da13bf11a005ddb47e47aee # v1.7.1
         with:
           build: true
           leanchecker: true
-          leanchecker-args: "IndependentSet QuboBound ColorBound"
+          leanchecker-args: "IndependentSet QuboBound ColorBound OddCycle SafeBound"
           use-github-cache: false
       - name: Check the simulator and run the benchmark
         run: |
@@ -63,18 +64,19 @@ jobs:
           sudo apt-get install -y --no-install-recommends gcc-riscv64-linux-gnu libc6-dev-riscv64-cross qemu-user
           rustup toolchain install "$RUST_VERSION" --profile minimal --target "$RV64_TARGET"
           qemu-riscv64 --version
+      # The LP-based branch-and-cut needs a C++ HiGHS build; RV64 checks the pure kernels.
       - name: Run Rust tests under RV64 emulation
-        run: cargo +"$RUST_VERSION" test --locked --release --target "$RV64_TARGET"
+        run: cargo +"$RUST_VERSION" test --locked --release --no-default-features --target "$RV64_TARGET"
       - name: Compare the full x86-64 and RV64 solver output
         run: |
           fixture=benchmarks/mammalia-kangaroo-interactions.gph
           mkdir -p target/rv64-parity
-          cargo +"$RUST_VERSION" run --locked --release -- "$fixture" 2 > target/rv64-parity/x86-64.csv
-          cargo +"$RUST_VERSION" run --locked --release --target "$RV64_TARGET" -- "$fixture" 2 > target/rv64-parity/rv64.csv
+          cargo +"$RUST_VERSION" run --locked --release --no-default-features -- "$fixture" 2 > target/rv64-parity/x86-64.csv
+          cargo +"$RUST_VERSION" run --locked --release --no-default-features --target "$RV64_TARGET" -- "$fixture" 2 > target/rv64-parity/rv64.csv
           test "$(wc -l < target/rv64-parity/x86-64.csv)" -eq 131073
           cmp target/rv64-parity/x86-64.csv target/rv64-parity/rv64.csv
           sha256sum target/rv64-parity/x86-64.csv target/rv64-parity/rv64.csv
-          cargo +"$RUST_VERSION" run --locked --release -- --mis "$fixture" 1000 > target/rv64-parity/x86-64.mis
-          cargo +"$RUST_VERSION" run --locked --release --target "$RV64_TARGET" -- --mis "$fixture" 1000 > target/rv64-parity/rv64.mis
+          cargo +"$RUST_VERSION" run --locked --release --no-default-features -- --mis "$fixture" 1000 > target/rv64-parity/x86-64.mis
+          cargo +"$RUST_VERSION" run --locked --release --no-default-features --target "$RV64_TARGET" -- --mis "$fixture" 1000 > target/rv64-parity/rv64.mis
           test "$(wc -l < target/rv64-parity/x86-64.mis)" -eq 2
           cmp target/rv64-parity/x86-64.mis target/rv64-parity/rv64.mis

@@ -3,3 +3,12 @@ name = "quantum-optimization-factory"
 version = "0.1.0"
 edition = "2024"
 rust-version = "1.99.1"
+
+[features]
+default = ["lp"]
+# The LP-based branch-and-cut; off for targets without a C++ HiGHS build (RV64 job).
+lp = ["dep:highs", "dep:highs-sys"]
+
+[dependencies]
+highs = { version = "2.4.0", optional = true }
+highs-sys = { version = "1.16.0", optional = true }

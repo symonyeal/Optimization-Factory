@@ -1,8 +1,12 @@
-//! Exact enumeration for the unweighted maximum independent set problem.
-//! Graph and objective definitions are in `docs/METHOD.md`.
+//! Exact discrete optimization kernels: QUBO search, maximum independent set and
+//! weighted Max-Cut. Definitions are in `docs/METHOD.md` and `docs/SPINGLASS.md`.
 
-#![forbid(unsafe_code)]
+// One FFI call (`branch::delete_rows`) is the only unsafe code.
+#![deny(unsafe_code)]
 
+#[cfg(feature = "lp")]
+pub mod branch;
+pub mod maxcut;
 pub mod mis;
 pub mod qubo;
 
@@ -51,7 +55,7 @@ impl Graph {
         let quadratic: Vec<_> = self
             .edges
             .iter()
-            .map(|&e| (e.trailing_zeros(), e.ilog2(), penalty))
+            .map(|&e| (e.trailing_zeros(), e.ilog2(), i64::from(penalty)))
             .collect();
         Qubo::new(0, &vec![-1; self.n as usize], &quadratic)
     }

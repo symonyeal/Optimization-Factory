@@ -1,6 +1,8 @@
 #![forbid(unsafe_code)]
 
 use quantum_optimization_factory::{Graph, mis};
+#[cfg(feature = "lp")]
+use quantum_optimization_factory::{branch, maxcut};
 use std::io::{self, Write};
 use std::process::ExitCode;
 
@@ -38,9 +40,75 @@ fn read_graph(input: &str) -> Result<(u32, Vec<(u32, u32)>), String> {
     Ok((n, edges))
 }
 
+/// Read a weighted graph in rudy format: `n m`, then `m` lines `u v w` (one-based, integer w).
+#[cfg(feature = "lp")]
+fn read_weighted(input: &str) -> Result<maxcut::Graph, String> {
+    let mut tokens = input.split_whitespace().map(|t| t.parse::<i64>());
+    let mut next = || -> Result<i64, String> {
+        tokens
+            .next()
+            .ok_or("truncated graph")?
+            .map_err(|e| e.to_string())
+    };
+    let (n, m) = (next()?, next()?);
+    let mut e = Vec::new();
+    for _ in 0..m {
+        let (u, v, w) = (next()?, next()?, next()?);
+        if u < 1 || v < 1 {
+            return Err("vertex labels are one-based".into());
+        }
+        e.push((u as usize - 1, v as usize - 1, w));
+    }
+    if next().is_ok() {
+        return Err("trailing data after the edge list".into());
+    }
+    maxcut::Graph::new(usize::try_from(n).map_err(|e| e.to_string())?, e)
+}
+
+/// `--maxcut GRAPH SECONDS SHRINK ANNEAL NODES`: print
+/// `lower,upper,nodes,rounds,cuts,seconds,lp,heuristic,separation` (seconds), then the incumbent trace `t:value;...`,
+/// then the sides of the best cut as a 0/1 string.
+#[cfg(feature = "lp")]
+fn run_maxcut(args: &[String]) -> Result<(), String> {
+    let [path, seconds, shrink, anneal, nodes] = args else {
+        return Err("usage: --maxcut GRAPH SECONDS SHRINK ANNEAL NODES".into());
+    };
+    let input = std::fs::read_to_string(path).map_err(|err| err.to_string())?;
+    let g = read_weighted(&input)?;
+    let num = |s: &str| s.parse::<f64>().map_err(|_| format!("invalid number {s}"));
+    let set = branch::Settings {
+        seconds: num(seconds)?,
+        shrink: num(shrink)? as usize,
+        anneal: num(anneal)? as u32,
+        nodes: num(nodes)? as u64,
+    };
+    let out = branch::solve(&g, &set);
+    assert_eq!(g.value(&out.s), out.lower, "incumbent value");
+    let [lp, heuristic, separation] = out.split;
+    println!(
+        "{},{},{},{},{},{:.3},{lp:.3},{heuristic:.3},{separation:.3}",
+        out.lower, out.upper, out.nodes, out.rounds, out.cuts, out.seconds
+    );
+    let trace: Vec<_> = out
+        .trace
+        .iter()
+        .map(|(t, v)| format!("{t:.3}:{v}"))
+        .collect();
+    println!("{}", trace.join(";"));
+    let sides: String = out.s.iter().map(|&b| if b { '1' } else { '0' }).collect();
+    println!("{sides}");
+    Ok(())
+}
+
 fn run() -> Result<(), String> {
-    const USAGE: &str =
-        "usage: quantum-optimization-factory GRAPH PENALTY | --mis GRAPH NODE_LIMIT";
+    const USAGE: &str = "usage: quantum-optimization-factory GRAPH PENALTY | --mis GRAPH NODE_LIMIT | --maxcut GRAPH SECONDS SHRINK ANNEAL NODES";
+    #[cfg(feature = "lp")]
+    {
+        let all: Vec<String> = std::env::args().skip(1).collect();
+        if all.first().map(String::as_str) == Some("--maxcut") {
+            return run_maxcut(&all[1..]);
+        }
+    }
     let mut args = std::env::args_os().skip(1);
     let first = args.next().ok_or(USAGE)?;
     let independent_set = first == "--mis";

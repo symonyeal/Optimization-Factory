@@ -1,6 +1,6 @@
 name = "QuantumOptimization"
 version = "0.1.0"
-defaultTargets = ["IndependentSet", "QuboBound", "ColorBound"]
+defaultTargets = ["IndependentSet", "QuboBound", "ColorBound", "OddCycle", "SafeBound"]
 
 [leanOptions]
 warningAsError = true
@@ -13,3 +13,9 @@ name = "QuboBound"
 
 [[lean_lib]]
 name = "ColorBound"
+
+[[lean_lib]]
+name = "OddCycle"
+
+[[lean_lib]]
+name = "SafeBound"

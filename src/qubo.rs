@@ -18,8 +18,8 @@ pub struct Optimum {
 
 impl Qubo {
     /// Construct E(x) = offset + sum aᵢxᵢ + sum bᵢⱼxᵢxⱼ, with 0 to 63 variables.
-    /// Coefficients are i32. The full objective and every bound fit in i64.
-    pub fn new(offset: i32, linear: &[i32], quadratic: &[(u32, u32, i32)]) -> Result<Self, String> {
+    /// Rejects coefficients whose absolute sum exceeds i64, so every energy and bound fits.
+    pub fn new(offset: i64, linear: &[i64], quadratic: &[(u32, u32, i64)]) -> Result<Self, String> {
         if linear.len() > 63 {
             return Err("QUBO supports at most 63 variables".into());
         }
@@ -27,24 +27,27 @@ impl Qubo {
         let mut terms: Vec<_> = linear
             .iter()
             .enumerate()
-            .map(|(i, &a)| (1u64 << i, i64::from(a)))
+            .map(|(i, &a)| (1u64 << i, a))
             .collect();
         for &(i, j, b) in quadratic {
             if i >= n || j >= n || i == j {
                 return Err(format!("invalid quadratic pair ({i}, {j})"));
             }
-            terms.push(((1u64 << i) | (1u64 << j), i64::from(b)));
+            terms.push(((1u64 << i) | (1u64 << j), b));
         }
+        terms
+            .iter()
+            .try_fold(offset.unsigned_abs(), |s, t| {
+                s.checked_add(t.1.unsigned_abs())
+            })
+            .filter(|&s| s <= i64::MAX as u64)
+            .ok_or("QUBO coefficients overflow 64-bit energies")?;
         terms.sort_unstable_by_key(|&(mask, _)| mask);
         if terms.windows(2).any(|w| w[0].0 == w[1].0) {
             return Err("duplicate quadratic pair".into());
         }
         terms.retain(|&(_, coefficient)| coefficient != 0);
-        Ok(Self {
-            n,
-            offset: i64::from(offset),
-            terms,
-        })
+        Ok(Self { n, offset, terms })
     }
 
     /// Evaluate all assignments in ascending integer mask order, lazily.

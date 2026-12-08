@@ -78,7 +78,7 @@ jobs:
         if: startsWith(matrix.solver, 'biqbin')
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends mpich libmpich-dev libopenblas-dev liblapack-dev
+          sudo apt-get install -y --no-install-recommends openmpi-bin libopenmpi-dev libopenblas-dev liblapack-dev
           git clone --quiet https://github.com/Rudolfovoorg/parallel_biqbin_maxcut biqbin
           git -C biqbin checkout --quiet "$BIQBIN"
           make -C biqbin build/c_build/biqbin_executable
@@ -96,7 +96,7 @@ jobs:
           engine=bundle/quantum-optimization-factory
           case "$SOLVER" in biqbin*) engine=biqbin/biqbin_executable;; esac
           lscpu | grep -E "Model name|^CPU\(s\)"
-          readlink -f "$(command -v mpirun)" "$(command -v mpiexec.mpich)" || true
+          mpirun --version | head -1 || true
           python spinglass.py run data "$SOLVER" "$SET" --seconds "$SECONDS_" --engine "$engine" --only "$DIST"
           python spinglass.py check data
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

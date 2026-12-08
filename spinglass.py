@@ -19,7 +19,6 @@ import os
 import pathlib
 import platform
 import re
-import shutil
 import subprocess
 import sys
 import time
@@ -317,15 +316,18 @@ def run_biqbin(path, seconds, engine, procs=3):
     )
     (work / "params").write_text(text)
     env = dict(
-        os.environ, OPENBLAS_NUM_THREADS="1", GOTO_NUM_THREADS="1", OMP_NUM_THREADS="1"
+        os.environ,
+        OPENBLAS_NUM_THREADS="1",
+        GOTO_NUM_THREADS="1",
+        OMP_NUM_THREADS="1",
+        OMPI_MCA_rmaps_base_oversubscribe="1",  # Open MPI: cores + 1 processes on the runner
     )
     t = time.perf_counter()
     failed = {"lower": None, "upper": None, "sides": None, "version": "BiqBin ceec5f2e"}
     try:
         done = subprocess.run(
-            # MPICH launcher for the MPICH build: the default mpirun started singletons in CI ("Invalid rank 1")
             [
-                shutil.which("mpiexec.mpich") or "mpirun",
+                "mpirun",
                 "-n",
                 str(procs),
                 engine,

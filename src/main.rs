@@ -1,11 +1,11 @@
 #![forbid(unsafe_code)]
 
-use quantum_optimization_factory::Graph;
+use quantum_optimization_factory::{Graph, mis};
 use std::io::{self, Write};
 use std::process::ExitCode;
 
 /// Read QOBLIB's DIMACS-style GPH format (one-based vertex labels).
-fn read_graph(input: &str) -> Result<Graph, String> {
+fn read_graph(input: &str) -> Result<(u32, Vec<(u32, u32)>), String> {
     let mut header = None;
     let mut edges = Vec::new();
     for (i, line) in input.lines().enumerate() {
@@ -35,24 +35,46 @@ fn read_graph(input: &str) -> Result<Graph, String> {
     if m != edges.len() {
         return Err(format!("header declares {m} edges, found {}", edges.len()));
     }
-    Graph::new(n, &edges)
+    Ok((n, edges))
 }
 
 fn run() -> Result<(), String> {
-    const USAGE: &str = "usage: quantum-optimization-factory GRAPH.gph PENALTY";
+    const USAGE: &str =
+        "usage: quantum-optimization-factory GRAPH PENALTY | --mis GRAPH NODE_LIMIT";
     let mut args = std::env::args_os().skip(1);
-    let path = args.next().ok_or(USAGE)?;
-    let penalty = args
-        .next()
-        .ok_or(USAGE)?
-        .to_str()
-        .and_then(|p| p.parse::<i32>().ok())
-        .ok_or("penalty must be a 32-bit integer")?;
+    let first = args.next().ok_or(USAGE)?;
+    let independent_set = first == "--mis";
+    let path = if independent_set {
+        args.next().ok_or(USAGE)?
+    } else {
+        first
+    };
+    let limit = args.next().ok_or(USAGE)?;
     if args.next().is_some() {
         return Err(USAGE.into());
     }
     let input = std::fs::read_to_string(path).map_err(|err| err.to_string())?;
-    let graph = read_graph(&input)?;
+    let (n, edges) = read_graph(&input)?;
+    if independent_set {
+        let nodes = limit
+            .to_str()
+            .and_then(|s| s.parse().ok())
+            .ok_or("invalid node limit")?;
+        let result = mis::solve(n as usize, &edges, nodes)?;
+        let labels: Vec<_> = result
+            .vertices
+            .iter()
+            .map(|v| (v + 1).to_string())
+            .collect();
+        println!("{},{},{}", labels.len(), result.upper, result.nodes);
+        println!("{}", labels.join(","));
+        return Ok(());
+    }
+    let penalty = limit
+        .to_str()
+        .and_then(|p| p.parse().ok())
+        .ok_or("penalty must be a 32-bit integer")?;
+    let graph = Graph::new(n, &edges)?;
     let qubo = graph.qubo(penalty)?;
     let best = qubo.solve();
     let mut out = io::BufWriter::new(io::stdout().lock());
@@ -80,11 +102,12 @@ fn main() -> ExitCode {
 
 #[cfg(test)]
 mod tests {
-    use super::read_graph;
+    use super::{Graph, read_graph};
 
     #[test]
     fn gph_preserves_numbering_and_isolates() {
-        let g = read_graph("c fixture\np edge 3 1\ne 1 3\n").unwrap();
+        let (n, edges) = read_graph("c fixture\np edge 3 1\ne 1 3\n").unwrap();
+        let g = Graph::new(n, &edges).unwrap();
         assert_eq!(
             g.scores().collect::<Vec<_>>(),
             [
@@ -113,7 +136,12 @@ mod tests {
             "p edge 2 2\ne 1 2\ne 2 1",
             "p edge 2 0\np edge 2 0",
         ] {
-            assert!(read_graph(bad).is_err(), "{bad:?}");
+            assert!(
+                read_graph(bad)
+                    .and_then(|(n, edges)| Graph::new(n, &edges))
+                    .is_err(),
+                "{bad:?}"
+            );
         }
     }
 }

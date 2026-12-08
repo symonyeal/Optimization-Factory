@@ -16,6 +16,17 @@ python benchmark.py --engine target/release/quantum-optimization-factory.exe --o
 
 On Linux and macOS, omit the executable's `.exe` suffix. The JSON result contains both exact classical answers, the branch-and-bound witness, the simulation settings, input hashes, and the raw sample histograms.
 
+## Run the Hugging Face conflict-graph benchmark
+
+The [FrontierCO experiment](docs/FRONTIERCO.md) downloads four pinned DIMACS graphs into the input directory and compares Rust, SciPy/HiGHS and SCIP. A cache containing the same verified files supports an offline run. Run this after the setup above, using the directory you want to hold the data and results.
+
+```text
+python frontierco.py --engine target/release/quantum-optimization-factory.exe --inputs DATA --output DATA/pilot.json
+python frontierco.py --engine target/release/quantum-optimization-factory.exe --inputs DATA --output DATA/hybrid.json --hybrid
+```
+
+The second command tests a Rust-to-SCIP fallback identified during the pilot.
+
 ## Check a change
 
 ```text
@@ -23,7 +34,7 @@ cargo fmt --check
 cargo clippy --locked --release --all-targets -- -D warnings
 cargo test --locked --release
 lake build
-lake env leanchecker IndependentSet QuboBound
+lake env leanchecker IndependentSet QuboBound ColorBound
 python -m ruff check .
 python -m ruff format --check .
 python -m unittest discover -s tests -v

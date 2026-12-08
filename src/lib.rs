@@ -3,6 +3,7 @@
 
 #![forbid(unsafe_code)]
 
+pub mod mis;
 pub mod qubo;
 
 use qubo::Qubo;

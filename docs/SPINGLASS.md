@@ -14,7 +14,7 @@ Spins `s ∈ {−1, +1}^N`, `N = L³`, nearest-neighbour couplings on the period
 H(s) = − Σ_{ij} J_ij s_i s_j
 ```
 
-The generator draws `J_ij ~ N(0, 1)` (Gaussian) or `J_ij ∈ {−1, +1}` (bimodal). Every solver receives the same integer instance `w_ij = −round(10⁶ J_ij)`. With `x_ij = 1` when `s_i ≠ s_j`, `s_i s_j = 1 − 2x_ij` gives
+The generator draws `J_ij ~ N(0, 1)` (Gaussian) or `J_ij ∈ {−1, +1}` (bimodal). Every solver receives the same integer instance `w_ij = −round(10⁶ J_ij) / g`, where `g` is the gcd of the rounded weights: `g = 1` for Gaussian, `g = 10⁶` for bimodal, whose weights are ±1 (see the second amendment). With `x_ij = 1` when `s_i ≠ s_j`, `s_i s_j = 1 − 2x_ij` gives
 
 ```text
 H′(s) = W − 2 C(x),   W = Σ w_ij,   C(x) = Σ w_ij x_ij,
@@ -120,3 +120,11 @@ The pre-registered one-core comparison (hypotheses 1–3) is unchanged. A second
 Results from this second comparison are reported separately and labelled as the amendment.
 
 **Runner fix found in the smoke run.** Under a time limit, the HiGHS incumbent's edge variables can understate the cut that its own spin values define, because for `w > 0` the variable `x_e` is only bounded above. `spinglass.py check` caught this as witness ≠ lower. The SCIP and HiGHS runners now report the cut value of the solver's spins as `lower`. It is a valid bound, and at least the MIP objective.
+
+## Amendment: integer weights in lowest terms (2026-12-08, before the held-out results)
+
+The second smoke run (48164963014, development set, 10 s) gave BiqBin bimodal L = 4 bounds such as 52,010,510 against a cut of 52,000,000. Every bimodal cut is a multiple of 10⁶, so that bound already proves optimality, but BiqBin prunes only when its bound falls below the incumbent plus one. Each solver now receives the weights divided by their gcd, so bimodal couplings are ±1 and integrality closes the last gap for every solver. Gaussian instances are unchanged (`g = 1` on all 45 development and held-out ones). No held-out result had been read when this was decided: the held-out run then in progress (48164972676) was cancelled and restarted.
+
+The development results above were recorded on the 10⁶ scale. They are converted exactly (cut values ÷ 10⁶, proven bounds rounded down after division) and pass the checker on the reduced instances. The factory's own counts do not move: its bounds were already integral multiples of 10⁶, and a rerun of the six bimodal L = 6 instances with ±1 weights again certifies 3 of 6 (laptop, 60 s).
+
+**Runner fix found in the smoke runs.** BiqBin under MPICH on the hosted runner started each process as a singleton (exit 6) or failed in UCX initialisation (exit 15). It is now built and launched with Open MPI. With 10 s budgets it certifies Gaussian L = 4 6/6 and L = 6 4/6. Every L = 8 run is still in its root bound at the 3·budget + 60 s kill.

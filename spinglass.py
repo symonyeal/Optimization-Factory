@@ -1,8 +1,8 @@
 """Certified 3D Edwards–Anderson ground states: data, competitors and checks.
 
 Problem and protocol: docs/SPINGLASS.md. Legend: L lattice side, N = L³ spins, m = 3N
-edges (i, j) with coupling J; w = −round(10⁶ J) are the Max-Cut weights every solver
-receives; a run reports (lower, upper) on the maximum cut and a witness side vector.
+edges (i, j) with coupling J; w = −round(10⁶ J), divided by its gcd, are the Max-Cut
+weights every solver receives; a run reports (lower, upper) on the maximum cut and a witness side vector.
 
 Commands
   fetch DATA            download the pinned QQA4CO ea3d files, check hashes, check the
@@ -70,10 +70,19 @@ def instances(data, which):
     ]
 
 
+def weights(J):
+    """w = −round(10⁶ J) / g, g = gcd of the rounded weights.
+
+    Every cut is a multiple of g, so dividing by it lets each solver close the last
+    gap by integrality: bimodal weights become ±1 (g = 10⁶), Gaussian ones keep g = 1."""
+    w = -np.rint(J * SCALE).astype(np.int64)
+    return w // np.gcd.reduce(np.abs(w))
+
+
 def load(path):
     z = np.load(path)
     i, j, J = z["i"].astype(np.int64), z["j"].astype(np.int64), z["J"]
-    return int(z["L"]), i, j, J, -np.rint(J * SCALE).astype(np.int64)
+    return int(z["L"]), i, j, J, weights(J)
 
 
 def fetch(data):
@@ -111,7 +120,7 @@ def fetch(data):
             np.savez_compressed(
                 path, i=edges[:, 0], j=edges[:, 1], J=J, L=np.int32(L), dist=dist
             )
-            w = -np.rint(J * SCALE).astype(np.int64)
+            w = weights(J)
             rows = [f"{L**3} {len(w)}"] + [
                 f"{a + 1} {b + 1} {c}" for (a, b), c in zip(edges, w)
             ]

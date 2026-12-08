@@ -5,6 +5,9 @@ on: [push, pull_request, workflow_dispatch]
 permissions:
   contents: read
 
+env:
+  RUST_VERSION: "1.99.1"
+
 jobs:
   verify:
     runs-on: ubuntu-24.04
@@ -18,11 +21,11 @@ jobs:
           python-version: "3.14.3"
       - name: Check Rust
         run: |
-          rustup toolchain install 1.99.1 --profile minimal --component rustfmt --component clippy
-          cargo +1.99.1 fmt --check
-          cargo +1.99.1 clippy --locked --release --all-targets -- -D warnings
-          cargo +1.99.1 test --locked --release
-          cargo +1.99.1 build --locked --release
+          rustup toolchain install "$RUST_VERSION" --profile minimal --component rustfmt --component clippy
+          cargo +"$RUST_VERSION" fmt --check
+          cargo +"$RUST_VERSION" clippy --locked --release --all-targets -- -D warnings
+          cargo +"$RUST_VERSION" test --locked --release
+          cargo +"$RUST_VERSION" build --locked --release
       - uses: leanprover/lean-action@ba3fdfe5c4476c925da13bf11a005ddb47e47aee # v1.7.1
         with:
           build: true
@@ -40,3 +43,33 @@ jobs:
           name: kangaroo-${{ github.sha }}
           path: result.json
           if-no-files-found: error
+
+  rv64-parity:
+    name: RV64 exact solver parity
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      RV64_TARGET: riscv64gc-unknown-linux-gnu
+      CARGO_TARGET_RISCV64GC_UNKNOWN_LINUX_GNU_LINKER: riscv64-linux-gnu-gcc
+      CARGO_TARGET_RISCV64GC_UNKNOWN_LINUX_GNU_RUNNER: qemu-riscv64 -L /usr/riscv64-linux-gnu -cpu rv64
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up RV64 Linux
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends gcc-riscv64-linux-gnu libc6-dev-riscv64-cross qemu-user
+          rustup toolchain install "$RUST_VERSION" --profile minimal --target "$RV64_TARGET"
+          qemu-riscv64 --version
+      - name: Run Rust tests under RV64 emulation
+        run: cargo +"$RUST_VERSION" test --locked --release --target "$RV64_TARGET"
+      - name: Compare the full x86-64 and RV64 solver output
+        run: |
+          fixture=benchmarks/mammalia-kangaroo-interactions.gph
+          mkdir -p target/rv64-parity
+          cargo +"$RUST_VERSION" run --locked --release -- "$fixture" 2 > target/rv64-parity/x86-64.csv
+          cargo +"$RUST_VERSION" run --locked --release --target "$RV64_TARGET" -- "$fixture" 2 > target/rv64-parity/rv64.csv
+          test "$(wc -l < target/rv64-parity/x86-64.csv)" -eq 131073
+          cmp target/rv64-parity/x86-64.csv target/rv64-parity/rv64.csv
+          sha256sum target/rv64-parity/x86-64.csv target/rv64-parity/rv64.csv

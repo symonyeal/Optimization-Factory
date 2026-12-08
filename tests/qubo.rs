@@ -13,8 +13,10 @@ fn signed_qubos_match_direct_polynomials() {
             .collect();
         assert_eq!(qubo.energies().collect::<Vec<_>>(), expected, "case {code}");
         let best = qubo.solve();
-        assert_eq!(best.energy, *expected.iter().min().unwrap(), "case {code}");
-        assert_eq!(expected[best.mask as usize], best.energy, "case {code}");
+        let energy = *expected.iter().min().unwrap();
+        let mask = expected.iter().position(|&value| value == energy).unwrap();
+        assert_eq!(best.energy, energy, "case {code}");
+        assert_eq!(best.mask, mask as u64, "case {code}");
     }
 }
 

@@ -52,7 +52,7 @@ impl Qubo {
         (0..1u64 << self.n).map(|x| self.lower_bound(x, !x))
     }
 
-    /// Find one global minimizer. Visit the zero branch before the one branch.
+    /// Find a global minimizer, choosing the smallest mask when energies tie.
     pub fn solve(&self) -> Optimum {
         let mut best = Optimum {
             mask: 0,

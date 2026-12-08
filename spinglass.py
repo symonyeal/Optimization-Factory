@@ -121,6 +121,16 @@ def fetch(data):
     )
 
 
+def cut(i, j, w, sides):
+    """Weight of the cut that a 0/1 side string defines.
+
+    The MIP runners report this rather than the MIP objective. Under a time limit the
+    incumbent's x_e can sit below the cut indicator (for w > 0, x_e is only bounded
+    above), so the sides can give a larger, equally valid, lower bound."""
+    s = np.array([c == "1" for c in sides])
+    return int(w[s[i] != s[j]].sum())
+
+
 def edge_model(i, j, w):
     """Rows of the edge formulation: x_e ≤ y_u + y_v, x_e ≤ 2 − y_u − y_v for w > 0,
     x_e ≥ y_u − y_v, x_e ≥ y_v − y_u for w ≤ 0; y_0 = 0 removes the mirror symmetry."""
@@ -175,7 +185,7 @@ def run_scip(path, seconds, threads=1):
     sides = "".join("1" if m.getSolVal(sol, v) > 0.5 else "0" for v in y)
     upper = int(np.floor(m.getDualbound() + 1e-6))
     return {
-        "lower": round(m.getObjVal()),
+        "lower": cut(i, j, w, sides),
         "upper": upper,
         "seconds": wall,
         "trace": trace,
@@ -236,7 +246,7 @@ def run_highs(path, seconds, threads=1):
     info, col = h.getInfo(), h.getSolution().col_value
     sides = "".join("1" if col[v] > 0.5 else "0" for v in range(n))
     return {
-        "lower": round(info.objective_function_value),
+        "lower": cut(i, j, w, sides),
         "upper": int(np.floor(info.mip_dual_bound + 1e-6)),
         "seconds": wall,
         "trace": trace,

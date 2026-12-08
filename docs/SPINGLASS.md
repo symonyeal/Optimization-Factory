@@ -107,14 +107,16 @@ Measured on the laptop (development instances, 60 s budget, one run each):
 
 Instances with many nodes gain 1.7–4×. Gaussian L = 8 instances close in about five nodes. Their time goes to the sequence of root LP solves, which threads cannot split, so they gain nothing.
 
-The pre-registered one-core comparison (hypotheses 1–3) is unchanged. A second comparison gives every solver all of the runner's cores:
+The pre-registered one-core comparison (hypotheses 1–3) is unchanged. A second comparison gives every solver all of the runner's cores. The hosted runner for this private repository has 2 vCPUs (AMD EPYC 7763), measured in the smoke run of 2026-12-08, not the 4 assumed earlier:
 
 | Solver | All-core setting |
 | --- | --- |
 | Factory B&C (`qof-par`) | One worker thread per core |
 | HiGHS (`highs-par`) | `threads` = cores |
-| BiqBin (`biqbin-par`) | One MPI worker per core, plus the master |
+| BiqBin | Its one-core-protocol run already uses three MPI processes, which occupy both cores of the 2-vCPU runner; no separate run |
 | Factory SA (`sa-par`) | One restart per core |
 | SCIP (`scip-par`) | Concurrent solve (`solveConcurrent`, `parallel/maxnthreads` = cores); the PyPI build links TinyCThread |
 
 Results from this second comparison are reported separately and labelled as the amendment.
+
+**Runner fix found in the smoke run.** Under a time limit, the HiGHS incumbent's edge variables can understate the cut that its own spin values define, because for `w > 0` the variable `x_e` is only bounded above. `spinglass.py check` caught this as witness ≠ lower. The SCIP and HiGHS runners now report the cut value of the solver's spins as `lower`. It is a valid bound, and at least the MIP objective.

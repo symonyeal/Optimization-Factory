@@ -13,6 +13,12 @@ on:
       seconds:
         description: Wall-clock budget per instance
         default: "300"
+      exact:
+        description: Exact solvers (JSON list)
+        default: '["qof", "scip", "highs", "biqbin", "qof-par", "scip-par", "highs-par"]'
+      heuristic:
+        description: Heuristics run to the certified value (JSON list)
+        default: '["sa", "dwave-sa", "sa-par"]'
 
 permissions:
   contents: read
@@ -53,8 +59,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # -par: every core of the runner (protocol amendment, docs/SPINGLASS.md).
-        solver: [qof, scip, highs, biqbin, qof-par, scip-par, highs-par, biqbin-par]
+        # -par: every core of the runner (protocol amendment, docs/SPINGLASS.md). BiqBin's
+        # three MPI processes already occupy both cores of the 2-vCPU hosted runner.
+        solver: ${{ fromJSON(inputs.exact) }}
         dist: [gaussian, bimodal]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -71,7 +78,7 @@ jobs:
         if: startsWith(matrix.solver, 'biqbin')
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends mpich libopenblas-dev liblapack-dev
+          sudo apt-get install -y --no-install-recommends mpich libmpich-dev libopenblas-dev liblapack-dev
           git clone --quiet https://github.com/Rudolfovoorg/parallel_biqbin_maxcut biqbin
           git -C biqbin checkout --quiet "$BIQBIN"
           make -C biqbin build/c_build/biqbin_executable
@@ -105,7 +112,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        solver: [sa, dwave-sa, sa-par]
+        solver: ${{ fromJSON(inputs.heuristic) }}
         dist: [gaussian, bimodal]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

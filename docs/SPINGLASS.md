@@ -128,3 +128,14 @@ The second smoke run (48164963014, development set, 10 s) gave BiqBin bimodal L 
 The development results above were recorded on the 10⁶ scale. They are converted exactly (cut values ÷ 10⁶, proven bounds rounded down after division) and pass the checker on the reduced instances. The factory's own counts do not move: its bounds were already integral multiples of 10⁶, and a rerun of the six bimodal L = 6 instances with ±1 weights again certifies 3 of 6 (laptop, 60 s).
 
 **Runner fix found in the smoke runs.** BiqBin under MPICH on the hosted runner started each process as a singleton (exit 6) or failed in UCX initialisation (exit 15). It is now built and launched with Open MPI. With 10 s budgets it certifies Gaussian L = 4 6/6 and L = 6 4/6. Every L = 8 run is still in its root bound at the 3·budget + 60 s kill.
+
+## Next steps (2026-12-08, written after partial held-out results were read)
+
+These steps were planned after the first held-out jobs finished, so they are not part of the pre-registration. Any new comparison they lead to will be registered before it runs.
+
+1. **Finish the held-out run.** Collect the remaining jobs, run `python spinglass.py check`, evaluate H1–H4, build the site from the saved artifacts and check it in a browser. An independent review follows before the results are reported.
+2. **Compare with the specialist exact solvers.** The strongest published exact methods for sparse Max-Cut are the Rehfeldt–Koch–Shinano branch-and-cut solver (Mathematical Programming Computation, 2023; arXiv 2202.02305) and McSparse (Charfreitag, Jünger, Mallach and Mutzel, ALENEX 2022). The first reports certifying L = 8 Gaussian tori in seconds. No public code was found for either, so the next step is to search again and then ask the authors.
+   - If code is available, add it as a baseline in a registered amendment and rerun the held-out set.
+   - If not, compare only with their published times on the same instance class, and say so: different hardware, different papers. Until then, the classical claim is limited to the general-purpose solvers (SCIP, HiGHS) and BiqBin.
+3. **Larger instances, only if step 2 shows the factory is competitive.** Try L = 10 to 14 and any DIMACS or QPLIB instances that are still open; that list has not been compiled yet. Bimodal (±J) L = 8 instances are the factory's known weak spot: they have many tied optima. Tie and symmetry handling come before scaling up.
+4. **Related work.** Cite Pelofske, Bärtschi and Eidenbenz (arXiv 2301.00520) and Pelofske et al. (arXiv 2312.00997, code at `lanl/QAOA_vs_QA`) in SOURCES.md. On 127-qubit heavy-hex spin glasses, quantum annealing beat shallow QAOA on hardware, and the ground truth came from CPLEX. Their instances include cubic terms, so they are not Max-Cut and are not added to this benchmark.

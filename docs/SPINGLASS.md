@@ -73,3 +73,48 @@ Every exact solver runs single-threaded with relative gap 0 and absolute gap bel
 4. *Quantum slot.* Replacing the exact solve of the shrunk QUBO with depth-1 QAOA sampling is not expected to improve the incumbent or the time to certificate. It is credited only if it beats uniform sampling and the exact classical solve of the same subproblem under the same shot budget.
 
 Ideas that arise after the held-out run are labelled post hoc. They are checked on new generated seeds (11 and above) before any claim.
+
+## Development results and frozen configuration (2026-12-08, before the held-out run)
+
+Four configurations ran on the 36 development instances with a 60 s budget on one laptop core (Intel Family 6 Model 186, Windows). Certified counts per cell:
+
+| Cell | Default (shrink 16) | Tree rounding (shrink 1) | No heuristic | SA start (shrink 16, 200 sweeps) |
+| --- | --- | --- | --- | --- |
+| Gaussian L=4 | 6/6 | 6/6 | 6/6 | 6/6 |
+| Gaussian L=6 | 6/6 | 6/6 | 6/6 | 6/6 |
+| Gaussian L=8 | 6/6 | 5/6 | 5/6 | 6/6 |
+| Bimodal L=4 | 6/6 | 6/6 | 6/6 | 6/6 |
+| Bimodal L=6 | 3/6 | 3/6 | 4/6 | 3/6 |
+
+The default and the SA start visit the same number of nodes (40 on Gaussian L=8, summed). Without the heuristic, 235 nodes are needed and one L=8 instance ends with a 22% gap. Every open bimodal instance under the shrinking heuristic ends one unit (one ±J bond, 10⁶ in the scaled weights) from a certificate. Without it, gaps reach 47 and 59 units.
+
+**Frozen:** shrink 16, anneal 0, `EPS = 10⁻⁶`, at most 400 cuts per round, age limit 10. This was chosen because it ties the SA start on every cell and has one setting fewer.
+
+**Engine fix found on development data.** On bimodal-L6-s1003, HiGHS ended an LP with status Unknown. The solver now retries once from a cleared basis. If the retry also fails, it keeps the (still valid) dual bound and branches. Runs record the retry count.
+
+## Amendment: all-core runs (2026-12-08, before the held-out run)
+
+The owner asked for Rust code that uses every core. The branch-and-cut now runs its nodes on worker threads that share the open-node heap and the incumbent, and it separates cuts in parallel. Each worker has its own LP. With more than one worker, a child node carries its parent's binding cuts, so the worker that takes it starts with them. Without this, every worker rebuilt its cut set and 12 threads ran 0.45–1.0× the one-thread speed. With one thread the engine reproduces the sequential engine exactly: same bounds, node, round and cut counts, incumbent values and witness on five development instances under node budgets.
+
+Measured on the laptop (development instances, 60 s budget, one run each):
+
+| Instance | 1 thread | 4 threads | 12 threads |
+| --- | --- | --- | --- |
+| gaussian-L6-s0001 | 16.3 s | 4.1 s | 3.9 s |
+| bimodal-L6-s1001 | 23.2 s | 7.4 s | 10.6 s |
+| bimodal-L6-s1004 | 9.9 s | 5.7 s | 6.7 s |
+| gaussian-L8-s1005 | 10.5 s | 12.7 s | 13.7 s |
+
+Instances with many nodes gain 1.7–4×. Gaussian L = 8 instances close in about five nodes. Their time goes to the sequence of root LP solves, which threads cannot split, so they gain nothing.
+
+The pre-registered one-core comparison (hypotheses 1–3) is unchanged. A second comparison gives every solver all of the runner's cores:
+
+| Solver | All-core setting |
+| --- | --- |
+| Factory B&C (`qof-par`) | One worker thread per core |
+| HiGHS (`highs-par`) | `threads` = cores |
+| BiqBin (`biqbin-par`) | One MPI worker per core, plus the master |
+| Factory SA (`sa-par`) | One restart per core |
+| SCIP (`scip-par`) | Concurrent solve (`solveConcurrent`, `parallel/maxnthreads` = cores); the PyPI build links TinyCThread |
+
+Results from this second comparison are reported separately and labelled as the amendment.

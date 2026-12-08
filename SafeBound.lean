@@ -77,7 +77,16 @@ theorem weak_duality (es : List Nat) (c x l u : Nat → Int)
 theorem floor_bound (v total S : Int) (hS : 0 < S) (h : S * v ≤ total) : v ≤ total / S :=
   Int.le_ediv_of_mul_le hS (by rw [Int.mul_comm]; exact h)
 
+/-- If every objective value is a multiple of `g > 0`, a bound `B` tightens to
+`g ⌊B / g⌋` (`maxcut::granule`). -/
+theorem granular_bound (v B g k : Int) (hg : 0 < g) (hv : v = g * k) (h : v ≤ B) :
+    v ≤ g * (B / g) := by
+  have : k ≤ B / g := floor_bound k B g hg (hv ▸ h)
+  rw [hv]
+  exact Int.mul_le_mul_of_nonneg_left this (by omega)
+
 #print axioms weak_duality
 #print axioms floor_bound
+#print axioms granular_bound
 
 end SafeBound

@@ -7,11 +7,19 @@
 //! inequalities; repeat until no cut is violated or the bound stalls, then branch on the
 //! edge with `x` nearest ½. Nodes are taken best bound first. A node is pruned when its
 //! safe bound does not exceed the incumbent, so `upper` is a proof, not an LP estimate.
+//!
+//! Parallelism: `threads` workers take nodes from one shared heap, each with its own LP
+//! and cut pool, and share the incumbent; separation runs on a rayon pool of the same
+//! size. With one thread the search is sequential and, under a node budget, deterministic.
 
-use crate::maxcut::{Cut, Graph, Parity, safe_bound};
+use crate::maxcut::{Cut, Graph, Parity, granule, safe_bound};
+use crate::qubo::Qubo;
 use highs::{HighsModelStatus, Model, RowProblem, Sense};
+use rayon::ThreadPool;
 use std::cmp::Reverse;
 use std::collections::{BinaryHeap, HashSet};
+use std::sync::atomic::{AtomicI64, Ordering};
+use std::sync::{Arc, Condvar, Mutex};
 use std::time::Instant;
 
 /// Violation threshold for separated inequalities and integrality tolerance of `x`.
@@ -24,12 +32,14 @@ const AGE: u32 = 10;
 pub struct Settings {
     /// Wall-clock budget in seconds.
     pub seconds: f64,
-    /// Node budget; with it in place of the time limit the run is deterministic.
+    /// Node budget; with it in place of the time limit a one-thread run is deterministic.
     pub nodes: u64,
     /// Classes left by the shrinking heuristic (1 = spanning-tree rounding, 0 = off).
     pub shrink: usize,
     /// Annealing sweeps for the starting incumbent (0 = none).
     pub anneal: u32,
+    /// Worker threads (0 = every available core).
+    pub threads: usize,
 }
 
 pub struct Outcome {
@@ -40,41 +50,165 @@ pub struct Outcome {
     pub upper: i64,
     pub nodes: u64,
     pub rounds: u64,
-    /// Inequalities added to the LP, counting re-additions.
+    /// Inequalities added to the LPs, counting re-additions.
     pub cuts: usize,
     pub seconds: f64,
     /// `(seconds, value)` at each incumbent improvement.
     pub trace: Vec<(f64, i64)>,
-    /// Seconds in LP solves, the shrinking heuristic and separation.
+    /// Seconds in LP solves, the shrinking heuristic and separation, summed over workers.
     pub split: [f64; 3],
+    /// Each shrunk QUBO solved, with the incumbent gain its lifted optimum gave.
+    pub shrunk: Vec<(Qubo, i64)>,
+    /// LP solves that ended without an optimal status and were retried.
+    pub retries: u64,
+    pub threads: usize,
 }
 
-struct Search<'a> {
+/// Incumbent sides and the `(seconds, value)` trace of its improvements.
+type Incumbent = (Vec<bool>, Vec<(f64, i64)>);
+/// Edge fixings of a node: (edge, cut).
+type Fix = Vec<(usize, bool)>;
+/// Open node: safe bound of its parent, id (older first on ties), edge fixings and,
+/// with more than one worker, the parent's binding cuts to warm-start whichever worker
+/// takes it (one worker's LP already holds them).
+type Node = (i64, Reverse<u64>, Fix, Arc<Vec<Cut>>);
+
+/// The open nodes and the counters guarded by the hub's lock.
+struct Tree {
+    open: BinaryHeap<Node>,
+    /// Nodes being processed; the search ends when none are open and none are busy.
+    busy: usize,
+    next: u64,
+    nodes: u64,
+    /// Largest bound of an integral node that could not be pruned (LP tolerance).
+    unresolved: i64,
+    stop: bool,
+}
+
+/// State shared by all workers.
+struct Hub<'a> {
     g: &'a Graph,
     w: Vec<i64>,
-    /// LP rows in order, with the rounds each has been slack.
-    cuts: Vec<Cut>,
-    age: Vec<u32>,
-    added: usize,
-    pool: HashSet<Cut>,
+    /// Every cut value is a multiple of this.
+    granule: i64,
     short: Vec<Vec<usize>>,
-    s: Vec<bool>,
-    lower: i64,
-    trace: Vec<(f64, i64)>,
+    set: &'a Settings,
     clock: Instant,
-    rounds: u64,
-    seconds: f64,
-    shrink: usize,
-    split: [f64; 3],
+    tree: Mutex<Tree>,
+    wake: Condvar,
+    /// Incumbent value, read lock-free in the node loop.
+    lower: AtomicI64,
+    best: Mutex<Incumbent>,
+    pool: ThreadPool,
+    /// Whether nodes carry their parent's binding cuts (more than one worker).
+    inherit: bool,
 }
 
-impl Search<'_> {
-    fn offer(&mut self, mut s: Vec<bool>) {
+impl Hub<'_> {
+    fn lower(&self) -> i64 {
+        self.lower.load(Ordering::Acquire)
+    }
+
+    fn out_of_time(&self) -> bool {
+        self.clock.elapsed().as_secs_f64() > self.set.seconds
+    }
+
+    fn offer(&self, mut s: Vec<bool>) {
         let value = self.g.descend(&mut s);
-        if value > self.lower {
-            self.lower = value;
-            self.s = s;
-            self.trace.push((self.clock.elapsed().as_secs_f64(), value));
+        if value <= self.lower() {
+            return;
+        }
+        let mut best = self.best.lock().expect("incumbent lock");
+        if value > self.lower() {
+            self.lower.store(value, Ordering::Release);
+            best.1.push((self.clock.elapsed().as_secs_f64(), value));
+            best.0 = s;
+        }
+    }
+
+    /// Next node to process, or `None` when the search is over for this worker.
+    fn take(&self) -> Option<(Fix, Arc<Vec<Cut>>)> {
+        let mut t = self.tree.lock().expect("tree lock");
+        loop {
+            if t.stop {
+                return None;
+            }
+            match t.open.pop() {
+                Some((bound, ..)) if bound <= self.lower() => {}
+                Some(node) if t.nodes >= self.set.nodes || self.out_of_time() => {
+                    t.open.push(node);
+                    t.stop = true;
+                    self.wake.notify_all();
+                }
+                Some((_, _, fix, warm)) => {
+                    t.nodes += 1;
+                    t.busy += 1;
+                    return Some((fix, warm));
+                }
+                None if t.busy == 0 => {
+                    t.stop = true;
+                    self.wake.notify_all();
+                }
+                None => t = self.wake.wait(t).expect("tree lock"),
+            }
+        }
+    }
+
+    /// Return a processed node's children, or its bound when it is integral but open.
+    fn finish(&self, children: Vec<(i64, Fix, Arc<Vec<Cut>>)>, unresolved: Option<i64>) {
+        let mut t = self.tree.lock().expect("tree lock");
+        for (bound, fix, warm) in children {
+            let id = t.next;
+            t.open.push((bound, Reverse(id), fix, warm));
+            t.next += 1;
+        }
+        if let Some(b) = unresolved {
+            t.unresolved = t.unresolved.max(b);
+        }
+        t.busy -= 1;
+        self.wake.notify_all();
+    }
+}
+
+/// One worker's counters, returned when it stops (its HiGHS model stays on its thread).
+#[derive(Default)]
+struct Tally {
+    added: usize,
+    rounds: u64,
+    split: [f64; 3],
+    shrunk: Vec<(Qubo, i64)>,
+    retries: u64,
+}
+
+/// One worker's LP: its rows in order, with the rounds each has been slack.
+struct Lp {
+    model: Option<Model>,
+    cols: Vec<highs::Col>,
+    cuts: Vec<Cut>,
+    age: Vec<u32>,
+    pool: HashSet<Cut>,
+    tally: Tally,
+}
+
+impl Lp {
+    fn new(w: &[i64]) -> Self {
+        let mut lp = RowProblem::default();
+        let cols = w
+            .iter()
+            .map(|&wk| lp.add_column(wk as f64, 0.0..=1.0))
+            .collect();
+        let mut model = Model::new(lp);
+        model.make_quiet();
+        model.set_sense(Sense::Maximise);
+        model.set_option("threads", 1);
+        model.set_option("presolve", "off");
+        Self {
+            model: Some(model),
+            cols,
+            cuts: Vec::new(),
+            age: Vec::new(),
+            pool: HashSet::new(),
+            tally: Tally::default(),
         }
     }
 }
@@ -82,57 +216,85 @@ impl Search<'_> {
 /// Solve to optimality or until a budget runs out.
 pub fn solve(g: &Graph, set: &Settings) -> Outcome {
     let clock = Instant::now();
-    let w: Vec<i64> = g.e.iter().map(|e| e.2).collect();
-    let m = w.len();
-    let mut search = Search {
-        g,
-        w: w.clone(),
-        cuts: Vec::new(),
-        age: Vec::new(),
-        added: 0,
-        pool: HashSet::new(),
-        short: g.short_cycles(),
-        s: vec![false; g.n],
-        lower: 0,
-        trace: vec![(0.0, 0)],
-        clock,
-        rounds: 0,
-        seconds: set.seconds,
-        shrink: set.shrink,
-        split: [0.0; 3],
+    let threads = match set.threads {
+        0 => std::thread::available_parallelism().map_or(1, |n| n.get()),
+        t => t,
     };
-    search.offer(g.anneal(1, set.anneal));
-
-    let mut lp = RowProblem::default();
-    let cols: Vec<_> = w
+    let w: Vec<i64> = g.e.iter().map(|e| e.2).collect();
+    let hub = Hub {
+        g,
+        granule: granule(&w),
+        w,
+        short: g.short_cycles(),
+        set,
+        clock,
+        tree: Mutex::new(Tree {
+            open: BinaryHeap::from([(i64::MAX, Reverse(0), Vec::new(), Arc::default())]),
+            busy: 0,
+            next: 1,
+            nodes: 0,
+            unresolved: i64::MIN,
+            stop: false,
+        }),
+        wake: Condvar::new(),
+        lower: AtomicI64::new(0),
+        best: Mutex::new((vec![false; g.n], vec![(0.0, 0)])),
+        pool: rayon::ThreadPoolBuilder::new()
+            .num_threads(threads)
+            .build()
+            .expect("rayon pool"),
+        inherit: threads > 1,
+    };
+    hub.offer(g.anneal(1, set.anneal));
+    let lps: Vec<Tally> = std::thread::scope(|scope| {
+        let workers: Vec<_> = (0..threads).map(|_| scope.spawn(|| work(&hub))).collect();
+        workers
+            .into_iter()
+            .map(|h| h.join().expect("worker"))
+            .collect()
+    });
+    let tree = hub.tree.into_inner().expect("tree lock");
+    let lower = hub.lower.into_inner();
+    let (s, trace) = hub.best.into_inner().expect("incumbent lock");
+    let upper = tree
+        .open
         .iter()
-        .map(|&wk| lp.add_column(wk as f64, 0.0..=1.0))
-        .collect();
-    let mut model = Model::new(lp);
-    model.make_quiet();
-    model.set_sense(Sense::Maximise);
-    model.set_option("threads", 1);
-    model.set_option("presolve", "off");
-    let mut model = Some(model);
+        .map(|n| n.0)
+        .chain([lower, tree.unresolved])
+        .max()
+        .expect("nonempty");
+    let mut split = [0.0; 3];
+    for lp in &lps {
+        (0..3).for_each(|i| split[i] += lp.split[i]);
+    }
+    Outcome {
+        upper,
+        s,
+        lower,
+        nodes: tree.nodes,
+        rounds: lps.iter().map(|lp| lp.rounds).sum(),
+        cuts: lps.iter().map(|lp| lp.added).sum(),
+        seconds: clock.elapsed().as_secs_f64(),
+        trace,
+        split,
+        retries: lps.iter().map(|lp| lp.retries).sum(),
+        shrunk: lps.into_iter().flat_map(|lp| lp.shrunk).collect(),
+        threads,
+    }
+}
 
-    // Open nodes: (bound, Reverse(id)) → fixings.
-    let mut open = BinaryHeap::from([(i64::MAX, Reverse(0u64), Vec::<(usize, bool)>::new())]);
-    let (mut nodes, mut next, mut unresolved) = (0u64, 1u64, i64::MIN);
-    while let Some((bound, id, fix)) = open.pop() {
-        if bound <= search.lower {
-            continue;
-        }
-        if nodes >= set.nodes || clock.elapsed().as_secs_f64() > set.seconds {
-            open.push((bound, id, fix));
-            break;
-        }
-        nodes += 1;
+/// Worker loop: take a node, bound and cut it, then branch or close it.
+fn work(hub: &Hub) -> Tally {
+    let (g, m) = (hub.g, hub.w.len());
+    let mut lp = Lp::new(&hub.w);
+    while let Some((fix, warm)) = hub.take() {
         // Propagate fixings: an edge inside one parity class is implied.
         let mut uf = Parity::new(g.n);
         if fix
             .iter()
             .any(|&(k, c)| uf.union(g.e[k].0, g.e[k].1, c).is_none())
         {
+            hub.finish(Vec::new(), None);
             continue;
         }
         let (mut l, mut u) = (vec![0i64; m], vec![1i64; m]);
@@ -142,13 +304,18 @@ pub fn solve(g: &Graph, set: &Settings) -> Outcome {
                 let c = i64::from(pa != pb);
                 (l[k], u[k]) = (c, c);
             }
-            let lp = model.as_mut().expect("model is restored after each solve");
-            lp.change_column_bounds(cols[k], l[k] as f64..=u[k] as f64);
+            let model = lp
+                .model
+                .as_mut()
+                .expect("model is restored after each solve");
+            model.change_column_bounds(lp.cols[k], l[k] as f64..=u[k] as f64);
         }
-        purge(&mut model, &mut search);
-        let (node_bound, x) = cut_loop(&mut model, &cols, &mut search, &fix, &l, &u);
+        purge(&mut lp);
+        add_rows(&mut lp, warm.iter().cloned());
+        let (bound, x) = cut_loop(hub, &mut lp, &fix, &l, &u);
         let Some(x) = x else {
-            continue; // pruned
+            hub.finish(Vec::new(), None); // pruned
+            continue;
         };
         // Branch on the free edge nearest ½; none means x is an integer cut.
         let pick = (0..m)
@@ -156,123 +323,127 @@ pub fn solve(g: &Graph, set: &Settings) -> Outcome {
             .min_by(|&i, &j| (x[i] - 0.5).abs().total_cmp(&(x[j] - 0.5).abs()));
         match pick {
             Some(k) if (x[k] - 0.5).abs() < 0.5 - EPS => {
-                for c in [x[k] > 0.5, x[k] <= 0.5] {
-                    let mut child = fix.clone();
-                    child.push((k, c));
-                    open.push((node_bound, Reverse(next), child));
-                    next += 1;
-                }
+                // Rows tight or with a dual in the last round.
+                let warm: Arc<Vec<Cut>> = Arc::new(if hub.inherit {
+                    let rows = lp.cuts.iter().zip(&lp.age);
+                    rows.filter(|r| *r.1 == 0).map(|r| r.0.clone()).collect()
+                } else {
+                    Vec::new()
+                });
+                let children = [x[k] > 0.5, x[k] <= 0.5]
+                    .map(|c| {
+                        let mut child = fix.clone();
+                        child.push((k, c));
+                        (bound, child, warm.clone())
+                    })
+                    .into();
+                hub.finish(children, None);
             }
             _ => {
-                search.offer(sides(g, &x));
-                if node_bound > search.lower {
-                    unresolved = unresolved.max(node_bound);
-                }
+                hub.offer(sides(g, &x));
+                hub.finish(Vec::new(), (bound > hub.lower()).then_some(bound));
             }
         }
     }
-    let upper = open
-        .iter()
-        .map(|n| n.0)
-        .chain([search.lower, unresolved])
-        .max()
-        .expect("nonempty");
-    Outcome {
-        upper,
-        s: search.s,
-        lower: search.lower,
-        nodes,
-        rounds: search.rounds,
-        cuts: search.added,
-        seconds: clock.elapsed().as_secs_f64(),
-        trace: search.trace,
-        split: search.split,
-    }
+    lp.tally
 }
 
 /// Cutting-plane rounds at one node. Returns the node's safe bound and the last LP
 /// point, or `None` for `x` when the node is pruned.
 fn cut_loop(
-    model: &mut Option<Model>,
-    cols: &[highs::Col],
-    search: &mut Search,
+    hub: &Hub,
+    lp: &mut Lp,
     fix: &[(usize, bool)],
     l: &[i64],
     u: &[i64],
 ) -> (i64, Option<Vec<f64>>) {
     let mut history: Vec<i64> = Vec::new();
     loop {
-        search.rounds += 1;
+        lp.tally.rounds += 1;
         let t = Instant::now();
-        let solved = model.take().expect("model present").solve();
         // Fixings are parity-consistent, so some cut is feasible and the LP is bounded.
-        assert!(
-            matches!(
-                solved.status(),
-                HighsModelStatus::Optimal | HighsModelStatus::ModelEmpty
-            ),
-            "LP status {:?}",
-            solved.status()
-        );
+        // Degenerate ±J LPs can still end in status Unknown; one retry starts from a
+        // cleared basis. Any y ≥ 0 gives a valid bound and any x a valid branch, so a
+        // second failure costs bound quality, never correctness: the node stops cutting.
+        let mut solved = lp.model.take().expect("model present").solve();
+        let mut optimal = settled(&solved);
+        if !optimal {
+            let mut model: Model = solved.into();
+            clear_basis(&mut model);
+            solved = model.solve();
+            optimal = settled(&solved);
+            lp.tally.retries += 1;
+        }
         let sol = solved.get_solution();
         let x = sol.columns().to_vec();
-        let y: Vec<f64> = sol.dual_rows().iter().map(|&d| d.abs()).collect();
-        *model = Some(solved.into());
-        search.split[0] += t.elapsed().as_secs_f64();
-        let bound = safe_bound(&search.w, &search.cuts, &y, l, u);
+        let y: Vec<f64> = sol
+            .dual_rows()
+            .iter()
+            .map(|&d| if d.is_finite() { d.abs() } else { 0.0 })
+            .collect();
+        lp.model = Some(solved.into());
+        lp.tally.split[0] += t.elapsed().as_secs_f64();
+        let bound = safe_bound(&hub.w, &lp.cuts, &y, l, u);
+        let bound = hub.granule * bound.div_euclid(hub.granule);
         // Age rows that are slack with zero dual; `purge` removes old ones between nodes.
-        for (r, (cut, &act)) in search.cuts.iter().zip(sol.rows()).enumerate() {
+        for (r, (cut, &act)) in lp.cuts.iter().zip(sol.rows()).enumerate() {
             let slack = cut.rhs() as f64 - act > EPS && y[r] < 1e-9;
-            search.age[r] = if slack { search.age[r] + 1 } else { 0 };
+            lp.age[r] = if slack { lp.age[r] + 1 } else { 0 };
         }
         // Shrinking heuristic: fixings first, then edges by |x − ½|.
-        let mut order: Vec<(usize, bool)> = fix.to_vec();
-        let mut free: Vec<usize> = (0..x.len()).collect();
-        free.sort_by(|&i, &j| {
-            (x[j] - 0.5)
-                .abs()
-                .total_cmp(&(x[i] - 0.5).abs())
-                .then(i.cmp(&j))
-        });
-        order.extend(free.into_iter().map(|k| (k, x[k] > 0.5)));
         let t = Instant::now();
-        if let Some(sh) = (search.shrink > 0)
-            .then(|| search.g.shrink(&order, search.shrink))
-            .flatten()
-        {
-            let best = sh.qubo.solve();
-            search.offer(sh.lift(best.mask));
+        if hub.set.shrink > 0 {
+            let mut order: Vec<(usize, bool)> = fix.to_vec();
+            let mut free: Vec<usize> = (0..x.len()).collect();
+            free.sort_by(|&i, &j| {
+                (x[j] - 0.5)
+                    .abs()
+                    .total_cmp(&(x[i] - 0.5).abs())
+                    .then(i.cmp(&j))
+            });
+            order.extend(free.into_iter().map(|k| (k, x[k] > 0.5)));
+            if let Some(sh) = hub.g.shrink(&order, hub.set.shrink) {
+                let before = hub.lower();
+                hub.offer(sh.lift(sh.qubo.solve().mask));
+                lp.tally.shrunk.push((sh.qubo, hub.lower() - before));
+            }
         }
-        if bound <= search.lower {
+        lp.tally.split[1] += t.elapsed().as_secs_f64();
+        if bound <= hub.lower() {
             return (bound, None);
         }
-        search.split[1] += t.elapsed().as_secs_f64();
         let t = Instant::now();
-        let found = search.g.separate(&x, &search.short, EPS, CAP);
-        search.split[2] += t.elapsed().as_secs_f64();
-        let fresh: Vec<Cut> = found
-            .into_iter()
-            .filter(|c| !search.pool.contains(c))
-            .collect();
+        let found = hub
+            .pool
+            .install(|| hub.g.separate(&x, &hub.short, EPS, CAP));
+        lp.tally.split[2] += t.elapsed().as_secs_f64();
+        let fresh: Vec<Cut> = found.into_iter().filter(|c| !lp.pool.contains(c)).collect();
         history.push(bound);
         let fractional = x.iter().any(|&v| (v - 0.5).abs() < 0.5 - EPS);
-        let out_of_time = search.clock.elapsed().as_secs_f64() > search.seconds;
         let stalled = fractional && history.len() > 3 && {
             let t = history.len() - 1;
-            (history[t - 3] - history[t]) as f64 <= 1e-3 * (history[t] - search.lower) as f64
+            (history[t - 3] - history[t]) as f64 <= 1e-3 * (history[t] - hub.lower()) as f64
         };
-        if fresh.is_empty() || stalled || out_of_time {
+        if fresh.is_empty() || stalled || hub.out_of_time() || !optimal {
             return (bound, Some(x));
         }
-        for cut in fresh {
-            let row: Vec<_> = cut.terms().map(|(k, a)| (cols[k], a as f64)).collect();
-            let lp = model.as_mut().expect("model present");
-            lp.add_row(..=cut.rhs() as f64, row);
-            search.pool.insert(cut.clone());
-            search.cuts.push(cut);
-            search.age.push(0);
-            search.added += 1;
+        add_rows(lp, fresh);
+    }
+}
+
+/// Add the cuts not already in the LP as rows.
+fn add_rows(lp: &mut Lp, cuts: impl IntoIterator<Item = Cut>) {
+    let model = lp.model.as_mut().expect("model present");
+    for cut in cuts {
+        if lp.pool.contains(&cut) {
+            continue;
         }
+        let row: Vec<_> = cut.terms().map(|(k, a)| (lp.cols[k], a as f64)).collect();
+        model.add_row(..=cut.rhs() as f64, row);
+        lp.pool.insert(cut.clone());
+        lp.cuts.push(cut);
+        lp.age.push(0);
+        lp.tally.added += 1;
     }
 }
 
@@ -284,21 +455,36 @@ fn sides(g: &Graph, x: &[f64]) -> Vec<bool> {
 }
 
 /// Remove rows slack for `AGE` rounds; they return to the separation candidates.
-fn purge(model: &mut Option<Model>, search: &mut Search) {
-    let drop: Vec<bool> = search.age.iter().map(|&a| a >= AGE).collect();
+fn purge(lp: &mut Lp) {
+    let drop: Vec<bool> = lp.age.iter().map(|&a| a >= AGE).collect();
     if !drop.contains(&true) {
         return;
     }
-    delete_rows(model.as_mut().expect("model present"), &drop);
+    delete_rows(lp.model.as_mut().expect("model present"), &drop);
     let mut kept = Vec::new();
-    for ((cut, a), d) in search.cuts.drain(..).zip(search.age.drain(..)).zip(drop) {
+    for ((cut, a), d) in lp.cuts.drain(..).zip(lp.age.drain(..)).zip(drop) {
         if d {
-            search.pool.remove(&cut);
+            lp.pool.remove(&cut);
         } else {
             kept.push((cut, a));
         }
     }
-    (search.cuts, search.age) = kept.into_iter().unzip();
+    (lp.cuts, lp.age) = kept.into_iter().unzip();
+}
+
+fn settled(lp: &highs::SolvedModel) -> bool {
+    matches!(
+        lp.status(),
+        HighsModelStatus::Optimal | HighsModelStatus::ModelEmpty
+    )
+}
+
+/// Discard HiGHS's basis and factorization; the next solve starts from scratch.
+#[allow(unsafe_code)]
+fn clear_basis(model: &mut Model) {
+    // SAFETY: the pointer is the live Highs instance owned by `model`.
+    let status = unsafe { highs_sys::Highs_clearSolver(model.as_mut_ptr()) };
+    assert_eq!(status, highs_sys::STATUS_OK, "HiGHS clear solver");
 }
 
 /// Delete the LP rows where `drop` holds; HiGHS keeps the remaining rows in order.

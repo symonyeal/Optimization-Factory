@@ -1,0 +1,165 @@
+# Held-out spin-glass benchmark (docs/SPINGLASS.md). Manual: each run costs up to ~1,500
+# runner minutes in the worst case. Every job runs on ubuntu-24.04, one solver per VM.
+name: Benchmark
+
+on:
+  workflow_dispatch:
+    inputs:
+      set:
+        description: Instance set
+        default: heldout
+        type: choice
+        options: [heldout, dev]
+      seconds:
+        description: Wall-clock budget per instance
+        default: "300"
+
+permissions:
+  contents: read
+
+env:
+  RUST_VERSION: "1.99.1"
+  BIQBIN: ceec5f2e28afe97a3cb6a8af6af1f3e0eb931f12
+
+jobs:
+  prepare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.14.3"
+      - name: Build the engine and fetch the instances
+        run: |
+          rustup toolchain install "$RUST_VERSION" --profile minimal
+          cargo +"$RUST_VERSION" build --locked --release
+          python -m pip install -r requirements.txt
+          python spinglass.py fetch data
+          mkdir -p bundle && cp target/release/quantum-optimization-factory bundle/
+          cp -r data/instances bundle/
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: bundle
+          path: bundle
+          if-no-files-found: error
+
+  exact:
+    needs: prepare
+    runs-on: ubuntu-24.04
+    timeout-minutes: 240
+    strategy:
+      fail-fast: false
+      matrix:
+        # -par: every core of the runner (protocol amendment, docs/SPINGLASS.md).
+        solver: [qof, scip, highs, biqbin, qof-par, scip-par, highs-par, biqbin-par]
+        dist: [gaussian, bimodal]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.14.3"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: bundle
+          path: bundle
+      - name: Build BiqBin
+        if: startsWith(matrix.solver, 'biqbin')
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends mpich libopenblas-dev liblapack-dev
+          git clone --quiet https://github.com/Rudolfovoorg/parallel_biqbin_maxcut biqbin
+          git -C biqbin checkout --quiet "$BIQBIN"
+          make -C biqbin build/c_build/biqbin_executable
+          cp biqbin/build/c_build/biqbin_executable biqbin/
+      - name: Run
+        env:
+          SOLVER: ${{ matrix.solver }}
+          DIST: ${{ matrix.dist }}
+          SET: ${{ inputs.set }}
+          SECONDS_: ${{ inputs.seconds }}
+        run: |
+          python -m pip install -r requirements.txt
+          mkdir -p data && cp -r bundle/instances data/
+          chmod +x bundle/quantum-optimization-factory
+          engine=bundle/quantum-optimization-factory
+          case "$SOLVER" in biqbin*) engine=biqbin/biqbin_executable;; esac
+          lscpu | grep -E "Model name|^CPU\(s\)"
+          python spinglass.py run data "$SOLVER" "$SET" --seconds "$SECONDS_" --engine "$engine" --only "$DIST"
+          python spinglass.py check data
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: runs-${{ matrix.solver }}-${{ matrix.dist }}
+          path: data/runs.jsonl
+
+  heuristic:
+    needs: exact
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 240
+    strategy:
+      fail-fast: false
+      matrix:
+        solver: [sa, dwave-sa, sa-par]
+        dist: [gaussian, bimodal]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.14.3"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: in
+      - name: Run to the certified value
+        env:
+          SOLVER: ${{ matrix.solver }}
+          DIST: ${{ matrix.dist }}
+          SET: ${{ inputs.set }}
+          SECONDS_: ${{ inputs.seconds }}
+        run: |
+          python -m pip install -r requirements.txt
+          mkdir -p data out && cp -r in/bundle/instances data/
+          cat in/runs-*/runs.jsonl > data/runs.jsonl
+          chmod +x in/bundle/quantum-optimization-factory
+          python spinglass.py run data "$SOLVER" "$SET" --seconds "$SECONDS_" --engine in/bundle/quantum-optimization-factory --only "$DIST"
+          grep "\"solver\": \"$SOLVER\"" data/runs.jsonl > out/runs.jsonl
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: heur-${{ matrix.solver }}-${{ matrix.dist }}
+          path: out/runs.jsonl
+
+  collect:
+    needs: [exact, heuristic]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.14.3"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: in
+      - name: Merge and check every witness
+        run: |
+          python -m pip install -r requirements.txt
+          mkdir -p data && cp -r in/bundle/instances data/
+          cat in/runs-*/runs.jsonl in/heur-*/runs.jsonl > data/runs.jsonl
+          python spinglass.py check data
+          sha256sum data/runs.jsonl
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: results-${{ inputs.set }}
+          path: data/runs.jsonl
+          if-no-files-found: error

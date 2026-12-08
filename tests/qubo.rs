@@ -41,3 +41,10 @@ fn rejects_ambiguous_quadratic_terms() {
     assert!(Qubo::new(1, &[i64::MAX], &[]).is_err());
     assert!(Qubo::new(0, &[i64::MIN], &[]).is_err());
 }
+
+#[test]
+fn text_lists_nonzero_terms_by_mask() {
+    // E(x) = 7 − 3x₀ + 5x₀x₂ (x₁'s zero coefficient is dropped); slot.py parses this form.
+    let q = Qubo::new(7, &[-3, 0, 0], &[(2, 0, 5)]).unwrap();
+    assert_eq!(q.text(), "3 7 1:-3 5:5");
+}

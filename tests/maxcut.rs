@@ -168,12 +168,14 @@ fn branch_and_cut_certifies_the_brute_force_optimum() {
         let n = 2 + r.below(10) as usize;
         let p = 40 + r.below(60);
         let g = graph(&mut r, n, p);
-        for (shrink, anneal) in [(0, 0), (1, 0), (4, 20)] {
+        // One thread reproduces the sequential search; four share the tree.
+        for (shrink, anneal, threads) in [(0, 0, 1), (1, 0, 1), (4, 20, 1), (0, 0, 4), (4, 20, 4)] {
             let set = Settings {
                 seconds: 60.0,
                 nodes: u64::MAX,
                 shrink,
                 anneal,
+                threads,
             };
             let out = solve(&g, &set);
             let best = optimum(&g);
@@ -191,12 +193,13 @@ fn node_limit_keeps_a_valid_interval() {
     for _ in 0..40 {
         let g = graph(&mut r, 12, 60);
         let best = optimum(&g);
-        for nodes in [0, 1, 2] {
+        for (nodes, threads) in [(0, 1), (1, 1), (2, 1), (2, 4), (5, 4)] {
             let set = Settings {
                 seconds: 60.0,
                 nodes,
                 shrink: 0,
                 anneal: 0,
+                threads,
             };
             let out = solve(&g, &set);
             assert!(out.lower <= best && best <= out.upper);
@@ -235,5 +238,46 @@ fn short_cycles_are_the_lattice_plaquettes() {
         keys.sort();
         keys.dedup();
         assert_eq!(keys.len(), expect, "each cycle once");
+    }
+}
+
+#[cfg(feature = "lp")]
+#[test]
+fn granular_weights_certify_with_rounded_bounds() {
+    use quantum_optimization_factory::branch::{Settings, solve};
+    use quantum_optimization_factory::maxcut::granule;
+    assert_eq!(granule(&[6, -9, 0, 15]), 3);
+    assert_eq!(granule(&[0, 0]), 1);
+    let mut r = Rng(29);
+    for case in 0..60 {
+        let threads = 1 + 3 * (case % 2);
+        let n = 3 + r.below(9) as usize;
+        let mut e = Vec::new();
+        for v in 0..n {
+            for u in 0..v {
+                if r.below(100) < 60 {
+                    e.push((
+                        u,
+                        v,
+                        if r.below(2) == 0 {
+                            1_000_000
+                        } else {
+                            -1_000_000
+                        },
+                    ));
+                }
+            }
+        }
+        let g = Graph::new(n, e).unwrap();
+        let set = Settings {
+            seconds: 60.0,
+            nodes: u64::MAX,
+            shrink: 4,
+            anneal: 0,
+            threads,
+        };
+        let out = solve(&g, &set);
+        let best = optimum(&g);
+        assert_eq!((out.lower, out.upper), (best, best));
     }
 }

@@ -67,6 +67,12 @@ impl Qubo {
         best
     }
 
+    /// `n offset mask:coefficient ...`, the terms in ascending mask order.
+    pub fn text(&self) -> String {
+        let terms: Vec<_> = self.terms.iter().map(|(m, c)| format!("{m}:{c}")).collect();
+        format!("{} {} {}", self.n, self.offset, terms.join(" "))
+    }
+
     fn lower_bound(&self, ones: u64, zeros: u64) -> i64 {
         // The minimum of each term over its remaining bits bounds their sum.
         self.offset

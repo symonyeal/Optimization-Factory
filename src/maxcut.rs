@@ -13,6 +13,7 @@
 //! Wagner (2024, §4.2) for shrinking by relaxation correlations.
 
 use crate::qubo::Qubo;
+use rayon::prelude::*;
 use std::collections::{BinaryHeap, HashMap};
 
 /// Scale of the fixed-point duals in [`safe_bound`]: 2^20.
@@ -42,7 +43,7 @@ impl Shrunk {
 }
 
 /// Odd-cycle inequality: edges of the cycle and membership in `Q`.
-#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Cut {
     pub e: Vec<usize>,
     pub q: Vec<bool>,
@@ -300,23 +301,34 @@ impl Graph {
     /// at most `cap`. `cycles` are checked first; if none is violated the exact
     /// shortest-path separation over the doubled graph runs.
     pub fn separate(&self, x: &[f64], cycles: &[Vec<usize>], eps: f64, cap: usize) -> Vec<Cut> {
-        let mut found: HashMap<Cut, f64> = HashMap::new();
-        for c in cycles {
-            let (cut, cost) = best_parity(c, x);
-            if cost < 1.0 - eps {
-                found.insert(cut, 1.0 - cost);
-            }
-        }
+        let mut found: Vec<(Cut, f64)> = cycles
+            .par_iter()
+            .filter_map(|c| {
+                let (cut, cost) = best_parity(c, x);
+                (cost < 1.0 - eps).then_some((cut, 1.0 - cost))
+            })
+            .collect();
         if found.is_empty() {
-            for s in 0..self.n {
-                if let Some((cut, cost)) = self.odd_walk(x, s, eps) {
-                    found.entry(cut).or_insert(1.0 - cost);
-                }
-            }
+            // A cycle reached from several starts keeps the smallest start's walk cost.
+            let mut walks: Vec<(Cut, usize, f64)> = (0..self.n)
+                .into_par_iter()
+                .filter_map(|s| {
+                    self.odd_walk(x, s, eps)
+                        .map(|(cut, cost)| (cut, s, 1.0 - cost))
+                })
+                .collect();
+            walks.sort_by(|a, b| a.0.cmp(&b.0).then(a.1.cmp(&b.1)));
+            walks.dedup_by(|a, b| a.0 == b.0);
+            found = walks.into_iter().map(|(cut, _, v)| (cut, v)).collect();
         }
-        let mut list: Vec<(Cut, f64)> = found.into_iter().collect();
-        list.sort_by(|a, b| b.1.total_cmp(&a.1).then_with(|| a.0.e.cmp(&b.0.e)));
-        list.into_iter().take(cap).map(|(c, _)| c).collect()
+        // Most violated first; a cut from several plaquettes has one violation.
+        found.sort_by(|a, b| {
+            b.1.total_cmp(&a.1)
+                .then_with(|| a.0.e.cmp(&b.0.e))
+                .then_with(|| a.0.q.cmp(&b.0.q))
+        });
+        found.dedup_by(|a, b| a.0 == b.0);
+        found.into_iter().take(cap).map(|(c, _)| c).collect()
     }
 
     /// Shortest closed walk at `s` with an odd number of `Q`-edges in the doubled graph,
@@ -440,6 +452,18 @@ pub fn safe_bound(w: &[i64], cuts: &[Cut], y: &[f64], l: &[i64], u: &[i64]) -> i
         total += (d[k] * i128::from(l[k])).max(d[k] * i128::from(u[k]));
     }
     total.div_euclid(SCALE) as i64
+}
+
+/// Largest common divisor `g` of the weights (1 if all are zero): every cut value is a
+/// multiple of `g`, so a bound `B` tightens to `g ⌊B / g⌋` ([`SafeBound.lean`]).
+pub fn granule(w: &[i64]) -> i64 {
+    let gcd = |mut a: i64, mut b: i64| {
+        while b != 0 {
+            (a, b) = (b, a % b);
+        }
+        a
+    };
+    w.iter().fold(0, |g, &x| gcd(g, x.abs())).max(1)
 }
 
 #[cfg(test)]

@@ -65,13 +65,13 @@ fn read_weighted(input: &str) -> Result<maxcut::Graph, String> {
     maxcut::Graph::new(usize::try_from(n).map_err(|e| e.to_string())?, e)
 }
 
-/// `--maxcut GRAPH SECONDS SHRINK ANNEAL NODES`: print
-/// `lower,upper,nodes,rounds,cuts,seconds,lp,heuristic,separation` (seconds), then the incumbent trace `t:value;...`,
+/// `--maxcut GRAPH SECONDS SHRINK ANNEAL NODES THREADS` (THREADS 0 = all cores): print
+/// `lower,upper,nodes,rounds,cuts,seconds,lp,heuristic,separation,retries,threads` (seconds), then the incumbent trace `t:value;...`,
 /// then the sides of the best cut as a 0/1 string.
 #[cfg(feature = "lp")]
 fn run_maxcut(args: &[String]) -> Result<(), String> {
-    let [path, seconds, shrink, anneal, nodes] = args else {
-        return Err("usage: --maxcut GRAPH SECONDS SHRINK ANNEAL NODES".into());
+    let [path, seconds, shrink, anneal, nodes, threads] = args else {
+        return Err("usage: --maxcut GRAPH SECONDS SHRINK ANNEAL NODES THREADS".into());
     };
     let input = std::fs::read_to_string(path).map_err(|err| err.to_string())?;
     let g = read_weighted(&input)?;
@@ -81,13 +81,21 @@ fn run_maxcut(args: &[String]) -> Result<(), String> {
         shrink: num(shrink)? as usize,
         anneal: num(anneal)? as u32,
         nodes: num(nodes)? as u64,
+        threads: num(threads)? as usize,
     };
     let out = branch::solve(&g, &set);
     assert_eq!(g.value(&out.s), out.lower, "incumbent value");
     let [lp, heuristic, separation] = out.split;
     println!(
-        "{},{},{},{},{},{:.3},{lp:.3},{heuristic:.3},{separation:.3}",
-        out.lower, out.upper, out.nodes, out.rounds, out.cuts, out.seconds
+        "{},{},{},{},{},{:.3},{lp:.3},{heuristic:.3},{separation:.3},{},{}",
+        out.lower,
+        out.upper,
+        out.nodes,
+        out.rounds,
+        out.cuts,
+        out.seconds,
+        out.retries,
+        out.threads
     );
     let trace: Vec<_> = out
         .trace
@@ -100,13 +108,94 @@ fn run_maxcut(args: &[String]) -> Result<(), String> {
     Ok(())
 }
 
+/// `--anneal GRAPH SECONDS TARGET THREADS` (THREADS 0 = all cores): restart
+/// [`maxcut::Graph::anneal`] with seeds 1, 2, … and sweeps doubling from 64 to 65 536 until
+/// the cut reaches TARGET or SECONDS pass; seeds run in batches of THREADS in parallel and
+/// are scanned in seed order, so one thread is the sequential restart loop.
+/// Print `best,seconds,restarts`, then the trace `t:value;...`, then the sides.
+#[cfg(feature = "lp")]
+fn run_anneal(args: &[String]) -> Result<(), String> {
+    use rayon::prelude::*;
+    let [path, seconds, target, threads] = args else {
+        return Err("usage: --anneal GRAPH SECONDS TARGET THREADS".into());
+    };
+    let g = read_weighted(&std::fs::read_to_string(path).map_err(|err| err.to_string())?)?;
+    let seconds: f64 = seconds.parse().map_err(|_| "invalid SECONDS")?;
+    let target: i64 = target.parse().map_err(|_| "invalid TARGET")?;
+    let pool = rayon::ThreadPoolBuilder::new()
+        .num_threads(threads.parse().map_err(|_| "invalid THREADS")?)
+        .build()
+        .map_err(|err| err.to_string())?;
+    let batch = pool.current_num_threads() as u64;
+    let clock = std::time::Instant::now();
+    let (mut s, mut best, mut trace, mut seed) = (Vec::new(), i64::MIN, Vec::new(), 0u64);
+    while best < target && clock.elapsed().as_secs_f64() < seconds {
+        let runs: Vec<(Vec<bool>, i64)> = pool.install(|| {
+            (seed + 1..=seed + batch)
+                .into_par_iter()
+                .map(|k| {
+                    let x = g.anneal(k, 64 << (k - 1).min(10));
+                    let v = g.value(&x);
+                    (x, v)
+                })
+                .collect()
+        });
+        for (x, v) in runs {
+            seed += 1;
+            if v > best {
+                (s, best) = (x, v);
+                trace.push(format!("{:.3}:{v}", clock.elapsed().as_secs_f64()));
+            }
+            if best >= target {
+                break;
+            }
+        }
+    }
+    println!("{best},{:.3},{seed}", clock.elapsed().as_secs_f64());
+    println!("{}", trace.join(";"));
+    println!(
+        "{}",
+        s.iter()
+            .map(|&b| if b { '1' } else { '0' })
+            .collect::<String>()
+    );
+    Ok(())
+}
+
+/// `--shrunk GRAPH SECONDS SHRINK`: run the one-thread branch-and-cut and print `lower,upper`, then
+/// one line `gain n offset mask:coefficient ...` per shrunk QUBO it solved.
+#[cfg(feature = "lp")]
+fn run_shrunk(args: &[String]) -> Result<(), String> {
+    let [path, seconds, shrink] = args else {
+        return Err("usage: --shrunk GRAPH SECONDS SHRINK".into());
+    };
+    let g = read_weighted(&std::fs::read_to_string(path).map_err(|err| err.to_string())?)?;
+    let set = branch::Settings {
+        seconds: seconds.parse().map_err(|_| "invalid SECONDS")?,
+        shrink: shrink.parse().map_err(|_| "invalid SHRINK")?,
+        anneal: 0,
+        nodes: u64::MAX,
+        threads: 1,
+    };
+    let out = branch::solve(&g, &set);
+    let mut w = io::BufWriter::new(io::stdout().lock());
+    writeln!(w, "{},{}", out.lower, out.upper).map_err(|err| err.to_string())?;
+    for (q, gain) in &out.shrunk {
+        writeln!(w, "{gain} {}", q.text()).map_err(|err| err.to_string())?;
+    }
+    w.flush().map_err(|err| err.to_string())
+}
+
 fn run() -> Result<(), String> {
-    const USAGE: &str = "usage: quantum-optimization-factory GRAPH PENALTY | --mis GRAPH NODE_LIMIT | --maxcut GRAPH SECONDS SHRINK ANNEAL NODES";
+    const USAGE: &str = "usage: quantum-optimization-factory GRAPH PENALTY | --mis GRAPH NODE_LIMIT | --maxcut GRAPH SECONDS SHRINK ANNEAL NODES THREADS | --anneal GRAPH SECONDS TARGET THREADS | --shrunk GRAPH SECONDS SHRINK";
     #[cfg(feature = "lp")]
     {
         let all: Vec<String> = std::env::args().skip(1).collect();
-        if all.first().map(String::as_str) == Some("--maxcut") {
-            return run_maxcut(&all[1..]);
+        match all.first().map(String::as_str) {
+            Some("--maxcut") => return run_maxcut(&all[1..]),
+            Some("--anneal") => return run_anneal(&all[1..]),
+            Some("--shrunk") => return run_shrunk(&all[1..]),
+            _ => {}
         }
     }
     let mut args = std::env::args_os().skip(1);

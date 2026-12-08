@@ -18,6 +18,7 @@ import json
 import os
 import pathlib
 import platform
+import re
 import subprocess
 import sys
 import time
@@ -129,7 +130,8 @@ def edge_model(i, j, w):
     ]
 
 
-def run_scip(path, seconds):
+def run_scip(path, seconds, threads=1):
+    """SCIP on the edge model; threads > 1 races that many settings (concurrent solve)."""
     from pyscipopt import Model
 
     L, i, j, _, w = load(path)
@@ -152,12 +154,15 @@ def run_scip(path, seconds):
         "limits/time": seconds,
         "limits/gap": 0.0,
         "limits/absgap": 0.5,
-        "parallel/maxnthreads": 1,
+        "parallel/maxnthreads": threads,
         "randomization/randomseedshift": 0,
     }.items():
         m.setParam(key, value)
     t = time.perf_counter()
-    m.optimize()
+    if threads == 1:
+        m.optimize()
+    else:
+        m.solveConcurrent()
     wall = time.perf_counter() - t
     sols = sorted(m.getSols(), key=m.getSolTime)
     trace, best = [], None
@@ -181,7 +186,7 @@ def run_scip(path, seconds):
     }
 
 
-def run_highs(path, seconds):
+def run_highs(path, seconds, threads=1):
     import highspy
 
     L, i, j, _, w = load(path)
@@ -192,7 +197,7 @@ def run_highs(path, seconds):
         "time_limit": float(seconds),
         "mip_rel_gap": 0.0,
         "mip_abs_gap": 0.5,
-        "threads": 1,
+        "threads": threads,
         "random_seed": 0,
     }.items():
         h.setOptionValue(k, v)
@@ -242,7 +247,7 @@ def run_highs(path, seconds):
     }
 
 
-def run_qof(path, seconds, engine, shrink=16, anneal=0):
+def run_qof(path, seconds, engine, shrink=16, anneal=0, threads=1):
     t = time.perf_counter()
     out = subprocess.run(
         [
@@ -253,6 +258,7 @@ def run_qof(path, seconds, engine, shrink=16, anneal=0):
             str(shrink),
             str(anneal),
             str(2**62),
+            str(threads),
         ],
         capture_output=True,
         text=True,
@@ -272,6 +278,8 @@ def run_qof(path, seconds, engine, shrink=16, anneal=0):
         "nodes": nodes,
         "rounds": rounds,
         "cuts": cuts,
+        "retries": int(head[9]),
+        "threads": int(head[10]),
         "split": split,
         "status": "optimal" if lower == upper else "limit",
         "version": f"qof {engine_version(engine)}",
@@ -279,8 +287,70 @@ def run_qof(path, seconds, engine, shrink=16, anneal=0):
     }
 
 
-def run_dwave(path, seconds):
-    """D-Wave's simulated annealing with default schedule; reads double while time remains."""
+def run_biqbin(path, seconds, engine, procs=3):
+    """BiqBin (SDP branch-and-bound, Gusmeroli et al. 2022) through its C executable.
+
+    It needs ≥ 3 MPI processes (one master, the rest workers); the one-core protocol
+    gives it 3, so it has two working cores where every other solver has one. It checks its time limit between nodes only: a
+    run still in its root bound at 3·budget + 60 s is killed and reports no bound."""
+    work = pathlib.Path(engine).parent / "runs"
+    work.mkdir(exist_ok=True)
+    graph = work / path.with_suffix(".txt").name
+    graph.write_bytes(path.with_suffix(".txt").read_bytes())
+    for old in work.glob(graph.name + ".output*"):
+        old.unlink()
+    params = pathlib.Path(engine).parent / "params"
+    text = re.sub(
+        r"time_limit\s*=\s*\d+", f"time_limit = {int(seconds)}", params.read_text()
+    )
+    (work / "params").write_text(text)
+    env = dict(
+        os.environ, OPENBLAS_NUM_THREADS="1", GOTO_NUM_THREADS="1", OMP_NUM_THREADS="1"
+    )
+    t = time.perf_counter()
+    try:
+        subprocess.run(
+            ["mpirun", "-n", str(procs), engine, str(graph), str(work / "params")],
+            capture_output=True,
+            env=env,
+            timeout=3 * seconds + 60,
+            check=True,
+        )
+    except subprocess.TimeoutExpired:
+        return {
+            "lower": None,
+            "upper": None,
+            "seconds": time.perf_counter() - t,
+            "sides": None,
+            "status": "killed",
+            "version": "BiqBin ceec5f2e",
+        }
+    wall = time.perf_counter() - t
+    out = dict(
+        line.split(" = ", 1)
+        for line in graph.with_name(graph.name + ".output").read_text().splitlines()
+        if " = " in line
+    )
+    L, *_ = load(path)
+    chosen = {int(v) - 1 for v in out["Solution"].strip("( )").split()}
+    sides = "".join("1" if v in chosen else "0" for v in range(L**3))
+    solved = "Maximum value" in out
+    return {
+        "lower": round(float(out["Maximum value" if solved else "Best value"])),
+        "upper": round(float(out["Maximum value"]))
+        if solved
+        else int(np.floor(float(out["Root node bound"]) + 1e-6)),
+        "seconds": wall,
+        "sides": sides,
+        "status": "optimal" if solved else "limit",
+        "nodes": int(out["Nodes"]),
+        "version": "BiqBin ceec5f2e",
+    }
+
+
+def run_dwave(path, seconds, target):
+    """D-Wave's simulated annealing with default schedule; reads double until the cut
+    reaches target or time runs out."""
     import dwave.samplers
 
     L, i, j, _, w = load(path)
@@ -298,7 +368,7 @@ def run_dwave(path, seconds):
     )
     s = {v: -1 for v in range(L**3)}
     W = int(w.sum())
-    while time.perf_counter() - t < seconds:
+    while (best is None or best < target) and time.perf_counter() - t < seconds:
         ss = sampler.sample_ising({}, ising, num_reads=reads, seed=seed)
         e = round(ss.first.energy)  # H′(s) = W − 2C
         cut = (W - e) // 2
@@ -318,34 +388,88 @@ def run_dwave(path, seconds):
     }
 
 
+def run_sa(path, seconds, engine, target, threads=1):
+    """The factory's annealing restarts (--anneal) until the cut reaches target."""
+    out = subprocess.run(
+        [
+            engine,
+            "--anneal",
+            str(path.with_suffix(".txt")),
+            str(seconds),
+            str(target),
+            str(threads),
+        ],
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout.split("\n")
+    best, wall, restarts = out[0].split(",")
+    return {
+        "lower": int(best),
+        "upper": None,
+        "seconds": float(wall),
+        "trace": [
+            (float(a), int(b)) for a, b in (p.split(":") for p in out[1].split(";"))
+        ],
+        "sides": out[2].strip(),
+        "restarts": int(restarts),
+        "status": "heuristic",
+        "version": f"qof {engine_version(engine)}",
+    }
+
+
+def targets(data):
+    """Certified optimum per instance from any exact run (lower = upper)."""
+    runs = data / "runs.jsonl"
+    rows = (
+        [json.loads(x) for x in runs.read_text().splitlines()] if runs.exists() else []
+    )
+    return {
+        r["instance"]: r["lower"]
+        for r in rows
+        if r["upper"] is not None and r["lower"] == r["upper"]
+    }
+
+
 def engine_version(engine):
     return hashlib.sha256(pathlib.Path(engine).read_bytes()).hexdigest()[:12]
 
 
 def run(data, solver, which, seconds, engine, only=None):
-    rows = []
+    rows, goal = [], targets(data)
     for path in instances(data, which):
         if only and only not in path.stem:
             continue
-        if solver == "scip":
-            r = run_scip(path, seconds)
-        elif solver == "highs":
-            r = run_highs(path, seconds)
+        cores = os.cpu_count() or 1
+        if solver in ("scip", "scip-par"):
+            r = run_scip(path, seconds, 1 if solver == "scip" else cores)
+        elif solver in ("highs", "highs-par"):
+            r = run_highs(path, seconds, 1 if solver == "highs" else cores)
         elif solver == "dwave-sa":
-            r = run_dwave(path, seconds)
+            r = run_dwave(path, seconds, goal.get(path.stem, 2**62))
+        elif solver in ("sa", "sa-par"):
+            threads = 1 if solver == "sa" else 0  # 0: every core
+            r = run_sa(path, seconds, engine, goal.get(path.stem, 2**62), threads)
+        elif solver in ("biqbin", "biqbin-par"):
+            r = run_biqbin(
+                path, seconds, engine, 3 if solver == "biqbin" else cores + 1
+            )
         else:
             shrink, anneal = {
                 "qof": (16, 0),
                 "qof-tree": (1, 0),
                 "qof-noheur": (0, 0),
                 "qof-anneal": (16, 200),
+                "qof-par": (16, 0),
             }[solver]
-            r = run_qof(path, seconds, engine, shrink, anneal)
+            threads = 0 if solver == "qof-par" else 1  # 0: every core
+            r = run_qof(path, seconds, engine, shrink, anneal, threads)
         r.update(
             instance=path.stem,
             solver=solver,
             set=which,
             budget=seconds,
+            target=goal.get(path.stem),
             host=f"{platform.system()} {platform.machine()} {platform.processor()} cpus={os.cpu_count()}",
         )
         print(
@@ -365,6 +489,8 @@ def check(data):
     runs = [json.loads(line) for line in (data / "runs.jsonl").read_text().splitlines()]
     best = {}
     for r in runs:
+        if r["sides"] is None:
+            continue
         _, i, j, J, w = load(data / "instances" / f"{r['instance']}.npz")
         s = np.array([c == "1" for c in r["sides"]])
         cut = s[i] != s[j]

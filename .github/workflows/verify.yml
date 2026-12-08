@@ -30,6 +30,7 @@ jobs:
         with:
           build: true
           leanchecker: true
+          leanchecker-args: "IndependentSet QuboBound ColorBound"
           use-github-cache: false
       - name: Check the simulator and run the benchmark
         run: |

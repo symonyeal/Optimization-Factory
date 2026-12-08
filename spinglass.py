@@ -301,8 +301,9 @@ def run_biqbin(path, seconds, engine, procs=3):
     """BiqBin (SDP branch-and-bound, Gusmeroli et al. 2022) through its C executable.
 
     It needs ≥ 3 MPI processes (one master, the rest workers); the one-core protocol
-    gives it 3, so it has two working cores where every other solver has one. It checks its time limit between nodes only: a
-    run still in its root bound at 3·budget + 60 s is killed and reports no bound."""
+    gives it 3, so it has two working cores where every other solver has one. It checks
+    its time limit between nodes only: a run still in its root bound at 3·budget + 60 s
+    is killed. Killed and failed runs are recorded with no bound."""
     work = pathlib.Path(engine).parent / "runs"
     work.mkdir(exist_ok=True)
     graph = work / path.with_suffix(".txt").name
@@ -318,22 +319,27 @@ def run_biqbin(path, seconds, engine, procs=3):
         os.environ, OPENBLAS_NUM_THREADS="1", GOTO_NUM_THREADS="1", OMP_NUM_THREADS="1"
     )
     t = time.perf_counter()
+    failed = {"lower": None, "upper": None, "sides": None, "version": "BiqBin ceec5f2e"}
     try:
-        subprocess.run(
+        done = subprocess.run(
             ["mpirun", "-n", str(procs), engine, str(graph), str(work / "params")],
             capture_output=True,
+            text=True,
             env=env,
             timeout=3 * seconds + 60,
-            check=True,
+            check=False,
         )
     except subprocess.TimeoutExpired:
-        return {
-            "lower": None,
-            "upper": None,
+        return failed | {"seconds": time.perf_counter() - t, "status": "killed"}
+    if done.returncode != 0:  # recorded as a failed run, with its evidence
+        report = graph.with_name(graph.name + ".output")
+        tail = report.read_text()[-600:] if report.exists() else ""
+        print(done.stdout[-800:], done.stderr[-800:], tail, file=sys.stderr)
+        return failed | {
             "seconds": time.perf_counter() - t,
-            "sides": None,
-            "status": "killed",
-            "version": "BiqBin ceec5f2e",
+            "status": f"exit {done.returncode}",
+            "stderr": done.stderr[-800:],
+            "report": tail,
         }
     wall = time.perf_counter() - t
     out = dict(

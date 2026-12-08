@@ -1,0 +1,39 @@
+use quantum_optimization_factory::qubo::Qubo;
+
+#[test]
+fn signed_qubos_match_direct_polynomials() {
+    for code in 0..3i32.pow(6) {
+        let [a, b, c, d, e, f] = std::array::from_fn(|i| (code / 3i32.pow(i as u32)) % 3 - 1);
+        let qubo = Qubo::new(7, &[a, b, c], &[(0, 1, d), (0, 2, e), (1, 2, f)]).unwrap();
+        let expected: Vec<_> = (0..8)
+            .map(|mask| {
+                let (x, y, z) = (mask & 1, (mask >> 1) & 1, (mask >> 2) & 1);
+                i64::from(7 + a * x + b * y + c * z + d * x * y + e * x * z + f * y * z)
+            })
+            .collect();
+        assert_eq!(qubo.energies().collect::<Vec<_>>(), expected, "case {code}");
+        let best = qubo.solve();
+        assert_eq!(best.energy, *expected.iter().min().unwrap(), "case {code}");
+        assert_eq!(expected[best.mask as usize], best.energy, "case {code}");
+    }
+}
+
+#[test]
+fn handles_empty_and_full_width_boundaries() {
+    let empty = Qubo::new(-4, &[], &[]).unwrap();
+    assert_eq!(empty.energies().collect::<Vec<_>>(), [-4]);
+    assert_eq!(empty.solve().energy, -4);
+    let mut linear = [0; 63];
+    linear[62] = i32::MIN;
+    let best = Qubo::new(i32::MIN, &linear, &[]).unwrap().solve();
+    assert_eq!(best.mask, 1u64 << 62);
+    assert_eq!(best.energy, 2 * i64::from(i32::MIN));
+}
+
+#[test]
+fn rejects_ambiguous_quadratic_terms() {
+    assert!(Qubo::new(0, &[0, 0], &[(0, 1, 1), (1, 0, 2)]).is_err());
+    assert!(Qubo::new(0, &[0, 0], &[(0, 0, 1)]).is_err());
+    assert!(Qubo::new(0, &[0, 0], &[(0, 2, 1)]).is_err());
+    assert!(Qubo::new(0, &[0; 64], &[]).is_err());
+}

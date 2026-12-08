@@ -1,0 +1,12 @@
+name = "QuantumOptimization"
+version = "0.1.0"
+defaultTargets = ["IndependentSet", "QuboBound"]
+
+[leanOptions]
+warningAsError = true
+
+[[lean_lib]]
+name = "IndependentSet"
+
+[[lean_lib]]
+name = "QuboBound"

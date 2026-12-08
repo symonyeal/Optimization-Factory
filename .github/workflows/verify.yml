@@ -1,0 +1,42 @@
+name: Verify
+
+on: [push, pull_request, workflow_dispatch]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.14.3"
+      - name: Check Rust
+        run: |
+          rustup toolchain install 1.99.1 --profile minimal --component rustfmt --component clippy
+          cargo +1.99.1 fmt --check
+          cargo +1.99.1 clippy --locked --release --all-targets -- -D warnings
+          cargo +1.99.1 test --locked --release
+          cargo +1.99.1 build --locked --release
+      - uses: leanprover/lean-action@ba3fdfe5c4476c925da13bf11a005ddb47e47aee # v1.7.1
+        with:
+          build: true
+          leanchecker: true
+          use-github-cache: false
+      - name: Check the simulator and run the benchmark
+        run: |
+          python -m pip install -r requirements.txt
+          python -m ruff check .
+          python -m ruff format --check .
+          python -m unittest discover -s tests -v
+          python benchmark.py --engine target/release/quantum-optimization-factory --output result.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: kangaroo-${{ github.sha }}
+          path: result.json
+          if-no-files-found: error

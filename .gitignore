@@ -1,0 +1,5 @@
+/target/
+/.lake/
+__pycache__/
+.ruff_cache/
+/result.json

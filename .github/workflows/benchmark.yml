@@ -32,6 +32,16 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
+      - name: Check the solver lists
+        # A list that is not JSON (a shell that strips quotes) makes the matrices empty
+        # without an error, so the run would spend its build and then do nothing.
+        env:
+          EXACT: ${{ inputs.exact }}
+          HEURISTIC: ${{ inputs.heuristic }}
+        run: |
+          for v in "$EXACT" "$HEURISTIC"; do
+            python3 -c 'import json, sys; x = json.loads(sys.argv[1]); assert isinstance(x, list) and x and all(isinstance(s, str) for s in x), x' "$v"
+          done
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false

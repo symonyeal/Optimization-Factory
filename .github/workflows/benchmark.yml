@@ -96,6 +96,7 @@ jobs:
           engine=bundle/quantum-optimization-factory
           case "$SOLVER" in biqbin*) engine=biqbin/biqbin_executable;; esac
           lscpu | grep -E "Model name|^CPU\(s\)"
+          readlink -f "$(command -v mpirun)" "$(command -v mpiexec.mpich)" || true
           python spinglass.py run data "$SOLVER" "$SET" --seconds "$SECONDS_" --engine "$engine" --only "$DIST"
           python spinglass.py check data
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

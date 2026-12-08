@@ -19,6 +19,7 @@ import os
 import pathlib
 import platform
 import re
+import shutil
 import subprocess
 import sys
 import time
@@ -322,7 +323,15 @@ def run_biqbin(path, seconds, engine, procs=3):
     failed = {"lower": None, "upper": None, "sides": None, "version": "BiqBin ceec5f2e"}
     try:
         done = subprocess.run(
-            ["mpirun", "-n", str(procs), engine, str(graph), str(work / "params")],
+            # MPICH launcher for the MPICH build: the default mpirun started singletons in CI ("Invalid rank 1")
+            [
+                shutil.which("mpiexec.mpich") or "mpirun",
+                "-n",
+                str(procs),
+                engine,
+                str(graph),
+                str(work / "params"),
+            ],
             capture_output=True,
             text=True,
             env=env,

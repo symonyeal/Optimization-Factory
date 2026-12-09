@@ -2,9 +2,9 @@
   "N": 31,
   "bundle": {
     "code": {
-      "commit": "935e3d25a1098b8114c328e75be3ce37751a8642",
+      "commit": "55401f241bdba569a5036d1297bc42df9500d40b",
       "dirty": false,
-      "source": "ff54c75ea1569b8c3b3ed1d3105e356ee539b9002e642016c9e9ddea77fe4ec4"
+      "source": "8460732314ec5b292daa376671cf250e7010a339afc25afb7edbc0a77612fb32"
     },
     "command": [
       "pf",
@@ -23,7 +23,9 @@
       "--only",
       "f5-indtrack1-S36-N6-K2",
       "--time",
-      "60"
+      "60",
+      "--jobs",
+      "3"
     ],
     "host": {
       "arch": "x86_64",
@@ -45,7 +47,7 @@
       "p": true,
       "tl": 60.0
     },
-    "payload": "e13438e9870c950c9465864896062d20ccf22b84068ffed9c61e38fe8bfa1cc0",
+    "payload": "7d1b758b045ab3a2a5ee8cad43d1304d043af38fbfa500bb92aa917a24683fe5",
     "schema": 3
   },
   "c": {
@@ -62,8 +64,8 @@
     "sg": 466.82456835016205,
     "sn": "min",
     "st": "opt",
-    "t": 1.937746
+    "t": 0.5159382
   },
   "f": -0.003349779161035156,
-  "wall": 1.9609467
+  "wall": 0.5337163
 }

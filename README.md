@@ -56,7 +56,7 @@ cargo run --release -- learn --input PATH_TO_12_Industry_Portfolios_CSV.zip --ou
 - `bench` without `--run` regenerates the benchmark table from admitted bundles.
 - Bundles require a committed, clean tree and a binary built from it; Markdown-only changes do not dirty code identity.
 - `--missing` reuses only admitted bundles with matching code, parameters and inputs.
-- `--jobs` sets parallel cases; each completed case is saved. The manual GitHub Actions workflow runs one case per job and uploads its bundles.
+- `--jobs` sets parallel cases; each completed case is saved.
 - Commands resolve resources from the working directory; use `--root PATH` for another checkout. Unknown flags fail before running.
 - A writer lease protects each output, and schema-3 bundle admission checks the payload as well as its provenance.
 - `pf boot --crsp PATH` runs the Bessembinder replication; `pf oos --crsp PATH` runs the empirical comparisons; `pf eval --crsp PATH` runs on the synthetic fixture.

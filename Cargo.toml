@@ -1,0 +1,9 @@
+[package]
+name = "transversal"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.89"
+description = "Minimal transversals of hypergraphs by MMCS, with an independent checker and a search-effort census"
+license = "MIT"
+repository = "https://github.com/symonyeal/Optimization-Kernels"
+publish = false

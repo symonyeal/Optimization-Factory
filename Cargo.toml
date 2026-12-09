@@ -7,3 +7,6 @@ description = "Minimal transversals of hypergraphs by MMCS, with an independent 
 license = "MIT"
 repository = "https://github.com/symonyeal/Optimization-Kernels"
 publish = false
+
+[lints.rust]
+non_snake_case = "allow"

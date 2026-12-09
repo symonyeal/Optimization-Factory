@@ -40,4 +40,4 @@ python -m ruff format --check .
 python -m unittest discover -s tests -v
 ```
 
-The [GitHub workflow](.github/workflows/verify.yml) runs the checks and retains the benchmark result. Its RV64 job cross-compiles the exact Rust solver, runs the Rust tests with QEMU, and compares the full solver output against x86-64 Linux. [Method](docs/METHOD.md) describes the algorithms, theorem scope and metrics. [Working contract](CLAUDE.md) and [Sources](docs/SOURCES.md) give the experiment rules and provenance.
+`python gate.py` runs the checks. The RV64 parity check (not in the gate; needs QEMU) cross-compiles the exact Rust solver, runs the Rust tests with QEMU, and compares the full solver output against x86-64 Linux. [Method](docs/METHOD.md) describes the algorithms, theorem scope and metrics. [Working contract](CLAUDE.md) and [Sources](docs/SOURCES.md) give the experiment rules and provenance.

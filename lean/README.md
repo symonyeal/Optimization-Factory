@@ -80,7 +80,7 @@ changes; node counts are not claimed invariant (research Proposition 4.21).
 The standard trust base is `propext`, `Classical.choice` and `Quot.sound`.
 `Axioms.lean` checks general theorems and kernel-evaluated finite results against this list.
 It also checks that assertions listed as native evaluations use a native evaluation axiom,
-which trusts the Lean compiler. CI rejects `sorry` in the proof sources. Kernel-only
+which trusts the Lean compiler. `python gate.py` rejects `sorry` in the proof sources. Kernel-only
 evaluation (`decide +kernel`) succeeded on the smallest instances but did not finish on the
 larger ones within 40 minutes.
 

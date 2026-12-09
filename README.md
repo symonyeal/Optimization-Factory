@@ -68,7 +68,7 @@ controlled products and kickmix's built-in inversion chains do not yet use the s
 | `tools/fetch.py` | Competition data from Kaggle, or `--mirror` from a pinned public copy; makes kickmix importable |
 | `tools/breakdown.py` | Toffolis of a kickmix circuit by marked block |
 | `results/baseline/` | Baseline verifier outputs, breakdown and data hashes, with the run that produced them |
-| `.github/workflows/` | `ci.yml` (Rust, ruff, pytest with kickmix built from Qualtran); `baseline.yml` (manual: both baselines) |
+| `gate.py` | Local checks: Rust, ruff, pytest, tower certificate |
 
 `data/` (competition files) and `runs/` (search output, circuits, clones) are not tracked.
 

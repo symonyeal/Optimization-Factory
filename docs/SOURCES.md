@@ -30,6 +30,19 @@ ZIB's [POLIP library](https://polip.zib.de/maxcut/) lists 23 Max-Cut models `sch
 | [MADAM](https://github.com/HrgaT/MADAM) (Hrga and Povh, parallel ADMM-based exact Max-Cut) | Not built: C variable-length arrays, MPI, SuiteSparse; needs GCC. Compared by published results only. |
 | Rehfeldt, Koch and Shinano, *Faster exact solution of sparse MaxCut and QUBO problems* (MPC 2023) | No public code found; SCIP-Jack is available on request. Compared by published results only. [Paper](https://doi.org/10.1007/s12532-023-00236-6) |
 
+## Method references
+
+| Source | Use |
+| --- | --- |
+| Rendl, Rinaldi and Wiegele, *Solving Max-Cut to optimality by intersecting semidefinite and polyhedral relaxations*, Math. Program. 121 (2010) | SDP bound with triangle inequalities, vertex branching (`src/sdp.rs`). |
+| Hrga and Povh, *MADAM: a parallel exact solver for max-cut based on semidefinite programming and ADMM*, Comput. Optim. Appl. 80 (2021) | ADMM with slack, tolerance schedule, separation limits, pentagonal and heptagonal search. |
+| Wen, Goldfarb and Yin, *Alternating direction augmented Lagrangian methods for semidefinite programming*, Math. Program. Comput. 2 (2010) | ADMM on the dual. |
+| Higham, *Accuracy and Stability of Numerical Algorithms*, 2nd ed. (2002), Thm 10.3 | Backward error of Cholesky, used to certify eigenvalue bounds. |
+| Rehfeldt, Koch and Shinano (MPC 2023) | Odd-cycle separation, triangle reductions, reduced-cost fixing, Kernighan–Lin. |
+| Lange, Andres and Swoboda, *Combinatorial persistency criteria for multicut and max-cut*, CVPR 2019 ([arXiv 1812.01426](https://arxiv.org/abs/1812.01426)) | Edge persistency (dominant edge, triangle) tests. |
+| Burer, Monteiro and Zhang, *Rank-two relaxation heuristics for max-cut*, SIAM J. Optim. 12 (2002) | Rank-two heuristic. |
+| Achterberg, Koch and Martin, *Branching rules revisited*, Oper. Res. Lett. 33 (2005) | Pseudo-cost product branching. |
+
 ## Upstream implementation references
 
 | Source | Use in this project |

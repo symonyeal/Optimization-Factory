@@ -5,14 +5,14 @@
 //! sides, so an optimal cut of `G′` lifts to an optimal cut of `G`.
 //!
 //! - **Isolated.** `deg v = 0`: `v` goes on side 0.
-//! - **Dominant edge** (Barahona, Jünger & Reinelt 1989; Lange, Reinelt & Ziegler 2019).
+//! - **Dominant edge** (Barahona, Jünger & Reinelt 1989; Lange, Andres & Swoboda 2019).
 //!   If `|w_uv| ≥ Σ_{t ≠ u} |w_vt|`, flipping `v` in any cut that cuts `uv` against the
 //!   sign of `w_uv` loses at most the right side and gains `|w_uv|`, so some optimum has
 //!   `s_v = s_u ⊕ [w_uv > 0]`. Degree one is the case of an empty right side.
 //! - **Degree two.** For `v` with neighbours `a, b`: if `s_a = s_b`, `v` adds
 //!   `max(0, w_a + w_b)`; otherwise `max(w_a, w_b)`. So `c += max(0, w_a + w_b)` and the
 //!   edge `ab` gains `max(w_a, w_b) − max(0, w_a + w_b)`.
-//! - **Triangle** (Lange, Reinelt & Ziegler 2019; Rehfeldt, Koch & Shinano 2023,
+//! - **Triangle** (Lange, Andres & Swoboda 2019; Rehfeldt, Koch & Shinano 2023,
 //!   Props. 2–3, in one form). Let `vuz` be a triangle and `t` a state of `vu` (cut or
 //!   not). A cut is even on the triangle, so a cut with `vu` in state `¬t` has one of two
 //!   patterns on `vz, uz`. Flipping a set `V` with `|V ∩ {v, u}| = 1` puts `vu` in state

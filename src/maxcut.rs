@@ -203,7 +203,7 @@ impl Graph {
     }
 
     /// Kernighan–Lin with single-vertex moves (Kernighan & Lin 1970, as used for Max-Cut
-    /// by Rehfeldt, Koch & Shinano 2023, §4.1): flip the unlocked vertex of largest gain,
+    /// by Rehfeldt, Koch & Shinano 2023): flip the unlocked vertex of largest gain,
     /// even a negative one, and lock it, until all are locked; keep the best prefix of
     /// the pass; repeat while a pass gains. Returns the cut value.
     pub fn kl(&self, s: &mut [bool]) -> i64 {

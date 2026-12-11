@@ -132,7 +132,7 @@ impl Hub<'_> {
     }
 
     /// Polish `s` by one-flip descent and, if it beats the incumbent, by Kernighan–Lin
-    /// (Rehfeldt, Koch & Shinano 2023, §4.1: local search on every new best cut).
+    /// (Rehfeldt, Koch & Shinano 2023: local search on every new best cut).
     fn offer(&self, mut s: Vec<bool>) {
         if self.g.descend(&mut s) <= self.lower() {
             return;
@@ -324,7 +324,7 @@ pub fn solve(g: &Graph, set: &Settings) -> Outcome {
 
 /// Worker loop: take a node, bound and cut it, then branch or close it. While the root is
 /// processed, workers other than the first run the rank-two heuristic with their own seed
-/// (racing ramp-up, after Rehfeldt, Koch & Shinano 2023, §5).
+/// (after the racing ramp-up of Rehfeldt, Koch & Shinano 2023).
 fn work(hub: &Hub, id: usize) -> Tally {
     let (g, m) = (hub.g, hub.w.len());
     let mut lp = Lp::new(&hub.w);

@@ -41,6 +41,8 @@ The cut polytope is relaxed to the cycle relaxation. It keeps `0 ≤ x ≤ 1` an
 - **Heuristic.** Wagner's shrinking (2024, §4.2) contracts edges in order of relaxation confidence `|x − ½|` until `k` classes remain. The shrunk problem is a QUBO on `k − 1` bits, which the factory's exact QUBO search solves. With `k = 1` this is Barahona's spanning-tree rounding. The QUBO is the slot where a quantum sampler can be substituted.
 - **Branching.** The solver branches on the edge whose `x` is nearest ½ and propagates fixings with a parity union-find. Nodes are processed best bound first. Rows that stay slack with a zero dual for ten rounds are removed between nodes.
 
+This describes the engine of the registered runs. Changes made on 2026-12-11 are in [Biq Mac: engine changes](BIQMAC.md#engine-changes-after-the-held-out-run-2026-12-11-post-hoc).
+
 ## Pre-registration (2026-12-08, before tuning)
 
 **Data.** QQA4CO `ea3d` at Hugging Face revision `88c7301a90eb428e9e992b1b35e616dd9946686a`. Further seeds come from an independent reimplementation of the upstream generator at QQA4CO commit `7fb7df2e9ccf7e51a94bfb6a088646ec91cdad12`. That reimplementation must reproduce the published seeds 1–5 exactly before any generated instance is used.

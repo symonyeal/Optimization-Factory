@@ -75,3 +75,21 @@ Reductions (isolated vertex, dominant edge, degree two; `src/reduce.rs`) were ad
 **By family (certified, qof / SCIP / HiGHS).** The factory leads on toroidal grids (t2g 5/3/3, t3g 6/2/2), w instances (5/0/0) and Ising chains (23/0/0), and certifies gka3d where the others do not. SCIP leads on pm1s (7/10/9) and certifies gka9b, which qof does not. bqp50, bqp100 and the easy GKA instances are certified by all three. No solver certified any be, g05, pm1d, pw, bqp250 or bqp500 instance in 60 s.
 
 Hypothesis 4 and the all-core comparison are pending.
+
+## Engine changes after the held-out run (2026-12-11, post hoc)
+
+The held-out and published-specialist comparison showed the gap to BiqBin, MADAM and Rehfeldt et al. Every change below was made after that run, so any held-out result with the new engine is post hoc. Each was checked against brute force on small graphs (`tests/maxcut.rs`, `tests/reduce.rs`, `tests/sdp.rs`) and by mutants the tests must reject. None was timed when this section was written.
+
+**Cycle relaxation (`--maxcut`).**
+
+- *Separation* (Rehfeldt, Koch & Shinano 2023, §2): the exact shortest-path search runs every round, stops at length 1, prunes a vertex when its twin rules out a violated path, adds the twin-pair cycles and splits each cycle at its chords into minimal violated cycles.
+- *Triangle reduction* (Lange, Andres & Swoboda 2019; Rehfeldt et al., Props. 2–3, stated as one flip test in `src/reduce.rs`).
+- *Reduced-cost fixing* from the same exact dual as the safe bound; fixings pass down the subtree.
+- *Heuristics*: the rank-two relaxation of Burer, Monteiro & Zhang (2002) at the start, Kernighan–Lin on every new incumbent, and the rank-two heuristic on idle workers while the root is processed.
+- *Branching* on the fractional edge with the best pseudo-cost product (Achterberg, Koch & Martin 2005); with no history it is the previous rule, the edge nearest ½.
+
+**Semidefinite bound (`--sdp`, `src/sdp.rs`).** The relaxation of Rendl, Rinaldi & Wiegele (2010) with triangle inequalities, solved by ADMM with the slack form of MADAM (Hrga & Povh 2021) and its tolerance schedule, iteration caps and separation limits. Branch-and-bound on vertices with folding, branching on the vertex least correlated with vertex 0, Goemans–Williamson rounding at every node, and all workers sharing one tree. Each bound is `n λ̄ + eᵀY + dᵀU` with the duals on a dyadic grid and `λ̄` an integer upper bound on the largest eigenvalue, certified by a floating-point Cholesky factorization whose rounding error is bounded by Higham (2002, Thm 10.3). The certificate does not depend on ADMM's accuracy; MADAM uses no such margin. Three optional parts, off by default until the dev comparison decides: `early` (stop cutting when the last round's progress cannot reach the incumbent), `odd` (pentagonal and heptagonal inequalities by local search, after three triangle rounds) and `warm` (children start from the parent's active inequalities).
+
+**Solvers.** `qof-sdp[-PARTS]` runs the SDP bound with the parts joined by `+`; `qof-auto` uses the SDP bound on graphs with average degree above 12 and at most 1000 vertices (the class split of this protocol) and the cycle relaxation otherwise. Each has an all-core `-par` form.
+
+**Protocol for the next runs.** On the 85 development instances, 60 s, one thread, six at once: `qof` with the new engine against the frozen-engine runs, and `qof-sdp` with each part alone and all three together. The default SDP parts and the `qof-auto` rule are fixed from these runs and recorded here before any held-out run. Then one held-out run of `qof-auto` and `qof-auto-par`, labelled post hoc, compared with the frozen results above and with the published specialists.

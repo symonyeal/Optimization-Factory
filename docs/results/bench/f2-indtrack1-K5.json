@@ -1,14 +1,16 @@
 {
   "bundle": {
     "code": {
-      "commit": "55401f241bdba569a5036d1297bc42df9500d40b",
+      "commit": "7dff3805efd6d1a1c5d56a11a53affe40f1371c3",
       "dirty": false,
-      "source": "8460732314ec5b292daa376671cf250e7010a339afc25afb7edbc0a77612fb32"
+      "source": "37a29d63397fbbfa7d63f8845cca4b605e9c26c3324042141504bb5432eb2152"
     },
     "command": [
       "pf",
       "bench",
       "--run",
+      "--time",
+      "60",
       "--only",
       "g1-port1",
       "--only",
@@ -20,11 +22,7 @@
       "--only",
       "f4-indtrack1",
       "--only",
-      "f5-indtrack1-S36-N6-K2",
-      "--time",
-      "60",
-      "--jobs",
-      "3"
+      "f5-indtrack1-S36"
     ],
     "host": {
       "arch": "x86_64",
@@ -43,7 +41,7 @@
       "k": 1,
       "tl": 60.0
     },
-    "payload": "45ed5a6d71708c679dfc67571fa020f1e24cd7418f199b30bf3a8c367c1f8cc3",
+    "payload": "29d94f6389187407e92a436d48927da669852f24409fc5c62f1eb2eb84991a3d",
     "schema": 3
   },
   "c": {
@@ -60,10 +58,10 @@
     "sg": 1.0,
     "sn": "min",
     "st": "opt",
-    "t": 3.273351
+    "t": 4.6058749
   },
   "diff": 6.938893903907228e-18,
   "ok": true,
   "recomputed": 0.019821862298270286,
-  "wall": 3.2776845
+  "wall": 4.6142384
 }

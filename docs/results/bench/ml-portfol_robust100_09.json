@@ -1,0 +1,60 @@
+{
+  "agrees": true,
+  "better_dual": false,
+  "better_primal": false,
+  "bundle": {
+    "code": {
+      "commit": "cbf68bfdcc916a82362432102812768ebb8566ab",
+      "dirty": false,
+      "source": "43dd0fc8f04e4585e9aadeaeffe54ae298726f8d0dfec7d09c03bf0ff46ee331"
+    },
+    "command": [
+      "pf",
+      "bench",
+      "--run",
+      "--missing",
+      "--time",
+      "600",
+      "--jobs",
+      "4",
+      "--allow-long"
+    ],
+    "host": {
+      "arch": "x86_64",
+      "cpu": "AMD64 Family 25 Model 68 Stepping 1, AuthenticAMD",
+      "node": "DESKTOP-5OHCPE2",
+      "os": "windows",
+      "pf": "0.2.0",
+      "scip": 10.0
+    },
+    "inputs": {
+      "portfol_robust100_09": "8445c82c3a078e3937b00b6d3a50d6640c00dfaa3b573c9cbc525d9cffc3455c"
+    },
+    "key": "ml-portfol_robust100_09",
+    "pa": {
+      "name": "portfol_robust100_09",
+      "tl": 600.0
+    },
+    "payload": "c9c65a1f503c85ec4abe51b28d9d93be21b276750dd19f0fdb9c9d408ad0c026",
+    "schema": 3
+  },
+  "c": {
+    "bd": -0.10500470211875895,
+    "bs": "SCIP getDualbound",
+    "f": -0.10500470211875895,
+    "first": "Optimal",
+    "g": 0.0,
+    "msg": "Optimal",
+    "nd": 1416,
+    "ps": true,
+    "rg": 0.0,
+    "rt": -0.10802088156523273,
+    "sg": 1.0,
+    "sn": "min",
+    "st": "opt",
+    "t": 32.0396586
+  },
+  "db": -0.1050046091,
+  "pb": -0.1050046074,
+  "wall": 32.084828
+}

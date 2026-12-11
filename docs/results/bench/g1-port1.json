@@ -1,28 +1,20 @@
 {
   "bundle": {
     "code": {
-      "commit": "7dff3805efd6d1a1c5d56a11a53affe40f1371c3",
+      "commit": "cbf68bfdcc916a82362432102812768ebb8566ab",
       "dirty": false,
-      "source": "37a29d63397fbbfa7d63f8845cca4b605e9c26c3324042141504bb5432eb2152"
+      "source": "43dd0fc8f04e4585e9aadeaeffe54ae298726f8d0dfec7d09c03bf0ff46ee331"
     },
     "command": [
       "pf",
       "bench",
       "--run",
+      "--missing",
       "--time",
-      "60",
-      "--only",
-      "g1-port1",
-      "--only",
-      "rq5-port1-K5",
-      "--only",
-      "f2-indtrack1-K5",
-      "--only",
-      "f3-indtrack1-K5",
-      "--only",
-      "f4-indtrack1",
-      "--only",
-      "f5-indtrack1-S36"
+      "600",
+      "--jobs",
+      "4",
+      "--allow-long"
     ],
     "host": {
       "arch": "x86_64",
@@ -39,9 +31,9 @@
     "key": "g1-port1",
     "pa": {
       "k": 1,
-      "tl": 60.0
+      "tl": 600.0
     },
-    "payload": "e1e9753e38e33f56d6de374a80a5869e3a41e70bacb8aace9c2e5f46876b535c",
+    "payload": "a4dc966207362c0c885bdc2639bff308355b1a04b32ec399f3b447335ca80c01",
     "schema": 3
   },
   "half_unit": 0.7645,
@@ -54,5 +46,5 @@
   "n": 2000,
   "pass": false,
   "rectangles": 1858,
-  "wall": 0.0676245
+  "wall": 0.0408691
 }

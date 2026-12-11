@@ -1,0 +1,50 @@
+{
+  "bundle": {
+    "code": {
+      "commit": "cbf68bfdcc916a82362432102812768ebb8566ab",
+      "dirty": false,
+      "source": "43dd0fc8f04e4585e9aadeaeffe54ae298726f8d0dfec7d09c03bf0ff46ee331"
+    },
+    "command": [
+      "pf",
+      "bench",
+      "--run",
+      "--missing",
+      "--time",
+      "600",
+      "--jobs",
+      "4",
+      "--allow-long"
+    ],
+    "host": {
+      "arch": "x86_64",
+      "cpu": "AMD64 Family 25 Model 68 Stepping 1, AuthenticAMD",
+      "node": "DESKTOP-5OHCPE2",
+      "os": "windows",
+      "pf": "0.2.0",
+      "scip": 10.0
+    },
+    "inputs": {
+      "port4": "063ae8837619a81f0a1c3ab79a8c86a1596c6da8715206d123871b39ff95cea4",
+      "portef4": "715a53e38ac5176b498d270bbdafa3debdff3655dd7bee9c36147ac6bad8ff9c"
+    },
+    "key": "g1-port4",
+    "pa": {
+      "k": 4,
+      "tl": 600.0
+    },
+    "payload": "80d5b7cc83bade2bc8d4177e7c994bd54fce46b5f7318eb242cde2ff3f7b2142",
+    "schema": 3
+  },
+  "half_unit": 0.833,
+  "kkt": 1.3322676295501878e-15,
+  "max_abs": 8.751510310704702e-10,
+  "max_pos": 3.322034123481865e-10,
+  "max_rel": 4.124868303187082e-7,
+  "max_separation": 6.11626723226455e-10,
+  "min_neg": -8.751510310704702e-10,
+  "n": 2000,
+  "pass": false,
+  "rectangles": 1851,
+  "wall": 0.3905359
+}

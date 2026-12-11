@@ -1,0 +1,61 @@
+{
+  "N": 98,
+  "bundle": {
+    "code": {
+      "commit": "cbf68bfdcc916a82362432102812768ebb8566ab",
+      "dirty": false,
+      "source": "43dd0fc8f04e4585e9aadeaeffe54ae298726f8d0dfec7d09c03bf0ff46ee331"
+    },
+    "command": [
+      "pf",
+      "bench",
+      "--run",
+      "--missing",
+      "--time",
+      "600",
+      "--jobs",
+      "4",
+      "--allow-long"
+    ],
+    "host": {
+      "arch": "x86_64",
+      "cpu": "AMD64 Family 25 Model 68 Stepping 1, AuthenticAMD",
+      "node": "DESKTOP-5OHCPE2",
+      "os": "windows",
+      "pf": "0.2.0",
+      "scip": 10.0
+    },
+    "inputs": {
+      "port4": "063ae8837619a81f0a1c3ab79a8c86a1596c6da8715206d123871b39ff95cea4"
+    },
+    "key": "rq5-port4-K10-f1",
+    "pa": {
+      "K": 10,
+      "e": 0.01,
+      "k": 4,
+      "lam": 0.5,
+      "p": false,
+      "tl": 600.0
+    },
+    "payload": "9d0fb082fcf929263cb9782142899246aa3b6158fe283eac92c8cdee8e22280c",
+    "schema": 3
+  },
+  "c": {
+    "bd": -0.003594498927515625,
+    "bs": "SCIP getDualbound",
+    "f": -0.003594498927515625,
+    "first": "Optimal",
+    "g": 0.0,
+    "msg": "Optimal",
+    "nd": 1,
+    "ps": true,
+    "rg": 0.0,
+    "rt": null,
+    "sg": 740.9569097890393,
+    "sn": "min",
+    "st": "opt",
+    "t": 3.109797
+  },
+  "f": -0.00359449892692179,
+  "wall": 3.1377873
+}

@@ -1,0 +1,60 @@
+{
+  "agrees": true,
+  "better_dual": false,
+  "better_primal": false,
+  "bundle": {
+    "code": {
+      "commit": "cbf68bfdcc916a82362432102812768ebb8566ab",
+      "dirty": false,
+      "source": "43dd0fc8f04e4585e9aadeaeffe54ae298726f8d0dfec7d09c03bf0ff46ee331"
+    },
+    "command": [
+      "pf",
+      "bench",
+      "--run",
+      "--missing",
+      "--time",
+      "600",
+      "--jobs",
+      "4",
+      "--allow-long"
+    ],
+    "host": {
+      "arch": "x86_64",
+      "cpu": "AMD64 Family 25 Model 68 Stepping 1, AuthenticAMD",
+      "node": "DESKTOP-5OHCPE2",
+      "os": "windows",
+      "pf": "0.2.0",
+      "scip": 10.0
+    },
+    "inputs": {
+      "portfol_classical050_1": "721c7f7398a1978d2f29dd3d9833182049773fc65316186330ff40be7ed90cd8"
+    },
+    "key": "ml-portfol_classical050_1",
+    "pa": {
+      "name": "portfol_classical050_1",
+      "tl": 600.0
+    },
+    "payload": "ffb1cfd86e4f5999542152378b14d63e0f776fadf5d0c90984c6a9a21cfc30a1",
+    "schema": 3
+  },
+  "c": {
+    "bd": null,
+    "bs": "",
+    "f": null,
+    "first": null,
+    "g": null,
+    "msg": "SCIP aborted: LpError",
+    "nd": null,
+    "ps": true,
+    "rg": null,
+    "rt": null,
+    "sg": 1.0,
+    "sn": "min",
+    "st": "numerical",
+    "t": 105.1363569
+  },
+  "db": -0.09476011805,
+  "pb": -0.09476011791,
+  "wall": 105.1797479
+}

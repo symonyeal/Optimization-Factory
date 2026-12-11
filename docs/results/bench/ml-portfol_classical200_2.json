@@ -1,0 +1,60 @@
+{
+  "agrees": true,
+  "better_dual": false,
+  "better_primal": false,
+  "bundle": {
+    "code": {
+      "commit": "cbf68bfdcc916a82362432102812768ebb8566ab",
+      "dirty": false,
+      "source": "43dd0fc8f04e4585e9aadeaeffe54ae298726f8d0dfec7d09c03bf0ff46ee331"
+    },
+    "command": [
+      "pf",
+      "bench",
+      "--run",
+      "--missing",
+      "--time",
+      "600",
+      "--jobs",
+      "4",
+      "--allow-long"
+    ],
+    "host": {
+      "arch": "x86_64",
+      "cpu": "AMD64 Family 25 Model 68 Stepping 1, AuthenticAMD",
+      "node": "DESKTOP-5OHCPE2",
+      "os": "windows",
+      "pf": "0.2.0",
+      "scip": 10.0
+    },
+    "inputs": {
+      "portfol_classical200_2": "cddd514ceb60ba63ec5e59c07b264e28ecf27c87ecee5c210203ca71be8fb931"
+    },
+    "key": "ml-portfol_classical200_2",
+    "pa": {
+      "name": "portfol_classical200_2",
+      "tl": 600.0
+    },
+    "payload": "9d4492dc889a927ef8f3d2055560c947f67d0a3e2209b838171bf46f990a68d3",
+    "schema": 3
+  },
+  "c": {
+    "bd": -0.12313404529532775,
+    "bs": "SCIP getDualbound",
+    "f": -0.10826344275034289,
+    "first": "TimeLimit",
+    "g": 0.13735571460882406,
+    "msg": "TimeLimit",
+    "nd": 3835,
+    "ps": true,
+    "rg": 0.13735571460882406,
+    "rt": -0.12462985495697874,
+    "sg": 1.0,
+    "sn": "min",
+    "st": "limit",
+    "t": 599.3262997
+  },
+  "db": -0.1161948686,
+  "pb": -0.1100882336,
+  "wall": 599.98323
+}

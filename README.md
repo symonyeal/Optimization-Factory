@@ -29,11 +29,11 @@ The second command tests a Rust-to-SCIP fallback identified during the pilot.
 
 ## Run the Biq Mac library
 
-`biqmac.py` downloads the pinned [Biq Mac library](docs/SOURCES.md#biq-mac-library), turns each QUBO into a Max-Cut graph with one extra vertex, and runs any solver in `solvers.py` on all 343 instances. Runs resume after an interruption; `--jobs` solves several one-core runs at once. `check` evaluates every witness on the original file and compares certified values with the library's table.
+`biqmac.py` downloads the pinned [Biq Mac library](docs/SOURCES.md#biq-mac-library), turns each QUBO into a Max-Cut graph with one extra vertex, and runs any solver in `solvers.py` on the development or held-out part of the 343 instances ([protocol](docs/BIQMAC.md)). Runs resume after an interruption; `--jobs` solves several one-core runs at once. `check` evaluates every witness on the original file and compares certified values with the library's table.
 
 ```text
 python biqmac.py fetch DATA
-python biqmac.py run DATA qof --seconds 60 --jobs 6 --engine target/release/quantum-optimization-factory.exe
+python biqmac.py run DATA qof dev --seconds 60 --jobs 6 --engine target/release/quantum-optimization-factory.exe
 python biqmac.py check DATA
 ```
 

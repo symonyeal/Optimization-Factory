@@ -16,7 +16,8 @@ original sense: a cut value for Mac, yᵀQy for Biq. Bounds are never given to a
 
 Commands
   fetch DATA                 download and verify the archive and table, write DATA/instances
-  run DATA SOLVER [--only S] solve every instance (resumable; see solvers.run)
+  run DATA SOLVER SET        solve every instance of SET (dev or heldout; resumable)
+  summary DATA _ SET         certified counts and times per solver and class
   check DATA                 recompute every witness on the original files, compare with the table
 """
 
@@ -119,13 +120,60 @@ def original(data, name):
     return (biq[0], True) if biq else (next((raw / "mac").rglob(name)), False)
 
 
-def run(data, solver, seconds, engine, only=None, jobs=1):
+def part(name):
+    """dev when the name's SHA-256 is divisible by 4 (docs/BIQMAC.md), else heldout."""
+    return (
+        "dev"
+        if int(hashlib.sha256(name.encode()).hexdigest(), 16) % 4 == 0
+        else "heldout"
+    )
+
+
+def sparse(path):
+    """Average degree 2m/n ≤ 12 in the graph the solvers receive."""
+    n, m = map(int, path.read_text().split(None, 2)[:2])
+    return 2 * m <= 12 * n
+
+
+def run(data, solver, which, seconds, engine, only=None, jobs=1):
     paths = sorted(
-        p for p in (data / "instances").glob("*.txt") if not only or only in p.stem
+        p
+        for p in (data / "instances").glob("*.txt")
+        if part(p.stem) == which and (not only or only in p.stem)
     )
     solvers.run(
-        data / "runs.jsonl", solver, paths, seconds, engine, {}, {"set": "biqmac"}, jobs
+        data / "runs.jsonl", solver, paths, seconds, engine, {}, {"set": which}, jobs
     )
+
+
+def summary(data, which):
+    """Per solver and class: certified count and shifted geometric mean time (shift 1 s,
+    uncertified runs at the budget), as registered in docs/BIQMAC.md."""
+    rows = [
+        r
+        for r in map(json.loads, (data / "runs.jsonl").read_text().splitlines())
+        if r["set"] == which
+    ]
+    cls = {
+        r["instance"]: "sparse"
+        if sparse(data / "instances" / f"{r['instance']}.txt")
+        else "dense"
+        for r in rows
+    }
+    print(f"{'solver':10} {'class':6} {'jobs':>4} {'certified':>10} {'sgm s':>7}")
+    keys = sorted({(r["solver"], cls[r["instance"]], r["jobs"]) for r in rows})
+    for s, c, jobs in keys:
+        rs = [
+            r
+            for r in rows
+            if (r["solver"], cls[r["instance"]], r["jobs"]) == (s, c, jobs)
+        ]
+        ok = [r["upper"] is not None and r["lower"] == r["upper"] for r in rs]
+        t = [
+            min(r["seconds"], r["budget"]) if k else r["budget"] for r, k in zip(rs, ok)
+        ]
+        sgm = np.exp(np.mean(np.log(np.array(t) + 1))) - 1
+        print(f"{s:10} {c:6} {jobs:4} {sum(ok):4}/{len(rs):<5} {sgm:7.2f}")
 
 
 def check(data):
@@ -172,10 +220,11 @@ def main():
     p = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
-    p.add_argument("command", choices=["fetch", "run", "check"])
+    p.add_argument("command", choices=["fetch", "run", "check", "summary"])
     p.add_argument("data", type=pathlib.Path)
     p.add_argument("solver", nargs="?")
-    p.add_argument("--seconds", type=float, default=300)
+    p.add_argument("set", nargs="?", choices=["dev", "heldout"])
+    p.add_argument("--seconds", type=float, default=60)
     p.add_argument("--engine", default="target/release/quantum-optimization-factory")
     p.add_argument("--only", help="substring filter on instance names")
     p.add_argument("--jobs", type=int, default=1)
@@ -183,7 +232,9 @@ def main():
     if a.command == "fetch":
         fetch(a.data)
     elif a.command == "run":
-        run(a.data, a.solver, a.seconds, a.engine, a.only, a.jobs)
+        run(a.data, a.solver, a.set, a.seconds, a.engine, a.only, a.jobs)
+    elif a.command == "summary":
+        summary(a.data, a.set)
     else:
         check(a.data)
 

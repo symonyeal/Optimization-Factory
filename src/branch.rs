@@ -17,7 +17,7 @@ use crate::qubo::Qubo;
 use highs::{HighsModelStatus, Model, RowProblem, Sense};
 use rayon::ThreadPool;
 use std::cmp::Reverse;
-use std::collections::{BinaryHeap, HashSet};
+use std::collections::{BinaryHeap, HashMap, HashSet};
 use std::sync::atomic::{AtomicI64, Ordering};
 use std::sync::{Arc, Condvar, Mutex};
 use std::time::Instant;
@@ -75,6 +75,21 @@ type Fix = Vec<(usize, bool)>;
 /// takes it (one worker's LP already holds them).
 type Node = (i64, Reverse<u64>, Fix, Arc<Vec<Cut>>);
 
+/// A child's branching: (edge, cut, distance `|c − x_k|` the parent's LP point moved).
+type Origin = (usize, bool, f64);
+/// A child for the tree: parent bound, fixings, warm cuts and its branching.
+type Child = (i64, Fix, Arc<Vec<Cut>>, Option<Origin>);
+
+/// Pseudo-costs (Bénichou et al. 1971; Achterberg, Koch & Martin 2005): per edge and
+/// direction (uncut, cut), the summed bound loss per unit of LP change and its count;
+/// and the branching of each open node by id.
+#[derive(Default)]
+struct Pseudo {
+    sum: Vec<[f64; 2]>,
+    cnt: Vec<[u32; 2]>,
+    origin: HashMap<u64, Origin>,
+}
+
 /// The open nodes and the counters guarded by the hub's lock.
 struct Tree {
     open: BinaryHeap<Node>,
@@ -104,6 +119,7 @@ struct Hub<'a> {
     pool: ThreadPool,
     /// Whether nodes carry their parent's binding cuts (more than one worker).
     inherit: bool,
+    pseudo: Mutex<Pseudo>,
 }
 
 impl Hub<'_> {
@@ -131,7 +147,8 @@ impl Hub<'_> {
     }
 
     /// Next node to process, or `None` when the search is over for this worker.
-    fn take(&self) -> Option<(Fix, Arc<Vec<Cut>>)> {
+    /// Next node as (id, parent bound, fixings, warm cuts).
+    fn take(&self) -> Option<(u64, i64, Fix, Arc<Vec<Cut>>)> {
         let mut t = self.tree.lock().expect("tree lock");
         loop {
             if t.stop {
@@ -144,10 +161,10 @@ impl Hub<'_> {
                     t.stop = true;
                     self.wake.notify_all();
                 }
-                Some((_, _, fix, warm)) => {
+                Some((bound, Reverse(id), fix, warm)) => {
                     t.nodes += 1;
                     t.busy += 1;
-                    return Some((fix, warm));
+                    return Some((id, bound, fix, warm));
                 }
                 None if t.busy == 0 => {
                     t.stop = true;
@@ -159,10 +176,17 @@ impl Hub<'_> {
     }
 
     /// Return a processed node's children, or its bound when it is integral but open.
-    fn finish(&self, children: Vec<(i64, Fix, Arc<Vec<Cut>>)>, unresolved: Option<i64>) {
+    fn finish(&self, children: Vec<Child>, unresolved: Option<i64>) {
         let mut t = self.tree.lock().expect("tree lock");
-        for (bound, fix, warm) in children {
+        for (bound, fix, warm, origin) in children {
             let id = t.next;
+            if let Some(o) = origin {
+                self.pseudo
+                    .lock()
+                    .expect("pseudo lock")
+                    .origin
+                    .insert(id, o);
+            }
             t.open.push((bound, Reverse(id), fix, warm));
             t.next += 1;
         }
@@ -248,11 +272,21 @@ pub fn solve(g: &Graph, set: &Settings) -> Outcome {
             .build()
             .expect("rayon pool"),
         inherit: threads > 1,
+        pseudo: Mutex::new(Pseudo {
+            sum: vec![[0.0; 2]; g.e.len()],
+            cnt: vec![[0; 2]; g.e.len()],
+            origin: HashMap::new(),
+        }),
     };
     hub.offer(g.anneal(1, set.anneal));
     hub.offer(g.burer(1, FAILS));
     let lps: Vec<Tally> = std::thread::scope(|scope| {
-        let workers: Vec<_> = (0..threads).map(|_| scope.spawn(|| work(&hub))).collect();
+        let workers: Vec<_> = (0..threads)
+            .map(|id| {
+                let hub = &hub;
+                scope.spawn(move || work(hub, id))
+            })
+            .collect();
         workers
             .into_iter()
             .map(|h| h.join().expect("worker"))
@@ -288,11 +322,17 @@ pub fn solve(g: &Graph, set: &Settings) -> Outcome {
     }
 }
 
-/// Worker loop: take a node, bound and cut it, then branch or close it.
-fn work(hub: &Hub) -> Tally {
+/// Worker loop: take a node, bound and cut it, then branch or close it. While the root is
+/// processed, workers other than the first run the rank-two heuristic with their own seed
+/// (racing ramp-up, after Rehfeldt, Koch & Shinano 2023, §5).
+fn work(hub: &Hub, id: usize) -> Tally {
     let (g, m) = (hub.g, hub.w.len());
     let mut lp = Lp::new(&hub.w);
-    while let Some((fix, warm)) = hub.take() {
+    if id > 0 {
+        hub.offer(g.burer(id as u64 + 1, FAILS));
+    }
+    while let Some((node, parent, fix, warm)) = hub.take() {
+        let origin = hub.pseudo.lock().expect("pseudo lock").origin.remove(&node);
         // Propagate fixings: an edge inside one parity class is implied.
         let mut uf = Parity::new(g.n);
         if fix
@@ -318,6 +358,14 @@ fn work(hub: &Hub) -> Tally {
         purge(&mut lp);
         add_rows(&mut lp, warm.iter().cloned());
         let (bound, x, rc) = cut_loop(hub, &mut lp, &fix, &l, &u);
+        if let Some((k, c, dist)) = origin
+            && parent < i64::MAX
+            && dist > EPS
+        {
+            let mut ps = hub.pseudo.lock().expect("pseudo lock");
+            ps.sum[k][usize::from(c)] += (parent - bound).max(0) as f64 / dist;
+            ps.cnt[k][usize::from(c)] += 1;
+        }
         let Some(x) = x else {
             hub.finish(Vec::new(), None); // pruned
             continue;
@@ -344,31 +392,58 @@ fn work(hub: &Hub) -> Tally {
                 Vec::new()
             })
         };
-        // Branch on the free edge nearest ½; none means x is an integer cut.
-        let pick = (0..m)
+        let free: Vec<usize> = (0..m)
             .filter(|&k| uf.find(g.e[k].0).0 != uf.find(g.e[k].1).0)
-            .min_by(|&i, &j| (x[i] - 0.5).abs().total_cmp(&(x[j] - 0.5).abs()));
+            .collect();
+        // Branch on the fractional free edge of best pseudo-cost product score; with no
+        // history every cost is 1 and the score x(1 − x) picks the edge nearest ½.
+        let pick = {
+            let ps = hub.pseudo.lock().expect("pseudo lock");
+            let mean = |d: usize| {
+                let (s, c) = (0..m).fold((0.0, 0u32), |(s, c), k| {
+                    (s + ps.sum[k][d], c + ps.cnt[k][d])
+                });
+                if c == 0 { 1.0 } else { s / f64::from(c) }
+            };
+            let avg = [mean(0), mean(1)];
+            let psi = |k: usize, d: usize| {
+                let c = ps.cnt[k][d];
+                if c == 0 {
+                    avg[d]
+                } else {
+                    ps.sum[k][d] / f64::from(c)
+                }
+            };
+            let score =
+                |k: usize| (psi(k, 1) * (1.0 - x[k])).max(1e-6) * (psi(k, 0) * x[k]).max(1e-6);
+            free.iter()
+                .copied()
+                .filter(|&k| frac(k))
+                .rev()
+                .max_by(|&i, &j| score(i).total_cmp(&score(j)))
+        };
         match pick {
-            Some(k) if frac(k) => {
+            Some(k) => {
                 let warm = warm();
                 let children = [x[k] > 0.5, x[k] <= 0.5]
                     .map(|c| {
                         let mut child = fix.clone();
                         child.push((k, c));
-                        (bound, child, warm.clone())
+                        let dist = if c { 1.0 - x[k] } else { x[k] };
+                        (bound, child, warm.clone(), Some((k, c, dist)))
                     })
                     .into();
                 hub.finish(children, None);
             }
             // Free edges integral, x fractional only on edges just fixed: solve again
             // with the fixings imposed.
-            _ if fresh && (0..m).any(frac) => hub.finish(vec![(bound, fix, warm())], None),
+            _ if fresh && (0..m).any(frac) => hub.finish(vec![(bound, fix, warm(), None)], None),
             // Every edge fixed: the node holds one cut.
-            None => {
+            None if free.is_empty() => {
                 hub.offer((0..g.n).map(|v| uf.find(v).1).collect());
                 hub.finish(Vec::new(), None);
             }
-            _ => {
+            None => {
                 hub.offer(sides(g, &x));
                 hub.finish(Vec::new(), (bound > hub.lower()).then_some(bound));
             }

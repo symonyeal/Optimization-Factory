@@ -2,7 +2,7 @@
 
 use quantum_optimization_factory::{Graph, mis};
 #[cfg(feature = "lp")]
-use quantum_optimization_factory::{branch, maxcut, reduce};
+use quantum_optimization_factory::{branch, maxcut, reduce, sdp};
 use std::io::{self, Write};
 use std::process::ExitCode;
 
@@ -114,6 +114,49 @@ fn run_maxcut(args: &[String]) -> Result<(), String> {
     Ok(())
 }
 
+/// `--sdp GRAPH SECONDS NODES THREADS` (THREADS 0 = all cores): reduce ([`reduce`]), solve by
+/// the semidefinite branch-and-bound ([`sdp::solve`]) and print as `--maxcut` does, with
+/// zero LP, heuristic and separation times and retries.
+#[cfg(feature = "lp")]
+fn run_sdp(args: &[String]) -> Result<(), String> {
+    let [path, seconds, nodes, threads] = args else {
+        return Err("usage: --sdp GRAPH SECONDS NODES THREADS".into());
+    };
+    let input = std::fs::read_to_string(path).map_err(|err| err.to_string())?;
+    let g = read_weighted(&input)?;
+    let num = |s: &str| s.parse::<f64>().map_err(|_| format!("invalid number {s}"));
+    let set = sdp::Settings {
+        seconds: num(seconds)?,
+        nodes: num(nodes)? as u64,
+        threads: num(threads)? as usize,
+    };
+    let red = reduce::reduce(&g);
+    let out = sdp::solve(&red.g, &set);
+    let s = red.lift(&out.s);
+    let lower = red.c + out.lower;
+    assert_eq!(g.value(&s), lower, "incumbent value");
+    println!(
+        "{lower},{},{},{},{},{:.3},0,0,0,0,{},{},{}",
+        red.c + out.upper,
+        out.nodes,
+        out.rounds,
+        out.cuts,
+        out.seconds,
+        set.threads,
+        red.g.n,
+        red.g.e.len()
+    );
+    let trace: Vec<_> = out
+        .trace
+        .iter()
+        .map(|(t, v)| format!("{t:.3}:{}", red.c + v))
+        .collect();
+    println!("{}", trace.join(";"));
+    let sides: String = s.iter().map(|&b| if b { '1' } else { '0' }).collect();
+    println!("{sides}");
+    Ok(())
+}
+
 /// `--anneal GRAPH SECONDS TARGET THREADS` (THREADS 0 = all cores): restart
 /// [`maxcut::Graph::anneal`] with seeds 1, 2, … and sweeps doubling from 64 to 65 536 until
 /// the cut reaches TARGET or SECONDS pass; seeds run in batches of THREADS in parallel and
@@ -193,13 +236,14 @@ fn run_shrunk(args: &[String]) -> Result<(), String> {
 }
 
 fn run() -> Result<(), String> {
-    const USAGE: &str = "usage: quantum-optimization-factory GRAPH PENALTY | --mis GRAPH NODE_LIMIT | --maxcut GRAPH SECONDS SHRINK ANNEAL NODES THREADS | --anneal GRAPH SECONDS TARGET THREADS | --shrunk GRAPH SECONDS SHRINK";
+    const USAGE: &str = "usage: quantum-optimization-factory GRAPH PENALTY | --mis GRAPH NODE_LIMIT | --maxcut GRAPH SECONDS SHRINK ANNEAL NODES THREADS | --anneal GRAPH SECONDS TARGET THREADS | --sdp GRAPH SECONDS NODES THREADS | --shrunk GRAPH SECONDS SHRINK";
     #[cfg(feature = "lp")]
     {
         let all: Vec<String> = std::env::args().skip(1).collect();
         match all.first().map(String::as_str) {
             Some("--maxcut") => return run_maxcut(&all[1..]),
             Some("--anneal") => return run_anneal(&all[1..]),
+            Some("--sdp") => return run_sdp(&all[1..]),
             Some("--shrunk") => return run_shrunk(&all[1..]),
             _ => {}
         }

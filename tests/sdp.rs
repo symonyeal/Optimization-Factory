@@ -1,0 +1,126 @@
+//! Checks of the semidefinite bound and branch-and-bound against brute force.
+
+use faer::{Mat, Side};
+use quantum_optimization_factory::maxcut::Graph;
+use quantum_optimization_factory::sdp::{Settings, bound, lmax_upper, solve};
+
+/// Deterministic xorshift64 stream.
+struct Rng(u64);
+impl Rng {
+    fn next(&mut self) -> u64 {
+        self.0 ^= self.0 << 13;
+        self.0 ^= self.0 >> 7;
+        self.0 ^= self.0 << 17;
+        self.0
+    }
+    fn below(&mut self, k: u64) -> u64 {
+        self.next() % k
+    }
+}
+
+/// Random simple graph on `n` vertices with weights in −5..=5.
+fn graph(r: &mut Rng, n: usize, p: u64) -> Graph {
+    let mut e = Vec::new();
+    for v in 0..n {
+        for u in 0..v {
+            if r.below(100) < p {
+                e.push((u, v, r.below(11) as i64 - 5));
+            }
+        }
+    }
+    Graph::new(n, e).unwrap()
+}
+
+fn optimum(g: &Graph) -> i64 {
+    (0..1u64 << g.n)
+        .map(|m| g.value(&(0..g.n).map(|v| m >> v & 1 == 1).collect::<Vec<_>>()))
+        .max()
+        .unwrap()
+}
+
+fn lmax(m: &[i64], n: usize) -> f64 {
+    let mf = Mat::from_fn(n, n, |i, j| m[i * n + j] as f64);
+    mf.self_adjoint_eigenvalues(Side::Lower).unwrap()[n - 1]
+}
+
+/// The certificate refuses any μ below λmax, even from a guess below it, and is tight.
+#[test]
+fn lmax_upper_is_a_certified_and_tight_upper_bound() {
+    let mut r = Rng(41);
+    for case in 0..400 {
+        let n = 1 + r.below(30) as usize;
+        let scale = [1, 1000, 1 << 30][case % 3];
+        let mut m = vec![0i64; n * n];
+        for i in 0..n {
+            for j in 0..=i {
+                let v = (r.below(2001) as i64 - 1000) * scale / 1000;
+                (m[i * n + j], m[j * n + i]) = (v, v);
+            }
+        }
+        // A diagonal matrix has an exact integer λmax; guess below it.
+        if case % 4 == 0 {
+            for i in 0..n {
+                for j in 0..n {
+                    if i != j {
+                        m[i * n + j] = 0;
+                    }
+                }
+            }
+            let top = (0..n).map(|i| m[i * n + i]).max().unwrap();
+            let mu = lmax_upper(&m, n, top as f64 - 0.6);
+            assert!(mu >= top, "diagonal: μ = {mu} < λmax = {top}");
+            continue;
+        }
+        let l = lmax(&m, n);
+        let tol = 1e-9 * (1.0 + l.abs()) * n as f64;
+        let mu = lmax_upper(&m, n, l - 0.3 * (1.0 + l.abs()));
+        assert!(mu as f64 >= l - tol, "μ = {mu} < λmax ≈ {l}");
+        let mu = lmax_upper(&m, n, l);
+        assert!(
+            (mu as f64) <= l + 1e-6 * (1.0 + l.abs()) + 3.0,
+            "loose: {mu} vs {l}"
+        );
+    }
+}
+
+#[test]
+fn sdp_bound_holds_and_is_tight_on_odd_cycles_and_cliques() {
+    let mut r = Rng(43);
+    let mut tight = 0;
+    let cases = 300;
+    for _ in 0..cases {
+        let n = 2 + r.below(10) as usize;
+        let p = 20 + r.below(80);
+        let g = graph(&mut r, n, p);
+        let opt = optimum(&g);
+        let b = bound(&g, i64::MIN).upper;
+        assert!(b >= opt, "bound {b} below the optimum {opt}");
+        tight += usize::from(b == opt);
+    }
+    assert!(tight * 2 >= cases, "tight on {tight} of {cases}");
+    let cycle = Graph::new(5, (0..5).map(|v| (v, (v + 1) % 5, 1)).collect()).unwrap();
+    assert_eq!(bound(&cycle, i64::MIN).upper, 4);
+    let k5 = (0..5)
+        .flat_map(|v| (0..v).map(move |u| (u, v, 1)))
+        .collect();
+    assert_eq!(bound(&Graph::new(5, k5).unwrap(), i64::MIN).upper, 6);
+}
+
+#[test]
+fn sdp_branch_and_bound_certifies_the_brute_force_optimum() {
+    let mut r = Rng(47);
+    let set = Settings {
+        seconds: 60.0,
+        nodes: u64::MAX,
+        threads: 1,
+    };
+    for _ in 0..120 {
+        let n = 2 + r.below(11) as usize;
+        let p = 30 + r.below(70);
+        let g = graph(&mut r, n, p);
+        let out = solve(&g, &set);
+        let opt = optimum(&g);
+        assert_eq!((out.lower, out.upper), (opt, opt));
+        assert_eq!(g.value(&out.s), opt);
+    }
+}

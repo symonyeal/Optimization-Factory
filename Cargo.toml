@@ -11,5 +11,6 @@ lp = ["dep:highs", "dep:highs-sys"]
 
 [dependencies]
 rayon = "1.11.0"
+faer = { version = "0.24.4", default-features = false, features = ["std", "rayon", "linalg"] }
 highs = { version = "2.4.0", optional = true }
 highs-sys = { version = "1.16.0", optional = true }

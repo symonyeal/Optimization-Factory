@@ -643,7 +643,7 @@ impl Graph {
 }
 
 /// Uniform numbers in `[0, 1)` from xorshift64*, deterministic in `seed`.
-fn uniform(seed: u64) -> impl FnMut() -> f64 {
+pub(crate) fn uniform(seed: u64) -> impl FnMut() -> f64 {
     let mut r = seed.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1;
     move || {
         r ^= r >> 12;

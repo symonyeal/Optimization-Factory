@@ -8,6 +8,20 @@
 
 The [QOBLIB graph](https://github.com/ZIB-AOPT/QOBLIB/blob/55384509a610f040bea517a6c16079ce5c4edf0d/07-independentset/instances/mammalia-kangaroo-interactions.gph) and [optimum witness](https://github.com/ZIB-AOPT/QOBLIB/blob/55384509a610f040bea517a6c16079ce5c4edf0d/07-independentset/solutions/mammalia-kangaroo-interactions.opt.sol) are reproduced byte-for-byte under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The graph is from the Network Repository of Ryan A. Rossi and Nesreen K. Ahmed and has 17 vertices and 91 edges. [Original network record](https://graphdata.net/mammalia-kangaroo-interactions.php)
 
+## Biq Mac library
+
+Wiegele, *Biq Mac Library – A collection of Max-Cut and quadratic 0-1 programming instances of medium size* (2007). 343 instances, n = 20 to 500: Beasley, GKA and Billionnet–Elloumi QUBOs, and rudy Max-Cut graphs (G05, ±1 and weighted random graphs, 2D/3D toroidal and one-dimensional Ising chains). The archive `biqmac_all.tar.gz` and the optima table `biqmaclib.tex` were retrieved on 2026-12-10 and are pinned by SHA-256 in [biqmac_sources.json](../benchmarks/biqmac_sources.json); the PDF version of the table is no longer served. The table gives optima for 328 instances and bounds for 15 (bqp500, gka*f); the library notes that the bounds are not claimed to be the best known. [Library](https://biqmac.aau.at/biqmaclib.html)
+
+## Max-Cut competitors
+
+| Solver | Status here |
+| --- | --- |
+| SCIP 10 (PySCIPOpt), HiGHS (highspy) | Run on the edge formulation (`solvers.py`). |
+| BiqBin (Gusmeroli et al. 2022) | Linux and MPI only; run on the hosted runner for the spin-glass held-out set before Actions was switched off. |
+| [ScientificMaxcutSolver](https://github.com/CharJon/ScientificMaxcutSolver) (Charfreitag, Mallach and Mutzel) | Not built: SCIP 8.0.2, NetworKit, GCC-only flags; no native Windows build. Compared by published results only. |
+| [MADAM](https://github.com/HrgaT/MADAM) (Hrga and Povh, parallel ADMM-based exact Max-Cut) | Not built: C variable-length arrays, MPI, SuiteSparse; needs GCC. Compared by published results only. |
+| Rehfeldt, Koch and Shinano, *Faster exact solution of sparse MaxCut and QUBO problems* (MPC 2023) | No public code found; SCIP-Jack is available on request. Compared by published results only. [Paper](https://doi.org/10.1007/s12532-023-00236-6) |
+
 ## Upstream implementation references
 
 | Source | Use in this project |

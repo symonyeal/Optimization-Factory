@@ -129,6 +129,10 @@ The development results above were recorded on the 10⁶ scale. They are convert
 
 **Runner fix found in the smoke runs.** BiqBin under MPICH on the hosted runner started each process as a singleton (exit 6) or failed in UCX initialisation (exit 15). It is now built and launched with Open MPI. With 10 s budgets it certifies Gaussian L = 4 6/6 and L = 6 4/6. Every L = 8 run is still in its root bound at the 3·budget + 60 s kill.
 
+## Engine change after the held-out run (2026-12-10, post hoc)
+
+The Biq Mac trial showed a run on a dense 100-vertex graph ending at 12.5 s on a 10 s budget: the budget was checked between LP solves, and one root LP solve took over a second. Each LP solve now receives the remaining budget as its HiGHS time limit (offset by HiGHS's cumulative run time, which is what that option counts), a solve stopped by the budget is not retried, and a node keeps the smallest of its rounds' safe bounds, since a truncated solve can weaken the last one. Every round's bound is valid, so certificates are unaffected. The held-out run used the earlier engine; results from this engine are labelled with its hash and are not mixed with it.
+
 ## Next steps (2026-12-08, written after partial held-out results were read)
 
 These steps were planned after the first held-out jobs finished, so they are not part of the pre-registration. Any new comparison they lead to will be registered before it runs.

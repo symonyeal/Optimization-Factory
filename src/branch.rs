@@ -365,9 +365,15 @@ fn cut_loop(
         // Degenerate ±J LPs can still end in status Unknown; one retry starts from a
         // cleared basis. Any y ≥ 0 gives a valid bound and any x a valid branch, so a
         // second failure costs bound quality, never correctness: the node stops cutting.
-        let mut solved = lp.model.take().expect("model present").solve();
+        // The same holds for a solve stopped at the budget, which is not retried.
+        // HiGHS's time limit counts the instance's run time over all its solves.
+        let mut model = lp.model.take().expect("model present");
+        let left = hub.set.seconds - hub.clock.elapsed().as_secs_f64();
+        let limit = run_time(&mut model) + left.max(1e-3);
+        model.set_option("time_limit", limit);
+        let mut solved = model.solve();
         let mut optimal = settled(&solved);
-        if !optimal {
+        if !optimal && !hub.out_of_time() {
             let mut model: Model = solved.into();
             clear_basis(&mut model);
             solved = model.solve();
@@ -425,7 +431,8 @@ fn cut_loop(
             (history[t - 3] - history[t]) as f64 <= 1e-3 * (history[t] - hub.lower()) as f64
         };
         if fresh.is_empty() || stalled || hub.out_of_time() || !optimal {
-            return (bound, Some(x));
+            // Every round's bound is valid; a solve cut short can weaken the last one.
+            return (history.into_iter().min().expect("one round"), Some(x));
         }
         add_rows(lp, fresh);
     }
@@ -485,6 +492,13 @@ fn clear_basis(model: &mut Model) {
     // SAFETY: the pointer is the live Highs instance owned by `model`.
     let status = unsafe { highs_sys::Highs_clearSolver(model.as_mut_ptr()) };
     assert_eq!(status, highs_sys::STATUS_OK, "HiGHS clear solver");
+}
+
+/// Seconds HiGHS has spent in solves on this instance.
+#[allow(unsafe_code)]
+fn run_time(model: &mut Model) -> f64 {
+    // SAFETY: the pointer is the live Highs instance owned by `model`.
+    unsafe { highs_sys::Highs_getRunTime(model.as_mut_ptr()) }
 }
 
 /// Delete the LP rows where `drop` holds; HiGHS keeps the remaining rows in order.

@@ -176,7 +176,7 @@ impl Admm {
 
     /// ADMM steps until the relative primal and dual residuals fall below `tol`, or
     /// `ITERS` steps.
-    fn run(&mut self, tol: f64) {
+    fn run(&mut self, tol: f64, deadline: Instant) {
         let (n, m) = (self.n, self.cuts.len());
         let d: Vec<f64> = self.cuts.iter().map(Clique::d).collect();
         let norm_c = self.c.norm_l2();
@@ -223,7 +223,7 @@ impl Admm {
                 .sum();
             let rp = (diag + rows).sqrt() / (1.0 + (n as f64).sqrt());
             let rd = dx / sig / (1.0 + norm_c);
-            if rp.max(rd) < tol {
+            if rp.max(rd) < tol || Instant::now() > deadline {
                 break;
             }
             // Residual balancing (Boyd et al. 2011, §3.4.1): `rd` is the residual of the
@@ -369,9 +369,9 @@ pub struct Bound {
 }
 
 /// Bound the maximum cut of `g` from the inequalities `warm`, stopping once the bound is
-/// at most `prune`, or once the last round's progress, repeated over the rounds left,
-/// would not reach `prune` (our rule, in the spirit of MADAM's `use_diff`).
-pub fn bound(g: &Graph, warm: Vec<Clique>, prune: i64) -> Bound {
+/// at most `prune`, or, with `opt.early`, once the last round's progress, repeated over the
+/// rounds left, would not reach `prune` (our rule, in the spirit of MADAM's `use_diff`).
+pub fn bound(g: &Graph, warm: Vec<Clique>, prune: i64, deadline: Instant, opt: Options) -> Bound {
     let n = g.n;
     let lap = laplacian(g);
     let nu = 4.0 * g.e.iter().map(|e| e.2.abs() as f64).sum::<f64>() / g.e.len().max(1) as f64;
@@ -380,7 +380,7 @@ pub fn bound(g: &Graph, warm: Vec<Clique>, prune: i64) -> Bound {
     let gr = granule(&g.e.iter().map(|e| e.2).collect::<Vec<_>>());
     let mut rand = uniform(n as u64 + 1);
     for r in 0..ROUNDS {
-        a.run(tol);
+        a.run(tol, deadline);
         rounds += 1;
         let y: Vec<f64> = a.y.iter().map(|y| nu * y).collect();
         let u: Vec<f64> = a.u.iter().map(|u| nu * u.max(0.0)).collect();
@@ -390,15 +390,15 @@ pub fn bound(g: &Graph, warm: Vec<Clique>, prune: i64) -> Bound {
         if upper <= prune {
             break;
         }
-        if r > 0 && prune > i64::MIN {
+        if opt.early && r > 0 && prune > i64::MIN {
             let step = (last.saturating_sub(upper)) as f64;
             if step * ((ROUNDS - r - 1) as f64) < (upper - prune) as f64 {
                 break;
             }
         }
-        let new = a.separate(r >= TRI_ONLY, &mut rand);
+        let new = a.separate(opt.odd && r >= TRI_ONLY, &mut rand);
         added += new;
-        if new == 0 && tol <= TOL.2 {
+        if (new == 0 && tol <= TOL.2) || Instant::now() > deadline {
             break;
         }
         tol = (tol * TOL.1).max(TOL.2);
@@ -615,7 +615,18 @@ type Node = (
     Arc<(Vec<Clique>, Vec<(usize, bool)>)>,
 );
 
+/// Optional parts of the node bound, compared on the Biq Mac dev set: early branching,
+/// pentagonal and heptagonal inequalities, and children starting from their parent's
+/// inequalities.
+#[derive(Clone, Copy, Default, Debug)]
+pub struct Options {
+    pub early: bool,
+    pub odd: bool,
+    pub warm: bool,
+}
+
 pub struct Settings {
+    pub opt: Options,
     pub seconds: f64,
     pub nodes: u64,
     /// Worker threads (0 = every core); each node's linear algebra runs on one.
@@ -732,7 +743,17 @@ pub fn solve(g: &Graph, set: &Settings) -> Outcome {
                 offer(lift(&vec![false; h.n]));
             } else {
                 let warm = transfer(&parent.0, &parent.1, &map);
-                let node = pool.install(|| bound(&h, warm, lower.load(Ordering::Acquire) - c));
+                let deadline = clock + std::time::Duration::from_secs_f64(set.seconds);
+                let warm = if set.opt.warm { warm } else { Vec::new() };
+                let node = pool.install(|| {
+                    bound(
+                        &h,
+                        warm,
+                        lower.load(Ordering::Acquire) - c,
+                        deadline,
+                        set.opt,
+                    )
+                });
                 (rounds, added) = (node.rounds as u64, node.added);
                 let upper = c + node.upper;
                 // Hyperplane rounding of X = ffᵀ on the folded graph, then lifted.

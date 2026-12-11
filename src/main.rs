@@ -114,18 +114,31 @@ fn run_maxcut(args: &[String]) -> Result<(), String> {
     Ok(())
 }
 
-/// `--sdp GRAPH SECONDS NODES THREADS` (THREADS 0 = all cores): reduce ([`reduce`]), solve by
+/// `--sdp GRAPH SECONDS NODES THREADS [PARTS]` (THREADS 0 = all cores; PARTS a comma list of
+/// `early`, `odd`, `warm`, see [`sdp::Options`]): reduce ([`reduce`]), solve by
 /// the semidefinite branch-and-bound ([`sdp::solve`]) and print as `--maxcut` does, with
 /// zero LP, heuristic and separation times and retries.
 #[cfg(feature = "lp")]
 fn run_sdp(args: &[String]) -> Result<(), String> {
-    let [path, seconds, nodes, threads] = args else {
-        return Err("usage: --sdp GRAPH SECONDS NODES THREADS".into());
+    let (path, seconds, nodes, threads, parts) = match args {
+        [p, s, n, t] => (p, s, n, t, ""),
+        [p, s, n, t, parts] => (p, s, n, t, parts.as_str()),
+        _ => return Err("usage: --sdp GRAPH SECONDS NODES THREADS [PARTS]".into()),
     };
+    let mut opt = sdp::Options::default();
+    for part in parts.split(',').filter(|p| !p.is_empty()) {
+        match part {
+            "early" => opt.early = true,
+            "odd" => opt.odd = true,
+            "warm" => opt.warm = true,
+            _ => return Err(format!("unknown SDP part {part}")),
+        }
+    }
     let input = std::fs::read_to_string(path).map_err(|err| err.to_string())?;
     let g = read_weighted(&input)?;
     let num = |s: &str| s.parse::<f64>().map_err(|_| format!("invalid number {s}"));
     let set = sdp::Settings {
+        opt,
         seconds: num(seconds)?,
         nodes: num(nodes)? as u64,
         threads: num(threads)? as usize,
@@ -236,7 +249,7 @@ fn run_shrunk(args: &[String]) -> Result<(), String> {
 }
 
 fn run() -> Result<(), String> {
-    const USAGE: &str = "usage: quantum-optimization-factory GRAPH PENALTY | --mis GRAPH NODE_LIMIT | --maxcut GRAPH SECONDS SHRINK ANNEAL NODES THREADS | --anneal GRAPH SECONDS TARGET THREADS | --sdp GRAPH SECONDS NODES THREADS | --shrunk GRAPH SECONDS SHRINK";
+    const USAGE: &str = "usage: quantum-optimization-factory GRAPH PENALTY | --mis GRAPH NODE_LIMIT | --maxcut GRAPH SECONDS SHRINK ANNEAL NODES THREADS | --anneal GRAPH SECONDS TARGET THREADS | --sdp GRAPH SECONDS NODES THREADS [PARTS] | --shrunk GRAPH SECONDS SHRINK";
     #[cfg(feature = "lp")]
     {
         let all: Vec<String> = std::env::args().skip(1).collect();

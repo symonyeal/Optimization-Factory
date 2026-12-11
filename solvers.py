@@ -165,11 +165,23 @@ def run_highs(path, seconds, threads=1):
     }
 
 
-def run_qof(path, seconds, engine, shrink=16, anneal=0, threads=1):
+# Default SDP parts, chosen on the Biq Mac dev set (docs/BIQMAC.md).
+SDP_PARTS = ""
+
+
+def dense(path):
+    """The SDP bound's domain: average degree 2m/n > 12 (the Biq Mac split) and n <= 1000."""
+    n, m = map(int, pathlib.Path(path).read_text().split(None, 2)[:2])
+    return 2 * m > 12 * n and n <= 1000
+
+
+def run_qof(path, seconds, engine, shrink=16, anneal=0, threads=1, sdp=None):
+    """The factory engine; `sdp` None runs the LP bound, else the SDP bound with these parts."""
     t = time.perf_counter()
-    out = subprocess.run(
-        [
-            engine,
+    args = (
+        ["--sdp", str(path), str(seconds), str(2**62), str(threads), sdp]
+        if sdp is not None
+        else [
             "--maxcut",
             str(path),
             str(seconds),
@@ -177,7 +189,10 @@ def run_qof(path, seconds, engine, shrink=16, anneal=0, threads=1):
             str(anneal),
             str(2**62),
             str(threads),
-        ],
+        ]
+    )
+    out = subprocess.run(
+        [engine, *args],
         capture_output=True,
         text=True,
         check=True,
@@ -201,7 +216,9 @@ def run_qof(path, seconds, engine, shrink=16, anneal=0, threads=1):
         "split": split,
         "status": "optimal" if lower == upper else "limit",
         "version": f"qof {engine_version(engine)}",
-        "config": {"shrink": shrink, "anneal": anneal},
+        "config": {"bound": "sdp", "parts": sdp}
+        if sdp is not None
+        else {"shrink": shrink, "anneal": anneal},
     }
 
 
@@ -404,15 +421,33 @@ def solve(path, solver, seconds, engine, target):
     elif solver in ("biqbin", "biqbin-par"):
         r = run_biqbin(path, seconds, engine, 3 if solver == "biqbin" else cores + 1)
     else:
-        shrink, anneal = {
+        base = solver.removesuffix("-par")
+        lp = {
             "qof": (16, 0),
             "qof-tree": (1, 0),
             "qof-noheur": (0, 0),
             "qof-anneal": (16, 200),
-            "qof-par": (16, 0),
-        }[solver]
+            "qof-auto": (16, 0),
+        }.get(base, (16, 0) if base.startswith("qof-sdp") else None)
+        if lp is None:
+            raise ValueError(f"unknown solver {solver}")
+        shrink, anneal = lp
+        # qof-sdp[-PART+PART...]: SDP bound with those parts (sdp::Options); qof-auto: the
+        # SDP bound with the default parts on dense graphs, the LP bound otherwise.
+        if base.startswith("qof-sdp"):
+            sdp = base.removeprefix("qof-sdp").removeprefix("-").replace("+", ",")
+        elif base == "qof-auto" and dense(path):
+            sdp = SDP_PARTS
+        else:
+            sdp = None
         r = run_qof(
-            path, seconds, engine, shrink, anneal, 0 if solver == "qof-par" else 1
+            path,
+            seconds,
+            engine,
+            shrink,
+            anneal,
+            0 if solver.endswith("-par") else 1,
+            sdp,
         )  # threads 0: every core
     return r | {
         "instance": path.stem,

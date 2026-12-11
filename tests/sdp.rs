@@ -2,7 +2,7 @@
 
 use faer::{Mat, Side};
 use quantum_optimization_factory::maxcut::Graph;
-use quantum_optimization_factory::sdp::{Settings, bound, lmax_upper, solve};
+use quantum_optimization_factory::sdp::{Options, Settings, bound, lmax_upper, solve};
 
 /// Deterministic xorshift64 stream.
 struct Rng(u64);
@@ -36,6 +36,10 @@ fn optimum(g: &Graph) -> i64 {
         .map(|m| g.value(&(0..g.n).map(|v| m >> v & 1 == 1).collect::<Vec<_>>()))
         .max()
         .unwrap()
+}
+
+fn far() -> std::time::Instant {
+    std::time::Instant::now() + std::time::Duration::from_secs(3600)
 }
 
 fn lmax(m: &[i64], n: usize) -> f64 {
@@ -93,19 +97,29 @@ fn sdp_bound_holds_and_is_tight_on_odd_cycles_and_cliques() {
         let p = 20 + r.below(80);
         let g = graph(&mut r, n, p);
         let opt = optimum(&g);
-        let b = bound(&g, Vec::new(), i64::MIN).upper;
+        let b = bound(&g, Vec::new(), i64::MIN, far(), Options::default()).upper;
         assert!(b >= opt, "bound {b} below the optimum {opt}");
         tight += usize::from(b == opt);
     }
     eprintln!("TIGHT {tight}");
     assert!(tight * 2 >= cases, "tight on {tight} of {cases}");
     let cycle = Graph::new(5, (0..5).map(|v| (v, (v + 1) % 5, 1)).collect()).unwrap();
-    assert_eq!(bound(&cycle, Vec::new(), i64::MIN).upper, 4);
+    assert_eq!(
+        bound(&cycle, Vec::new(), i64::MIN, far(), Options::default()).upper,
+        4
+    );
     let k5 = (0..5)
         .flat_map(|v| (0..v).map(move |u| (u, v, 1)))
         .collect();
     assert_eq!(
-        bound(&Graph::new(5, k5).unwrap(), Vec::new(), i64::MIN).upper,
+        bound(
+            &Graph::new(5, k5).unwrap(),
+            Vec::new(),
+            i64::MIN,
+            far(),
+            Options::default()
+        )
+        .upper,
         6
     );
 }
@@ -114,7 +128,13 @@ fn sdp_bound_holds_and_is_tight_on_odd_cycles_and_cliques() {
 fn sdp_branch_and_bound_certifies_the_brute_force_optimum() {
     let mut r = Rng(47);
     for case in 0..120 {
+        // Every combination of the optional parts across the cases.
         let set = Settings {
+            opt: Options {
+                early: case & 1 == 1,
+                odd: case & 2 == 2,
+                warm: case & 4 == 4,
+            },
             seconds: 60.0,
             nodes: u64::MAX,
             threads: 1 + 2 * (case % 2),

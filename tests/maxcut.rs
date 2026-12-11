@@ -68,6 +68,106 @@ fn separated_inequalities_hold_for_every_cut() {
     }
 }
 
+/// Least cost `Σ_Q (1 − x) + Σ_{C∖Q} x` over odd `Q` of any simple cycle, by enumeration.
+fn least_cycle_cost(g: &Graph, x: &[f64]) -> f64 {
+    let mut adj = vec![Vec::new(); g.n];
+    for (k, &(u, v, _)) in g.e.iter().enumerate() {
+        adj[u].push((v, k));
+        adj[v].push((u, k));
+    }
+    // Paths from start a through larger vertices; close at a after two or more edges.
+    fn walk(
+        adj: &[Vec<(usize, usize)>],
+        x: &[f64],
+        a: usize,
+        v: usize,
+        on: &mut Vec<bool>,
+        es: &mut Vec<usize>,
+        best: &mut f64,
+    ) {
+        for &(t, k) in &adj[v] {
+            if t == a && es.len() >= 2 && !es.contains(&k) {
+                es.push(k);
+                let mut c: f64 = es.iter().map(|&k| x[k].min(1.0 - x[k])).sum();
+                if es.iter().filter(|&&k| x[k] > 0.5).count() % 2 == 0 {
+                    c += es
+                        .iter()
+                        .map(|&k| (1.0 - 2.0 * x[k]).abs())
+                        .fold(f64::INFINITY, f64::min);
+                }
+                *best = best.min(c);
+                es.pop();
+            } else if t > a && !on[t] {
+                on[t] = true;
+                es.push(k);
+                walk(adj, x, a, t, on, es, best);
+                es.pop();
+                on[t] = false;
+            }
+        }
+    }
+    let mut best = f64::INFINITY;
+    for a in 0..g.n {
+        let mut on = vec![false; g.n];
+        on[a] = true;
+        walk(&adj, x, a, a, &mut on, &mut Vec::new(), &mut best);
+    }
+    best
+}
+
+#[test]
+fn exact_separation_matches_cycle_enumeration_and_returns_simple_cycles() {
+    let mut r = Rng(23);
+    for t in 0..800 {
+        let n = 3 + r.below(9) as usize;
+        let g = graph(&mut r, n, 30 + 40 / n as u64 * 4);
+        // Half uniform points; half the mean of three cuts plus noise up to 0.15, whose
+        // violations, if any, are slight and need the whole search radius.
+        let x: Vec<f64> = if t % 2 == 0 {
+            g.e.iter().map(|_| r.below(1001) as f64 / 1000.0).collect()
+        } else {
+            let s: Vec<Vec<bool>> = (0..3).map(|_| sides(n, r.below(1 << n))).collect();
+            g.e.iter()
+                .map(|&(u, v, _)| {
+                    let m = s.iter().filter(|s| s[u] != s[v]).count() as f64 / 3.0;
+                    (m + (r.below(301) as f64 - 150.0) / 1000.0).clamp(0.0, 1.0)
+                })
+                .collect()
+        };
+        let eps = 1e-9;
+        let cuts = g.separate(&x, &[], eps, usize::MAX);
+        assert_eq!(
+            !cuts.is_empty(),
+            least_cycle_cost(&g, &x) < 1.0 - eps,
+            "exactness on n = {n}"
+        );
+        for cut in &cuts {
+            let mut deg = vec![0; n];
+            for &k in &cut.e {
+                deg[g.e[k].0] += 1;
+                deg[g.e[k].1] += 1;
+            }
+            assert!(
+                deg.iter().all(|&d| d == 0 || d == 2),
+                "every vertex has degree 0 or 2"
+            );
+            // Connected: walk the cycle from one edge and count the edges met.
+            let (mut v, mut prev, mut seen) = (g.e[cut.e[0]].1, cut.e[0], 1);
+            while v != g.e[cut.e[0]].0 {
+                let &k = cut
+                    .e
+                    .iter()
+                    .find(|&&k| k != prev && (g.e[k].0 == v || g.e[k].1 == v))
+                    .unwrap();
+                v = if g.e[k].0 == v { g.e[k].1 } else { g.e[k].0 };
+                prev = k;
+                seen += 1;
+            }
+            assert_eq!(seen, cut.e.len(), "one simple cycle");
+        }
+    }
+}
+
 #[test]
 fn exact_separation_finds_a_violation_whenever_one_exists() {
     // A 5-cycle with all x = 0.9 violates Q = C (|Q| = 5): 4.5 > 4.

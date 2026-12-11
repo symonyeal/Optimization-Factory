@@ -19,6 +19,9 @@ use std::collections::{BinaryHeap, HashMap};
 /// Scale of the fixed-point duals in [`safe_bound`]: 2^20.
 const SCALE: i128 = 1 << 20;
 
+/// A simple cycle: vertices `vs` and `(edge, in Q)` joining `vs[i]` to `vs[i + 1]`, cyclically.
+type Ring = (Vec<usize>, Vec<(usize, bool)>);
+
 pub struct Graph {
     pub n: usize,
     pub e: Vec<(usize, usize, i64)>,
@@ -298,8 +301,10 @@ impl Graph {
     }
 
     /// Violated odd-cycle inequalities with violation above `eps`, most violated first,
-    /// at most `cap`. `cycles` are checked first; if none is violated the exact
-    /// shortest-path separation over the doubled graph runs.
+    /// at most `cap`. `cycles` are checked first; unless they fill `cap`, the exact
+    /// shortest-path separation over the doubled graph runs as well (Rehfeldt, Koch &
+    /// Shinano 2023, §2): from every start, the shortest odd closed walk and the walks
+    /// through twin pairs, each reduced to a simple odd cycle and split at its chords.
     pub fn separate(&self, x: &[f64], cycles: &[Vec<usize>], eps: f64, cap: usize) -> Vec<Cut> {
         let mut found: Vec<(Cut, f64)> = cycles
             .par_iter()
@@ -308,18 +313,14 @@ impl Graph {
                 (cost < 1.0 - eps).then_some((cut, 1.0 - cost))
             })
             .collect();
-        if found.is_empty() {
-            // A cycle reached from several starts keeps the smallest start's walk cost.
-            let mut walks: Vec<(Cut, usize, f64)> = (0..self.n)
-                .into_par_iter()
-                .filter_map(|s| {
-                    self.odd_walk(x, s, eps)
-                        .map(|(cut, cost)| (cut, s, 1.0 - cost))
-                })
-                .collect();
-            walks.sort_by(|a, b| a.0.cmp(&b.0).then(a.1.cmp(&b.1)));
-            walks.dedup_by(|a, b| a.0 == b.0);
-            found = walks.into_iter().map(|(cut, _, v)| (cut, v)).collect();
+        if found.len() < cap {
+            let x: Vec<f64> = x.iter().map(|v| v.clamp(0.0, 1.0)).collect();
+            found.par_extend(
+                (0..self.n)
+                    .into_par_iter()
+                    .flat_map_iter(|s| self.odd_walks(&x, s, eps))
+                    .map(|(cut, cost)| (cut, 1.0 - cost)),
+            );
         }
         // Most violated first; a cut from several plaquettes has one violation.
         found.sort_by(|a, b| {
@@ -331,29 +332,38 @@ impl Graph {
         found.into_iter().take(cap).map(|(c, _)| c).collect()
     }
 
-    /// Shortest closed walk at `s` with an odd number of `Q`-edges in the doubled graph,
-    /// costs `x` (edge outside `Q`) and `1 − x` (inside), reduced to a simple odd cycle.
-    fn odd_walk(&self, x: &[f64], s: usize, eps: f64) -> Option<(Cut, f64)> {
-        let node = |v: usize, p: bool| 2 * v + usize::from(p);
+    /// Odd closed walks at `s` of cost below `1 − eps` in the doubled graph (vertex
+    /// `(v, p)` is node `2v + p`; an edge costs `x` outside `Q`, `1 − x` inside and flips
+    /// `p` inside): the shortest one to `(s, 1)`, and for each twin pair `(v, 0), (v, 1)`
+    /// the walk `s → (v, 0)` followed by the mirror of `s → (v, 1)`, of cost `d₀ + d₁`.
+    /// Each is reduced to a simple odd cycle and split at its chords. `x ∈ [0, 1]`.
+    ///
+    /// Dijkstra stops at distance `1 − eps`, skips edges of that cost, and does not
+    /// expand a node whose twin is scanned with `d + d_twin ≥ 1 − eps`: by the mirror
+    /// symmetry every odd walk through it then costs at least that (Jünger & Mallach).
+    fn odd_walks(&self, x: &[f64], s: usize, eps: f64) -> Vec<(Cut, f64)> {
+        let top = 1.0 - eps;
         let mut d = vec![f64::INFINITY; 2 * self.n];
+        let mut done = vec![false; 2 * self.n];
         let mut pred = vec![(usize::MAX, usize::MAX); 2 * self.n];
         let mut heap = BinaryHeap::new();
-        d[node(s, false)] = 0.0;
-        heap.push(Key(0.0, node(s, false)));
-        let target = node(s, true);
+        d[2 * s] = 0.0;
+        heap.push(Key(0.0, 2 * s));
         while let Some(Key(dist, a)) = heap.pop() {
-            if dist > d[a] {
-                continue;
-            }
-            if a == target || dist >= 1.0 - eps {
+            if dist >= top {
                 break;
             }
-            let (v, p) = (a / 2, a % 2 == 1);
-            for &(t, k) in &self.adj[v] {
-                let xk = x[k].clamp(0.0, 1.0);
-                for (q, cost) in [(false, xk), (true, 1.0 - xk)] {
-                    let b = node(t, p ^ q);
-                    if dist + cost < d[b] {
+            if done[a] {
+                continue;
+            }
+            done[a] = true;
+            if done[a ^ 1] && dist + d[a ^ 1] >= top {
+                continue;
+            }
+            for &(t, k) in &self.adj[a / 2] {
+                for (q, cost) in [(false, x[k]), (true, 1.0 - x[k])] {
+                    let b = 2 * t + ((a & 1) ^ usize::from(q));
+                    if cost < top && dist + cost < d[b] {
                         d[b] = dist + cost;
                         pred[b] = (a, k);
                         heap.push(Key(d[b], b));
@@ -361,34 +371,53 @@ impl Graph {
                 }
             }
         }
-        if d[target] >= 1.0 - eps {
-            return None;
+        // Path s → node as (edge, in Q, vertex reached).
+        let path = |mut a: usize| {
+            let mut steps = Vec::new();
+            while a != 2 * s {
+                let (b, k) = pred[a];
+                steps.push((k, (a ^ b) & 1 == 1, a / 2));
+                a = b;
+            }
+            steps.reverse();
+            steps
+        };
+        let mut walks = Vec::new();
+        if d[2 * s + 1] < top {
+            walks.push(path(2 * s + 1));
         }
-        // Walk from s back to s as (edge, in Q, next vertex).
-        let mut steps = Vec::new();
-        let mut a = target;
-        while a != node(s, false) {
-            let (b, k) = pred[a];
-            steps.push((k, (a % 2) != (b % 2), a / 2));
-            a = b;
+        for v in (0..self.n).filter(|&v| v != s && d[2 * v] + d[2 * v + 1] < top) {
+            let mut w = path(2 * v);
+            let back = path(2 * v + 1);
+            // Mirror of s → (v, 1), traversed from v: step i leaves the vertex step i reached.
+            for i in (0..back.len()).rev() {
+                let to = if i == 0 { s } else { back[i - 1].2 };
+                w.push((back[i].0, back[i].1, to));
+            }
+            walks.push(w);
         }
-        steps.reverse();
-        // Drop even closed sub-walks until an odd simple cycle closes.
-        let mut stack: Vec<(usize, bool)> = Vec::new();
+        walks
+            .into_iter()
+            .filter_map(|w| self.odd_cycle(s, w))
+            .flat_map(|(vs, es)| self.chordless(&vs, &es, x, eps))
+            .filter(|(_, cost)| *cost < top)
+            .collect()
+    }
+
+    /// The first odd simple cycle of a closed walk from `s` with odd parity, by dropping
+    /// even closed sub-walks: its vertices `vs` and edges `es[i] = (k, in Q)` joining
+    /// `vs[i]` and `vs[i + 1]` (cyclically). Its cost is at most the walk's.
+    fn odd_cycle(&self, s: usize, steps: Vec<(usize, bool, usize)>) -> Option<Ring> {
+        let mut stack: Vec<(usize, bool, usize)> = Vec::new();
         let mut at: HashMap<usize, usize> = HashMap::from([(s, 0)]);
         for (k, q, v) in steps {
-            stack.push((k, q));
+            stack.push((k, q, v));
             if let Some(&i) = at.get(&v) {
                 let seg = &stack[i..];
                 if seg.iter().filter(|z| z.1).count() % 2 == 1 {
-                    let cost = seg
-                        .iter()
-                        .map(|&(k, q)| if q { 1.0 - x[k] } else { x[k] })
-                        .sum();
-                    let mut pairs = seg.to_vec();
-                    pairs.sort_unstable();
-                    let (e, q) = pairs.into_iter().unzip();
-                    return Some((Cut { e, q }, cost));
+                    let mut vs = vec![v];
+                    vs.extend(seg[..seg.len() - 1].iter().map(|z| z.2));
+                    return Some((vs, seg.iter().map(|z| (z.0, z.1)).collect()));
                 }
                 stack.truncate(i);
                 at.retain(|_, &mut j| j <= i);
@@ -397,6 +426,82 @@ impl Graph {
             }
         }
         None
+    }
+
+    /// Split a violated odd cycle at its chords (Rehfeldt, Koch & Shinano 2023, §2.3).
+    /// A chord `{vs[j], vs[i]}`, `j < i`, splits the cycle into the arc `j..i` and its
+    /// complement, each closed by the chord, which joins `Q` when the arc's parity is
+    /// even. The two costs sum to the cycle's plus one, so at least one is violated
+    /// whenever the cycle is. Violated parts are taken smallest first unless an endpoint
+    /// lies inside an accepted part; with none, the cycle itself is returned.
+    fn chordless(
+        &self,
+        vs: &[usize],
+        es: &[(usize, bool)],
+        x: &[f64],
+        eps: f64,
+    ) -> Vec<(Cut, f64)> {
+        let l = vs.len();
+        let cost = |&(k, q): &(usize, bool)| if q { 1.0 - x[k] } else { x[k] };
+        // f[i], c[i]: parity and cost of the arc vs[0] → vs[i].
+        let (mut f, mut c) = (vec![0usize; l + 1], vec![0.0; l + 1]);
+        for i in 0..l {
+            f[i + 1] = f[i] + usize::from(es[i].1);
+            c[i + 1] = c[i] + cost(&es[i]);
+        }
+        let pos: HashMap<usize, usize> = vs.iter().enumerate().map(|(i, &v)| (v, i)).collect();
+        let close = |arc_f: usize, arc_c: f64, k: usize| {
+            let q = arc_f.is_multiple_of(2);
+            (q, arc_c + if q { 1.0 - x[k] } else { x[k] })
+        };
+        // (size, j, i, inner arc, chord, chord in Q, cost)
+        let mut parts = Vec::new();
+        for i in 2..l {
+            for &(t, k) in &self.adj[vs[i]] {
+                let Some(&j) = pos.get(&t) else { continue };
+                if j + 1 >= i || (j == 0 && i == l - 1) {
+                    continue;
+                }
+                let (qa, ca) = close(f[i] - f[j], c[i] - c[j], k);
+                let (qb, cb) = close(f[l] - (f[i] - f[j]), c[l] - (c[i] - c[j]), k);
+                if ca < 1.0 - eps {
+                    parts.push((i - j + 1, j, i, true, k, qa, ca));
+                }
+                if cb < 1.0 - eps {
+                    parts.push((l - (i - j) + 1, j, i, false, k, qb, cb));
+                }
+            }
+        }
+        if parts.is_empty() {
+            let mut pairs = es.to_vec();
+            pairs.sort_unstable();
+            let (e, q) = pairs.into_iter().unzip();
+            return vec![(Cut { e, q }, c[l])];
+        }
+        parts.sort_by(|a, b| a.0.cmp(&b.0).then(a.6.total_cmp(&b.6)));
+        let mut marked = vec![false; l];
+        let mut out = Vec::new();
+        for (_, j, i, inner, k, qk, cost) in parts {
+            if marked[i] || marked[j] {
+                continue;
+            }
+            let arc: Vec<usize> = if inner {
+                (j..i).collect()
+            } else {
+                (i..l).chain(0..j).collect()
+            };
+            for &a in &arc {
+                if a != j && a != i {
+                    marked[a] = true;
+                }
+            }
+            let mut pairs: Vec<(usize, bool)> = arc.iter().map(|&a| es[a]).collect();
+            pairs.push((k, qk));
+            pairs.sort_unstable();
+            let (e, q) = pairs.into_iter().unzip();
+            out.push((Cut { e, q }, cost));
+        }
+        out
     }
 }
 

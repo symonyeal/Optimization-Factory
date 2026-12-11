@@ -37,6 +37,17 @@ python biqmac.py run DATA qof dev --seconds 60 --jobs 6 --engine target/release/
 python biqmac.py check DATA
 ```
 
+## Run the large spin glasses
+
+`ising.py` downloads 86 pinned spin glasses with 1,000 to 8,000 spins from a [Hugging Face collection](docs/SOURCES.md#securefinai-lab-ising-instances), scales the real couplings to integer Max-Cut weights, and runs the same solvers ([protocol](docs/ISING.md)). The data has no known ground energies, so `check` compares the solvers' witnesses and bounds with each other and `summary` reports certificates, gaps and best states per group.
+
+```text
+python ising.py fetch DATA
+python ising.py run DATA qof --seconds 300 --jobs 6 --engine target/release/quantum-optimization-factory.exe
+python ising.py check DATA
+python ising.py summary DATA
+```
+
 ## Check a change
 
 ```text

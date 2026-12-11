@@ -16,6 +16,10 @@ Wiegele, *Biq Mac Library – A collection of Max-Cut and quadratic 0-1 programm
 
 ZIB's [POLIP library](https://polip.zib.de/maxcut/) lists 23 Max-Cut models `sched-N-4711` (N = 6 to 50 teams) for minimising breaks in a sports schedule: sparse graphs with ±1 weights, 15 to 1,225 vertices. The ZIMPL files were retrieved on 2026-12-10 and are pinned by SHA-256 in [polip_sources.json](../benchmarks/polip_sources.json). POLIP gives optimal values for N ≤ 26 and no primal or dual value for N ≥ 28. That the table is blank does not mean the values are unknown in the literature: Elf, Jünger and Rinaldi (2003) solved break minimisation through Max-Cut, and their results have not been checked against these files.
 
+## SecureFinAI Lab Ising instances
+
+[SecureFinAI-Lab/Ising_Model_Instances](https://huggingface.co/datasets/SecureFinAI-Lab/Ising_Model_Instances) on Hugging Face, licence OpenMDW-1.0 (permissive; the licence text must accompany redistributed copies, so the instances are not stored in this repository). A collection of Ising models gathered from about ten machine-learning and quantum-simulation papers, about 2.7 GB, mostly Monte Carlo spin samples. The 86 files registered in [ISING.md](ISING.md) come from three of those sources: deep reinforcement learning for spin-glass ground states (DRL), variational neural annealing (VNA) and a D-Wave study of 3D spin glasses (DWAVE). They were retrieved on 2026-12-10 at revision `cc015e0015a72534b9a8d62616e8e82ab243151d` and are pinned by SHA-256 in [ising_sources.json](../benchmarks/ising_sources.json). Files give `n m` then `i j J` with real `J`; no ground energies are included.
+
 ## Max-Cut competitors
 
 | Solver | Status here |

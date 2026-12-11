@@ -16,7 +16,7 @@ original sense: a cut value for Mac, yᵀQy for Biq. Bounds are never given to a
 
 Commands
   fetch DATA                 download and verify the archive and table, write DATA/instances
-  run DATA SOLVER SET        solve every instance of SET (dev or heldout; resumable)
+  run DATA SOLVER SET        solve every instance of SET (dev, heldout or allcore; resumable)
   summary DATA _ SET         certified counts and times per solver and class
   check DATA                 recompute every witness on the original files, compare with the table
 """
@@ -135,11 +135,26 @@ def sparse(path):
     return 2 * m <= 12 * n
 
 
+def allcore(data):
+    """Held-out instances no one-core run certified, and every open instance (docs/BIQMAC.md)."""
+    rows = map(json.loads, (data / "runs.jsonl").read_text().splitlines())
+    held, done = set(), set()
+    for r in rows:
+        if r["set"] == "heldout":
+            held.add(r["instance"])
+            if r["upper"] is not None and r["lower"] == r["upper"]:
+                done.add(r["instance"])
+    known = json.loads((data / "known.json").read_text())
+    return (held - done) | {k for k, (a, b) in known.items() if a != b}
+
+
 def run(data, solver, which, seconds, engine, only=None, jobs=1):
+    names = allcore(data) if which == "allcore" else None
     paths = sorted(
         p
         for p in (data / "instances").glob("*.txt")
-        if part(p.stem) == which and (not only or only in p.stem)
+        if (p.stem in names if names is not None else part(p.stem) == which)
+        and (not only or only in p.stem)
     )
     solvers.run(
         data / "runs.jsonl", solver, paths, seconds, engine, {}, {"set": which}, jobs
@@ -223,7 +238,7 @@ def main():
     p.add_argument("command", choices=["fetch", "run", "check", "summary"])
     p.add_argument("data", type=pathlib.Path)
     p.add_argument("solver", nargs="?")
-    p.add_argument("set", nargs="?", choices=["dev", "heldout"])
+    p.add_argument("set", nargs="?", choices=["dev", "heldout", "allcore"])
     p.add_argument("--seconds", type=float, default=60)
     p.add_argument("--engine", default="target/release/quantum-optimization-factory")
     p.add_argument("--only", help="substring filter on instance names")

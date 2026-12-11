@@ -74,7 +74,77 @@ Reductions (isolated vertex, dominant edge, degree two; `src/reduce.rs`) were ad
 
 **By family (certified, qof / SCIP / HiGHS).** The factory leads on toroidal grids (t2g 5/3/3, t3g 6/2/2), w instances (5/0/0) and Ising chains (23/0/0), and certifies gka3d where the others do not. SCIP leads on pm1s (7/10/9) and certifies gka9b, which qof does not. bqp50, bqp100 and the easy GKA instances are certified by all three. No solver certified any be, g05, pm1d, pw, bqp250 or bqp500 instance in 60 s.
 
-Hypothesis 4 and the all-core comparison are pending.
+## All-core results and published specialists (2026-12-11)
+
+179 instances: the 176 held-out instances that no one-core run of any solver certified, and the 3 open instances outside the held-out set (the other 12 open instances are among the 176). Frozen configuration with all 16 threads (`qof-par`), 60 s, one instance at a time, run once. 14 runs overran the budget by more than a second, all uncertified: gka4f took 209.4 s, gka3f 114.0 s and the others at most 67.4 s; the frozen engine checks the clock only between nodes. `biqmac.py check` passed on all 1,208 runs.
+
+**Change to the protocol (2026-12-11, during the run).** The SCIP and HiGHS all-core runs were dropped at the owner's request; the run was stopped as SCIP's first instance started, and neither wrote a result. The all-core set compares the factory with published specialist times only; the comparison with SCIP and HiGHS rests on the one-core results above.
+
+| Solver | Sparse certified | Sparse sgm (s) | Dense certified | Dense sgm (s) |
+| --- | --- | --- | --- | --- |
+| qof-par | 12/19 | 30.02 | 2/160 | 59.83 |
+
+Certified: pw01_100.{0,1,2,5,6,7}, pm1s_100.{0,7,8,9}, w01_100.{3,5}, be120.3.7 and gka10b. **Hypothesis 3:** no open instance was certified.
+
+**Hypothesis 4 (published specialists).** 51 held-out instances have a time in Rehfeldt, Koch & Shinano (2023, with the McSparse times they quote), Gusmeroli et al. (BiqBin, 2022) or Hrga & Povh (MADAM, 2021). The factory certified four of them: gka2c, gka5c and gka7a on one core, and pw01_100.0 on all cores. On each of the four a specialist's published time is shorter or equal. The factory certified none of the other 47 in 60 s; on each, the shortest published serial time lies between 10.6 s (w09_100.5) and 494.1 s (g05_100.1). The all-core final gaps are 2.5–9.5% on be, bqp250 and gka4d, 13–43% on g05, pw05, pw09 and pm1s_100.3, and 76–247% on w05, w09 and pm1d. All cores do not always help: 24 uncertified all-core runs end with a larger gap than the one-core run, in the table pm1s_100.3 (6.3% on one core, 39.6% on all), with the same lower bound and a weaker upper bound. The two columns also differ in load: the one-core runs ran six at once, the all-core runs one at a time.
+
+The specialists ran on other hardware (listed with each source) under limits the sources mostly do not state; serial times are CPU time in the MADAM paper. The table states each time as published and no speed ratio is derived from it. Rehfeldt et al. were read in arXiv v1 (2202.02305), which may differ from the journal version. Two of their rows are matched by name only: they print 2010 edges for gka4d and 3277 for be250.3, where the library files have 2100 and 3279. The serial columns take MADAM's own times; the BiqMac, BiqCrunch and BiqBin times re-run by the MADAM authors are not used.
+
+| Instance | qof 1 core | qof all cores | MADAM | BiqBin | Rehfeldt | McSparse | Best parallel |
+|---|---|---|---|---|---|---|---|
+| be120.3.5 | >60 (26.8%) | >60 (3.9%) |  |  | 62.4 | 257.7 |  |
+| be250.3 | >60 (8.9%) | >60 (2.5%) |  |  | 212.0 | 841.0 |  |
+| bqp250-3 | >60 (6.3%) | >60 (4.3%) |  |  | 85.8 | 414.1 |  |
+| g05_100.0 | >60 (23.2%) | >60 (17.2%) | 98.3 |  |  |  |  |
+| g05_100.1 | >60 (28.4%) | >60 (20.4%) | 494.1 | 951.2 |  |  | 23.9 (madam 48) |
+| g05_100.2 | >60 (26.8%) | >60 (21.2%) | 40.1 |  |  |  |  |
+| g05_100.5 | >60 (25.2%) | >60 (18.1%) | 28.6 |  |  |  |  |
+| g05_100.7 | >60 (25.1%) | >60 (17.6%) | 75.3 |  |  |  |  |
+| g05_100.8 | >60 (24.5%) | >60 (18.0%) | 35.8 |  |  |  |  |
+| g05_100.9 | >60 (24.1%) | >60 (16.5%) | 47.3 |  |  |  |  |
+| gka2c | 1.6 | not run |  |  | 0.3 | 0.5 |  |
+| gka4d | >60 (9.6%) | >60 (9.5%) |  |  | 61.9 | 219.6 |  |
+| gka5c | 0.3 | not run |  |  | 0.1 | 0.1 |  |
+| gka7a | 0.0 | not run |  |  | 0.0 | 0.0 |  |
+| pm1d_100.2 | >60 (242.3%) | >60 (226.2%) | 185.1 | 372.8 |  |  | 16.7 (biqbin 48) |
+| pm1d_100.3 | >60 (235.2%) | >60 (217.1%) | 51.0 |  |  |  |  |
+| pm1d_100.4 | >60 (269.9%) | >60 (246.7%) | 142.0 | 357.2 |  |  | 23.8 (biqbin 48) |
+| pm1d_100.5 | >60 (202.9%) | >60 (189.6%) | 57.6 |  |  |  |  |
+| pm1d_100.6 | >60 (246.3%) | >60 (221.5%) | 36.8 |  |  |  |  |
+| pm1d_100.7 | >60 (274.1%) | >60 (243.9%) | 25.8 |  |  |  |  |
+| pm1d_100.9 | >60 (230.2%) | >60 (207.7%) | 55.5 |  |  |  |  |
+| pm1s_100.3 | >60 (6.3%) | >60 (39.6%) |  |  | 48.0 | 48.2 |  |
+| pw01_100.0 | >60 (1.1%) | 24.4 |  |  | 8.5 | 20.0 |  |
+| pw05_100.0 | >60 (21.1%) | >60 (14.7%) | 274.0 | 487.9 |  |  | 10.7 (madam 48) |
+| pw05_100.1 | >60 (22.0%) | >60 (14.6%) | 102.0 |  |  |  |  |
+| pw05_100.3 | >60 (21.4%) | >60 (14.9%) | 30.9 |  |  |  |  |
+| pw05_100.4 | >60 (24.7%) | >60 (15.6%) | 133.7 |  |  |  |  |
+| pw05_100.5 | >60 (22.9%) | >60 (14.5%) | 33.1 |  |  |  |  |
+| pw05_100.8 | >60 (23.4%) | >60 (13.1%) | 23.1 |  |  |  |  |
+| pw09_100.0 | >60 (51.5%) | >60 (42.7%) | 107.2 |  |  |  |  |
+| pw09_100.1 | >60 (49.8%) | >60 (40.6%) | 153.8 | 349.4 |  |  | 24.6 (biqbin 48) |
+| pw09_100.2 | >60 (50.4%) | >60 (41.8%) | 47.0 |  |  |  |  |
+| pw09_100.3 | >60 (49.5%) | >60 (40.5%) | 34.7 |  |  |  |  |
+| pw09_100.5 | >60 (50.2%) | >60 (42.0%) | 129.7 | 260.5 |  |  | 38.1 (biqbin 24) |
+| pw09_100.6 | >60 (49.6%) | >60 (41.4%) | 72.7 |  |  |  |  |
+| pw09_100.7 | >60 (51.2%) | >60 (42.6%) | 182.1 | 312.7 |  |  | 36.4 (biqbin 48) |
+| pw09_100.9 | >60 (49.6%) | >60 (39.9%) | 68.1 |  |  |  |  |
+| w05_100.1 | >60 (140.2%) | >60 (97.6%) | 41.8 |  |  |  |  |
+| w05_100.4 | >60 (156.5%) | >60 (106.8%) | 168.0 | 371.7 |  |  | 29.6 (biqbin 48) |
+| w05_100.5 | >60 (163.6%) | >60 (110.6%) | 150.8 | 310.4 |  |  | 35.7 (biqbin 48) |
+| w05_100.8 | >60 (160.4%) | >60 (112.3%) | 150.4 | 293.6 |  |  | 29.5 (biqbin 48) |
+| w05_100.9 | >60 (108.8%) | >60 (76.1%) | 17.7 |  |  |  |  |
+| w09_100.0 | >60 (246.0%) | >60 (209.7%) | 119.9 |  |  |  |  |
+| w09_100.2 | >60 (194.0%) | >60 (165.0%) | 222.7 | 357.4 |  |  | 11.0 (madam 48) |
+| w09_100.3 | >60 (284.0%) | >60 (244.0%) | 263.8 | 444.2 |  |  | 15.2 (madam 48) |
+| w09_100.4 | >60 (261.9%) | >60 (230.3%) | 138.7 | 297.5 |  |  | 43.5 (biqbin 48) |
+| w09_100.5 | >60 (210.4%) | >60 (179.7%) | 10.6 |  |  |  |  |
+| w09_100.6 | >60 (223.1%) | >60 (193.8%) | 35.4 |  |  |  |  |
+| w09_100.7 | >60 (234.8%) | >60 (207.0%) | 76.6 |  |  |  |  |
+| w09_100.8 | >60 (245.8%) | >60 (211.3%) | 76.3 |  |  |  |  |
+| w09_100.9 | >60 (239.9%) | >60 (216.2%) | 113.4 |  |  |  |  |
+
+Times in seconds; `>60 (g%)` is an uncertified run with final gap `g`. Specialist columns are serial times as published; "Best parallel" is the shortest parallel time with its worker count. Hardware: Rehfeldt et al., Xeon Gold 5122, one thread; McSparse, EPYC 7543P, one thread (as quoted by Rehfeldt et al.); BiqBin and MADAM, Xeon E5-2680 v3 clusters. No other solver appears in this table.
 
 ## Engine changes after the held-out run (2026-12-11, post hoc)
 

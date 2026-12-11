@@ -7,7 +7,7 @@
 use crate::crt::{C, Sense, St, TOL, limits};
 use crate::lp::Lp;
 use russcip::prelude::*;
-use russcip::{ParamSetting, ProblemCreated, Variable, ffi};
+use russcip::{ParamSetting, ProblemCreated, Retcode, Variable, ffi};
 use std::time::Instant;
 
 // Legend
@@ -56,7 +56,17 @@ pub fn solve(sp: Sp, sn: Sense, tl: Option<f64>) -> Result<(Option<Vec<f64>>, C)
         m = m.set_real_param("limits/time", l).map_err(|e| format!("SCIP parameter: {e:?}"))?;
     }
     let t0 = Instant::now();
-    let mut s = m.solve();
+    // A SCIP error (for example unresolved LP trouble) frees the solve and its bounds: it is a numerical outcome.
+    let aborted = |rc: Retcode, first: Option<String>| {
+        let mut c = C::new(St::Numerical, sn, None, None, t0.elapsed().as_secs_f64(), TOL).unwrap();
+        c.msg = format!("SCIP aborted: {rc:?}");
+        c.first = first;
+        Ok((None, c))
+    };
+    let mut s = match m.try_solve() {
+        Ok(s) => s,
+        Err(rc) => return aborted(rc, None),
+    };
     let first = s.status();
     let mut ps = true;
     if matches!(first, Status::Infeasible | Status::Inforunbd) {
@@ -71,7 +81,10 @@ pub fn solve(sp: Sp, sn: Sense, tl: Option<f64>) -> Result<(Option<Vec<f64>>, C)
         if let Some(l) = rem {
             m = m.set_real_param("limits/time", l).map_err(|e| format!("SCIP parameter: {e:?}"))?;
         }
-        s = m.solve();
+        s = match m.try_solve() {
+            Ok(s) => s,
+            Err(rc) => return aborted(rc, Some(format!("{first:?}"))),
+        };
         ps = false;
     }
     let st = match s.status() {

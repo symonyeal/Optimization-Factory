@@ -31,3 +31,5 @@ The library's primal and dual bounds (instancedata.csv, retrieved 10 December 20
 - For OR-Library: the existing tables, with every limit reported with its achieved gap. F4 out-of-sample tracking is listed against Canakgoz and Beasley's K only; their Table 1 values are not transcribed here, so no comparison with their numbers is made.
 
 Ideas that arise after the run are labelled post hoc.
+
+**Deviation (2026-12-11, after the first full run).** In the first run of this protocol (commit `d4236ca`), SCIP stopped on `ml-portfol_classical050_1` with unresolved numerical trouble in an LP (node 101047, feastol 1e-8). russcip turned the error into a panic, which ended the run. The other 50 cases finished. The code now records a SCIP error as status `numerical`, with no primal value or bound, instead of panicking. Nothing else changed, but any source change un-admits every bundle, so the protocol is run again in full, unchanged. The first run's 50 bundles are kept outside the repository for comparison, and its results were seen before the rerun.

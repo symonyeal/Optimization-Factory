@@ -55,3 +55,23 @@ Ideas that arise after the held-out run are labelled post hoc and checked on ins
 | HiGHS 1.15.1 | 13/22 | 14.45 | 3/63 | 53.9 |
 
 Reductions (isolated vertex, dominant edge, degree two; `src/reduce.rs`) were added during development and decided on the development results: they double the dense certificates, almost all on Ising chains, and leave the sparse results unchanged. **Frozen configuration:** the engine of the commit that adds this section, with reductions and default settings (`biqmac.py run DATA qof heldout --seconds 60 --jobs 6`); SCIP and HiGHS as in development. The held-out run uses this configuration once.
+
+## Held-out results (2026-12-10)
+
+258 held-out instances, frozen configuration, 60 s, one thread per solver, six instances at once, run once. `biqmac.py check` passed on all 1,029 runs (development and held-out): every witness recomputes on the original file and every certified value agrees with the table. Two Sparse-Portfolio-Optimization builds and test runs, at idle priority, overlapped part of the qof and SCIP held-out runs.
+
+| Solver | Sparse certified | Sparse sgm (s) | Dense certified | Dense sgm (s) |
+| --- | --- | --- | --- | --- |
+| qof | 42/64 | 5.81 | 36/194 | 29.81 |
+| SCIP 10 | 34/64 | 12.70 | 13/194 | 51.91 |
+| HiGHS 1.15.1 | 33/64 | 15.83 | 12/194 | 54.41 |
+
+**Hypothesis 1 (sparse): holds.** qof certified 42 against SCIP's 34, the better general-purpose solver, in a shifted geometric mean of 5.81 s, below half of SCIP's 12.70 s.
+
+**Hypothesis 2 (dense), as found.** qof certified 36 dense instances against 13 and 12. All 23 held-out Ising chains account for most of the difference: qof certified every one and neither SCIP nor HiGHS certified any.
+
+**Hypothesis 3 (open instances).** No solver certified any of the open instances in the held-out set.
+
+**By family (certified, qof / SCIP / HiGHS).** The factory leads on toroidal grids (t2g 5/3/3, t3g 6/2/2), w instances (5/0/0) and Ising chains (23/0/0), and certifies gka3d where the others do not. SCIP leads on pm1s (7/10/9) and certifies gka9b, which qof does not. bqp50, bqp100 and the easy GKA instances are certified by all three. No solver certified any be, g05, pm1d, pw, bqp250 or bqp500 instance in 60 s.
+
+Hypothesis 4 and the all-core comparison are pending.

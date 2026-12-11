@@ -208,3 +208,84 @@ f187700 and 39ae315 differ only in the short-cycle cap, which the SDP engine doe
 1. Default SDP parts: `warm` alone. It certified the most of the five variants; `early` lost certificates and `odd` changed little.
 2. `qof-auto` uses the SDP bound when the edge density `2m/(n(n−1))` is at least ¼ and `n ≤ 1000`, the cycle relaxation otherwise. Every threshold from 0.15 to 0.35 gives the same count; the dev densities nearest ¼ are 0.22 (gka5a, gka2d) and 0.30. Average degree above 12, the earlier rule, certifies 34: it sends gka1e and bqp100-6 to the SDP bound, which does not certify them. From the runs above (`qof` of f187700, `qof-sdp-warm` of 39ae315; `qof-auto` itself was not run on dev), the rule certifies 36 of 85 dev instances, against 32 for `qof` and 27 for `qof-sdp-warm` alone. The better engine per instance would certify 40: the rule misroutes gka4b and gka8b (to the SDP bound) and pm1s_100.2 and pw01_100.3 (to the LP).
 3. The held-out run uses engine f187700, once, labelled post hoc: first `biqmac.py run DATA qof-auto heldout --seconds 60 --jobs 6`, then `qof-auto-par allcore --jobs 1`. The all-core set is recomputed after the first run (held-out instances that no one-core run, `qof-auto` included, certified, and the open instances), so it is a subset of the 179 of the frozen all-core run; the two all-core runs are compared on the instances both attempted.
+
+## Post hoc held-out results (2026-12-11)
+
+Engine f187700 with the decisions above, run once on the held-out set after its results were known: `qof-auto` on the 258 held-out instances (60 s, one thread, six at once), then `qof-auto-par` on the recomputed all-core set (60 s, all 16 threads, one at a time). `biqmac.py check` passed on all 1,618 runs: every witness recomputes on the original file and every certified value agrees with the table. These results were obtained after the frozen held-out results and are not a test of the pre-registered hypotheses.
+
+| Solver | Engine | Sparse certified | Sparse sgm (s) | Dense certified | Dense sgm (s) |
+| --- | --- | --- | --- | --- | --- |
+| qof | frozen (binary 679a8863) | 42/64 | 5.81 | 36/194 | 29.81 |
+| qof-auto | f187700 (binary 150f3730) | 50/64 | 5.50 | 54/194 | 29.79 |
+| SCIP 10 | | 34/64 | 12.70 | 13/194 | 51.91 |
+| HiGHS 1.15.1 | | 33/64 | 15.83 | 12/194 | 54.41 |
+
+The rule sent 167 held-out instances to the SDP bound and 91 to the cycle relaxation; the SDP bound certified 53 of its 167 and the cycle relaxation 51 of its 91. Against the frozen `qof`, `qof-auto` gains 30 instances: g05_60.{1,2,3,4,5,6,8,9}, g05_80.{1,2,5,6,7,8}, pm1d_80.{0,2,3,4,8,9}, pm1s_100.{7,9}, pm1s_80.{2,6,8}, pw01_100.5, w01_100.{3,5}, w09_100.5 and gka8d. It loses four: gka3b, gka5b, gka6b and gka7b. All four were sent to the SDP bound, which ended with upper bounds of 148, 256, 4,889 and 382 against lower bounds of 118 to 160, the looseness of the certificate on QUBO-derived "b" graphs found on development. All 23 Ising chains go to the SDP bound and are still certified. No be, bqp250, bqp500 or pw05/pw09 instance is certified on one core.
+
+One-core overruns: 36 above 0.5 s and 11 above 1 s, the largest 4.5 s (gka5f); the frozen held-out run of `qof` had 62 and 26, the largest 85 s (gka4f).
+
+**All cores.** The recomputed all-core set has 152 instances (the held-out instances no one-core run of any solver certified, and the open instances), a subset of the 179 of the frozen all-core run.
+
+| Solver | Engine | Sparse certified | Sparse sgm (s) | Dense certified | Dense sgm (s) |
+| --- | --- | --- | --- | --- | --- |
+| qof-auto-par | f187700 | 11/14 | 26.34 | 31/138 | 51.81 |
+
+On the 152 instances both runs attempted, `qof-par` (frozen) certified 9 and `qof-auto-par` 42; the five others `qof-par` certified (pm1s_100.{7,9}, pw01_100.5, w01_100.{3,5}) are certified by `qof-auto` on one core. `qof-auto-par` lost gka10b, which `qof-par` certified. Two runs overran the budget by more than a second, by at most 2.2 s (gka4f). No open instance was certified. On 39 of the 107 uncertified all-core runs with a one-core `qof-auto` run to compare (bqp500-4, bqp500-8 and gka3f have none), the final gap is larger than on one core, always with a weaker upper bound (in two, be150.8.7 and bqp250-2, the lower bound is better): the parallel SDP tree reports a looser bound at the deadline than the one-core run reaches at its root (w09_100.2: 2,929 on all cores, 2,791 on one). Recorded, not fixed.
+
+**Published specialists.** Of the 51 held-out instances with a published time, the factory now certifies 24: gka2c, gka5c, gka7a and w09_100.5 on one core, and 20 on all cores. On 13 of the 24, all certified on 16 threads, the factory's wall time is at most the shortest published one-thread time of the four sources in the table (MADAM, BiqBin, Rehfeldt et al., McSparse), all of them pm1d_100, w05_100 and w09_100 instances; for 11 of the 13 the only published time is MADAM's, which is CPU time. Two of the 13 (w05_100.8, w09_100.4) also have a published parallel time (BiqBin, 48 workers), and on both it is shorter than the factory's. The other 11 certified instances (three g05, three gka, pw01_100.0, two pw05, w05_100.9 and w09_100.5) have a shorter published time. 27 remain uncertified in 60 s, including every pw09 instance, with final gaps of 0.2–5.4% on one core and 0.0–22.5% on all cores. The caveats of the frozen comparison apply unchanged: other hardware, limits mostly unstated, and MADAM's serial times are CPU time. The factory's all-core times use 16 threads; the "serial" comparison sets a 16-thread wall time against a published one-thread time, and is not a per-core speed comparison.
+
+| Instance | qof 1 core | qof all cores | qof-auto 1 core | qof-auto all cores | MADAM | BiqBin | Rehfeldt | McSparse | Best parallel |
+|---|---|---|---|---|---|---|---|---|---|
+| be120.3.5 | >60 (26.8%) | >60 (3.9%) | >60 (0.4%) | >60 (0.5%) |  |  | 62.4 | 257.7 |  |
+| be250.3 | >60 (8.9%) | >60 (2.5%) | >60 (3.4%) | >60 (6.6%) |  |  | 212.0 | 841.0 |  |
+| bqp250-3 | >60 (6.3%) | >60 (4.3%) | >60 (1.7%) | >60 (0.7%) |  |  | 85.8 | 414.1 |  |
+| g05_100.0 | >60 (23.2%) | >60 (17.2%) | >60 (0.4%) | >60 (0.9%) | 98.3 |  |  |  |  |
+| g05_100.1 | >60 (28.4%) | >60 (20.4%) | >60 (1.8%) | >60 (1.1%) | 494.1 | 951.2 |  |  | 23.9 (madam 48) |
+| g05_100.2 | >60 (26.8%) | >60 (21.2%) | >60 (0.6%) | 49.2 | 40.1 |  |  |  |  |
+| g05_100.5 | >60 (25.2%) | >60 (18.1%) | >60 (0.3%) | 49.5 | 28.6 |  |  |  |  |
+| g05_100.7 | >60 (25.1%) | >60 (17.6%) | >60 (0.3%) | >60 (1.2%) | 75.3 |  |  |  |  |
+| g05_100.8 | >60 (24.5%) | >60 (18.0%) | >60 (0.3%) | >60 (6.2%) | 35.8 |  |  |  |  |
+| g05_100.9 | >60 (24.1%) | >60 (16.5%) | >60 (1.0%) | 58.0 | 47.3 |  |  |  |  |
+| gka2c | 1.6 | not run | 9.0 | certified on 1 core |  |  | 0.3 | 0.5 |  |
+| gka4d | >60 (9.6%) | >60 (9.5%) | >60 (0.2%) | >60 (0.4%) |  |  | 61.9 | 219.6 |  |
+| gka5c | 0.3 | not run | 0.8 | certified on 1 core |  |  | 0.1 | 0.1 |  |
+| gka7a | 0.0 | not run | 2.5 | certified on 1 core |  |  | 0.0 | 0.0 |  |
+| pm1d_100.2 | >60 (242.3%) | >60 (226.2%) | >60 (3.1%) | >60 (6.2%) | 185.1 | 372.8 |  |  | 16.7 (biqbin 48) |
+| pm1d_100.3 | >60 (235.2%) | >60 (217.1%) | >60 (1.8%) | 36.7 | 51.0 |  |  |  |  |
+| pm1d_100.4 | >60 (269.9%) | >60 (246.7%) | >60 (3.0%) | >60 (10.2%) | 142.0 | 357.2 |  |  | 23.8 (biqbin 48) |
+| pm1d_100.5 | >60 (202.9%) | >60 (189.6%) | >60 (5.0%) | 23.5 | 57.6 |  |  |  |  |
+| pm1d_100.6 | >60 (246.3%) | >60 (221.5%) | >60 (4.9%) | 23.9 | 36.8 |  |  |  |  |
+| pm1d_100.7 | >60 (274.1%) | >60 (243.9%) | >60 (0.8%) | 17.5 | 25.8 |  |  |  |  |
+| pm1d_100.9 | >60 (230.2%) | >60 (207.7%) | >60 (1.7%) | 31.3 | 55.5 |  |  |  |  |
+| pm1s_100.3 | >60 (6.3%) | >60 (39.6%) | >60 (5.4%) | >60 (22.5%) |  |  | 48.0 | 48.2 |  |
+| pw01_100.0 | >60 (1.1%) | 24.4 | >60 (0.4%) | 8.9 |  |  | 8.5 | 20.0 |  |
+| pw05_100.0 | >60 (21.1%) | >60 (14.7%) | >60 (0.6%) | >60 (9.5%) | 274.0 | 487.9 |  |  | 10.7 (madam 48) |
+| pw05_100.1 | >60 (22.0%) | >60 (14.6%) | >60 (0.5%) | >60 (1.3%) | 102.0 |  |  |  |  |
+| pw05_100.3 | >60 (21.4%) | >60 (14.9%) | >60 (0.2%) | 37.9 | 30.9 |  |  |  |  |
+| pw05_100.4 | >60 (24.7%) | >60 (15.6%) | >60 (2.2%) | >60 (0.8%) | 133.7 |  |  |  |  |
+| pw05_100.5 | >60 (22.9%) | >60 (14.5%) | >60 (0.2%) | 50.2 | 33.1 |  |  |  |  |
+| pw05_100.8 | >60 (23.4%) | >60 (13.1%) | >60 (0.2%) | >60 (0.0%) | 23.1 |  |  |  |  |
+| pw09_100.0 | >60 (51.5%) | >60 (42.7%) | >60 (0.4%) | >60 (1.1%) | 107.2 |  |  |  |  |
+| pw09_100.1 | >60 (49.8%) | >60 (40.6%) | >60 (0.4%) | >60 (0.7%) | 153.8 | 349.4 |  |  | 24.6 (biqbin 48) |
+| pw09_100.2 | >60 (50.4%) | >60 (41.8%) | >60 (0.2%) | >60 (0.0%) | 47.0 |  |  |  |  |
+| pw09_100.3 | >60 (49.5%) | >60 (40.5%) | >60 (0.2%) | >60 (0.0%) | 34.7 |  |  |  |  |
+| pw09_100.5 | >60 (50.2%) | >60 (42.0%) | >60 (0.3%) | >60 (0.7%) | 129.7 | 260.5 |  |  | 38.1 (biqbin 24) |
+| pw09_100.6 | >60 (49.6%) | >60 (41.4%) | >60 (0.3%) | >60 (0.0%) | 72.7 |  |  |  |  |
+| pw09_100.7 | >60 (51.2%) | >60 (42.6%) | >60 (0.4%) | >60 (0.9%) | 182.1 | 312.7 |  |  | 36.4 (biqbin 48) |
+| pw09_100.9 | >60 (49.6%) | >60 (39.9%) | >60 (0.2%) | >60 (0.8%) | 68.1 |  |  |  |  |
+| w05_100.1 | >60 (140.2%) | >60 (97.6%) | >60 (1.0%) | 27.0 | 41.8 |  |  |  |  |
+| w05_100.4 | >60 (156.5%) | >60 (106.8%) | >60 (2.3%) | >60 (5.0%) | 168.0 | 371.7 |  |  | 29.6 (biqbin 48) |
+| w05_100.5 | >60 (163.6%) | >60 (110.6%) | >60 (2.5%) | >60 (4.6%) | 150.8 | 310.4 |  |  | 35.7 (biqbin 48) |
+| w05_100.8 | >60 (160.4%) | >60 (112.3%) | >60 (2.7%) | 56.1 | 150.4 | 293.6 |  |  | 29.5 (biqbin 48) |
+| w05_100.9 | >60 (108.8%) | >60 (76.1%) | >60 (0.3%) | 21.5 | 17.7 |  |  |  |  |
+| w09_100.0 | >60 (246.0%) | >60 (209.7%) | >60 (5.5%) | 37.5 | 119.9 |  |  |  |  |
+| w09_100.2 | >60 (194.0%) | >60 (165.0%) | >60 (1.9%) | >60 (7.0%) | 222.7 | 357.4 |  |  | 11.0 (madam 48) |
+| w09_100.3 | >60 (284.0%) | >60 (244.0%) | >60 (3.2%) | >60 (10.1%) | 263.8 | 444.2 |  |  | 15.2 (madam 48) |
+| w09_100.4 | >60 (261.9%) | >60 (230.3%) | >60 (2.1%) | 44.5 | 138.7 | 297.5 |  |  | 43.5 (biqbin 48) |
+| w09_100.5 | >60 (210.4%) | >60 (179.7%) | 28.3 | certified on 1 core | 10.6 |  |  |  |  |
+| w09_100.6 | >60 (223.1%) | >60 (193.8%) | >60 (5.0%) | 17.6 | 35.4 |  |  |  |  |
+| w09_100.7 | >60 (234.8%) | >60 (207.0%) | >60 (2.2%) | 24.6 | 76.6 |  |  |  |  |
+| w09_100.8 | >60 (245.8%) | >60 (211.3%) | >60 (1.0%) | 28.0 | 76.3 |  |  |  |  |
+| w09_100.9 | >60 (239.9%) | >60 (216.2%) | >60 (1.6%) | 32.5 | 113.4 |  |  |  |  |
+
+As in the frozen table: times in seconds, `>60 (g%)` an uncertified run with final gap `g`, "not run" an instance outside that all-core set, and "certified on 1 core" an instance `qof-auto` certified on one core, so outside the recomputed all-core set. No other solver appears in this table.

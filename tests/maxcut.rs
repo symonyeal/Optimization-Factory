@@ -311,6 +311,35 @@ fn descent_and_annealing_are_deterministic_local_optima() {
     }
 }
 
+#[test]
+fn kernighan_lin_and_rank_two_heuristic() {
+    let mut r = Rng(31);
+    let mut hits = 0;
+    let cases = 300;
+    for _ in 0..cases {
+        let n = 2 + r.below(11) as usize;
+        let g = graph(&mut r, n, 50);
+        let mut s = sides(n, r.below(1 << n));
+        let before = g.value(&s);
+        let after = g.kl(&mut s);
+        assert!(after >= before && after == g.value(&s), "KL never loses");
+        for v in 0..n {
+            let mut t = s.clone();
+            t[v] = !t[v];
+            assert!(g.value(&t) <= after, "no improving flip remains after KL");
+        }
+        let b = g.burer(7, 5);
+        assert_eq!(b, g.burer(7, 5), "deterministic in the seed");
+        let opt = optimum(&g);
+        assert!(g.value(&b) <= opt);
+        hits += usize::from(g.value(&b) == opt);
+    }
+    assert!(
+        hits * 10 >= cases * 9,
+        "optimal on {hits} of {cases} small graphs"
+    );
+}
+
 #[cfg(feature = "lp")]
 #[test]
 fn branch_and_cut_certifies_the_brute_force_optimum() {

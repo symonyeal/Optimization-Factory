@@ -28,6 +28,8 @@ const EPS: f64 = 1e-6;
 const CAP: usize = 400;
 /// Rounds a cut may stay slack with zero dual before it leaves the LP at a node change.
 const AGE: u32 = 10;
+/// Restarts without improvement before the rank-two heuristic stops (our choice).
+const FAILS: u32 = 10;
 
 pub struct Settings {
     /// Wall-clock budget in seconds.
@@ -113,11 +115,13 @@ impl Hub<'_> {
         self.clock.elapsed().as_secs_f64() > self.set.seconds
     }
 
+    /// Polish `s` by one-flip descent and, if it beats the incumbent, by Kernighan–Lin
+    /// (Rehfeldt, Koch & Shinano 2023, §4.1: local search on every new best cut).
     fn offer(&self, mut s: Vec<bool>) {
-        let value = self.g.descend(&mut s);
-        if value <= self.lower() {
+        if self.g.descend(&mut s) <= self.lower() {
             return;
         }
+        let value = self.g.kl(&mut s);
         let mut best = self.best.lock().expect("incumbent lock");
         if value > self.lower() {
             self.lower.store(value, Ordering::Release);
@@ -246,6 +250,7 @@ pub fn solve(g: &Graph, set: &Settings) -> Outcome {
         inherit: threads > 1,
     };
     hub.offer(g.anneal(1, set.anneal));
+    hub.offer(g.burer(1, FAILS));
     let lps: Vec<Tally> = std::thread::scope(|scope| {
         let workers: Vec<_> = (0..threads).map(|_| scope.spawn(|| work(&hub))).collect();
         workers

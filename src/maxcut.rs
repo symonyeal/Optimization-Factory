@@ -183,13 +183,7 @@ impl Graph {
         }
         let scale = self.e.iter().map(|e| e.2.abs() as f64).sum::<f64>() / self.e.len() as f64;
         let (t0, t1) = (3.0 * scale, 0.05 * scale);
-        let mut r = seed.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1;
-        let mut uniform = || {
-            r ^= r >> 12;
-            r ^= r << 25;
-            r ^= r >> 27;
-            (r.wrapping_mul(0x2545_F491_4F6C_DD1D) >> 11) as f64 / (1u64 << 53) as f64
-        };
+        let mut uniform = uniform(seed);
         let mut g: Vec<i64> = (0..self.n).map(|v| self.gain(&s, v)).collect();
         for sweep in 0..sweeps {
             let t = t0 * (t1 / t0).powf(f64::from(sweep) / f64::from(sweeps.max(2) - 1));
@@ -205,6 +199,149 @@ impl Graph {
             }
         }
         self.descend(&mut s);
+        s
+    }
+
+    /// Kernighan–Lin with single-vertex moves (Kernighan & Lin 1970, as used for Max-Cut
+    /// by Rehfeldt, Koch & Shinano 2023, §4.1): flip the unlocked vertex of largest gain,
+    /// even a negative one, and lock it, until all are locked; keep the best prefix of
+    /// the pass; repeat while a pass gains. Returns the cut value.
+    pub fn kl(&self, s: &mut [bool]) -> i64 {
+        loop {
+            let mut g: Vec<i64> = (0..self.n).map(|v| self.gain(s, v)).collect();
+            let mut heap: BinaryHeap<(i64, std::cmp::Reverse<usize>)> =
+                (0..self.n).map(|v| (g[v], std::cmp::Reverse(v))).collect();
+            let mut locked = vec![false; self.n];
+            let (mut moves, mut run, mut best, mut at) = (Vec::new(), 0i64, 0i64, 0usize);
+            while let Some((d, std::cmp::Reverse(v))) = heap.pop() {
+                if locked[v] || d != g[v] {
+                    continue;
+                }
+                s[v] = !s[v];
+                locked[v] = true;
+                g[v] = -d;
+                moves.push(v);
+                run += d;
+                if run > best {
+                    (best, at) = (run, moves.len());
+                }
+                for &(t, k) in &self.adj[v] {
+                    let w = self.e[k].2;
+                    g[t] += if s[t] == s[v] { 2 * w } else { -2 * w };
+                    if !locked[t] {
+                        heap.push((g[t], std::cmp::Reverse(t)));
+                    }
+                }
+            }
+            for &v in moves[at..].iter().rev() {
+                s[v] = !s[v];
+            }
+            if best <= 0 {
+                return self.value(s);
+            }
+        }
+    }
+
+    /// Rank-two relaxation heuristic (Burer, Monteiro & Zhang 2002): minimise
+    /// `f(θ) = Σ w_uv cos(θ_u − θ_v)` by gradient descent with Armijo backtracking, cut
+    /// the circle by the best half-plane through the origin, improve by [`kl`](Self::kl),
+    /// then restart from the best cut's angles perturbed by up to ±0.2π; stop after
+    /// `fails` restarts without improvement. Deterministic in `seed`.
+    pub fn burer(&self, seed: u64, fails: u32) -> Vec<bool> {
+        let mut best = vec![false; self.n];
+        if self.e.is_empty() {
+            return best;
+        }
+        let mut uniform = uniform(seed);
+        let tau = std::f64::consts::TAU;
+        let mut th: Vec<f64> = (0..self.n).map(|_| tau * uniform()).collect();
+        let (mut top, mut miss) = (self.value(&best), 0);
+        while miss < fails {
+            self.descend_angles(&mut th);
+            let mut s = self.half_plane(&th);
+            let v = self.kl(&mut s);
+            if v > top {
+                (top, best, miss) = (v, s, 0);
+            } else {
+                miss += 1;
+            }
+            for (t, &b) in th.iter_mut().zip(&best) {
+                *t = if b { tau / 2.0 } else { 0.0 } + 0.4 * tau / 2.0 * (uniform() - 0.5);
+            }
+        }
+        best
+    }
+
+    /// Gradient descent on `f(θ)` with Armijo backtracking (sufficient decrease 1e-4),
+    /// until the gradient norm falls below 1e-4 of its first value or 500 steps.
+    fn descend_angles(&self, th: &mut [f64]) {
+        let f = |th: &[f64]| -> f64 {
+            self.e
+                .iter()
+                .map(|&(u, v, w)| w as f64 * (th[u] - th[v]).cos())
+                .sum()
+        };
+        let grad = |th: &[f64]| -> Vec<f64> {
+            let mut g = vec![0.0; self.n];
+            for &(u, v, w) in &self.e {
+                let d = w as f64 * (th[u] - th[v]).sin();
+                g[u] -= d;
+                g[v] += d;
+            }
+            g
+        };
+        let (mut fx, mut step) = (f(th), 1.0);
+        let mut g = grad(th);
+        let g0 = g.iter().map(|x| x * x).sum::<f64>().sqrt();
+        for _ in 0..500 {
+            let gg: f64 = g.iter().map(|x| x * x).sum();
+            if gg.sqrt() <= 1e-4 * g0 || gg == 0.0 {
+                break;
+            }
+            step *= 2.0;
+            let mut trial: Vec<f64>;
+            loop {
+                trial = th.iter().zip(&g).map(|(t, d)| t - step * d).collect();
+                let ft = f(&trial);
+                if ft <= fx - 1e-4 * step * gg || step < 1e-12 {
+                    fx = ft;
+                    break;
+                }
+                step /= 2.0;
+            }
+            th.copy_from_slice(&trial);
+            g = grad(th);
+        }
+    }
+
+    /// Best cut `{v : θ_v mod 2π ∈ [α, α + π)}` over `α ∈ [0, π)`: each vertex changes
+    /// side once as `α` sweeps, at `θ` or `θ − π`, so one sorted sweep of flips visits
+    /// every such cut.
+    fn half_plane(&self, th: &[f64]) -> Vec<bool> {
+        let pi = std::f64::consts::PI;
+        let a: Vec<f64> = th.iter().map(|t| t.rem_euclid(2.0 * pi)).collect();
+        let mut s: Vec<bool> = a.iter().map(|&a| a < pi).collect();
+        let mut order: Vec<usize> = (0..self.n).collect();
+        let when = |v: usize| if a[v] < pi { a[v] } else { a[v] - pi };
+        order.sort_by(|&u, &v| when(u).total_cmp(&when(v)));
+        let mut g: Vec<i64> = (0..self.n).map(|v| self.gain(&s, v)).collect();
+        let (mut run, mut best, mut at) = (0i64, 0i64, 0usize);
+        for (i, &v) in order.iter().enumerate() {
+            run += g[v];
+            s[v] = !s[v];
+            g[v] = -g[v];
+            for &(t, k) in &self.adj[v] {
+                let w = self.e[k].2;
+                g[t] += if s[t] == s[v] { 2 * w } else { -2 * w };
+            }
+            if run > best {
+                (best, at) = (run, i + 1);
+            }
+        }
+        // Undo the flips after the best prefix.
+        for &v in &order[at..] {
+            s[v] = !s[v];
+        }
         s
     }
 
@@ -502,6 +639,17 @@ impl Graph {
             out.push((Cut { e, q }, cost));
         }
         out
+    }
+}
+
+/// Uniform numbers in `[0, 1)` from xorshift64*, deterministic in `seed`.
+fn uniform(seed: u64) -> impl FnMut() -> f64 {
+    let mut r = seed.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1;
+    move || {
+        r ^= r >> 12;
+        r ^= r << 25;
+        r ^= r >> 27;
+        (r.wrapping_mul(0x2545_F491_4F6C_DD1D) >> 11) as f64 / (1u64 << 53) as f64
     }
 }
 

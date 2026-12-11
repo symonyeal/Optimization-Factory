@@ -412,10 +412,11 @@ impl Graph {
     }
 
     /// Triangles and chordless 4-cycles, as edge lists, each once, from the least vertex up
-    /// until `256 m` steps: a dense graph has far more (gka3f, n = 501, took 28 s), and the
-    /// exact separation of [`separate`](Self::separate) finds any violated one left out.
+    /// until `2²⁶` steps: gka3f (n = 501, density ½) needs 7.8·10⁹ and took 28 s, while
+    /// gka8b needs 3.3·10⁷ and certifies in 35 s only with all of them. The exact separation
+    /// of [`separate`](Self::separate) finds any violated cycle left out.
     pub fn short_cycles(&self) -> Vec<Vec<usize>> {
-        let budget = 256 * self.e.len();
+        let budget = 1usize << 26;
         let mut steps = 0usize;
         let id: HashMap<(usize, usize), usize> = self
             .e

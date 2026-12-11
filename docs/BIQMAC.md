@@ -160,6 +160,51 @@ The held-out and published-specialist comparison showed the gap to BiqBin, MADAM
 
 **Semidefinite bound (`--sdp`, `src/sdp.rs`).** The relaxation of Rendl, Rinaldi & Wiegele (2010) with triangle inequalities, solved by ADMM with the slack form of MADAM (Hrga & Povh 2021) and its tolerance schedule, iteration caps and separation limits. Branch-and-bound on vertices with folding, branching on the vertex least correlated with vertex 0, Goemans–Williamson rounding at every node, and all workers sharing one tree. Each bound is `n λ̄ + eᵀY + dᵀU` with the duals on a dyadic grid and `λ̄` an integer upper bound on the largest eigenvalue, certified by a floating-point Cholesky factorization whose rounding error is bounded by Higham (2002, Thm 10.3). The certificate does not depend on ADMM's accuracy; MADAM uses no such margin. Three optional parts, off by default until the dev comparison decides: `early` (stop cutting when the last round's progress cannot reach the incumbent), `odd` (pentagonal and heptagonal inequalities by local search, after three triangle rounds) and `warm` (children start from the parent's active inequalities).
 
-**Solvers.** `qof-sdp[-PARTS]` runs the SDP bound with the parts joined by `+`; `qof-auto` uses the SDP bound on graphs with average degree above 12 and at most 1000 vertices (the class split of this protocol) and the cycle relaxation otherwise. Each has an all-core `-par` form.
+**Solvers.** `qof-sdp[-PARTS]` runs the SDP bound with the parts joined by `+`; `qof-auto` uses the SDP bound on graphs with average degree above 12 and at most 1000 vertices (the class split of this protocol) and the cycle relaxation otherwise (replaced by an edge-density rule under "Development decisions"). Each has an all-core `-par` form.
 
 **Protocol for the next runs.** On the 85 development instances, 60 s, one thread, six at once: `qof` with the new engine against the frozen-engine runs, and `qof-sdp` with each part alone and all three together. The default SDP parts and the `qof-auto` rule are fixed from these runs and recorded here before any held-out run. Then one held-out run of `qof-auto` and `qof-auto-par`, labelled post hoc, compared with the frozen results above and with the published specialists.
+
+## Development decisions (2026-12-11, before the post hoc held-out run)
+
+All on the 85 development instances, 60 s, one thread, six at once; `biqmac.py check` passed on every run.
+
+**First comparison (engine ce1b16d).**
+
+| Solver | Sparse certified | Sparse sgm (s) | Dense certified | Dense sgm (s) |
+| --- | --- | --- | --- | --- |
+| qof | 19/22 | 3.97 | 13/63 | 32.08 |
+| qof-sdp | 7/22 | 30.43 | 10/63 | 34.18 |
+| qof-sdp-early | 7/22 | 33.33 | 8/63 | 36.62 |
+| qof-sdp-odd | 8/22 | 29.56 | 10/63 | 35.11 |
+| qof-sdp-warm | 8/22 | 27.45 | 12/63 | 33.91 |
+| qof-sdp-early+odd+warm | 7/22 | 33.05 | 11/63 | 35.77 |
+
+Median final gap per family (each family whole):
+
+| Solver | be | g05 | pm1d | pw05 | pw09 | w |
+| --- | --- | --- | --- | --- | --- | --- |
+| qof | 111.9% | 17.6% | 258.1% | 22.2% | 45.9% | 120.7% |
+| qof-sdp-warm | 0.99% | 0.21% | 2.01% | 0.60% | 0.33% | 2.61% |
+
+The SDP bound is far tighter on these families but certified few of them in 60 s. It certified g05_60.0, g05_60.7, pm1d_80.6, pm1d_100.8 and pm1s_100.2, which the LP did not. With `warm` it lost six of the seven toroidal grids (the LP certified those six), all five bqp100 instances, pw01_100.4, and five of the nine small gka instances the LP certified.
+
+**Defects found and fixed (engines 39ae315 and f187700).**
+
+- *SDP bound on gka8b and gka4b*: upper bounds from 204 to 348,861 over the five variants, against optima of 145 and 129. These QUBO-derived graphs have weights of −3,500 to −5,200 on the extra vertex's edges and an optimum small against them, and the certificate loses `n` times the dual infeasibility. MADAM's tolerance floor of 1e-3 and its stop on a round without new inequalities are dropped; the tolerance keeps falling by 0.6 for all 12 rounds. With `warm` at 60 s, the bound of gka8b fell from 13,325 to 472, while gka4b's rose from 620 to 894; neither is certified by the SDP engine.
+- *LP engine on gka3f* (n = 501, density ½): no bound in 88 s on a 60 s budget. The rank-two heuristic ran without a time limit, the triangle reduction recomputed weight sums in its inner loop, and the short-cycle pre-pass enumerated 7.8·10⁹ steps. The heuristic now stops at a tenth of the budget, the reduction caches the sums (same output), and the pre-pass stops at 2²⁶ steps. A first cap of 256·m steps cost gka8b its certificate and was replaced.
+- The LP engine still overruns the 60 s budget by up to 2.5 s: by 1.9–2.5 s on five be100 and be120 instances, where HiGHS takes 57–58 s of the run, and by 0.5–1.8 s on gka3f, gka4e, bqp500-4 and some be150 and be200 instances, where separation or the pre-pass takes the time. Recorded, not fixed.
+
+**After the fixes.**
+
+| Solver | Engine | Sparse certified | Sparse sgm (s) | Dense certified | Dense sgm (s) |
+| --- | --- | --- | --- | --- | --- |
+| qof | f187700 | 19/22 | 2.77 | 13/63 | 30.12 |
+| qof-sdp-warm | 39ae315 | 12/22 | 22.35 | 15/63 | 32.99 |
+
+f187700 and 39ae315 differ only in the short-cycle cap, which the SDP engine does not use. The LP certifies the same instances as ce1b16d. The SDP engine with `warm` gains be100.10, bqp100-1, gka2d, gka3a, gka6d, pw01_100.3 and pw01_100.4.
+
+**Decisions.**
+
+1. Default SDP parts: `warm` alone. It certified the most of the five variants; `early` lost certificates and `odd` changed little.
+2. `qof-auto` uses the SDP bound when the edge density `2m/(n(n−1))` is at least ¼ and `n ≤ 1000`, the cycle relaxation otherwise. Every threshold from 0.15 to 0.35 gives the same count; the dev densities nearest ¼ are 0.22 (gka5a, gka2d) and 0.30. Average degree above 12, the earlier rule, certifies 34: it sends gka1e and bqp100-6 to the SDP bound, which does not certify them. From the runs above (`qof` of f187700, `qof-sdp-warm` of 39ae315; `qof-auto` itself was not run on dev), the rule certifies 36 of 85 dev instances, against 32 for `qof` and 27 for `qof-sdp-warm` alone. The better engine per instance would certify 40: the rule misroutes gka4b and gka8b (to the SDP bound) and pm1s_100.2 and pw01_100.3 (to the LP).
+3. The held-out run uses engine f187700, once, labelled post hoc: first `biqmac.py run DATA qof-auto heldout --seconds 60 --jobs 6`, then `qof-auto-par allcore --jobs 1`. The all-core set is recomputed after the first run (held-out instances that no one-core run, `qof-auto` included, certified, and the open instances), so it is a subset of the 179 of the frozen all-core run; the two all-core runs are compared on the instances both attempted.

@@ -165,14 +165,18 @@ def run_highs(path, seconds, threads=1):
     }
 
 
-# Default SDP parts, chosen on the Biq Mac dev set (docs/BIQMAC.md).
-SDP_PARTS = ""
+# Default SDP parts, chosen on the Biq Mac dev set (docs/BIQMAC.md, 2026-12-11).
+SDP_PARTS = "warm"
 
 
 def dense(path):
-    """The SDP bound's domain: average degree 2m/n > 12 (the Biq Mac split) and n <= 1000."""
+    """The SDP bound's domain: edge density 2m/(n(n-1)) >= 1/4 and n <= 1000.
+
+    Chosen on the Biq Mac dev set (docs/BIQMAC.md, 2026-12-11): every threshold from 0.15
+    to 0.35 certifies the same number of instances there.
+    """
     n, m = map(int, pathlib.Path(path).read_text().split(None, 2)[:2])
-    return 2 * m > 12 * n and n <= 1000
+    return 4 * 2 * m >= n * (n - 1) and n <= 1000
 
 
 def run_qof(path, seconds, engine, shrink=16, anneal=0, threads=1, sdp=None):

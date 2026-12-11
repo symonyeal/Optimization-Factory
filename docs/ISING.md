@@ -39,3 +39,27 @@ Seen before this protocol: the directory listing, file headers and shapes of all
 `ising.py check` must pass before any result is read: every witness's integer cut equals its reported value, its real energy agrees with the scaled cut within `m/10⁵`, and no witness exceeds any solver's proven bound on the same instance.
 
 Ideas that arise after the run are labelled post hoc.
+
+## Results (2026-12-11)
+
+86 instances, three solvers, 300 s, one thread each, six at once, run once. `ising.py check` passed on all 258 runs: every witness recomputes on the original file and no witness exceeds any solver's proven bound. A photo-editing job from another session (`recipes.py`) shared the CPU until about 02:45, which covers the factory and SCIP runs and the first two thirds of the HiGHS run.
+
+| Group | Certified (qof / SCIP / HiGHS) | Median gap qof | Median gap SCIP | Median gap HiGHS | Best state (qof / SCIP / HiGHS) |
+| --- | --- | --- | --- | --- | --- |
+| 2d-ea40 | 10 / 0 / 0 | 0 | 8.4e-2 | 9.3e-2 | 10 / 0 / 0 |
+| 2d-drl35 | 10 / 0 / 0 | 0 | 7.3e-2 | 8.1e-2 | 10 / 0 / 0 |
+| 3d-drl10 | 2 / 0 / 0 | 3.3e-3 | 3.2e-1 | 4.9e-1 | 10 / 0 / 0 |
+| 3d-drl15 | 0 / 0 / 0 | 6.0e-2 | 3.7e8 | 4.3e3 | 10 / 0 / 0 |
+| 3d-drl20 | 0 / 0 / 0 | 9.7e-2 | 9.2e8 | 4.2e2 | 10 / 0 / 0 |
+| 3d-dwave | 0 / 0 / 0 | 2.9e-1 | 1.1e2 | 2.4 | 6 / 0 / 0 |
+| 4d-drl6 | 0 / 0 / 0 | 1.4e-1 | 1.8e8 | 1.0 | 10 / 0 / 0 |
+| 4d-drl7 | 0 / 0 / 0 | 2.0e-1 | 3.5e8 | 1.7e1 | 10 / 0 / 0 |
+| 4d-drl8 | 0 / 0 / 0 | 2.6e-1 | 6.3e8 | 3.0e3 | 10 / 0 / 0 |
+
+**Hypothesis 1 (2D): holds.** The factory certified all 20 2D instances; SCIP and HiGHS certified none.
+
+**Hypothesis 2 (3D and 4D): holds.** In each of the seven groups the factory's median gap is below both SCIP's and HiGHS's. On most 3D and 4D instances SCIP's best cut stayed at 0, the trivial state with every spin on one side; `ising.py summary` divides by `max(|lower|, 1)`, so those gaps are the upper bound itself and read as the scaled bound, not a fraction.
+
+**Hypothesis 3 (states), as found.** The factory's state was the best found on all 86 instances, with no ties.
+
+Outside 2D and two 3d-drl10 instances, no solver certified, so these results compare solvers with each other, not with ground energies.

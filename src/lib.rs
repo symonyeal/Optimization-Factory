@@ -9,6 +9,7 @@ pub mod branch;
 pub mod maxcut;
 pub mod mis;
 pub mod qubo;
+pub mod reduce;
 
 use qubo::Qubo;
 

@@ -12,6 +12,10 @@ The [QOBLIB graph](https://github.com/ZIB-AOPT/QOBLIB/blob/55384509a610f040bea51
 
 Wiegele, *Biq Mac Library – A collection of Max-Cut and quadratic 0-1 programming instances of medium size* (2007). 343 instances, n = 20 to 500: Beasley, GKA and Billionnet–Elloumi QUBOs, and rudy Max-Cut graphs (G05, ±1 and weighted random graphs, 2D/3D toroidal and one-dimensional Ising chains). The archive `biqmac_all.tar.gz` and the optima table `biqmaclib.tex` were retrieved on 2026-12-10 and are pinned by SHA-256 in [biqmac_sources.json](../benchmarks/biqmac_sources.json); the PDF version of the table is no longer served. The table gives optima for 328 instances and bounds for 15 (bqp500, gka*f); the library notes that the bounds are not claimed to be the best known. [Library](https://biqmac.aau.at/biqmaclib.html)
 
+## POLIP sched instances
+
+ZIB's [POLIP library](https://polip.zib.de/maxcut/) lists 23 Max-Cut models `sched-N-4711` (N = 6 to 50 teams) for minimising breaks in a sports schedule: sparse graphs with ±1 weights, 15 to 1,225 vertices. The ZIMPL files were retrieved on 2026-12-10 and are pinned by SHA-256 in [polip_sources.json](../benchmarks/polip_sources.json). POLIP gives optimal values for N ≤ 26 and no primal or dual value for N ≥ 28. That the table is blank does not mean the values are unknown in the literature: Elf, Jünger and Rinaldi (2003) solved break minimisation through Max-Cut, and their results have not been checked against these files.
+
 ## Max-Cut competitors
 
 | Solver | Status here |

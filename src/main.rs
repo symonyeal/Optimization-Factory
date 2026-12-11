@@ -2,7 +2,7 @@
 
 use quantum_optimization_factory::{Graph, mis};
 #[cfg(feature = "lp")]
-use quantum_optimization_factory::{branch, maxcut};
+use quantum_optimization_factory::{branch, maxcut, reduce};
 use std::io::{self, Write};
 use std::process::ExitCode;
 
@@ -65,9 +65,10 @@ fn read_weighted(input: &str) -> Result<maxcut::Graph, String> {
     maxcut::Graph::new(usize::try_from(n).map_err(|e| e.to_string())?, e)
 }
 
-/// `--maxcut GRAPH SECONDS SHRINK ANNEAL NODES THREADS` (THREADS 0 = all cores): print
-/// `lower,upper,nodes,rounds,cuts,seconds,lp,heuristic,separation,retries,threads` (seconds), then the incumbent trace `t:value;...`,
-/// then the sides of the best cut as a 0/1 string.
+/// `--maxcut GRAPH SECONDS SHRINK ANNEAL NODES THREADS` (THREADS 0 = all cores): reduce
+/// ([`reduce`]), solve, and print `lower,upper,nodes,rounds,cuts,seconds,lp,heuristic,
+/// separation,retries,threads,n′,m′` (seconds; n′, m′ the reduced size), then the incumbent
+/// trace `t:value;...`, then the sides of the best cut as a 0/1 string.
 #[cfg(feature = "lp")]
 fn run_maxcut(args: &[String]) -> Result<(), String> {
     let [path, seconds, shrink, anneal, nodes, threads] = args else {
@@ -83,27 +84,32 @@ fn run_maxcut(args: &[String]) -> Result<(), String> {
         nodes: num(nodes)? as u64,
         threads: num(threads)? as usize,
     };
-    let out = branch::solve(&g, &set);
-    assert_eq!(g.value(&out.s), out.lower, "incumbent value");
+    // Bounds and trace of the reduced graph are shifted by c; the witness is lifted.
+    let red = reduce::reduce(&g);
+    let out = branch::solve(&red.g, &set);
+    let s = red.lift(&out.s);
+    let lower = red.c + out.lower;
+    assert_eq!(g.value(&s), lower, "incumbent value");
     let [lp, heuristic, separation] = out.split;
     println!(
-        "{},{},{},{},{},{:.3},{lp:.3},{heuristic:.3},{separation:.3},{},{}",
-        out.lower,
-        out.upper,
+        "{lower},{},{},{},{},{:.3},{lp:.3},{heuristic:.3},{separation:.3},{},{},{},{}",
+        red.c + out.upper,
         out.nodes,
         out.rounds,
         out.cuts,
         out.seconds,
         out.retries,
-        out.threads
+        out.threads,
+        red.g.n,
+        red.g.e.len()
     );
     let trace: Vec<_> = out
         .trace
         .iter()
-        .map(|(t, v)| format!("{t:.3}:{v}"))
+        .map(|(t, v)| format!("{t:.3}:{}", red.c + v))
         .collect();
     println!("{}", trace.join(";"));
-    let sides: String = out.s.iter().map(|&b| if b { '1' } else { '0' }).collect();
+    let sides: String = s.iter().map(|&b| if b { '1' } else { '0' }).collect();
     println!("{sides}");
     Ok(())
 }

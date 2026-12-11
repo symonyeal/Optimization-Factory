@@ -1,4 +1,5 @@
-//! Public benchmark cases on OR-Library data: G1, the Chang comparison, RQ5 and the F2-F5 checks.
+//! Public benchmark cases on OR-Library data (G1, the Chang comparison, RQ5 and the F2-F5 checks) and
+//! on MINLPLib's portfolio instances (ML).
 //!
 //! Each case writes docs/results/bench/<key>.json as it finishes, so a stopped run loses only the
 //! cases in flight; `table` regenerates docs/results/README.md from admitted bundles only.
@@ -6,7 +7,7 @@
 use crate::bd;
 use crate::data::{self, root};
 use crate::x::{Sn, Xk, nz};
-use crate::{cv, est, it, mad, mv, sk};
+use crate::{cv, est, it, mad, ml, mv, sk};
 use nalgebra::DVector;
 use serde_json::{Value, json};
 use std::path::PathBuf;
@@ -53,6 +54,7 @@ pub fn cases() -> Vec<(String, &'static str, Value)> {
     for kk in [3, 10] {
         c.push((format!("f5-indtrack1-K{kk}"), "f5", json!({"k": 1, "K": kk, "g": 3.0})));
     }
+    c.extend(ml::ML.iter().map(|x| (format!("ml-{}", x.0), "ml", json!({"name": x.0}))));
     c
 }
 
@@ -72,6 +74,12 @@ fn u(pa: &Value, k: &str) -> usize {
 
 /// Current pinned input hashes of a public case.
 pub fn inputs(kd: &str, pa: &Value) -> Result<Value, String> {
+    if kd == "ml" {
+        let n = pa["name"].as_str().unwrap();
+        let mut ip = json!({});
+        ip[n] = json!(ml::pinned(n)?);
+        return Ok(ip);
+    }
     let k = u(pa, "k");
     let mut n = vec![if matches!(kd, "g1" | "chang" | "rq5") { format!("port{k}") } else { format!("indtrack{k}") }];
     if matches!(kd, "g1" | "chang") {
@@ -97,8 +105,11 @@ pub fn admit(key: &str, kd: &str, pa: &Value, tl: f64, src: &str) -> Option<Valu
 
 /// Run one case; returns its result record.
 pub fn run(kd: &str, pa: &Value, tl: f64) -> Result<Value, String> {
-    let k = u(pa, "k");
     let tl = Some(tl);
+    if kd == "ml" {
+        return ml::solve(pa["name"].as_str().unwrap(), tl);
+    }
+    let k = u(pa, "k");
     match kd {
         "g1" => g1(k),
         "chang" => chang(k, pa, tl),
@@ -395,6 +406,43 @@ pub fn table() -> Result<(), String> {
             })
             .collect(),
     );
+    let yn = |v: &Value| if v == true { "True" } else { "False" }.to_string();
+    sec(
+        "ML: MINLPLib portfolio instances by SCIP, against the library's reported bounds",
+        &[
+            "case",
+            "status",
+            "objective",
+            "dual bound",
+            "gap",
+            "MINLPLib primal",
+            "MINLPLib dual",
+            "agrees",
+            "better primal",
+            "better dual",
+            "nodes",
+            "seconds",
+        ],
+        pick("ml-")
+            .map(|(k, v)| {
+                let c = &v["c"];
+                vec![
+                    k.clone(),
+                    st(c),
+                    sci(f(&c["f"]), 10),
+                    sci(f(&c["bd"]), 10),
+                    sci(f(&c["g"]), 1),
+                    sci(f(&v["pb"]), 10),
+                    sci(f(&v["db"]), 10),
+                    yn(&v["agrees"]),
+                    yn(&v["better_primal"]),
+                    yn(&v["better_dual"]),
+                    c["nd"].to_string(),
+                    fx(f(&c["t"]), 1),
+                ]
+            })
+            .collect(),
+    );
     let mut rev: Vec<String> =
         b.iter().filter_map(|(_, v)| v["bundle"]["code"]["commit"].as_str().map(|c| c[..10].to_string())).collect();
     rev.sort();
@@ -438,8 +486,14 @@ mod tests {
         k.sort();
         k.dedup();
         assert_eq!(k.len(), c.len());
+        let ml = crate::data::pins_at(&ml::pin_dir()).unwrap();
         for (_, kd, pa) in &c {
-            assert!(inputs(kd, pa).is_ok());
+            if *kd == "ml" {
+                // Fetched, not committed: the pin must exist; the file may be absent.
+                assert!(ml.contains_key(&format!("{}.osil", pa["name"].as_str().unwrap())));
+            } else {
+                assert!(inputs(kd, pa).is_ok());
+            }
         }
     }
 }

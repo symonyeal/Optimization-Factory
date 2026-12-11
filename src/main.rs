@@ -14,7 +14,7 @@
 //! refuses to write bundles from a dirty tree or from a binary older than its sources. `oos` and
 //! `boot` need the licensed CRSP extract (docs/DATA.md); without one, P5 and P6 stay blocked.
 
-use pf::{bd, bench, boot, data, eval, learn, oos};
+use pf::{bd, bench, boot, data, eval, learn, ml, oos};
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::process::ExitCode;
@@ -206,6 +206,8 @@ fn fetch_command(rest: &[String]) -> Result<(), String> {
     let p = data::ff_path();
     let h = data::fetch(&p)?;
     println!("{} {h}", p.display());
+    ml::fetch()?;
+    println!("{}: {} MINLPLib instances match their pins", ml::dir().display(), ml::ML.len());
     Ok(())
 }
 

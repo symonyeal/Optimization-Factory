@@ -4,6 +4,7 @@
 //! D2  OR-Library indtrack1-indtrack8 (Beasley, Meade and Chang, 2003; Canakgoz and Beasley, 2009)
 //! D3  CRSP monthly stock file with delisting returns, supplied by the owner, never committed
 //! D4  Kenneth French data library, one-month T-bill (RF of F-F_Research_Data_Factors), fetched
+//! D6  MINLPLib portfolio instances in OSiL, fetched and pinned (src/ml.rs)
 //!
 //! OR-Library files are committed under data/orlib with their MIT notice and pinned by SHA-256.
 //! indtrack7 and indtrack8 carry one stock series beyond the N their headers declare; the loader
@@ -56,7 +57,12 @@ pub fn sha256(p: &Path) -> Result<String, String> {
 
 /// File name -> pinned SHA-256 of the committed OR-Library files.
 pub fn pins() -> Result<BTreeMap<String, String>, String> {
-    let p = orlib_dir().join("SHA256");
+    pins_at(&orlib_dir())
+}
+
+/// File name -> pinned SHA-256 from the SHA256 file of directory d.
+pub fn pins_at(d: &Path) -> Result<BTreeMap<String, String>, String> {
+    let p = d.join("SHA256");
     let t = std::fs::read_to_string(&p).map_err(|e| format!("{}: {e}", p.display()))?;
     t.lines()
         .filter(|l| !l.trim().is_empty())
@@ -249,16 +255,22 @@ pub fn fetch(dst: &Path) -> Result<String, String> {
     std::fs::create_dir_all(dst.parent().unwrap()).map_err(|e| e.to_string())?;
     let _lease = crate::bd::lease(dst)?;
     let pending = dst.with_extension("pending.zip");
+    curl(FF, &pending)?;
+    accept_rf(&pending, dst)
+}
+
+/// Download url to dst with the system curl (Schannel on Windows).
+pub fn curl(url: &str, dst: &Path) -> Result<(), String> {
     let mut c = std::process::Command::new("curl");
     c.arg("-sSLf");
     if cfg!(windows) {
         c.arg("--ssl-no-revoke");
     }
-    let st = c.args(["--max-time", "120", "-o"]).arg(&pending).arg(FF).status().map_err(|e| format!("curl: {e}"))?;
+    let st = c.args(["--max-time", "120", "-o"]).arg(dst).arg(url).status().map_err(|e| format!("curl: {e}"))?;
     if !st.success() {
-        return Err(format!("curl failed: {st}"));
+        return Err(format!("curl failed on {url}: {st}"));
     }
-    accept_rf(&pending, dst)
+    Ok(())
 }
 
 /// Admit the complete downloaded monthly block before replacing any accepted input.

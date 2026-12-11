@@ -7,6 +7,7 @@
 | D3 | CRSP monthly stock file with delisting fields, via WRDS | never; licensed to the owner | full, with delistings | RQ1, RQ2, RQ4 |
 | D4 | French data library, `F-F_Research_Data_Factors` RF | fetched to `data/fetched/`, ignored by Git | n/a | B5, excess returns |
 | D5 | synthetic CRSP-format panel and RF series | `tests/data` | by construction | the pinned out-of-sample test only |
+| D6 | MINLPLib portfolio instances (OSiL) | fetched to `data/fetched/minlplib/`, ignored by Git; pins in `data/minlplib/SHA256` | 50 to 400 assets | ML cases ([PUBLIC](PUBLIC.md)) |
 
 ## D1 and D2 formats
 
@@ -19,6 +20,10 @@
   indtrack7 declares $N = 1318$ and holds 1,319 stock series; indtrack8 declares 2,151 and holds
   2,152. The loader refuses the trailing series unless called with `tail`.
 - Returns from D2 are log returns, as in Canakgoz and Beasley (2009); 290 weekly returns.
+
+## D6: MINLPLib portfolio instances
+
+Ten instances from [MINLPLib](https://www.minlplib.org/): eight from Vielma, Ahmed and Nemhauser's portfolio test set (classical, robust and shortfall models, 50 to 200 assets) and Frangioni's two 400-asset mean-variance models built from OR-Library data. `pf fetch` downloads each `https://www.minlplib.org/osil/<name>.osil` (first retrieved on 10 December 2026) and refuses a file whose SHA-256 differs from its pin. The library states no redistribution terms for these files, so they are not committed. SCIP reads them through its OSiL reader. The reference bounds are MINLPLib's primal and dual bounds from `instancedata.csv` on the same date, transcribed in `src/ml.rs`.
 
 ## D3: the expected CRSP extract
 

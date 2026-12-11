@@ -223,7 +223,23 @@ fn payload(key: &str, b: &Value) -> bool {
     if key.starts_with("f2-") || key.starts_with("f3-") {
         return deviation_payload(b);
     }
+    if key.starts_with("ml-") {
+        return ml_payload(b);
+    }
     false
+}
+
+/// MINLPLib comparison: the three flags must follow from the certificate and the library's bounds.
+fn ml_payload(b: &Value) -> bool {
+    let (Some(pb), Some(db)) = (b["pb"].as_f64(), b["db"].as_f64()) else { return false };
+    if !certificate(&b["c"]) || b["c"]["sn"] != "min" {
+        return false;
+    }
+    let s = crate::crt::TOL * pb.abs().max(1.0);
+    let (f, bd) = (b["c"]["f"].as_f64(), b["c"]["bd"].as_f64());
+    b["agrees"].as_bool() == Some(!f.is_some_and(|f| f < db - s) && !bd.is_some_and(|bd| bd > pb + s))
+        && b["better_primal"].as_bool() == Some(f.is_some_and(|f| f < pb - s))
+        && b["better_dual"].as_bool() == Some(bd.is_some_and(|bd| bd > db + s))
 }
 
 fn oos_payload(b: &Value) -> bool {
@@ -462,6 +478,21 @@ mod tests {
             "a_in": 1.0, "b_in": 1.0, "a_out": 1.0, "b_out": 1.0,
             "te_in": 1.0, "te_out": 1.0, "names": 1});
         assert!(payload("f4-test", &f4));
+        // A MINLPLib record is admitted only when its flags follow from its bounds.
+        let c = crate::crt::C::new(
+            crate::crt::St::Limit,
+            crate::crt::Sense::Min,
+            Some(-0.10),
+            Some(-0.12),
+            1.0,
+            crate::crt::TOL,
+        )
+        .unwrap();
+        let mut ml = json!({"c": c.json(), "pb": -0.11, "db": -0.116, "wall": 1.0,
+            "agrees": true, "better_primal": false, "better_dual": false});
+        assert!(payload("ml-test", &ml));
+        ml["agrees"] = json!(false);
+        assert!(!payload("ml-test", &ml));
         // PERMCO labels can repeat when separate share classes are selected.
         let oos = json!({"mo": [200001], "W": [1.0], "pc": [[1, 1]],
             "selection": [{"status": "ok", "eligible": 2}],

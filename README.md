@@ -26,6 +26,7 @@ Cardinality-constrained models:
 
 - The [model](docs/MODEL.md) states the equations and source restrictions. F4 has no identical target in the paper's transaction-cost table. F5's default central-moment coefficients do not give a literal CRRA Taylor expansion about unit wealth.
 - Restricted index tracking is implemented alongside the formulations above.
+- Ten MINLPLib portfolio instances (50 to 400 assets, quadratic or conic quadratic with binaries) are solved by SCIP from the library's files and compared with the bounds the library reports from other solvers ([registered run](docs/PUBLIC.md)).
 - [Validation](docs/VALIDATION.md) records the gates and checks. Benchmark tables are generated from result bundles carrying the code revision, input hashes, parameters, solver certificate and host. A limit is reported with its achieved gap.
 - One separate [industry-allocation experiment](docs/INDUSTRY.md) compares fixed estimation windows with a rule that learns from prior realized losses, using French's public research portfolios. It records choices, allocation checks, solver bounds and unavailable dates, over 1,071 shared test months.
 - `pf eval` prints the primary estimands: the share of start dates below B1 and below B5, with unavailable dates counted.
@@ -34,7 +35,7 @@ Cardinality-constrained models:
 ## Data
 
 - OR-Library data are included with their MIT notice and SHA-256 pins. They are survivor universes and support computational validation only.
-- `pf fetch` downloads the French risk-free file. CRSP data must remain outside the repository.
+- `pf fetch` downloads the French risk-free file and the MINLPLib instances, checking the latter against SHA-256 pins. CRSP data must remain outside the repository.
 - [Data](docs/DATA.md) defines the accepted schema and delisting treatment.
 - Synthetic fixtures (`tests/data/panel.csv`, `tests/data/rf.csv`) test arithmetic, selection timing and numerical properties only.
 

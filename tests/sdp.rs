@@ -93,28 +93,32 @@ fn sdp_bound_holds_and_is_tight_on_odd_cycles_and_cliques() {
         let p = 20 + r.below(80);
         let g = graph(&mut r, n, p);
         let opt = optimum(&g);
-        let b = bound(&g, i64::MIN).upper;
+        let b = bound(&g, Vec::new(), i64::MIN).upper;
         assert!(b >= opt, "bound {b} below the optimum {opt}");
         tight += usize::from(b == opt);
     }
+    eprintln!("TIGHT {tight}");
     assert!(tight * 2 >= cases, "tight on {tight} of {cases}");
     let cycle = Graph::new(5, (0..5).map(|v| (v, (v + 1) % 5, 1)).collect()).unwrap();
-    assert_eq!(bound(&cycle, i64::MIN).upper, 4);
+    assert_eq!(bound(&cycle, Vec::new(), i64::MIN).upper, 4);
     let k5 = (0..5)
         .flat_map(|v| (0..v).map(move |u| (u, v, 1)))
         .collect();
-    assert_eq!(bound(&Graph::new(5, k5).unwrap(), i64::MIN).upper, 6);
+    assert_eq!(
+        bound(&Graph::new(5, k5).unwrap(), Vec::new(), i64::MIN).upper,
+        6
+    );
 }
 
 #[test]
 fn sdp_branch_and_bound_certifies_the_brute_force_optimum() {
     let mut r = Rng(47);
-    let set = Settings {
-        seconds: 60.0,
-        nodes: u64::MAX,
-        threads: 1,
-    };
-    for _ in 0..120 {
+    for case in 0..120 {
+        let set = Settings {
+            seconds: 60.0,
+            nodes: u64::MAX,
+            threads: 1 + 2 * (case % 2),
+        };
         let n = 2 + r.below(11) as usize;
         let p = 30 + r.below(70);
         let g = graph(&mut r, n, p);

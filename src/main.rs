@@ -142,7 +142,7 @@ fn run_sdp(args: &[String]) -> Result<(), String> {
         out.rounds,
         out.cuts,
         out.seconds,
-        set.threads,
+        out.threads,
         red.g.n,
         red.g.e.len()
     );

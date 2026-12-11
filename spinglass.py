@@ -7,11 +7,13 @@ weights every solver receives; a run reports (lower, upper) on the maximum cut a
 Commands
   fetch DATA            download the pinned QQA4CO ea3d files, check hashes, check the
                         generator reproduces them, write development and held-out instances
-  run DATA SOLVER SET   run one solver on a set and append JSON lines to DATA/runs.jsonl
+  run DATA SOLVER SET   run one solver on a set and append JSON lines to DATA/runs.jsonl;
+                        instances already there at the same budget are skipped (resume)
   check DATA            recompute every witness from the .npz and cross-check bounds
 """
 
 import argparse
+import concurrent.futures
 import hashlib
 import itertools
 import json
@@ -471,53 +473,75 @@ def engine_version(engine):
     return hashlib.sha256(pathlib.Path(engine).read_bytes()).hexdigest()[:12]
 
 
-def run(data, solver, which, seconds, engine, only=None):
-    rows, goal = [], targets(data)
-    for path in instances(data, which):
-        if only and only not in path.stem:
-            continue
-        cores = os.cpu_count() or 1
-        if solver in ("scip", "scip-par"):
-            r = run_scip(path, seconds, 1 if solver == "scip" else cores)
-        elif solver in ("highs", "highs-par"):
-            r = run_highs(path, seconds, 1 if solver == "highs" else cores)
-        elif solver == "dwave-sa":
-            r = run_dwave(path, seconds, goal.get(path.stem, 2**62))
-        elif solver in ("sa", "sa-par"):
-            threads = 1 if solver == "sa" else 0  # 0: every core
-            r = run_sa(path, seconds, engine, goal.get(path.stem, 2**62), threads)
-        elif solver in ("biqbin", "biqbin-par"):
-            r = run_biqbin(
-                path, seconds, engine, 3 if solver == "biqbin" else cores + 1
+def run(data, solver, which, seconds, engine, only=None, jobs=1):
+    """Run solver on every instance of the set not yet in DATA/runs.jsonl at this budget.
+
+    A row is appended as each instance finishes, so an interrupted run resumes where it
+    stopped. jobs > 1 solves that many instances at once; it is meant for one-core
+    solvers, records jobs in each row, and shares memory bandwidth between them."""
+    runs = data / "runs.jsonl"
+    done = {
+        (r["instance"], r["solver"], r["budget"])
+        for r in map(json.loads, runs.read_text().splitlines() if runs.exists() else [])
+    }
+    goal = targets(data)
+    todo = [
+        p
+        for p in instances(data, which)
+        if (not only or only in p.stem) and (p.stem, solver, seconds) not in done
+    ]
+    with concurrent.futures.ProcessPoolExecutor(jobs) as pool:
+        futures = [
+            pool.submit(solve, p, solver, seconds, engine, goal.get(p.stem))
+            for p in todo
+        ]
+        for f in concurrent.futures.as_completed(futures):
+            r = f.result() | {"set": which, "jobs": jobs}
+            print(
+                json.dumps(
+                    {
+                        k: r[k]
+                        for k in ("instance", "solver", "lower", "upper", "seconds")
+                    }
+                ),
+                flush=True,
             )
-        else:
-            shrink, anneal = {
-                "qof": (16, 0),
-                "qof-tree": (1, 0),
-                "qof-noheur": (0, 0),
-                "qof-anneal": (16, 200),
-                "qof-par": (16, 0),
-            }[solver]
-            threads = 0 if solver == "qof-par" else 1  # 0: every core
-            r = run_qof(path, seconds, engine, shrink, anneal, threads)
-        r.update(
-            instance=path.stem,
-            solver=solver,
-            set=which,
-            budget=seconds,
-            target=goal.get(path.stem),
-            host=f"{platform.system()} {platform.machine()} {platform.processor()} cpus={os.cpu_count()}",
-        )
-        print(
-            json.dumps(
-                {k: r[k] for k in ("instance", "solver", "lower", "upper", "seconds")}
-            ),
-            flush=True,
-        )
-        rows.append(r)
-        with open(data / "runs.jsonl", "a") as f:
-            f.write(json.dumps(r) + "\n")
-    return rows
+            with open(runs, "a") as out:
+                out.write(json.dumps(r) + "\n")
+
+
+def solve(path, solver, seconds, engine, target):
+    """One run of solver on one instance, as a row of runs.jsonl."""
+    cores = os.cpu_count() or 1
+    goal = 2**62 if target is None else target
+    if solver in ("scip", "scip-par"):
+        r = run_scip(path, seconds, 1 if solver == "scip" else cores)
+    elif solver in ("highs", "highs-par"):
+        r = run_highs(path, seconds, 1 if solver == "highs" else cores)
+    elif solver == "dwave-sa":
+        r = run_dwave(path, seconds, goal)
+    elif solver in ("sa", "sa-par"):
+        r = run_sa(path, seconds, engine, goal, 1 if solver == "sa" else 0)
+    elif solver in ("biqbin", "biqbin-par"):
+        r = run_biqbin(path, seconds, engine, 3 if solver == "biqbin" else cores + 1)
+    else:
+        shrink, anneal = {
+            "qof": (16, 0),
+            "qof-tree": (1, 0),
+            "qof-noheur": (0, 0),
+            "qof-anneal": (16, 200),
+            "qof-par": (16, 0),
+        }[solver]
+        r = run_qof(
+            path, seconds, engine, shrink, anneal, 0 if solver == "qof-par" else 1
+        )  # threads 0: every core
+    return r | {
+        "instance": path.stem,
+        "solver": solver,
+        "budget": seconds,
+        "target": target,
+        "host": f"{platform.system()} {platform.machine()} {platform.processor()} cpus={cores}",
+    }
 
 
 def check(data):
@@ -559,11 +583,17 @@ def main():
     p.add_argument("--seconds", type=float, default=300)
     p.add_argument("--engine", default="target/release/quantum-optimization-factory")
     p.add_argument("--only", help="substring filter on instance names")
+    p.add_argument(
+        "--jobs",
+        type=int,
+        default=1,
+        help="instances solved at once (one-core solvers)",
+    )
     a = p.parse_args()
     if a.command == "fetch":
         fetch(a.data)
     elif a.command == "run":
-        run(a.data, a.solver, a.set, a.seconds, a.engine, a.only)
+        run(a.data, a.solver, a.set, a.seconds, a.engine, a.only, a.jobs)
     else:
         check(a.data)
 

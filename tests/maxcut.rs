@@ -1,6 +1,6 @@
 //! Brute-force checks of the Max-Cut kernels on small random graphs.
 
-use quantum_optimization_factory::maxcut::{Graph, safe_bound};
+use quantum_optimization_factory::maxcut::{Graph, fixings, safe_bound};
 
 /// Deterministic xorshift64 stream.
 struct Rng(u64);
@@ -203,6 +203,58 @@ fn shrunk_qubo_energy_is_minus_the_lifted_cut() {
         let sh = g.shrink(&[], n).unwrap();
         assert_eq!(-sh.qubo.solve().energy, optimum(&g));
     }
+}
+
+/// Every cut in the box worth more than `lower` agrees with every reduced-cost fixing,
+/// for random duals, boxes and thresholds; and the rule fires.
+#[test]
+fn reduced_cost_fixings_keep_every_better_cut() {
+    let mut r = Rng(29);
+    let mut fired = 0;
+    for _ in 0..600 {
+        let n = 3 + r.below(6) as usize;
+        let g = graph(&mut r, n, 70);
+        let w: Vec<i64> = g.e.iter().map(|e| e.2).collect();
+        let x: Vec<f64> = g.e.iter().map(|_| r.below(1001) as f64 / 1000.0).collect();
+        let cuts = g.separate(&x, &g.short_cycles(), 1e-9, usize::MAX);
+        let y: Vec<f64> = cuts.iter().map(|_| r.below(3000) as f64 / 997.0).collect();
+        let fix = sides(n, r.below(1 << n));
+        let (mut l, mut u) = (vec![0i64; w.len()], vec![1i64; w.len()]);
+        for (k, &(a, b, _)) in g.e.iter().enumerate() {
+            if r.below(4) == 0 {
+                let c = i64::from(fix[a] != fix[b]);
+                (l[k], u[k]) = (c, c);
+            }
+        }
+        let inbox: Vec<Vec<i64>> = (0..1u64 << n)
+            .map(|m| {
+                let s = sides(n, m);
+                g.e.iter()
+                    .map(|&(a, b, _)| i64::from(s[a] != s[b]))
+                    .collect()
+            })
+            .filter(|xs: &Vec<i64>| (0..w.len()).all(|k| l[k] <= xs[k] && xs[k] <= u[k]))
+            .collect();
+        let Some(best) = inbox
+            .iter()
+            .map(|xs| (0..w.len()).map(|k| w[k] * xs[k]).sum::<i64>())
+            .max()
+        else {
+            continue;
+        };
+        let lower = best - r.below(4) as i64;
+        let gr = quantum_optimization_factory::maxcut::granule(&w);
+        let fx = fixings(&w, &cuts, &y, &l, &u, gr, lower);
+        fired += fx.len();
+        for xs in &inbox {
+            if (0..w.len()).map(|k| w[k] * xs[k]).sum::<i64>() > lower {
+                for &(k, c) in &fx {
+                    assert_eq!(xs[k], i64::from(c), "fixing ({k}, {c}) keeps a better cut");
+                }
+            }
+        }
+    }
+    assert!(fired > 100, "the rule fires: {fired} fixings");
 }
 
 #[test]

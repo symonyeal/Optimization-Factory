@@ -12,7 +12,7 @@
 //! and cut pool, and share the incumbent; separation runs on a rayon pool of the same
 //! size. With one thread the search is sequential and, under a node budget, deterministic.
 
-use crate::maxcut::{Cut, Graph, Parity, granule, safe_bound};
+use crate::maxcut::{Cut, Graph, Parity, fixings, granule, safe_bound};
 use crate::qubo::Qubo;
 use highs::{HighsModelStatus, Model, RowProblem, Sense};
 use rayon::ThreadPool;
@@ -312,24 +312,40 @@ fn work(hub: &Hub) -> Tally {
         }
         purge(&mut lp);
         add_rows(&mut lp, warm.iter().cloned());
-        let (bound, x) = cut_loop(hub, &mut lp, &fix, &l, &u);
+        let (bound, x, rc) = cut_loop(hub, &mut lp, &fix, &l, &u);
         let Some(x) = x else {
             hub.finish(Vec::new(), None); // pruned
             continue;
         };
+        // Reduced-cost fixings hold for every better cut in the subtree; contradictory
+        // ones leave none, so the node closes.
+        if rc
+            .iter()
+            .any(|&(k, c)| uf.union(g.e[k].0, g.e[k].1, c).is_none())
+        {
+            hub.finish(Vec::new(), None);
+            continue;
+        }
+        let fresh = !rc.is_empty();
+        let mut fix = fix;
+        fix.extend(rc);
+        let frac = |k: usize| (x[k] - 0.5).abs() < 0.5 - EPS;
+        // Rows tight or with a dual in the last round.
+        let warm = || -> Arc<Vec<Cut>> {
+            Arc::new(if hub.inherit {
+                let rows = lp.cuts.iter().zip(&lp.age);
+                rows.filter(|r| *r.1 == 0).map(|r| r.0.clone()).collect()
+            } else {
+                Vec::new()
+            })
+        };
         // Branch on the free edge nearest ½; none means x is an integer cut.
         let pick = (0..m)
-            .filter(|&k| l[k] != u[k])
+            .filter(|&k| uf.find(g.e[k].0).0 != uf.find(g.e[k].1).0)
             .min_by(|&i, &j| (x[i] - 0.5).abs().total_cmp(&(x[j] - 0.5).abs()));
         match pick {
-            Some(k) if (x[k] - 0.5).abs() < 0.5 - EPS => {
-                // Rows tight or with a dual in the last round.
-                let warm: Arc<Vec<Cut>> = Arc::new(if hub.inherit {
-                    let rows = lp.cuts.iter().zip(&lp.age);
-                    rows.filter(|r| *r.1 == 0).map(|r| r.0.clone()).collect()
-                } else {
-                    Vec::new()
-                });
+            Some(k) if frac(k) => {
+                let warm = warm();
                 let children = [x[k] > 0.5, x[k] <= 0.5]
                     .map(|c| {
                         let mut child = fix.clone();
@@ -338,6 +354,14 @@ fn work(hub: &Hub) -> Tally {
                     })
                     .into();
                 hub.finish(children, None);
+            }
+            // Free edges integral, x fractional only on edges just fixed: solve again
+            // with the fixings imposed.
+            _ if fresh && (0..m).any(frac) => hub.finish(vec![(bound, fix, warm())], None),
+            // Every edge fixed: the node holds one cut.
+            None => {
+                hub.offer((0..g.n).map(|v| uf.find(v).1).collect());
+                hub.finish(Vec::new(), None);
             }
             _ => {
                 hub.offer(sides(g, &x));
@@ -348,15 +372,16 @@ fn work(hub: &Hub) -> Tally {
     lp.tally
 }
 
-/// Cutting-plane rounds at one node. Returns the node's safe bound and the last LP
-/// point, or `None` for `x` when the node is pruned.
+/// Cutting-plane rounds at one node. Returns the node's safe bound, the last LP point,
+/// or `None` for `x` when the node is pruned, and the last round's reduced-cost
+/// fixings ([`fixings`]).
 fn cut_loop(
     hub: &Hub,
     lp: &mut Lp,
     fix: &[(usize, bool)],
     l: &[i64],
     u: &[i64],
-) -> (i64, Option<Vec<f64>>) {
+) -> (i64, Option<Vec<f64>>, Fix) {
     let mut history: Vec<i64> = Vec::new();
     loop {
         lp.tally.rounds += 1;
@@ -416,7 +441,7 @@ fn cut_loop(
         }
         lp.tally.split[1] += t.elapsed().as_secs_f64();
         if bound <= hub.lower() {
-            return (bound, None);
+            return (bound, None, Vec::new());
         }
         let t = Instant::now();
         let found = hub
@@ -432,7 +457,8 @@ fn cut_loop(
         };
         if fresh.is_empty() || stalled || hub.out_of_time() || !optimal {
             // Every round's bound is valid; a solve cut short can weaken the last one.
-            return (history.into_iter().min().expect("one round"), Some(x));
+            let rc = fixings(&hub.w, &lp.cuts, &y, l, u, hub.granule, hub.lower());
+            return (history.into_iter().min().expect("one round"), Some(x), rc);
         }
         add_rows(lp, fresh);
     }

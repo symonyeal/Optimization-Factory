@@ -541,6 +541,11 @@ impl Ord for Key {
 /// `y` is rounded to multiples of 2^-20 and clipped at zero, so the sum is exact
 /// integer arithmetic; returns its floor, a valid bound on every integer cut.
 pub fn safe_bound(w: &[i64], cuts: &[Cut], y: &[f64], l: &[i64], u: &[i64]) -> i64 {
+    dual(w, cuts, y, l, u).0.div_euclid(SCALE) as i64
+}
+
+/// The scaled total `T` of [`safe_bound`] and the scaled reduced costs `d`.
+fn dual(w: &[i64], cuts: &[Cut], y: &[f64], l: &[i64], u: &[i64]) -> (i128, Vec<i128>) {
     let mut d: Vec<i128> = w.iter().map(|&w| i128::from(w) * SCALE).collect();
     let mut total: i128 = 0;
     for (cut, &yr) in cuts.iter().zip(y) {
@@ -556,7 +561,32 @@ pub fn safe_bound(w: &[i64], cuts: &[Cut], y: &[f64], l: &[i64], u: &[i64]) -> i
     for k in 0..w.len() {
         total += (d[k] * i128::from(l[k])).max(d[k] * i128::from(u[k]));
     }
-    total.div_euclid(SCALE) as i64
+    (total, d)
+}
+
+/// Reduced-cost fixing. With `T` and `d` of [`safe_bound`], narrowing the box of a free
+/// edge `k` to the value that does not maximise `d_k x_k` gives the bound `T − |d_k|`
+/// (the same weak-duality theorem, [`SafeBound.lean`]). If that bound, floored to the
+/// granule `g`, is at most `lower`, every cut in the box worth more than `lower` has
+/// `x_k = [d_k > 0]`. Returns those `(edge, cut)`, in exact arithmetic.
+pub fn fixings(
+    w: &[i64],
+    cuts: &[Cut],
+    y: &[f64],
+    l: &[i64],
+    u: &[i64],
+    g: i64,
+    lower: i64,
+) -> Vec<(usize, bool)> {
+    let (total, d) = dual(w, cuts, y, l, u);
+    (0..w.len())
+        .filter(|&k| l[k] != u[k] && d[k] != 0)
+        .filter(|&k| {
+            let b = (total - d[k].abs()).div_euclid(SCALE) as i64;
+            g * b.div_euclid(g) <= lower
+        })
+        .map(|k| (k, d[k] > 0))
+        .collect()
 }
 
 /// Largest common divisor `g` of the weights (1 if all are zero): every cut value is a

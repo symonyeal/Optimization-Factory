@@ -28,8 +28,6 @@ const EPS: f64 = 1e-6;
 const CAP: usize = 400;
 /// Rounds a cut may stay slack with zero dual before it leaves the LP at a node change.
 const AGE: u32 = 10;
-/// Restarts without improvement before the rank-two heuristic stops (our choice).
-const FAILS: u32 = 10;
 
 pub struct Settings {
     /// Wall-clock budget in seconds.
@@ -279,7 +277,7 @@ pub fn solve(g: &Graph, set: &Settings) -> Outcome {
         }),
     };
     hub.offer(g.anneal(1, set.anneal));
-    hub.offer(g.burer(1, FAILS));
+    hub.offer(g.heuristic(1, clock, set.seconds));
     let lps: Vec<Tally> = std::thread::scope(|scope| {
         let workers: Vec<_> = (0..threads)
             .map(|id| {
@@ -329,7 +327,7 @@ fn work(hub: &Hub, id: usize) -> Tally {
     let (g, m) = (hub.g, hub.w.len());
     let mut lp = Lp::new(&hub.w);
     if id > 0 {
-        hub.offer(g.burer(id as u64 + 1, FAILS));
+        hub.offer(g.heuristic(id as u64 + 1, hub.clock, hub.set.seconds));
     }
     while let Some((node, parent, fix, warm)) = hub.take() {
         let origin = hub.pseudo.lock().expect("pseudo lock").origin.remove(&node);

@@ -1,6 +1,7 @@
 //! Brute-force checks of the Max-Cut kernels on small random graphs.
 
 use quantum_optimization_factory::maxcut::{Graph, fixings, safe_bound};
+use std::time::Instant;
 
 /// Deterministic xorshift64 stream.
 struct Rng(u64);
@@ -328,8 +329,18 @@ fn kernighan_lin_and_rank_two_heuristic() {
             t[v] = !t[v];
             assert!(g.value(&t) <= after, "no improving flip remains after KL");
         }
-        let b = g.burer(7, 5);
-        assert_eq!(b, g.burer(7, 5), "deterministic in the seed");
+        let b = g.heuristic(7, Instant::now(), 1e9);
+        assert_eq!(
+            b,
+            g.heuristic(7, Instant::now(), 1e9),
+            "deterministic in the seed"
+        );
+        let late = Instant::now() - std::time::Duration::from_secs(1);
+        assert_eq!(
+            g.burer(7, 5, late),
+            vec![false; n],
+            "no restart after the deadline"
+        );
         let opt = optimum(&g);
         assert!(g.value(&b) <= opt);
         hits += usize::from(g.value(&b) == opt);

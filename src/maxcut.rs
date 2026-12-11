@@ -15,6 +15,7 @@
 use crate::qubo::Qubo;
 use rayon::prelude::*;
 use std::collections::{BinaryHeap, HashMap};
+use std::time::Instant;
 
 /// Scale of the fixed-point duals in [`safe_bound`]: 2^20.
 const SCALE: i128 = 1 << 20;
@@ -246,8 +247,9 @@ impl Graph {
     /// `f(θ) = Σ w_uv cos(θ_u − θ_v)` by gradient descent with Armijo backtracking, cut
     /// the circle by the best half-plane through the origin, improve by [`kl`](Self::kl),
     /// then restart from the best cut's angles perturbed by up to ±0.2π; stop after
-    /// `fails` restarts without improvement. Deterministic in `seed`.
-    pub fn burer(&self, seed: u64, fails: u32) -> Vec<bool> {
+    /// `fails` restarts without improvement, or at `until`. Deterministic in `seed` when
+    /// `until` is not reached.
+    pub fn burer(&self, seed: u64, fails: u32, until: Instant) -> Vec<bool> {
         let mut best = vec![false; self.n];
         if self.e.is_empty() {
             return best;
@@ -256,8 +258,8 @@ impl Graph {
         let tau = std::f64::consts::TAU;
         let mut th: Vec<f64> = (0..self.n).map(|_| tau * uniform()).collect();
         let (mut top, mut miss) = (self.value(&best), 0);
-        while miss < fails {
-            self.descend_angles(&mut th);
+        while miss < fails && Instant::now() < until {
+            self.descend_angles(&mut th, until);
             let mut s = self.half_plane(&th);
             let v = self.kl(&mut s);
             if v > top {
@@ -272,9 +274,17 @@ impl Graph {
         best
     }
 
+    /// [`burer`](Self::burer) as the branch-and-bound engines run it: stop after 10 restarts
+    /// without improvement (our choice) or a tenth of the budget of a run started at `start`,
+    /// so the heuristic cannot take the time the bound needs (gka3f took 52 s of 20).
+    pub fn heuristic(&self, seed: u64, start: Instant, seconds: f64) -> Vec<bool> {
+        let share = std::time::Duration::from_secs_f64((seconds / 10.0).clamp(0.0, 1e7));
+        self.burer(seed, 10, start + share)
+    }
+
     /// Gradient descent on `f(θ)` with Armijo backtracking (sufficient decrease 1e-4),
-    /// until the gradient norm falls below 1e-4 of its first value or 500 steps.
-    fn descend_angles(&self, th: &mut [f64]) {
+    /// until the gradient norm falls below 1e-4 of its first value, 500 steps or `until`.
+    fn descend_angles(&self, th: &mut [f64], until: Instant) {
         let f = |th: &[f64]| -> f64 {
             self.e
                 .iter()
@@ -295,7 +305,7 @@ impl Graph {
         let g0 = g.iter().map(|x| x * x).sum::<f64>().sqrt();
         for _ in 0..500 {
             let gg: f64 = g.iter().map(|x| x * x).sum();
-            if gg.sqrt() <= 1e-4 * g0 || gg == 0.0 {
+            if gg.sqrt() <= 1e-4 * g0 || gg == 0.0 || Instant::now() >= until {
                 break;
             }
             step *= 2.0;
@@ -401,8 +411,12 @@ impl Graph {
         Some(Shrunk { qubo, class })
     }
 
-    /// Triangles and chordless 4-cycles, as edge lists, each once.
+    /// Triangles and chordless 4-cycles, as edge lists, each once, from the least vertex up
+    /// until `256 m` steps: a dense graph has far more (gka3f, n = 501, took 28 s), and the
+    /// exact separation of [`separate`](Self::separate) finds any violated one left out.
     pub fn short_cycles(&self) -> Vec<Vec<usize>> {
+        let budget = 256 * self.e.len();
+        let mut steps = 0usize;
         let id: HashMap<(usize, usize), usize> = self
             .e
             .iter()
@@ -414,6 +428,10 @@ impl Graph {
         for a in 0..self.n {
             for (i, &p) in self.adj[a].iter().enumerate() {
                 for &q in &self.adj[a][i + 1..] {
+                    steps += 1 + self.adj[p.0.min(q.0)].len();
+                    if steps > budget {
+                        return out;
+                    }
                     let ((b, ab), (c, ac)) = if p.0 < q.0 { (p, q) } else { (q, p) };
                     if a > b {
                         continue;

@@ -40,13 +40,14 @@ const TRIALS: [(usize, usize); 2] = [(5, 60), (7, 50)];
 const TRI_ONLY: usize = 3;
 /// An inequality leaves the model when its dual `u_k` falls below this.
 const INACTIVE: f64 = 1e-5;
-/// ADMM tolerance schedule: start, factor per cutting round, floor (MADAM).
-const TOL: (f64, f64, f64) = (5e-2, 0.6, 1e-3);
+/// ADMM tolerance schedule: start and factor per cutting round (MADAM's). MADAM also floors
+/// it at 1e-3 and stops when a round adds nothing; we keep tightening for all `ROUNDS`
+/// (to 1.8e-4), since the certificate loses `n` times the dual infeasibility, which at 1e-3
+/// left the bound of gka8b at 5650 against an optimum of 145 (post hoc, 2026-12-11).
+const TOL: (f64, f64) = (5e-2, 0.6);
 /// ADMM iterations per cutting round, and cutting rounds per node (MADAM).
 const ITERS: usize = 2000;
 const ROUNDS: usize = 12;
-/// Restarts without improvement of the rank-two heuristic at the root.
-const FAILS: u32 = 10;
 /// Hyperplanes per node for rounding (MADAM uses `n`; we cap it).
 const PLANES: usize = 64;
 
@@ -398,10 +399,10 @@ pub fn bound(g: &Graph, warm: Vec<Clique>, prune: i64, deadline: Instant, opt: O
         }
         let new = a.separate(opt.odd && r >= TRI_ONLY, &mut rand);
         added += new;
-        if (new == 0 && tol <= TOL.2) || Instant::now() > deadline {
+        if Instant::now() > deadline {
             break;
         }
-        tol = (tol * TOL.1).max(TOL.2);
+        tol *= TOL.1;
     }
     let keep = (0..a.cuts.len()).filter(|&k| a.u[k] >= INACTIVE);
     Bound {
@@ -674,7 +675,7 @@ pub fn solve(g: &Graph, set: &Settings) -> Outcome {
         .num_threads(threads)
         .build()
         .expect("rayon pool");
-    let mut s0 = g.burer(1, FAILS);
+    let mut s0 = g.heuristic(1, clock, set.seconds);
     let v0 = g.kl(&mut s0);
     let lower = AtomicI64::new(v0);
     let best = Mutex::new((s0, vec![(clock.elapsed().as_secs_f64(), v0)]));
@@ -731,7 +732,7 @@ pub fn solve(g: &Graph, set: &Settings) -> Outcome {
     };
     let work = |id: usize| {
         if id > 0 {
-            offer(g.burer(id as u64 + 1, FAILS));
+            offer(g.heuristic(id as u64 + 1, clock, set.seconds));
         }
         let mut rand = uniform(7 + id as u64);
         while let Some((_, _, fix, parent)) = take() {

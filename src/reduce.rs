@@ -143,11 +143,11 @@ impl Work {
         let a = &self.adj;
         let s = |x: usize| a[x].values().map(|w| w.abs()).sum::<i64>();
         let sv = s(v);
-        for (&u, &wvu) in &a[v] {
-            let su = s(u);
-            for (&z, &wvz) in &a[v] {
+        // Each neighbour's weight sum once: O(deg²) per vertex, not O(deg³).
+        let nb: Vec<(usize, i64, i64)> = a[v].iter().map(|(&u, &w)| (u, w, s(u))).collect();
+        for &(u, wvu, su) in &nb {
+            for &(z, wvz, sz) in &nb {
                 let Some(&wuz) = a[u].get(&z) else { continue };
-                let sz = s(z);
                 let (avu, avz, auz) = (wvu.abs(), wvz.abs(), wuz.abs());
                 let g = |w: i64, x: bool| if x { -w } else { w };
                 // Loss bound of each V; the triangle edges it toggles besides vu.

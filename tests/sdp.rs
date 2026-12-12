@@ -124,6 +124,32 @@ fn sdp_bound_holds_and_is_tight_on_odd_cycles_and_cliques() {
     );
 }
 
+/// A node the deadline cuts short keeps its parent's bound: on many threads and budgets that
+/// end while nodes are in flight, the reported bound never exceeds the root's.
+#[test]
+fn sdp_tree_bound_never_exceeds_the_root_bound() {
+    let mut r = Rng(53);
+    let g = graph(&mut r, 90, 60);
+    let t = std::time::Instant::now();
+    let root = bound(&g, Vec::new(), i64::MIN, far(), Options::default()).upper;
+    let once = t.elapsed().as_secs_f64();
+    for k in 0..3 {
+        let set = Settings {
+            opt: Options::default(),
+            seconds: once * (2.0 + 0.5 * k as f64),
+            nodes: u64::MAX,
+            threads: 16,
+        };
+        let out = solve(&g, &set);
+        assert!(
+            out.upper <= root,
+            "budget {:.3}s: {} above the root bound {root}",
+            set.seconds,
+            out.upper
+        );
+    }
+}
+
 #[test]
 fn sdp_branch_and_bound_certifies_the_brute_force_optimum() {
     let mut r = Rng(47);

@@ -735,7 +735,7 @@ pub fn solve(g: &Graph, set: &Settings) -> Outcome {
             offer(g.heuristic(id as u64 + 1, clock, set.seconds));
         }
         let mut rand = uniform(7 + id as u64);
-        while let Some((_, _, fix, parent)) = take() {
+        while let Some((pb, _, fix, parent)) = take() {
             let (h, c, map) = fold(g, &fix);
             let lift = |t: &[bool]| -> Vec<bool> { map.iter().map(|&(i, p)| t[i] ^ p).collect() };
             let mut children = Vec::new();
@@ -756,7 +756,10 @@ pub fn solve(g: &Graph, set: &Settings) -> Outcome {
                     )
                 });
                 (rounds, added) = (node.rounds as u64, node.added);
-                let upper = c + node.upper;
+                // The parent's bound covers the node's cuts too; it is the tighter one when the
+                // deadline stopped this node's ADMM early. Without it, 39 of 107 uncertified Biq
+                // Mac all-core runs ended above the one-core bound (post hoc, 2026-12-11).
+                let upper = (c + node.upper).min(pb);
                 // Hyperplane rounding of X = ffᵀ on the folded graph, then lifted.
                 let (r, mut top) = (node.f.ncols(), (i64::MIN, Vec::new()));
                 for _ in 0..h.n.min(PLANES) {

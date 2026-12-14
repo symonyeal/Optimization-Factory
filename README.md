@@ -48,6 +48,7 @@ Every algorithm below is written in this repository. The exact ones are tested a
 | `crates/hyper` | Weighted hypergraphs: Zhou's ranking operator, hMETIS export |
 | `crates/transversal` | Minimal transversals (hitting sets): MMCS (Murakami and Uno 2014) with twin reduction, a checker and a search census; Berge, the FK-A and FK-B duality tests (Fredman and Khachiyan 1996) and dualization on fixed-width bitsets |
 | `apps/metabolic` | Minimal cut sets of metabolic networks: elementary modes by exact double description, MMCS on `transversal`, the `mcs` program, census report and frozen results ([README](apps/metabolic/README.md)) |
+| `apps/power` | Unit commitment, locational marginal, convex-hull and approximate prices, uplift and settlement on small electricity systems (`ecp`, [README](apps/power/README.md)) |
 | `apps/examples` | 38 cases from Gurobi's modeling-examples on `lp` and `hyper`, the `mmi` program and their data (Apache-2.0; [README](apps/examples/README.md)) |
 | `crates/cli` | The `factory` program: argument handling (`main.rs`), the network commands (`network.rs`) and the text-file reader (`text.rs`) |
 | `crates/*/tests/` | Rust tests against exact oracles (`crates/discrete/tests/common` holds shared helpers) |

@@ -24,7 +24,8 @@ russcip = { version = "0.11", default-features = false, features = ["bundled"] }
 # Named directly so that lp's build script receives DEP_SCIP_LIBDIR.
 scip-sys = { version = "0.1.28", default-features = false, features = ["bundled"] }
 serde = { version = "1.0", features = ["derive"] }
-serde_json = "1.0"
+# float_roundtrip: correctly rounded parsing, which the power cases rely on.
+serde_json = { version = "1.0", features = ["float_roundtrip"] }
 
 [workspace.lints.rust]
 unsafe_op_in_unsafe_fn = "deny"

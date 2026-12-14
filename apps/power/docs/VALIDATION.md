@@ -76,9 +76,7 @@ otherwise minimise demand payment only (`"payment"`, with a warning on standard 
 ## Reproduce
 
 ```text
-cargo fmt --check
-cargo clippy --locked --all-targets -- -D warnings
-cargo test --locked
+cargo test --locked -p ecp
 ```
 
 The fixture's producing implementation and earlier studies are recoverable from revision

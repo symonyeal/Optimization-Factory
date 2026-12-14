@@ -44,5 +44,5 @@ price-selection issues as well as infeasibility. Bounds apply to each solved mar
 not to the unsampled intervals.
 
 The [retained run](results/ferc-study.json) contains all 17 successful samples from
-version 0.4.0. Reproduce it with `cargo run --release --locked -- case 3 study`.
+version 0.4.0. Reproduce it with `cargo run --release --locked -p ecp -- case 3 study`.
 The run is a finite experiment; it does not establish behavior between samples.

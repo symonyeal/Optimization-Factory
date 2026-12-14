@@ -18,14 +18,14 @@ A plant's start-up cost and minimum output can prevent hourly energy prices from
 
 ## Execution
 
-- Install stable Rust, a C++ toolchain, CMake and libclang. The first build compiles the bundled HiGHS library. On Windows, use Visual Studio's C++ build tools and set `CMAKE` and `LIBCLANG_PATH` if those tools are outside `PATH`.
+- Built in the Optimization-Factory workspace; see the root README for the toolchain. HiGHS 1.16.0 comes from the workspace's `highs` crate. Run the commands from `apps/power`.
 
 ```text
-cargo build --locked
-cargo run --locked -- case 3
-cargo run --locked -- case 4 chp
-cargo run --locked -- solve cases/2.json lmp
-cargo run --locked -- case 3 study
+cargo build --locked -p ecp
+cargo run --locked -p ecp -- case 3
+cargo run --locked -p ecp -- case 4 chp
+cargo run --locked -p ecp -- solve cases/2.json lmp
+cargo run --locked -p ecp -- case 3 study
 ```
 
 - `ecp` writes JSON to standard output, and errors to standard error with a nonzero exit code. `ecp solve - chp` reads standard input.
@@ -33,13 +33,7 @@ cargo run --locked -- case 3 study
 - Results carry the bound, gap, primal `status` and separate `price_selection`.
 - `study` explores demand sensitivity with 17 adaptively placed samples over 80–100% of the supplied demand, retaining the full input and each settlement.
 - Library: `Market` and binary `Clearing` are immutable. Read market data through `units()`, `demand()` and `network()`; rebuild through `Market::new` after a change. Fixed-commitment pricing and settlement accept `Clearing`, while relaxations return `Sol`. Price and ceiling matrices are checked at each public entry point. Numerical failures use typed `Error` variants. In version 0.4, `pc` returns `Result` and the old combined `st` output is replaced by `status` and `price_selection`.
-- Checks:
-
-```text
-cargo fmt --check
-cargo clippy --locked --all-targets -- -D warnings
-cargo test --locked
-```
+- Checks: `cargo test --locked -p ecp`; the repository's `gate.py` runs everything.
 
 ## Layout
 

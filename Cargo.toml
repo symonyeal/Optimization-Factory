@@ -15,6 +15,7 @@ net = { path = "crates/net" }
 discrete = { path = "crates/discrete" }
 lp = { path = "crates/lp" }
 hyper = { path = "crates/hyper" }
+transversal = { path = "crates/transversal" }
 rayon = "1.11.0"
 faer = { version = "0.24.4", default-features = false, features = ["std", "rayon", "linalg"] }
 highs = "2.4.0"

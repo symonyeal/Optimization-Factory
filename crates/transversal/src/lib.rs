@@ -5,6 +5,9 @@
 //!
 //! On fixed-width bitsets (`word`): Berge's transversal, FK-A and FK-B duality tests and the dualization loop
 //! (`dual`), under a cooperative deadline (`clock`).
+//!
+//! Names follow the sources' notation (`H`, `Tr`), hence upper-case locals.
+#![allow(non_snake_case)]
 
 pub mod bits;
 pub mod cen;

@@ -23,7 +23,10 @@ Every algorithm below is written in this repository. The exact ones are tested a
 | Resource-constrained shortest path | Bidirectional labelling with a halfway point and dominance (Righini and Salani 2006) | `rcsp` |
 | Longest simple path | Reachability pruning; dynamic programme if acyclic, otherwise MILP with lazy cycle cuts | `longest` |
 | Selective pickup and delivery, capacitated routing | Adaptive large neighbourhood search (Ropke and Pisinger 2006), a heuristic | `vrp` |
-| Random numbers for all of the above | xorshift64* (Vigna 2016) | `rng` |
+| Minimal transversals (hitting sets) | MMCS enumeration with twin reduction and a size bound (Murakami and Uno 2014); Berge's algorithm; FK-A and FK-B duality tests and dualization (Fredman and Khachiyan 1996) | `transversal` |
+| Hypergraph ranking | Zhou's normalized operator and ranking (Zhou, Huang and Schölkopf 2006) | `hyper` |
+| General LP, MILP, QP | Models are built here and solved by HiGHS (linear, convex QP) or SCIP (nonconvex, MIQP); lexicographic objectives; an independent solution check | `lp` |
+| Random numbers for the heuristics and tests | xorshift64* (Vigna 2016) | `rng` |
 
 ## Written here and taken from libraries
 
@@ -42,6 +45,7 @@ Every algorithm below is written in this repository. The exact ones are tested a
 | `crates/discrete` | Max-Cut, QUBO and independent set: `branch`, `maxcut`, `sdp`, `reduce`, `qubo`, `mis` |
 | `crates/lp` | The model type `Model`, `solve` (HiGHS or SCIP), lexicographic objectives and the solution check `viol` |
 | `crates/hyper` | Weighted hypergraphs: Zhou's ranking operator, hMETIS export |
+| `crates/transversal` | Minimal transversals (hitting sets): MMCS (Murakami and Uno 2014) with twin reduction, a checker and a search census; Berge, the FK-A and FK-B duality tests (Fredman and Khachiyan 1996) and dualization on fixed-width bitsets |
 | `apps/examples` | 38 cases from Gurobi's modeling-examples on `lp` and `hyper`, the `mmi` program and their data (Apache-2.0; [README](apps/examples/README.md)) |
 | `crates/cli` | The `factory` program: argument handling (`main.rs`), the network commands (`network.rs`) and the text-file reader (`text.rs`) |
 | `crates/*/tests/` | Rust tests against exact oracles (`crates/discrete/tests/common` holds shared helpers) |

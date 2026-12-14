@@ -1,0 +1,80 @@
+{
+  "N": 85,
+  "a_in": -9.999999990399633e-10,
+  "a_out": 0.0014512082740699146,
+  "b_in": 0.9999999999999997,
+  "b_out": 0.8313599306572973,
+  "bundle": {
+    "code": {
+      "commit": "aa14c783589353bd11f2a5f0fd43e872b1fdde08",
+      "dirty": false,
+      "source": "da10b301d72eed7157509f988c55deb7269979b6f5b2675665fe37ac91ea021c"
+    },
+    "command": [
+      "pf",
+      "bench",
+      "--run",
+      "--jobs",
+      "3",
+      "--time",
+      "60",
+      "--allow-long"
+    ],
+    "host": {
+      "arch": "x86_64",
+      "cpu": "Intel64 Family 6 Model 186 Stepping 3, GenuineIntel",
+      "node": "PSC-Y258256",
+      "os": "windows",
+      "pf": "0.2.0",
+      "scip": 10.0
+    },
+    "inputs": {
+      "indtrack2": "628ec12707bcd7d82a3f919c793d204646568d0a66f3eb2d2e9dcc82e024aff5"
+    },
+    "key": "f4-indtrack2",
+    "pa": {
+      "K": 10,
+      "k": 2,
+      "tl": 60.0
+    },
+    "payload": "39bb8e06882cf26b450a8674ac6e80a7422d0d1aa374797f697b82caacba9c6c",
+    "schema": 3
+  },
+  "c1": {
+    "bd": 0.0,
+    "bs": "mip_dual_bound",
+    "f": 0.0,
+    "first": null,
+    "g": 0.0,
+    "msg": "Optimal",
+    "nd": 1,
+    "ps": true,
+    "rg": 0.0,
+    "rt": null,
+    "sg": 1.0,
+    "sn": "min",
+    "st": "opt",
+    "t": 0.0164057
+  },
+  "c2": {
+    "bd": 0.0,
+    "bs": "mip_dual_bound",
+    "f": 0.0,
+    "first": null,
+    "g": 0.0,
+    "msg": "Optimal",
+    "nd": 1,
+    "ps": true,
+    "rg": 0.0,
+    "rt": null,
+    "sg": 1.0,
+    "sn": "min",
+    "st": "opt",
+    "t": 0.0245647
+  },
+  "drop": 0,
+  "names": 10,
+  "te_in": 0.01208040443738422,
+  "te_out": 0.018442456809240268,
+  "wall": 0.0513338
+}

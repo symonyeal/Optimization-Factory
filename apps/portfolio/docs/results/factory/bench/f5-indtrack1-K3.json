@@ -1,0 +1,59 @@
+{
+  "N": 31,
+  "S": 290,
+  "bundle": {
+    "code": {
+      "commit": "aa14c783589353bd11f2a5f0fd43e872b1fdde08",
+      "dirty": false,
+      "source": "da10b301d72eed7157509f988c55deb7269979b6f5b2675665fe37ac91ea021c"
+    },
+    "command": [
+      "pf",
+      "bench",
+      "--run",
+      "--jobs",
+      "3",
+      "--time",
+      "60",
+      "--allow-long"
+    ],
+    "host": {
+      "arch": "x86_64",
+      "cpu": "Intel64 Family 6 Model 186 Stepping 3, GenuineIntel",
+      "node": "PSC-Y258256",
+      "os": "windows",
+      "pf": "0.2.0",
+      "scip": 10.0
+    },
+    "inputs": {
+      "indtrack1": "258b917e304e21c87ae481b9baba0aefe877b657fa63483255c23162a74aa629"
+    },
+    "key": "f5-indtrack1-K3",
+    "pa": {
+      "K": 3,
+      "g": 3.0,
+      "k": 1,
+      "tl": 60.0
+    },
+    "payload": "b5e15a10d0d3604d97f944e6316d11da0ecb37f5ba408dc8c3733040a440f2c9",
+    "schema": 3
+  },
+  "c": {
+    "bd": 0.006042828275275174,
+    "bs": "SCIP getDualbound",
+    "f": 0.005742903075698633,
+    "first": "TimeLimit",
+    "g": 0.052225363308966356,
+    "msg": "TimeLimit",
+    "nd": 2243,
+    "ps": true,
+    "rg": 0.05222536330896631,
+    "rt": 0.006920047173794674,
+    "sg": 466.8240364136776,
+    "sn": "max",
+    "st": "limit",
+    "t": 60.2195964
+  },
+  "f": 0.005742903073624735,
+  "wall": 60.3528101
+}

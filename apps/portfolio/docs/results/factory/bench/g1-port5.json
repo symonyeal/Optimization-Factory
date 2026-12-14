@@ -1,0 +1,49 @@
+{
+  "bundle": {
+    "code": {
+      "commit": "aa14c783589353bd11f2a5f0fd43e872b1fdde08",
+      "dirty": false,
+      "source": "da10b301d72eed7157509f988c55deb7269979b6f5b2675665fe37ac91ea021c"
+    },
+    "command": [
+      "pf",
+      "bench",
+      "--run",
+      "--jobs",
+      "3",
+      "--time",
+      "60",
+      "--allow-long"
+    ],
+    "host": {
+      "arch": "x86_64",
+      "cpu": "Intel64 Family 6 Model 186 Stepping 3, GenuineIntel",
+      "node": "PSC-Y258256",
+      "os": "windows",
+      "pf": "0.2.0",
+      "scip": 10.0
+    },
+    "inputs": {
+      "port5": "96dababdb62bdf1428b487a21c0ab5a7eaa1bcf8065c0dfdaf3eff2476b8070a",
+      "portef5": "15422dde378a8a683b2743c963a290f3f1fa054a238b74d50b9dcde759d444cc"
+    },
+    "key": "g1-port5",
+    "pa": {
+      "k": 5,
+      "tl": 60.0
+    },
+    "payload": "c9ac797c344592b90796e920401e6bb89b82beb7941d1f554ad47e794e17847a",
+    "schema": 3
+  },
+  "half_unit": 0.841,
+  "kkt": 4.5852210917018965e-14,
+  "max_abs": 3.618021310065195e-10,
+  "max_pos": 2.617365007454714e-10,
+  "max_rel": 3.3974387165875257e-7,
+  "max_separation": 2.016491888832267e-10,
+  "min_neg": -3.618021310065195e-10,
+  "n": 2000,
+  "pass": false,
+  "rectangles": 1855,
+  "wall": 2.8386113
+}

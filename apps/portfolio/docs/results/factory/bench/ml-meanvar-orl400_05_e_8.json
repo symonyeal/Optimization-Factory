@@ -1,0 +1,60 @@
+{
+  "agrees": true,
+  "better_dual": false,
+  "better_primal": false,
+  "bundle": {
+    "code": {
+      "commit": "aa14c783589353bd11f2a5f0fd43e872b1fdde08",
+      "dirty": false,
+      "source": "da10b301d72eed7157509f988c55deb7269979b6f5b2675665fe37ac91ea021c"
+    },
+    "command": [
+      "pf",
+      "bench",
+      "--run",
+      "--jobs",
+      "3",
+      "--time",
+      "60",
+      "--allow-long",
+      "--missing"
+    ],
+    "host": {
+      "arch": "x86_64",
+      "cpu": "Intel64 Family 6 Model 186 Stepping 3, GenuineIntel",
+      "node": "PSC-Y258256",
+      "os": "windows",
+      "pf": "0.2.0",
+      "scip": 10.0
+    },
+    "inputs": {
+      "meanvar-orl400_05_e_8": "a96a2a4a4553f90d68aa1ffa957b88676a116247d0a4a1ea8254ed95de4fa40b"
+    },
+    "key": "ml-meanvar-orl400_05_e_8",
+    "pa": {
+      "name": "meanvar-orl400_05_e_8",
+      "tl": 60.0
+    },
+    "payload": "79976aeb1c4fe0e81168962a4abc80ccc1766d637b2a253b4d803c85d757192d",
+    "schema": 3
+  },
+  "c": {
+    "bd": null,
+    "bs": "SCIP getDualbound",
+    "f": null,
+    "first": "TimeLimit",
+    "g": null,
+    "msg": "TimeLimit",
+    "nd": 0,
+    "ps": true,
+    "rg": null,
+    "rt": null,
+    "sg": 1.0,
+    "sn": "min",
+    "st": "limit",
+    "t": 65.5785233
+  },
+  "db": 99.48264501,
+  "pb": 99.48264828,
+  "wall": 66.3946038
+}

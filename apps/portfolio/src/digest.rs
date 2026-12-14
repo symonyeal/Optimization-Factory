@@ -13,13 +13,16 @@ pub const CODE: &[&str] = &[
     "data/orlib/SHA256",
 ];
 
-fn rs(d: &Path, base: &Path, out: &mut Vec<String>) {
-    for e in std::fs::read_dir(d).into_iter().flatten().flatten() {
-        let p = e.path();
-        if p.is_dir() {
-            rs(&p, base, out);
-        } else if p.extension().is_some_and(|x| x == "rs") {
-            out.push(p.strip_prefix(base).unwrap().to_string_lossy().replace('\\', "/"));
+/// Collects `rel/**/*.rs` below `r` as `/`-separated paths relative to `r`. The relative path is carried
+/// down rather than stripped from each entry: on Windows a directory reached through `..` lists entries
+/// whose paths no longer start with `r`.
+fn rs(r: &Path, rel: &str, out: &mut Vec<String>) {
+    for e in std::fs::read_dir(r.join(rel)).into_iter().flatten().flatten() {
+        let p = format!("{rel}/{}", e.file_name().to_string_lossy());
+        if e.path().is_dir() {
+            rs(r, &p, out);
+        } else if p.ends_with(".rs") {
+            out.push(p);
         }
     }
 }
@@ -27,8 +30,8 @@ fn rs(d: &Path, base: &Path, out: &mut Vec<String>) {
 /// Digest over (path, sha256 with LF line ends) of every source and configuration file.
 pub fn source(r: &Path) -> String {
     let mut f = Vec::new();
-    rs(&r.join("src"), r, &mut f);
-    rs(&r.join("../../crates/lp/src"), r, &mut f);
+    rs(r, "src", &mut f);
+    rs(r, "../../crates/lp/src", &mut f);
     f.extend(CODE.iter().filter(|p| r.join(p).exists()).map(|p| p.to_string()));
     f.sort();
     let mut h = Sha256::new();

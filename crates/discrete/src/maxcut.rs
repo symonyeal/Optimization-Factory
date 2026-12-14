@@ -41,10 +41,7 @@ pub struct Shrunk {
 impl Shrunk {
     /// Side assignment of the original graph for a QUBO mask.
     pub fn lift(&self, mask: u64) -> Vec<bool> {
-        self.class
-            .iter()
-            .map(|&(a, p)| (a > 0 && mask >> (a - 1) & 1 == 1) ^ p)
-            .collect()
+        self.class.iter().map(|&(a, p)| (a > 0 && mask >> (a - 1) & 1 == 1) ^ p).collect()
     }
 }
 
@@ -63,10 +60,7 @@ impl Cut {
 
     /// Coefficient of each edge: `+1` on `Q`, `−1` on `C∖Q`.
     pub fn terms(&self) -> impl Iterator<Item = (usize, i64)> + '_ {
-        self.e
-            .iter()
-            .zip(&self.q)
-            .map(|(&k, &q)| (k, if q { 1 } else { -1 }))
+        self.e.iter().zip(&self.q).map(|(&k, &q)| (k, if q { 1 } else { -1 }))
     }
 }
 
@@ -80,10 +74,7 @@ pub struct Parity {
 
 impl Parity {
     pub fn new(n: usize) -> Self {
-        Self {
-            up: (0..n).collect(),
-            p: vec![false; n],
-        }
+        Self { up: (0..n).collect(), p: vec![false; n] }
     }
 
     pub fn find(&mut self, v: usize) -> (usize, bool) {
@@ -136,35 +127,19 @@ impl Graph {
     }
 
     pub fn value(&self, s: &[bool]) -> i64 {
-        self.e
-            .iter()
-            .filter(|&&(u, v, _)| s[u] != s[v])
-            .map(|&(_, _, w)| w)
-            .sum()
+        self.e.iter().filter(|&&(u, v, _)| s[u] != s[v]).map(|&(_, _, w)| w).sum()
     }
 
     /// Change in cut value from flipping `v`.
     fn gain(&self, s: &[bool], v: usize) -> i64 {
-        self.adj[v]
-            .iter()
-            .map(|&(t, k)| {
-                if s[t] == s[v] {
-                    self.e[k].2
-                } else {
-                    -self.e[k].2
-                }
-            })
-            .sum()
+        self.adj[v].iter().map(|&(t, k)| if s[t] == s[v] { self.e[k].2 } else { -self.e[k].2 }).sum()
     }
 
     /// Flip the best improving vertex until none improves; return the cut value.
     pub fn descend(&self, s: &mut [bool]) -> i64 {
         let mut g: Vec<i64> = (0..self.n).map(|v| self.gain(s, v)).collect();
-        while let Some((v, _)) = g
-            .iter()
-            .enumerate()
-            .filter(|&(_, &d)| d > 0)
-            .max_by_key(|&(v, &d)| (d, std::cmp::Reverse(v)))
+        while let Some((v, _)) =
+            g.iter().enumerate().filter(|&(_, &d)| d > 0).max_by_key(|&(v, &d)| (d, std::cmp::Reverse(v)))
         {
             s[v] = !s[v];
             g[v] = -g[v];
@@ -287,12 +262,7 @@ impl Graph {
     /// Gradient descent on `f(θ)` with Armijo backtracking (sufficient decrease 1e-4),
     /// until the gradient norm falls below 1e-4 of its first value, 500 steps or `until`.
     fn descend_angles(&self, th: &mut [f64], until: Instant) {
-        let f = |th: &[f64]| -> f64 {
-            self.e
-                .iter()
-                .map(|&(u, v, w)| w as f64 * (th[u] - th[v]).cos())
-                .sum()
-        };
+        let f = |th: &[f64]| -> f64 { self.e.iter().map(|&(u, v, w)| w as f64 * (th[u] - th[v]).cos()).sum() };
         let grad = |th: &[f64]| -> Vec<f64> {
             let mut g = vec![0.0; self.n];
             for &(u, v, w) in &self.e {
@@ -406,8 +376,7 @@ impl Graph {
             }
             linear[b - 1] += sign * w;
         }
-        let mut quadratic: Vec<(u32, u32, i64)> =
-            quadratic.into_iter().map(|((i, j), c)| (i, j, c)).collect();
+        let mut quadratic: Vec<(u32, u32, i64)> = quadratic.into_iter().map(|((i, j), c)| (i, j, c)).collect();
         quadratic.sort_unstable();
         let qubo = Qubo::new(offset, &linear, &quadratic).ok()?;
         Some(Shrunk { qubo, class })
@@ -420,12 +389,8 @@ impl Graph {
     pub fn short_cycles(&self) -> Vec<Vec<usize>> {
         let budget = 1usize << 26;
         let mut steps = 0usize;
-        let id: HashMap<(usize, usize), usize> = self
-            .e
-            .iter()
-            .enumerate()
-            .map(|(k, &(u, v, _))| ((u.min(v), u.max(v)), k))
-            .collect();
+        let id: HashMap<(usize, usize), usize> =
+            self.e.iter().enumerate().map(|(k, &(u, v, _))| ((u.min(v), u.max(v)), k)).collect();
         let edge = |a: usize, b: usize| id.get(&(a.min(b), a.max(b))).copied();
         let mut out = Vec::new();
         for a in 0..self.n {
@@ -482,11 +447,7 @@ impl Graph {
             );
         }
         // Most violated first; a cut from several plaquettes has one violation.
-        found.sort_by(|a, b| {
-            b.1.total_cmp(&a.1)
-                .then_with(|| a.0.e.cmp(&b.0.e))
-                .then_with(|| a.0.q.cmp(&b.0.q))
-        });
+        found.sort_by(|a, b| b.1.total_cmp(&a.1).then_with(|| a.0.e.cmp(&b.0.e)).then_with(|| a.0.q.cmp(&b.0.q)));
         found.dedup_by(|a, b| a.0 == b.0);
         found.into_iter().take(cap).map(|(c, _)| c).collect()
     }
@@ -504,11 +465,7 @@ impl Graph {
                 }
             }
         }
-        (
-            Digraph::new(2 * self.n, arcs).expect("endpoints in range"),
-            edge,
-            inq,
-        )
+        (Digraph::new(2 * self.n, arcs).expect("endpoints in range"), edge, inq)
     }
 
     /// Odd closed walks at `s` of cost below `1 − eps` in the doubled graph (vertex
@@ -542,13 +499,8 @@ impl Graph {
         }
         let d = &search.d;
         // Path s → node as (edge, in Q, vertex reached).
-        let path = |a: usize| {
-            search
-                .arcs_to(g, a)
-                .into_iter()
-                .map(|b| (edge[b], inq[b], g.head[b] / 2))
-                .collect::<Vec<_>>()
-        };
+        let path =
+            |a: usize| search.arcs_to(g, a).into_iter().map(|b| (edge[b], inq[b], g.head[b] / 2)).collect::<Vec<_>>();
         let mut walks = Vec::new();
         if d[2 * s + 1] < top {
             walks.push(path(2 * s + 1));
@@ -601,13 +553,7 @@ impl Graph {
     /// even. The two costs sum to the cycle's plus one, so at least one is violated
     /// whenever the cycle is. Violated parts are taken smallest first unless an endpoint
     /// lies inside an accepted part; with none, the cycle itself is returned.
-    fn chordless(
-        &self,
-        vs: &[usize],
-        es: &[(usize, bool)],
-        x: &[f64],
-        eps: f64,
-    ) -> Vec<(Cut, f64)> {
+    fn chordless(&self, vs: &[usize], es: &[(usize, bool)], x: &[f64], eps: f64) -> Vec<(Cut, f64)> {
         let l = vs.len();
         let cost = |&(k, q): &(usize, bool)| if q { 1.0 - x[k] } else { x[k] };
         // f[i], c[i]: parity and cost of the arc vs[0] → vs[i].
@@ -652,11 +598,7 @@ impl Graph {
             if marked[i] || marked[j] {
                 continue;
             }
-            let arc: Vec<usize> = if inner {
-                (j..i).collect()
-            } else {
-                (i..l).chain(0..j).collect()
-            };
+            let arc: Vec<usize> = if inner { (j..i).collect() } else { (i..l).chain(0..j).collect() };
             for &a in &arc {
                 if a != j && a != i {
                     marked[a] = true;
@@ -725,15 +667,7 @@ fn dual(w: &[i64], cuts: &[Cut], y: &[f64], l: &[i64], u: &[i64]) -> (i128, Vec<
 /// (the same weak-duality theorem, [`SafeBound.lean`]). If that bound, floored to the
 /// granule `g`, is at most `lower`, every cut in the box worth more than `lower` has
 /// `x_k = [d_k > 0]`. Returns those `(edge, cut)`, in exact arithmetic.
-pub fn fixings(
-    w: &[i64],
-    cuts: &[Cut],
-    y: &[f64],
-    l: &[i64],
-    u: &[i64],
-    g: i64,
-    lower: i64,
-) -> Vec<(usize, bool)> {
+pub fn fixings(w: &[i64], cuts: &[Cut], y: &[f64], l: &[i64], u: &[i64], g: i64, lower: i64) -> Vec<(usize, bool)> {
     let (total, d) = dual(w, cuts, y, l, u);
     (0..w.len())
         .filter(|&k| l[k] != u[k] && d[k] != 0)

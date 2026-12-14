@@ -24,11 +24,7 @@ impl Qubo {
             return Err("QUBO supports at most 63 variables".into());
         }
         let n = linear.len() as u32;
-        let mut terms: Vec<_> = linear
-            .iter()
-            .enumerate()
-            .map(|(i, &a)| (1u64 << i, a))
-            .collect();
+        let mut terms: Vec<_> = linear.iter().enumerate().map(|(i, &a)| (1u64 << i, a)).collect();
         for &(i, j, b) in quadratic {
             if i >= n || j >= n || i == j {
                 return Err(format!("invalid quadratic pair ({i}, {j})"));
@@ -37,9 +33,7 @@ impl Qubo {
         }
         terms
             .iter()
-            .try_fold(offset.unsigned_abs(), |s, t| {
-                s.checked_add(t.1.unsigned_abs())
-            })
+            .try_fold(offset.unsigned_abs(), |s, t| s.checked_add(t.1.unsigned_abs()))
             .filter(|&s| s <= i64::MAX as u64)
             .ok_or("QUBO coefficients overflow 64-bit energies")?;
         terms.sort_unstable_by_key(|&(mask, _)| mask);
@@ -57,12 +51,7 @@ impl Qubo {
 
     /// Find a global minimizer, choosing the smallest mask when energies tie.
     pub fn solve(&self) -> Optimum {
-        let mut best = Optimum {
-            mask: 0,
-            energy: self.offset,
-            visited: 0,
-            pruned: 0,
-        };
+        let mut best = Optimum { mask: 0, energy: self.offset, visited: 0, pruned: 0 };
         self.search(0, 0, self.n, &mut best);
         best
     }

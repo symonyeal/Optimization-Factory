@@ -54,10 +54,7 @@ impl Instance {
             .iter()
             .map(|&x| {
                 let d = net.distances(x, Dir::Forward);
-                points
-                    .iter()
-                    .map(|&y| u64::try_from(d[y]).unwrap_or(u64::MAX))
-                    .collect()
+                points.iter().map(|&y| u64::try_from(d[y]).unwrap_or(u64::MAX)).collect()
             })
             .collect()
     }
@@ -95,11 +92,7 @@ impl Instance {
         let mut total = 0i128;
         for r in routes {
             total -= i128::from(self.rate) * i128::from(self.length(r)?);
-            total += r
-                .iter()
-                .filter(|s| s.1)
-                .map(|s| i128::from(self.req[s.0].prize))
-                .sum::<i128>();
+            total += r.iter().filter(|s| s.1).map(|s| i128::from(self.req[s.0].prize)).sum::<i128>();
         }
         Some(total)
     }
@@ -142,34 +135,18 @@ impl Instance {
     /// `noise > 0` each request's best gain is perturbed by a uniform integer in
     /// [−noise, noise] before the positive-gain test and the ranking, so requests
     /// that only pay together can enter (Ropke and Pisinger 2006).
-    fn repair(
-        &self,
-        routes: &mut [Route],
-        pool: &mut Vec<usize>,
-        regret: bool,
-        noise: i128,
-        rng: &mut Rng,
-    ) {
+    fn repair(&self, routes: &mut [Route], pool: &mut Vec<usize>, regret: bool, noise: i128, rng: &mut Rng) {
         loop {
             let mut pick: Option<(i128, usize, Slot)> = None;
             for (slot, &i) in pool.iter().enumerate() {
                 let [first, second] = self.insertions(routes, i);
-                let jitter = if noise > 0 {
-                    rng.below(2 * noise as u64 + 1) as i128 - noise
-                } else {
-                    0
-                };
+                let jitter = if noise > 0 { rng.below(2 * noise as u64 + 1) as i128 - noise } else { 0 };
                 let Some(f) = first.filter(|f| f.0 + jitter > 0) else {
                     continue;
                 };
                 // With no second route the regret is taken as larger than any
                 // finite one, so requests with one option go first.
-                let key = jitter
-                    + if regret {
-                        f.0 - second.map_or(-f.0.abs() - 1, |s| s.0)
-                    } else {
-                        f.0
-                    };
+                let key = jitter + if regret { f.0 - second.map_or(-f.0.abs() - 1, |s| s.0) } else { f.0 };
                 if pick.is_none_or(|p| key > p.0) {
                     pick = Some((key, slot, f));
                 }
@@ -189,13 +166,7 @@ impl Instance {
         let mut routes: Vec<Route> = vec![vec![]; self.vehicles];
         let mut pool: Vec<usize> = (0..self.req.len()).collect();
         self.repair(&mut routes, &mut pool, false, 0, &mut rng);
-        let top = self
-            .req
-            .iter()
-            .map(|r| i128::from(r.prize))
-            .max()
-            .unwrap_or(0)
-            .max(1);
+        let top = self.req.iter().map(|r| i128::from(r.prize)).max().unwrap_or(0).max(1);
         let noise = top;
         let score = |r: &[Route]| self.profit(r).expect("repair keeps routes feasible");
         let mut cur = (routes.clone(), score(&routes));
@@ -218,11 +189,8 @@ impl Instance {
             let (dk, rk) = (op(&mut rng, &w[..3]), 3 + op(&mut rng, &w[3..]));
             let mut next = cur.0.clone();
             let served: Vec<usize> = next.iter().flatten().filter(|s| s.1).map(|s| s.0).collect();
-            let q =
-                1 + rng.below(served.len().clamp(1, 4).max(served.len() * 3 / 10) as u64) as usize;
-            let mut pool: Vec<usize> = (0..self.req.len())
-                .filter(|i| !served.contains(i))
-                .collect();
+            let q = 1 + rng.below(served.len().clamp(1, 4).max(served.len() * 3 / 10) as u64) as usize;
+            let mut pool: Vec<usize> = (0..self.req.len()).filter(|i| !served.contains(i)).collect();
             for i in self.destroy(&next, &served, q, dk, &mut rng) {
                 for r in next.iter_mut() {
                     r.retain(|s| s.0 != i);
@@ -238,8 +206,7 @@ impl Instance {
             } else {
                 i128::MIN
             };
-            let accept = val != i128::MIN
-                && (val >= cur.1 || rng.unit() < (((val - cur.1) as f64) / temp).exp());
+            let accept = val != i128::MIN && (val >= cur.1 || rng.unit() < (((val - cur.1) as f64) / temp).exp());
             // Scores: new best 33, better than current 9, accepted otherwise 13.
             let gain = if !accept {
                 0.0
@@ -271,21 +238,11 @@ impl Instance {
                 (s, uses) = ([0.0; 7], [0; 7]);
             }
         }
-        Solution {
-            routes: best.0,
-            profit: best.1,
-        }
+        Solution { routes: best.0, profit: best.1 }
     }
 
     /// Requests to remove: 0 random, 1 worst (largest saving), 2 related (Shaw).
-    fn destroy(
-        &self,
-        routes: &[Route],
-        served: &[usize],
-        q: usize,
-        op: usize,
-        rng: &mut Rng,
-    ) -> Vec<usize> {
+    fn destroy(&self, routes: &[Route], served: &[usize], q: usize, op: usize, rng: &mut Rng) -> Vec<usize> {
         let mut left = served.to_vec();
         let mut out = vec![];
         if left.is_empty() {
@@ -298,19 +255,14 @@ impl Instance {
                 1 => {
                     // Least profit contribution: prize − rate · added length.
                     let worth = |i: usize| {
-                        let r = routes
-                            .iter()
-                            .find(|r| r.iter().any(|s| s.0 == i))
-                            .expect("served");
+                        let r = routes.iter().find(|r| r.iter().any(|s| s.0 == i)).expect("served");
                         let mut without = r.clone();
                         without.retain(|s| s.0 != i);
-                        let added = i128::from(self.length(r).unwrap_or(0))
-                            - i128::from(self.length(&without).unwrap_or(0));
+                        let added =
+                            i128::from(self.length(r).unwrap_or(0)) - i128::from(self.length(&without).unwrap_or(0));
                         i128::from(self.req[i].prize) - i128::from(self.rate) * added
                     };
-                    (0..left.len())
-                        .min_by_key(|&k| worth(left[k]))
-                        .expect("nonempty")
+                    (0..left.len()).min_by_key(|&k| worth(left[k])).expect("nonempty")
                 }
                 2 => {
                     let r = self.req[*out.last().expect("seeded")];
@@ -318,9 +270,7 @@ impl Instance {
                         let o = self.req[i];
                         self.d[r.p][o.p].saturating_add(self.d[r.q][o.q])
                     };
-                    (0..left.len())
-                        .min_by_key(|&k| rel(left[k]))
-                        .expect("nonempty")
+                    (0..left.len()).min_by_key(|&k| rel(left[k])).expect("nonempty")
                 }
                 _ => rng.below(left.len() as u64) as usize,
             };

@@ -1,0 +1,18 @@
+[package]
+name = "lp"
+description = "A sparse mixed-integer quadratically constrained program, solved by HiGHS (linear) or SCIP (quadratic)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+# Passes scip-sys's library directory to dependents as DEP_FACTORY_LP_SCIP_LIBDIR.
+links = "factory_lp"
+
+[dependencies]
+highs-sys.workspace = true
+russcip.workspace = true
+scip-sys.workspace = true
+
+[lints]
+workspace = true

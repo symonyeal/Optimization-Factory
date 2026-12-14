@@ -35,8 +35,7 @@ def read(path):
                 continue
             row = json.loads(line, parse_float=Decimal)
             if any(
-                not isinstance(row[field], (Decimal, int))
-                or isinstance(row[field], bool)
+                not isinstance(row[field], (Decimal, int)) or isinstance(row[field], bool)
                 for field in ("m3", "actual_value", "reward")
             ):
                 raise ValueError(f"invalid numeric field on contract {i}")
@@ -85,9 +84,7 @@ def plan(router, start, path, config, target_iph=None, max_time=None):
             return route.seconds, route.jumps, route.lines
 
         offers = [c for c in jobs if c.volume <= cap and c.value <= insured]
-        for seconds, actions, profit in tours(
-            start, offers, leg, cap, insured, move, minimum, limit
-        ):
+        for seconds, actions, profit in tours(start, offers, leg, cap, insured, move, minimum, limit):
             if target_iph and profit * 3600 < Decimal(str(target_iph * M * seconds)):
                 continue
             rank = (-profit, seconds, -ehp, name, actions)
@@ -144,9 +141,7 @@ def tours(start, jobs, leg, cap, insured, move, minimum, limit):
                         # Compare an insertion before the return to the direct
                         # return. A shared delivery already aboard adds no leg.
                         extra = trip[1] + delivery[1] + back[1] - home[1]
-                        if at == c.start and any(
-                            other.end == c.end for other in onboard
-                        ):
+                        if at == c.start and any(other.end == c.end for other in onboard):
                             extra = 0
                         if c.reward < minimum * extra:
                             continue

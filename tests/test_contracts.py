@@ -42,9 +42,7 @@ class Contracts(unittest.TestCase):
         return plan(Courier(), "A", path, self.config, **limits)
 
     def test_deadline_applies_before_return_and_capacity_is_not_divisible(self):
-        result = self.haul(
-            offer("One", 8, 8), offer("Two", 5, 5), offer("Three", 5, 6), max_time=1
-        )
+        result = self.haul(offer("One", 8, 8), offer("Two", 5, 5), offer("Three", 5, 6), max_time=1)
         self.assertIn("NUM CONTRACTS: 2", result)
         self.assertIn("PROFIT: 11.00M", result)
         self.assertIn("ISK/Jump: 5.50M", result)
@@ -78,9 +76,7 @@ class Contracts(unittest.TestCase):
         self.assertIn("LOAD Y (id=21): 3.00M ISK | 10.00 m3", result)
 
     def test_no_profitable_contract(self):
-        self.assertEqual(
-            self.haul(offer("X", 10, 1), target_iph=100), ["No Good Contracts"]
-        )
+        self.assertEqual(self.haul(offer("X", 10, 1), target_iph=100), ["No Good Contracts"])
 
     def test_single_local_contract_cannot_be_paid_twice(self):
         result = self.haul(offer("Local", 1, 1, end="A"))
@@ -95,9 +91,7 @@ class Contracts(unittest.TestCase):
         self.assertEqual(sum(" to " in line for line in result), 3)
 
     def test_same_cost_contract_tie_uses_issuer_then_file_index(self):
-        result = self.haul(
-            offer("Zulu", 9, 1), offer("Alpha", 9, 1), offer("Alpha", 9, 1), max_time=1
-        )
+        result = self.haul(offer("Zulu", 9, 1), offer("Alpha", 9, 1), offer("Alpha", 9, 1), max_time=1)
         self.assertIn("LOAD Alpha (id=2): 1.00M ISK | 9.00 m3", result)
 
     def test_extra_jumps_charged_once_for_a_shared_stop(self):

@@ -89,9 +89,7 @@ def _search(leg, start, end, stops, capacity, transfer):
         choices = []
         # Two underfilled trips carrying the same source form a cycle
         # through the dummy source. A vertex solution never needs both.
-        if (load and (load == capacity or not visited & slack)) or all(
-            q is None for q in left
-        ):
+        if (load and (load == capacity or not visited & slack)) or all(q is None for q in left):
             seconds, warps, _ = leg(here, end)
             if load:
                 seconds += transfer
@@ -99,9 +97,7 @@ def _search(leg, start, end, stops, capacity, transfer):
             if any(q is not None for q in left):
                 next_slack = slack | visited if load < capacity else slack
                 tail, keys, trips = best(left, end, Decimal(0), 0, next_slack)
-            choices.append(
-                (seconds + tail, ((0, warps if load else 0, ()), *keys), ((), *trips))
-            )
+            choices.append((seconds + tail, ((0, warps if load else 0, ()), *keys), ((), *trips)))
 
         free = capacity - load
         remaining = sum(v for v in left if v)
@@ -118,9 +114,7 @@ def _search(leg, start, end, stops, capacity, transfer):
                 takes.update(v for v in amounts if v < limit)
             for take in sorted(takes, reverse=True):
                 new = (*left[:i], q - take if q > take else None, *left[i + 1 :])
-                tail, keys, trips = best(
-                    new, point, load + take, visited | (1 << i), slack
-                )
+                tail, keys, trips = best(new, point, load + take, visited | (1 << i), slack)
                 if not trips:
                     continue
                 count, loaded, route = keys[0]

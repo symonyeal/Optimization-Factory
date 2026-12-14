@@ -24,13 +24,7 @@ class Leg:
 
 
 def positive(x, zero=False):
-    if (
-        isinstance(x, bool)
-        or not isinstance(x, (float, int))
-        or not math.isfinite(x)
-        or x < 0
-        or (not zero and x == 0)
-    ):
+    if isinstance(x, bool) or not isinstance(x, (float, int)) or not math.isfinite(x) or x < 0 or (not zero and x == 0):
         raise ValueError("invalid numeric parameter")
     return x
 
@@ -45,9 +39,7 @@ def warp(distance, align, top, speed):
     drop = min(top / 2, 100) or 1
     return align + max(
         0.0,
-        math.log(peak / speed) / speed
-        + math.log(peak / drop) / decel
-        + max(0, distance - cruise) / (speed * AU),
+        math.log(peak / speed) / speed + math.log(peak / drop) / decel + max(0, distance - cruise) / (speed * AU),
     )
 
 
@@ -125,11 +117,7 @@ class Router:
             u, prev = state
             pos = w.gates[state] if prev else origin
             if u == b:
-                total = (
-                    t
-                    if finish is None
-                    else t + self.dock + warp(math.dist(pos, finish), align, top, speed)
-                )
+                total = t if finish is None else t + self.dock + warp(math.dist(pos, finish), align, top, speed)
                 if total < best:
                     best, last = total, state
                 continue
@@ -152,12 +140,7 @@ class Router:
             last = parent[last]
             path.append(last[0])
         if len(path) > 1:
-            lines.append(
-                "GO: "
-                + " -> ".join(
-                    f"{n} ({security_text(w.security[n])})" for n in reversed(path)
-                )
-            )
+            lines.append("GO: " + " -> ".join(f"{n} ({security_text(w.security[n])})" for n in reversed(path)))
         if finish is not None:
             lines.append(f"DOCK: {end}")
         return Leg(best, len(path) - 1, lines)
@@ -192,9 +175,7 @@ def main(argv):
     if contracts:
         from contracts import plan
 
-        lines = plan(
-            router, args.start, Path(args.end), config, args.target_iph, args.max_time
-        )
+        lines = plan(router, args.start, Path(args.end), config, args.target_iph, args.max_time)
     else:
         ship = config["ships"][args.ship] if args.config else vars(args)
         if args.manifest:

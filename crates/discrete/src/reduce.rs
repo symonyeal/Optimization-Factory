@@ -185,13 +185,7 @@ pub fn reduce(g: &Graph) -> Reduced {
             adj[v].insert(u, w);
         }
     }
-    let mut r = Work {
-        adj,
-        alive: vec![true; n],
-        c: 0,
-        out: Vec::new(),
-        todo: (0..n).collect(),
-    };
+    let mut r = Work { adj, alive: vec![true; n], c: 0, out: Vec::new(), todo: (0..n).collect() };
     loop {
         while let Some(v) = r.todo.pop_first() {
             if r.alive[v] {
@@ -220,13 +214,7 @@ pub fn reduce(g: &Graph) -> Reduced {
         .filter(|&(u, v, _)| u < v)
         .map(|(u, v, w)| (id[u].expect("alive"), id[v].expect("alive"), w))
         .collect();
-    Reduced {
-        g: Graph::new(k, e).expect("a reduced simple graph"),
-        c: r.c,
-        n,
-        id,
-        out: r.out,
-    }
+    Reduced { g: Graph::new(k, e).expect("a reduced simple graph"), c: r.c, n, id, out: r.out }
 }
 
 /// Add `w` to the edge `ab`, dropping it at zero.

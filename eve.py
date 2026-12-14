@@ -38,10 +38,7 @@ class Universe:
             self.security[name] = float(r["security"])
             self.region[name] = int(r["regionID"])
         self.names = names
-        self.stations = {
-            r["stationName"]: (names[r["solarSystemID"]], xyz(r))
-            for r in self.rows("staStations")
-        }
+        self.stations = {r["stationName"]: (names[r["solarSystemID"]], xyz(r)) for r in self.rows("staStations")}
         self.neighbors = defaultdict(set)
         for r in self.rows("mapSolarSystemJumps"):
             a, b = (names[r[k + "SolarSystemID"]] for k in ("from", "to"))
@@ -49,9 +46,7 @@ class Universe:
             self.neighbors[b].add(a)
 
     def rows(self, table):
-        with bz2.open(
-            self.path / (table + ".csv.bz2"), "rt", encoding="utf-8-sig"
-        ) as f:
+        with bz2.open(self.path / (table + ".csv.bz2"), "rt", encoding="utf-8-sig") as f:
             yield from csv.DictReader(f)
 
     @cached_property
@@ -61,9 +56,7 @@ class Universe:
         index = None
         if cache:
             with (self.path / "mapDenormalize.csv.bz2").open("rb") as f:
-                index = Path(cache) / (
-                    hashlib.file_digest(f, "sha256").hexdigest() + ".json"
-                )
+                index = Path(cache) / (hashlib.file_digest(f, "sha256").hexdigest() + ".json")
         if index and index.exists():
             rows = json.loads(index.read_text(encoding="utf8"))
         else:
@@ -82,10 +75,6 @@ class Universe:
                 tmp.write_text(json.dumps(rows), encoding="utf8")
                 tmp.replace(index)
         gates = {(self.names[i], n): tuple(p) for i, n, p in rows}
-        if any(
-            (a, b) not in gates
-            for a, neighbors in self.neighbors.items()
-            for b in neighbors
-        ):
+        if any((a, b) not in gates for a, neighbors in self.neighbors.items() for b in neighbors):
             raise ValueError("missing stargate coordinates")
         return gates

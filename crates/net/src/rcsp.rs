@@ -59,35 +59,14 @@ impl Problem {
             Dir::Forward => Dir::Backward,
             Dir::Backward => Dir::Forward,
         };
-        self.r
-            .iter()
-            .map(|w| {
-                dijkstra(
-                    &self.g,
-                    rev,
-                    [(end, 0)],
-                    |a| u128::from(w[a]),
-                    |_| 0,
-                    |_| false,
-                )
-                .0
-                .d
-            })
-            .collect()
+        self.r.iter().map(|w| dijkstra(&self.g, rev, [(end, 0)], |a| u128::from(w[a]), |_| 0, |_| false).0.d).collect()
     }
 
     /// Labels from `root` in direction `dir`, extended while resource-0 use ≤ `h`.
     fn grow(&self, root: usize, dir: Dir, h: u128, lb: &[Vec<u128>]) -> Side {
         let nr = self.r.len();
         let mut side = Side {
-            labels: vec![Label {
-                cost: 0,
-                used: vec![0; nr],
-                at: root,
-                arc: NONE,
-                prev: NONE,
-                alive: true,
-            }],
+            labels: vec![Label { cost: 0, used: vec![0; nr], at: root, arc: NONE, prev: NONE, alive: true }],
             at: vec![vec![]; self.g.n],
         };
         side.at[root].push(0);
@@ -101,9 +80,7 @@ impl Problem {
                 let v = self.g.reach(a, dir);
                 let l = &side.labels[i];
                 let cost = l.cost + u128::from(self.c[a]);
-                let used: Vec<u128> = (0..nr)
-                    .map(|k| l.used[k] + u128::from(self.r[k][a]))
-                    .collect();
+                let used: Vec<u128> = (0..nr).map(|k| l.used[k] + u128::from(self.r[k][a])).collect();
                 let hopeless = (0..nr).any(|k| used[k].plus(lb[k][v]) > u128::from(self.limit[k]));
                 let dominated = side.at[v].iter().any(|&j| {
                     let o = &side.labels[j];
@@ -120,14 +97,7 @@ impl Problem {
                 }
                 let key = used.first().copied().unwrap_or(0);
                 let id = side.labels.len();
-                side.labels.push(Label {
-                    cost,
-                    used,
-                    at: v,
-                    arc: a,
-                    prev: i,
-                    alive: true,
-                });
+                side.labels.push(Label { cost, used, at: v, arc: a, prev: i, alive: true });
                 side.at[v].push(id);
                 queue.push(Reverse((key, cost, id)));
             }
@@ -159,10 +129,8 @@ impl Problem {
                 for &j in &bw.at[v] {
                     let b = &bw.labels[j];
                     let cost = f.cost + u128::from(self.c[a]) + b.cost;
-                    let fits = (0..nr).all(|k| {
-                        f.used[k] + u128::from(self.r[k][a]) + b.used[k]
-                            <= u128::from(self.limit[k])
-                    });
+                    let fits =
+                        (0..nr).all(|k| f.used[k] + u128::from(self.r[k][a]) + b.used[k] <= u128::from(self.limit[k]));
                     if ok(b) && fits && best.is_none_or(|x| cost < x.0) {
                         best = Some((cost, i, a, j));
                     }

@@ -23,8 +23,5 @@ pub fn sides(n: usize, mask: u64) -> Vec<bool> {
 
 /// Maximum cut value by enumeration.
 pub fn optimum(g: &Graph) -> i64 {
-    (0..1u64 << g.n)
-        .map(|m| g.value(&sides(g.n, m)))
-        .max()
-        .unwrap()
+    (0..1u64 << g.n).map(|m| g.value(&sides(g.n, m))).max().unwrap()
 }

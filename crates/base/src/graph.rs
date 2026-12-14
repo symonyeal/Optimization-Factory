@@ -52,13 +52,7 @@ impl Digraph {
         }
         let out = compress(n, &tail);
         let inc = compress(n, &head);
-        Ok(Self {
-            n,
-            tail,
-            head,
-            out,
-            inc,
-        })
+        Ok(Self { n, tail, head, out, inc })
     }
 
     pub fn m(&self) -> usize {
@@ -105,11 +99,7 @@ macro_rules! signed_weight {
             const ZERO: Self = 0;
             const INF: Self = <$t>::MAX;
             fn plus(self, other: Self) -> Self {
-                if self == Self::INF || other == Self::INF {
-                    Self::INF
-                } else {
-                    self.saturating_add(other)
-                }
+                if self == Self::INF || other == Self::INF { Self::INF } else { self.saturating_add(other) }
             }
         }
     };
@@ -156,13 +146,7 @@ pub struct Search<W> {
 
 impl<W: Weight> Search<W> {
     pub fn new(n: usize, dir: Dir, sources: impl IntoIterator<Item = (usize, W)>) -> Self {
-        let mut s = Self {
-            d: vec![W::INF; n],
-            pred: vec![NONE; n],
-            dir,
-            expanded: 0,
-            queue: BinaryHeap::new(),
-        };
+        let mut s = Self { d: vec![W::INF; n], pred: vec![NONE; n], dir, expanded: 0, queue: BinaryHeap::new() };
         for (v, d) in sources {
             if d < s.d[v] {
                 s.d[v] = d;

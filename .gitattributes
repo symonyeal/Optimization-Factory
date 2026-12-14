@@ -1,3 +1,4 @@
 * text=auto eol=lf
 benchmarks/*.gph -text
 benchmarks/*.sol -text
+apps/examples/data/playlist.json -diff linguist-generated

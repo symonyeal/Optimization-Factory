@@ -7,17 +7,8 @@ use std::process::Command;
 fn run(name: &str, file: &str, args: &[&str]) -> String {
     let path = std::path::Path::new(env!("CARGO_TARGET_TMPDIR")).join(name);
     std::fs::write(&path, file).unwrap();
-    let out = Command::new(env!("CARGO_BIN_EXE_factory"))
-        .arg(args[0])
-        .arg(&path)
-        .args(&args[1..])
-        .output()
-        .unwrap();
-    assert!(
-        out.status.success(),
-        "{}",
-        String::from_utf8_lossy(&out.stderr)
-    );
+    let out = Command::new(env!("CARGO_BIN_EXE_factory")).arg(args[0]).arg(&path).args(&args[1..]).output().unwrap();
+    assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
     String::from_utf8(out.stdout).unwrap()
 }
 
@@ -65,10 +56,7 @@ fn multicommodity_lp_and_integer() {
 #[test]
 fn constrained_path_respects_the_limit() {
     let file = "p rcsp 4 4 1\na 1 2 1 2\na 2 4 1 2\na 1 3 1 0\na 3 4 5 1\nl 3\n";
-    assert_eq!(
-        run("square.rcsp", file, &["--rcsp", "1", "4"]),
-        "6\n1,3,4\n"
-    );
+    assert_eq!(run("square.rcsp", file, &["--rcsp", "1", "4"]), "6\n1,3,4\n");
 }
 
 /// One request worth 10 from point 2 to point 3 on a line 1–2–3; the round trip
@@ -85,16 +73,8 @@ fn routing_serves_a_profitable_request() {
 fn malformed_inputs_are_rejected() {
     for (name, file, args) in [
         ("big.min", "p min 99999999999 0\n", vec!["--flow"]),
-        (
-            "big.gr",
-            "p sp 18446744073709551615 0\n",
-            vec!["--path", "1", "1", "cch"],
-        ),
-        (
-            "big.rcsp",
-            "p rcsp 2 0 99999999999\nl\n",
-            vec!["--rcsp", "1", "2"],
-        ),
+        ("big.gr", "p sp 18446744073709551615 0\n", vec!["--path", "1", "1", "cch"]),
+        ("big.rcsp", "p rcsp 2 0 99999999999\nl\n", vec!["--rcsp", "1", "2"]),
         ("dup.min", "p min 2 0\nn 1 1\nn 1 1\n", vec!["--flow"]),
         (
             "rate.vrp",
@@ -104,12 +84,8 @@ fn malformed_inputs_are_rejected() {
     ] {
         let path = std::path::Path::new(env!("CARGO_TARGET_TMPDIR")).join(name);
         std::fs::write(&path, file).unwrap();
-        let out = Command::new(env!("CARGO_BIN_EXE_factory"))
-            .arg(args[0])
-            .arg(&path)
-            .args(&args[1..])
-            .output()
-            .unwrap();
+        let out =
+            Command::new(env!("CARGO_BIN_EXE_factory")).arg(args[0]).arg(&path).args(&args[1..]).output().unwrap();
         assert_eq!(out.status.code(), Some(1), "{name}: {out:?}");
     }
 }

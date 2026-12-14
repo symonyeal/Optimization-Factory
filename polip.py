@@ -45,9 +45,7 @@ def table(html):
     out = {}
     for name in NAMES:
         m = re.search(rf"{name} maxcut \S+ (?:\d+ ){{6}}max\s+(\d+)?\s*(\d+)?", text)
-        out[name] = (
-            (int(m.group(1)), int(m.group(2))) if m and m.group(2) else (None, None)
-        )
+        out[name] = (int(m.group(1)), int(m.group(2))) if m and m.group(2) else (None, None)
     return out
 
 
@@ -68,24 +66,18 @@ def fetch(data):
         if pins["files"].setdefault(dest.name, got) != got:
             sys.exit(f"{dest.name}: sha256 {got} != pinned {pins['files'][dest.name]}")
         n, w = model(gzip.decompress(dest.read_bytes()).decode())
-        rows = [f"{n} {len(w)}"] + [
-            f"{a + 1} {b + 1} {c}" for (a, b), c in sorted(w.items())
-        ]
+        rows = [f"{n} {len(w)}"] + [f"{a + 1} {b + 1} {c}" for (a, b), c in sorted(w.items())]
         (out / f"{name}.txt").write_text("\n".join(rows) + "\n")
     SOURCES.write_text(json.dumps(pins, indent=1) + "\n")
     with urllib.request.urlopen(SITE) as r:
         known = table(r.read().decode())
     (data / "known.json").write_text(json.dumps(known, indent=1))
-    print(
-        f"{len(NAMES)} instances; {sum(v[0] is not None for v in known.values())} with values"
-    )
+    print(f"{len(NAMES)} instances; {sum(v[0] is not None for v in known.values())} with values")
 
 
 def run(data, solver, seconds, engine, only=None, jobs=1):
     paths = [data / "instances" / f"{n}.txt" for n in NAMES if not only or only in n]
-    solvers.run(
-        data / "runs.jsonl", solver, paths, seconds, engine, {}, {"set": "sched"}, jobs
-    )
+    solvers.run(data / "runs.jsonl", solver, paths, seconds, engine, {}, {"set": "sched"}, jobs)
 
 
 def check(data):
@@ -98,9 +90,7 @@ def check(data):
         if not solvers.has_witness(r):
             continue
         name = r["instance"]
-        n, w = model(
-            gzip.decompress((data / "raw" / f"{name}.zpl.gz").read_bytes()).decode()
-        )
+        n, w = model(gzip.decompress((data / "raw" / f"{name}.zpl.gz").read_bytes()).decode())
         s = r["sides"]
         solvers.validate_witness(n, s)
         value = sum(c for (a, b), c in w.items() if s[a] != s[b])
@@ -113,15 +103,11 @@ def check(data):
             bad.append(f"{r['solver']} {name}: bound below a known solution")
     if bad:
         sys.exit("\n".join(bad))
-    print(
-        f"{len(runs)} runs: every witness recomputes on the ZIMPL model; table agrees"
-    )
+    print(f"{len(runs)} runs: every witness recomputes on the ZIMPL model; table agrees")
 
 
 def main():
-    p = argparse.ArgumentParser(
-        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
-    )
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("command", choices=["fetch", "run", "check"])
     p.add_argument("data", type=pathlib.Path)
     p.add_argument("solver", nargs="?")

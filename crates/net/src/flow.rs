@@ -26,21 +26,14 @@ pub struct Problem {
 
 #[derive(Debug, PartialEq)]
 pub enum Outcome {
-    Optimal {
-        cost: i128,
-        x: Vec<i64>,
-        pi: Vec<i128>,
-    },
+    Optimal { cost: i128, x: Vec<i64>, pi: Vec<i128> },
     Infeasible,
     Unbounded,
 }
 
 impl Problem {
     /// Arcs are `(tail, head, lower, upper, cost)`.
-    pub fn new(
-        b: Vec<i64>,
-        arcs: impl IntoIterator<Item = (usize, usize, i64, i64, i64)>,
-    ) -> Result<Self, String> {
+    pub fn new(b: Vec<i64>, arcs: impl IntoIterator<Item = (usize, usize, i64, i64, i64)>) -> Result<Self, String> {
         let (mut ends, mut c, mut l, mut u) = (vec![], vec![], vec![], vec![]);
         for (t, h, lo, hi, cost) in arcs {
             if lo < 0 || hi < lo {
@@ -51,13 +44,7 @@ impl Problem {
             u.push(hi);
             c.push(cost);
         }
-        Ok(Self {
-            g: Digraph::new(b.len(), ends)?,
-            c,
-            l,
-            u,
-            b,
-        })
+        Ok(Self { g: Digraph::new(b.len(), ends)?, c, l, u, b })
     }
 
     /// Shift the lower bounds to zero: x = l + y, supplies adjusted.
@@ -67,11 +54,7 @@ impl Problem {
             .map(|a| {
                 b[self.g.tail[a]] -= self.l[a];
                 b[self.g.head[a]] += self.l[a];
-                if self.u[a] == INF {
-                    INF
-                } else {
-                    self.u[a] - self.l[a]
-                }
+                if self.u[a] == INF { INF } else { self.u[a] - self.l[a] }
             })
             .collect();
         (b, cap)
@@ -79,11 +62,7 @@ impl Problem {
 
     fn finish(&self, y: Vec<i64>, pi: Vec<i128>) -> Outcome {
         let x: Vec<i64> = y.iter().zip(&self.l).map(|(y, l)| y + l).collect();
-        let cost = x
-            .iter()
-            .zip(&self.c)
-            .map(|(&x, &c)| i128::from(x) * i128::from(c))
-            .sum();
+        let cost = x.iter().zip(&self.c).map(|(&x, &c)| i128::from(x) * i128::from(c)).sum();
         Outcome::Optimal { cost, x, pi }
     }
 
@@ -98,11 +77,7 @@ impl Problem {
             return Outcome::Infeasible;
         }
         let finite = cap.iter().filter(|&&u| u != INF);
-        let big = e
-            .iter()
-            .filter(|&&v| v > 0)
-            .chain(finite)
-            .fold(0i64, |s, &v| s.saturating_add(v));
+        let big = e.iter().filter(|&&v| v > 0).chain(finite).fold(0i64, |s, &v| s.saturating_add(v));
         let open: Vec<bool> = cap.iter().map(|&u| u == INF).collect();
         let mut d = vec![0i128; self.g.n];
         // Rounds stop changing within n rounds unless a negative cycle exists.
@@ -131,20 +106,12 @@ impl Problem {
         // Residual arc 2a is a forward, 2a + 1 its reversal.
         let res = Digraph::new(
             self.g.n,
-            (0..m).flat_map(|a| {
-                [
-                    (self.g.tail[a], self.g.head[a]),
-                    (self.g.head[a], self.g.tail[a]),
-                ]
-            }),
+            (0..m).flat_map(|a| [(self.g.tail[a], self.g.head[a]), (self.g.head[a], self.g.tail[a])]),
         )
         .expect("endpoints already checked");
         let mut pi = vec![0i128; self.g.n];
         loop {
-            let sources: Vec<_> = (0..self.g.n)
-                .filter(|&v| e[v] > 0)
-                .map(|v| (v, 0i128))
-                .collect();
+            let sources: Vec<_> = (0..self.g.n).filter(|&v| e[v] > 0).map(|v| (v, 0i128)).collect();
             if sources.is_empty() {
                 break;
             }
@@ -211,16 +178,8 @@ impl Problem {
         let mut t = Tree {
             tail: self.g.tail.iter().copied().chain(0..n).collect(),
             head: self.g.head.iter().copied().chain(0..n).collect(),
-            cost: c
-                .iter()
-                .map(|&c| i128::from(c))
-                .chain(std::iter::repeat_n(0, n))
-                .collect(),
-            cap: cap
-                .iter()
-                .copied()
-                .chain(std::iter::repeat_n(INF, n))
-                .collect(),
+            cost: c.iter().map(|&c| i128::from(c)).chain(std::iter::repeat_n(0, n)).collect(),
+            cap: cap.iter().copied().chain(std::iter::repeat_n(INF, n)).collect(),
             x: vec![0; total],
             state: vec![1; total],
             parent: vec![NONE; n + 1],
@@ -344,11 +303,7 @@ impl Tree {
     fn room(&self, w: usize, up: bool) -> i64 {
         let a = self.pred[w];
         if (self.tail[a] == w) == up {
-            if self.cap[a] == INF {
-                INF
-            } else {
-                self.cap[a] - self.x[a]
-            }
+            if self.cap[a] == INF { INF } else { self.cap[a] - self.x[a] }
         } else {
             self.x[a]
         }
@@ -357,18 +312,11 @@ impl Tree {
     /// One pivot on entering arc `e`. Returns false on an uncapacitated negative cycle.
     fn pivot(&mut self, e: usize) -> bool {
         // Flow runs first → second on e, second up to the join, then down to first.
-        let (first, second) = if self.state[e] == 1 {
-            (self.tail[e], self.head[e])
-        } else {
-            (self.head[e], self.tail[e])
-        };
+        let (first, second) =
+            if self.state[e] == 1 { (self.tail[e], self.head[e]) } else { (self.head[e], self.tail[e]) };
         let (mut p, mut q) = (first, second);
         while p != q {
-            if self.depth[p] >= self.depth[q] {
-                p = self.parent[p]
-            } else {
-                q = self.parent[q]
-            }
+            if self.depth[p] >= self.depth[q] { p = self.parent[p] } else { q = self.parent[q] }
         }
         let join = p;
         let mut delta = if self.cap[e] == INF { INF } else { self.cap[e] };
@@ -400,11 +348,7 @@ impl Tree {
                 let mut w = start;
                 while w != join {
                     let a = self.pred[w];
-                    self.x[a] += if (self.tail[a] == w) == up {
-                        delta
-                    } else {
-                        -delta
-                    };
+                    self.x[a] += if (self.tail[a] == w) == up { delta } else { -delta };
                     w = self.parent[w];
                 }
             }
@@ -413,18 +357,10 @@ impl Tree {
             self.state[e] = -self.state[e];
             return true;
         }
-        let (u_in, v_in) = if side == 1 {
-            (first, second)
-        } else {
-            (second, first)
-        };
+        let (u_in, v_in) = if side == 1 { (first, second) } else { (second, first) };
         let leaving = self.pred[out];
         // Re-hang the subtree of `out`, which contains `u_in`, below `v_in`.
-        let sigma = if self.tail[e] == u_in {
-            -self.rc(e)
-        } else {
-            self.rc(e)
-        };
+        let sigma = if self.tail[e] == u_in { -self.rc(e) } else { self.rc(e) };
         let moved = self.subtree(out);
         for &v in &moved {
             self.pi[v] += sigma;

@@ -119,16 +119,12 @@ def entrance(world, destination, stations, depth, extra, spec_order, search):
     for gates, u, v in entries:
         if gates > limit:
             continue
-        warp, station = min(
-            (math.dist(world.stations[s][1], world.gates[u, v]), s) for s in stations[u]
-        )
+        warp, station = min((math.dist(world.stations[s][1], world.gates[u, v]), s) for s in stations[u])
         priority = (warp, gates, depth[u]) if spec_order else (depth[u],)
         candidates.append((priority, warp, gates, u, v, station))
     best = min(candidates)[0]
     _, _, path, _, _, u, v, station = min(
-        (*search(u), warp, gates, u, v, s)
-        for priority, warp, gates, u, v, s in candidates
-        if priority == best
+        (*search(u), warp, gates, u, v, s) for priority, warp, gates, u, v, s in candidates if priority == best
     )
     route = [u, v]
     while v != destination:
@@ -143,27 +139,19 @@ def plan(world, args):
     start, end = (world.stations[s][0] for s in (args.start, args.end))
     stations = defaultdict(list)
     for station, (system, _) in world.stations.items():
-        if (
-            system != "Zarzakh"
-            and world.region[system] != POCHVEN
-            and round(world.security[system], 1) < 0.5
-        ):
+        if system != "Zarzakh" and world.region[system] != POCHVEN and round(world.security[system], 1) < 0.5:
             stations[system].append(station)
     high = round(world.security[end], 1) >= 0.5
     if not high and end not in stations:
         raise ValueError("invalid jump destination")
-    depth, parents = layers(
-        world, start, set(stations), args.range, args.cloak, None if high else end
-    )
+    depth, parents = layers(world, start, set(stations), args.range, args.cloak, None if high else end)
     factor = (100 - args.reduction) / 100
 
     def search(target):
         return jumps(start, target, parents, factor, args.spec_order)
 
     if high:
-        end, dock, route, path = entrance(
-            world, end, stations, depth, args.max_extra_gates, args.spec_order, search
-        )
+        end, dock, route, path = entrance(world, end, stations, depth, args.max_extra_gates, args.spec_order, search)
     else:
         if end not in depth:
             raise ValueError("no path within jump range")
@@ -171,9 +159,7 @@ def plan(world, args):
         _, _, path = search(end)
 
     def go(systems):
-        return "GO: " + " -> ".join(
-            f"{s} ({security_text(world.security[s])})" for s in systems
-        )
+        return "GO: " + " -> ".join(f"{s} ({security_text(world.security[s])})" for s in systems)
 
     lines = [f"START: {args.start}"]
     current = start
@@ -222,14 +208,8 @@ def main():
         help="rank high-security entrances by warp and gate count first, then jumps, continuous waiting time and LY",
     )
     args = parser.parse_args()
-    if (
-        not 1 <= args.fuel <= 10000
-        or not 0 <= args.reduction <= 100
-        or args.max_extra_gates < 0
-    ):
-        parser.error(
-            "expected fuel 1..10000, reduction 0..100 and nonnegative extra gates"
-        )
+    if not 1 <= args.fuel <= 10000 or not 0 <= args.reduction <= 100 or args.max_extra_gates < 0:
+        parser.error("expected fuel 1..10000, reduction 0..100 and nonnegative extra gates")
     try:
         print(plan(Universe(args.sde), args))
     except (ValueError, OSError) as error:

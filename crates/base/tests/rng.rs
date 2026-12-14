@@ -24,11 +24,7 @@ fn stream_values_are_pinned() {
 #[test]
 fn bits_and_below_are_pinned() {
     let mut r = Rng::new(1);
-    for b in [
-        973819730272012410u64,
-        6108091081255984487,
-        12125365036566318712,
-    ] {
+    for b in [973819730272012410u64, 6108091081255984487, 12125365036566318712] {
         assert_eq!(r.bits(), b);
     }
     let mut r = Rng::new(7);

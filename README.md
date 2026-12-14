@@ -1,6 +1,6 @@
-# Quantum Optimization Factory
+# Optimization Factory
 
-A Rust solver library for discrete optimization: exact Max-Cut, QUBO and maximum independent set, exact network optimization (shortest, longest and resource-constrained paths, minimum-cost flow, multicommodity flow) and heuristic pickup-and-delivery routing. Python adapters download benchmark sets, run competing solvers and check every witness. Lean covers selected mathematical steps ([scope](docs/METHOD.md)).
+A Rust solver library for discrete optimization: exact Max-Cut, QUBO and maximum independent set, exact network optimization (shortest, longest and resource-constrained paths, minimum-cost flow, multicommodity flow) and heuristic pickup-and-delivery routing; a general LP/MILP/QP model layer over HiGHS and SCIP, tested on 38 Gurobi modeling examples. Python adapters download benchmark sets, run competing solvers and check every witness. Lean covers selected mathematical steps ([scope](docs/METHOD.md)).
 
 For Max-Cut, use `qof-auto` to select the cycle LP or the dense SDP bound. Compare against `qof` (cycle LP), `scip` and `highs` under the same budget. See the [solver review](docs/REVIEW.md) for limitations and the [archived quantum experiments](archive/quantum/README.md) for replay instructions.
 
@@ -29,7 +29,8 @@ Every algorithm below is written in this repository. The exact ones are tested a
 
 - **Written here:** every algorithm in the table, the command-line program, the benchmark adapters and checkers, and the Lean proofs.
 - **HiGHS** (through the `highs` crate) solves the linear programs inside `branch`, `mcf` and `longest`. This repository writes the formulations, cuts, pricing and branching; HiGHS solves each LP or MILP.
-- **faer** supplies the dense linear algebra for `sdp`; **rayon** runs the parallel loops.
+- **`lp`** builds general models (sparse rows, optional quadratic terms) and sends them to HiGHS when linear or convex QP and to **SCIP** (through `russcip`, bundled SCIP 10.0.2) otherwise. The network and Max-Cut modules keep the `highs` crate because they add rows and columns to a live LP; both link the one HiGHS 1.16.0 from `highs-sys`.
+- **faer** supplies the dense linear algebra for `sdp`; **rayon** runs the parallel loops; **serde_json** reads the example data.
 - **SCIP, HiGHS, D-Wave samplers and SciPy** (Python) are the competing solvers in the benchmarks, not parts of the factory.
 
 ## Where things are
@@ -39,6 +40,9 @@ Every algorithm below is written in this repository. The exact ones are tested a
 | `crates/base` | The shared digraph, label-setting search (`graph`) and random stream (`rng`) |
 | `crates/net` | Network modules: `routing`, `cch`, `flow`, `mcf`, `rcsp`, `longest`, `vrp`; `examples/route_bench.rs` |
 | `crates/discrete` | Max-Cut, QUBO and independent set: `branch`, `maxcut`, `sdp`, `reduce`, `qubo`, `mis` |
+| `crates/lp` | The model type `Model`, `solve` (HiGHS or SCIP), lexicographic objectives and the solution check `viol` |
+| `crates/hyper` | Weighted hypergraphs: Zhou's ranking operator, hMETIS export |
+| `apps/examples` | 38 cases from Gurobi's modeling-examples on `lp` and `hyper`, the `mmi` program and their data (Apache-2.0; [README](apps/examples/README.md)) |
 | `crates/cli` | The `factory` program: argument handling (`main.rs`), the network commands (`network.rs`) and the text-file reader (`text.rs`) |
 | `crates/*/tests/` | Rust tests against exact oracles (`crates/discrete/tests/common` holds shared helpers) |
 | `tests/` | Python tests (`test_*.py`) |
@@ -47,7 +51,7 @@ Every algorithm below is written in this repository. The exact ones are tested a
 | `benchmarks/` | Pinned source lists and hashes for every downloaded instance set |
 | `docs/` | Method, protocols, sources and the network-algorithm record |
 | `archive/quantum/` | The archived quantum experiments |
-| `gate.py` | The full check: format, lint, tests, build, Lean, Python |
+| `gate.py` | The full check: format, lint, tests, build, the example cases, Lean, Python |
 
 ## Setup
 
@@ -58,7 +62,7 @@ python -m pip install -r requirements.txt
 cargo build --release --locked
 ```
 
-The default build compiles HiGHS with CMake and a C++ compiler. Set `LIBCLANG_PATH` to the directory containing libclang if bindgen cannot find it.
+The default build compiles HiGHS with CMake and a C++ compiler (`.cargo/config.toml` sets `CL=/O2` for MSVC); `lp` downloads the prebuilt SCIP 10.0.2 on its first build. Set `LIBCLANG_PATH` to the directory containing libclang if bindgen cannot find it.
 
 On Linux and macOS, omit the executable's `.exe` suffix.
 
@@ -132,3 +136,7 @@ python gate.py
 ```
 
 [Method](docs/METHOD.md) describes the algorithms, theorem scope and metrics. [Working contract](CLAUDE.md) and [Sources](docs/SOURCES.md) give the experiment rules and provenance.
+
+## Licence
+
+MIT ([LICENSE](LICENSE)), except `apps/examples`, which is Apache-2.0 because its cases derive from Gurobi's Apache-licensed modeling-examples ([NOTICE](apps/examples/NOTICE)).

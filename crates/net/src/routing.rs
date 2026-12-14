@@ -19,21 +19,13 @@ pub struct Route {
 
 /// Vertices of an arc path from `s`, starting at `s`.
 pub fn vertices(g: &Digraph, s: usize, arcs: &[usize]) -> Vec<usize> {
-    std::iter::once(s)
-        .chain(arcs.iter().map(|&a| g.head[a]))
-        .collect()
+    std::iter::once(s).chain(arcs.iter().map(|&a| g.head[a])).collect()
 }
 
 impl Network {
-    pub fn new(
-        n: usize,
-        arcs: impl IntoIterator<Item = (usize, usize, u64)>,
-    ) -> Result<Self, String> {
+    pub fn new(n: usize, arcs: impl IntoIterator<Item = (usize, usize, u64)>) -> Result<Self, String> {
         let (ends, w): (Vec<_>, Vec<_>) = arcs.into_iter().map(|(u, v, w)| ((u, v), w)).unzip();
-        Ok(Self {
-            g: Digraph::new(n, ends)?,
-            w,
-        })
+        Ok(Self { g: Digraph::new(n, ends)?, w })
     }
 
     fn len(&self, a: usize) -> u128 {
@@ -42,22 +34,13 @@ impl Network {
 
     /// All distances from (forward) or to (backward) `v`.
     pub fn distances(&self, v: usize, dir: Dir) -> Vec<u128> {
-        dijkstra(&self.g, dir, [(v, 0)], |a| self.len(a), |_| 0, |_| false)
-            .0
-            .d
+        dijkstra(&self.g, dir, [(v, 0)], |a| self.len(a), |_| 0, |_| false).0.d
     }
 
     /// Vertices are zero-based. Out-of-range indices are programmer errors. An empty landmark list gives ordinary Dijkstra.
     pub fn landmarks(&self, vertices: &[usize]) -> Landmarks<'_> {
-        let tables = vertices
-            .iter()
-            .map(|&v| {
-                (
-                    self.distances(v, Dir::Forward),
-                    self.distances(v, Dir::Backward),
-                )
-            })
-            .collect();
+        let tables =
+            vertices.iter().map(|&v| (self.distances(v, Dir::Forward), self.distances(v, Dir::Backward))).collect();
         Landmarks { net: self, tables }
     }
 
@@ -68,9 +51,7 @@ impl Network {
         let mut near = self.distances(seed, Dir::Forward);
         let mut chosen = vec![];
         while chosen.len() < k {
-            let next = (0..near.len())
-                .filter(|&v| near[v] != u128::INF && near[v] > 0)
-                .max_by_key(|&v| near[v]);
+            let next = (0..near.len()).filter(|&v| near[v] != u128::INF && near[v] > 0).max_by_key(|&v| near[v]);
             let Some(v) = next else { break };
             chosen.push(v);
             for (m, d) in near.iter_mut().zip(self.distances(v, Dir::Forward)) {
@@ -109,11 +90,7 @@ impl Network {
         }
         let mut arcs = a.arcs_to(g, meet);
         arcs.extend(b.arcs_to(g, meet).into_iter().rev());
-        Some(Route {
-            cost: best,
-            path: vertices(g, start, &arcs),
-            expanded: a.expanded + b.expanded,
-        })
+        Some(Route { cost: best, path: vertices(g, start, &arcs), expanded: a.expanded + b.expanded })
     }
 }
 
@@ -140,14 +117,8 @@ impl Landmarks<'_> {
 
     pub fn shortest(&self, start: usize, end: usize) -> Option<Route> {
         let net = self.net;
-        let (s, reached) = dijkstra(
-            &net.g,
-            Dir::Forward,
-            [(start, 0)],
-            |a| net.len(a),
-            |v| self.bound(v, end),
-            |v| v == end,
-        );
+        let (s, reached) =
+            dijkstra(&net.g, Dir::Forward, [(start, 0)], |a| net.len(a), |v| self.bound(v, end), |v| v == end);
         reached.map(|t| Route {
             cost: s.d[t],
             path: vertices(&net.g, start, &s.arcs_to(&net.g, t)),

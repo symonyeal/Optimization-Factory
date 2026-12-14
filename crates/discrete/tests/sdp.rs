@@ -55,10 +55,7 @@ fn lmax_upper_is_a_certified_and_tight_upper_bound() {
         let mu = lmax_upper(&m, n, l - 0.3 * (1.0 + l.abs()));
         assert!(mu as f64 >= l - tol, "μ = {mu} < λmax ≈ {l}");
         let mu = lmax_upper(&m, n, l);
-        assert!(
-            (mu as f64) <= l + 1e-6 * (1.0 + l.abs()) + 3.0,
-            "loose: {mu} vs {l}"
-        );
+        assert!((mu as f64) <= l + 1e-6 * (1.0 + l.abs()) + 3.0, "loose: {mu} vs {l}");
     }
 }
 
@@ -80,24 +77,9 @@ fn sdp_bound_holds_and_is_tight_on_odd_cycles_and_cliques() {
     eprintln!("TIGHT {tight}");
     assert!(tight * 2 >= cases, "tight on {tight} of {cases}");
     let cycle = Graph::new(5, (0..5).map(|v| (v, (v + 1) % 5, 1)).collect()).unwrap();
-    assert_eq!(
-        bound(&cycle, Vec::new(), i64::MIN, far(), Options::default()).upper,
-        4
-    );
-    let k5 = (0..5)
-        .flat_map(|v| (0..v).map(move |u| (u, v, 1)))
-        .collect();
-    assert_eq!(
-        bound(
-            &Graph::new(5, k5).unwrap(),
-            Vec::new(),
-            i64::MIN,
-            far(),
-            Options::default()
-        )
-        .upper,
-        6
-    );
+    assert_eq!(bound(&cycle, Vec::new(), i64::MIN, far(), Options::default()).upper, 4);
+    let k5 = (0..5).flat_map(|v| (0..v).map(move |u| (u, v, 1))).collect();
+    assert_eq!(bound(&Graph::new(5, k5).unwrap(), Vec::new(), i64::MIN, far(), Options::default()).upper, 6);
 }
 
 /// A node the deadline cuts short keeps its parent's bound: on many threads and budgets that
@@ -114,19 +96,10 @@ fn sdp_tree_bound_never_exceeds_the_root_bound() {
     let root = bound(&g, Vec::new(), i64::MIN, far(), Options::default()).upper;
     let once = t.elapsed().as_secs_f64();
     for k in 0..3 {
-        let set = Settings {
-            opt: Options::default(),
-            seconds: once * (2.0 + 0.5 * k as f64),
-            nodes: u64::MAX,
-            threads: 16,
-        };
+        let set =
+            Settings { opt: Options::default(), seconds: once * (2.0 + 0.5 * k as f64), nodes: u64::MAX, threads: 16 };
         let out = solve(&g, &set);
-        assert!(
-            out.upper <= root,
-            "budget {:.3}s: {} above the root bound {root}",
-            set.seconds,
-            out.upper
-        );
+        assert!(out.upper <= root, "budget {:.3}s: {} above the root bound {root}", set.seconds, out.upper);
     }
 }
 
@@ -137,11 +110,7 @@ fn sdp_branch_and_bound_certifies_the_brute_force_optimum() {
     for case in 0..120 {
         // Every combination of the optional parts across the cases.
         let set = Settings {
-            opt: Options {
-                early: case & 1 == 1,
-                odd: case & 2 == 2,
-                warm: case & 4 == 4,
-            },
+            opt: Options { early: case & 1 == 1, odd: case & 2 == 2, warm: case & 4 == 4 },
             seconds: 60.0,
             nodes: u64::MAX,
             threads: 1 + 2 * (case % 2),

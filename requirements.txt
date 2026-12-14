@@ -6,3 +6,4 @@ ruff==0.16.7
 truststore==0.10.5
 highspy==1.15.1
 dwave-samplers==1.9.0
+mtkahypar==1.7.post1

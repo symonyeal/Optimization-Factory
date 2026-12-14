@@ -1,4 +1,4 @@
-# MILP Misc Implementations
+# Gurobi modeling examples
 
 ## Problem
 
@@ -10,7 +10,7 @@
 
 ## Methods
 
-- **Solvers**: [HiGHS](https://github.com/ERGO-Code/HiGHS) 1.12.0 for linear and mixed-integer linear models
+- **Solvers**: [HiGHS](https://github.com/ERGO-Code/HiGHS) 1.16.0 (the workspace's `highs-sys`) for linear and mixed-integer linear models
   and convex QPs; [SCIP](https://scipopt.org) 10.0.2 for models with quadratic terms, including nonconvex
   ones, which it solves to global optimality.
 - **Case procedure**: each case reads one data file, solves, checks its solution against every row, bound
@@ -74,11 +74,11 @@ SCIP:
 
 ## Layout
 
-- `crates/milp`: `Model`, sparse rows with optional quadratic terms; `solve` (HiGHS when linear, SCIP
+- `crates/lp` (workspace): `Model`, sparse rows with optional quadratic terms; `solve` (HiGHS when linear, SCIP
   otherwise), `solve_on`, `lex`; `viol`, the solution check.
-- `crates/hyper`: `Hg`, a weighted hypergraph in DeepHypergraph's convention; Zhou's operator Θ and
+- `crates/hyper` (workspace): `Hg`, a weighted hypergraph in DeepHypergraph's convention; Zhou's operator Θ and
   ranking; hMETIS export.
-- `crates/models`: one module per formulation, and the `mmi` command. Each module states its formulation
+- `src`: one module per formulation, and the `mmi` command. Each module states its formulation
   and source at the top.
 - `data/`: one JSON file per case: source notebook, Gurobi oracle, data.
 - `tools/import_gurobi.py`: rebuilds `data/` from a modeling-examples checkout.
@@ -86,18 +86,18 @@ SCIP:
 
 ## Execution
 
-Requires Rust 1.88 or later, CMake and a C++ compiler (for HiGHS). The first build downloads the prebuilt
+Built from the workspace root; see the root README for the toolchain. The first build downloads the prebuilt
 SCIP 10.0.2 that the `scip-sys` crate provides (46 MB on Linux, 67 MB on Windows). Python 3 with
 `mtkahypar` runs `blocks.py`.
 
 ```
-git clone --recursive <repository>
-cargo build --release
-target/release/mmi run data/*.json         # solve, check, compare with Gurobi; exit 1 on any failure
-target/release/mmi hgr data/tsp.json       # the constraint matrix as an hMETIS hypergraph
+# from the repository root
+cargo build --release -p examples
+target/release/mmi run apps/examples/data/*.json    # solve, check, compare with Gurobi; exit 1 on any failure
+target/release/mmi hgr apps/examples/data/tsp.json  # the constraint matrix as an hMETIS hypergraph
 python -m pip install -r requirements.txt
-python tools/blocks.py data/food_manufacture_2.json -k 6
-cargo test --release                       # includes a check that HiGHS and SCIP agree on every linear case
+python apps/examples/tools/blocks.py apps/examples/data/food_manufacture_2.json -k 6
+cargo test --release -p examples                    # includes a check that HiGHS and SCIP agree on every linear case
 ```
 
 To change a case, edit its data file. Set `MILP_LOG=1` to see the solver logs.
@@ -119,4 +119,4 @@ the `oracle` field of each file in `data/`.
 
 ## Licence
 
-Apache-2.0. The data and problem statements come from Gurobi's modeling-examples (Apache-2.0); see `NOTICE`.
+Apache-2.0 for this folder (the rest of the repository is MIT). The data and problem statements come from Gurobi's modeling-examples (Apache-2.0); see `NOTICE`.

@@ -16,12 +16,7 @@ fn read_graph(input: &str) -> Result<(u32, Vec<(u32, u32)>), String> {
     let n = sz[0];
     let edges = text::named(&rest, "e", 2, sz[1])?
         .into_iter()
-        .map(|(l, f)| {
-            Ok((
-                text::index(f[0], n, l)? as u32,
-                text::index(f[1], n, l)? as u32,
-            ))
-        })
+        .map(|(l, f)| Ok((text::index(f[0], n, l)? as u32, text::index(f[1], n, l)? as u32)))
         .collect::<Result<_, String>>()?;
     Ok((u32::try_from(n).map_err(|e| e.to_string())?, edges))
 }
@@ -30,12 +25,7 @@ fn read_graph(input: &str) -> Result<(u32, Vec<(u32, u32)>), String> {
 #[cfg(feature = "lp")]
 fn read_weighted(input: &str) -> Result<maxcut::Graph, String> {
     let mut tokens = input.split_whitespace().map(|t| t.parse::<i64>());
-    let mut next = || -> Result<i64, String> {
-        tokens
-            .next()
-            .ok_or("truncated graph")?
-            .map_err(|e| e.to_string())
-    };
+    let mut next = || -> Result<i64, String> { tokens.next().ok_or("truncated graph")?.map_err(|e| e.to_string()) };
     let (n, m) = (next()?, next()?);
     if m < 0 {
         return Err("negative edge count".into());
@@ -91,11 +81,7 @@ fn run_maxcut(args: &[String]) -> Result<(), String> {
         red.g.n,
         red.g.e.len()
     );
-    let trace: Vec<_> = out
-        .trace
-        .iter()
-        .map(|(t, v)| format!("{t:.3}:{}", red.c + v))
-        .collect();
+    let trace: Vec<_> = out.trace.iter().map(|(t, v)| format!("{t:.3}:{}", red.c + v)).collect();
     println!("{}", trace.join(";"));
     let sides: String = s.iter().map(|&b| if b { '1' } else { '0' }).collect();
     println!("{sides}");
@@ -146,11 +132,7 @@ fn run_sdp(args: &[String]) -> Result<(), String> {
         red.g.n,
         red.g.e.len()
     );
-    let trace: Vec<_> = out
-        .trace
-        .iter()
-        .map(|(t, v)| format!("{t:.3}:{}", red.c + v))
-        .collect();
+    let trace: Vec<_> = out.trace.iter().map(|(t, v)| format!("{t:.3}:{}", red.c + v)).collect();
     println!("{}", trace.join(";"));
     let sides: String = s.iter().map(|&b| if b { '1' } else { '0' }).collect();
     println!("{sides}");
@@ -159,11 +141,7 @@ fn run_sdp(args: &[String]) -> Result<(), String> {
 
 #[cfg(feature = "lp")]
 fn budget(seconds: &str) -> Result<f64, String> {
-    seconds
-        .parse::<f64>()
-        .ok()
-        .filter(|s| s.is_finite() && *s >= 0.0)
-        .ok_or_else(|| "invalid SECONDS".into())
+    seconds.parse::<f64>().ok().filter(|s| s.is_finite() && *s >= 0.0).ok_or_else(|| "invalid SECONDS".into())
 }
 
 /// `--anneal GRAPH SECONDS TARGET THREADS` (THREADS 0 = all cores): restart
@@ -217,12 +195,7 @@ fn run_anneal(args: &[String]) -> Result<(), String> {
     }
     println!("{best},{:.3},{seed}", clock.elapsed().as_secs_f64());
     println!("{}", trace.join(";"));
-    println!(
-        "{}",
-        s.iter()
-            .map(|&b| if b { '1' } else { '0' })
-            .collect::<String>()
-    );
+    println!("{}", s.iter().map(|&b| if b { '1' } else { '0' }).collect::<String>());
     Ok(())
 }
 
@@ -276,11 +249,7 @@ fn run() -> Result<(), String> {
     let mut args = std::env::args_os().skip(1);
     let first = args.next().ok_or(USAGE)?;
     let independent_set = first == "--mis";
-    let path = if independent_set {
-        args.next().ok_or(USAGE)?
-    } else {
-        first
-    };
+    let path = if independent_set { args.next().ok_or(USAGE)? } else { first };
     let limit = args.next().ok_or(USAGE)?;
     if args.next().is_some() {
         return Err(USAGE.into());
@@ -288,34 +257,19 @@ fn run() -> Result<(), String> {
     let input = std::fs::read_to_string(path).map_err(|err| err.to_string())?;
     let (n, edges) = read_graph(&input)?;
     if independent_set {
-        let nodes = limit
-            .to_str()
-            .and_then(|s| s.parse().ok())
-            .ok_or("invalid node limit")?;
+        let nodes = limit.to_str().and_then(|s| s.parse().ok()).ok_or("invalid node limit")?;
         let result = mis::solve(n as usize, &edges, nodes)?;
-        let labels: Vec<_> = result
-            .vertices
-            .iter()
-            .map(|v| (v + 1).to_string())
-            .collect();
+        let labels: Vec<_> = result.vertices.iter().map(|v| (v + 1).to_string()).collect();
         println!("{},{},{}", labels.len(), result.upper, result.nodes);
         println!("{}", labels.join(","));
         return Ok(());
     }
-    let penalty = limit
-        .to_str()
-        .and_then(|p| p.parse().ok())
-        .ok_or("penalty must be a 32-bit integer")?;
+    let penalty = limit.to_str().and_then(|p| p.parse().ok()).ok_or("penalty must be a 32-bit integer")?;
     let graph = Graph::new(n, &edges)?;
     let qubo = graph.qubo(penalty)?;
     let best = qubo.solve();
     let mut out = io::BufWriter::new(io::stdout().lock());
-    writeln!(
-        out,
-        "{},{},{},{}",
-        best.mask, best.energy, best.visited, best.pruned
-    )
-    .map_err(|err| err.to_string())?;
+    writeln!(out, "{},{},{},{}", best.mask, best.energy, best.visited, best.pruned).map_err(|err| err.to_string())?;
     for ((size, conflicts), energy) in graph.scores().zip(qubo.energies()) {
         writeln!(out, "{size},{conflicts},{energy}").map_err(|err| err.to_string())?;
     }
@@ -358,19 +312,7 @@ mod tests {
     fn gph_preserves_numbering_and_isolates() {
         let (n, edges) = read_graph("c fixture\np edge 3 1\ne 1 3\n").unwrap();
         let g = Graph::new(n, &edges).unwrap();
-        assert_eq!(
-            g.scores().collect::<Vec<_>>(),
-            [
-                (0, 0),
-                (1, 0),
-                (1, 0),
-                (2, 0),
-                (1, 0),
-                (2, 1),
-                (2, 0),
-                (3, 1)
-            ]
-        );
+        assert_eq!(g.scores().collect::<Vec<_>>(), [(0, 0), (1, 0), (1, 0), (2, 0), (1, 0), (2, 1), (2, 0), (3, 1)]);
         assert!(g.qubo(1).is_err());
     }
 
@@ -386,12 +328,7 @@ mod tests {
             "p edge 2 2\ne 1 2\ne 2 1",
             "p edge 2 0\np edge 2 0",
         ] {
-            assert!(
-                read_graph(bad)
-                    .and_then(|(n, edges)| Graph::new(n, &edges))
-                    .is_err(),
-                "{bad:?}"
-            );
+            assert!(read_graph(bad).and_then(|(n, edges)| Graph::new(n, &edges)).is_err(), "{bad:?}");
         }
     }
 }

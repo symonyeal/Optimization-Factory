@@ -22,9 +22,7 @@ pub struct Path {
 fn useful(g: &Digraph, s: usize, t: usize) -> Vec<bool> {
     let reach = |v, dir| dijkstra(g, dir, [(v, 0u128)], |_| 0, |_| 0, |_| false).0.d;
     let (from_s, to_t) = (reach(s, Dir::Forward), reach(t, Dir::Backward));
-    (0..g.m())
-        .map(|a| from_s[g.tail[a]] == 0 && to_t[g.head[a]] == 0 && g.tail[a] != g.head[a])
-        .collect()
+    (0..g.m()).map(|a| from_s[g.tail[a]] == 0 && to_t[g.head[a]] == 0 && g.tail[a] != g.head[a]).collect()
 }
 
 /// Topological order of the kept arcs' graph, or `None` if it has a cycle.
@@ -52,11 +50,7 @@ fn topological(g: &Digraph, keep: &[bool]) -> Option<Vec<usize>> {
 /// Longest s–t path, or `None` if t is unreachable from s.
 pub fn solve(g: &Digraph, w: &[i64], s: usize, t: usize) -> Option<Path> {
     if s == t {
-        return Some(Path {
-            length: 0,
-            arcs: vec![],
-            rounds: 0,
-        });
+        return Some(Path { length: 0, arcs: vec![], rounds: 0 });
     }
     let keep = useful(g, s, t);
     if !keep.iter().any(|&k| k) {
@@ -83,11 +77,7 @@ pub fn solve(g: &Digraph, w: &[i64], s: usize, t: usize) -> Option<Path> {
             v = g.tail[pred[v]];
         }
         arcs.reverse();
-        return Some(Path {
-            length: best[t].expect("t reachable"),
-            arcs,
-            rounds: 0,
-        });
+        return Some(Path { length: best[t].expect("t reachable"), arcs, rounds: 0 });
     }
     milp(g, w, s, t, &keep)
 }
@@ -106,22 +96,11 @@ fn milp(g: &Digraph, w: &[i64], s: usize, t: usize, keep: &[bool]) -> Option<Pat
     let mut cuts: Vec<Vec<usize>> = vec![];
     for rounds in 0.. {
         let mut lp = RowProblem::default();
-        let x: Vec<_> = arcs
-            .iter()
-            .map(|&a| lp.add_integer_column(w[a] as f64, 0..=1))
-            .collect();
+        let x: Vec<_> = arcs.iter().map(|&a| lp.add_integer_column(w[a] as f64, 0..=1)).collect();
         let col = |a: usize| x[arcs.binary_search(&a).expect("kept arc")];
         for v in 0..g.n {
-            let out = g
-                .arcs(v, Dir::Forward)
-                .iter()
-                .filter(|&&a| keep[a])
-                .map(|&a| (col(a), 1.0));
-            let inn = g
-                .arcs(v, Dir::Backward)
-                .iter()
-                .filter(|&&a| keep[a])
-                .map(|&a| (col(a), -1.0));
+            let out = g.arcs(v, Dir::Forward).iter().filter(|&&a| keep[a]).map(|&a| (col(a), 1.0));
+            let inn = g.arcs(v, Dir::Backward).iter().filter(|&&a| keep[a]).map(|&a| (col(a), -1.0));
             let net = if v == s {
                 1.0
             } else if v == t {
@@ -129,10 +108,7 @@ fn milp(g: &Digraph, w: &[i64], s: usize, t: usize, keep: &[bool]) -> Option<Pat
             } else {
                 0.0
             };
-            lp.add_row(
-                net..=net,
-                out.clone().chain(inn.clone()).collect::<Vec<_>>(),
-            );
+            lp.add_row(net..=net, out.clone().chain(inn.clone()).collect::<Vec<_>>());
             lp.add_row(..=1.0, inn.map(|(c, _)| (c, 1.0)).collect::<Vec<_>>());
             lp.add_row(..=1.0, out.map(|(c, _)| (c, 1.0)).collect::<Vec<_>>());
         }
@@ -154,12 +130,8 @@ fn milp(g: &Digraph, w: &[i64], s: usize, t: usize, keep: &[bool]) -> Option<Pat
         if solved.status() != HighsModelStatus::Optimal {
             return None;
         }
-        let chosen: Vec<usize> = arcs
-            .iter()
-            .zip(solved.get_solution().columns())
-            .filter(|(_, v)| **v > 0.5)
-            .map(|(&a, _)| a)
-            .collect();
+        let chosen: Vec<usize> =
+            arcs.iter().zip(solved.get_solution().columns()).filter(|(_, v)| **v > 0.5).map(|(&a, _)| a).collect();
         // Follow the s–t path; every other chosen arc lies on a cycle.
         let mut next = vec![NONE; g.n];
         for &a in &chosen {
@@ -194,11 +166,7 @@ fn milp(g: &Digraph, w: &[i64], s: usize, t: usize, keep: &[bool]) -> Option<Pat
         }
         if !found {
             let length = path.iter().map(|&a| i128::from(w[a])).sum();
-            return Some(Path {
-                length,
-                arcs: path,
-                rounds,
-            });
+            return Some(Path { length, arcs: path, rounds });
         }
     }
     unreachable!("the loop returns")

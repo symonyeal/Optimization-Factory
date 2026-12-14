@@ -1,33 +1,22 @@
-[workspace]
-resolver = "3"
-members = ["crates/*"]
-
-[workspace.package]
-version = "0.1.0"
-edition = "2024"
-rust-version = "1.88"
-publish = false
+[package]
+name = "examples"
+description = "Formulations of the Gurobi modeling-examples cases on HiGHS and SCIP, and the mmi command"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+# Derived from Gurobi's Apache-2.0 modeling-examples; see LICENSE and NOTICE in this folder.
 license = "Apache-2.0"
 
-[workspace.dependencies]
-milp = { path = "crates/milp" }
-hyper = { path = "crates/hyper" }
-cmake = "0.1.58"
-serde = { version = "1.0", features = ["derive"] }
-serde_json = "1.0"
-russcip = { version = "0.11", default-features = false, features = ["bundled"] }
-# Named directly so that milp's build script receives DEP_SCIP_LIBDIR.
-scip-sys = { version = "0.1.28", default-features = false, features = ["bundled"] }
+[[bin]]
+name = "mmi"
+path = "src/main.rs"
 
-[workspace.lints.rust]
-unsafe_op_in_unsafe_fn = "deny"
+[dependencies]
+lp.workspace = true
+hyper.workspace = true
+serde.workspace = true
+serde_json.workspace = true
 
-[workspace.lints.clippy]
-# The code transcribes the sources' notation: single-letter and short symbols are deliberate.
-many_single_char_names = "allow"
-similar_names = "allow"
-too_many_arguments = "allow"
-needless_range_loop = "allow"
-
-[profile.release]
-debug = false
+[lints]
+workspace = true

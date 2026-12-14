@@ -17,10 +17,7 @@ impl Bits {
     }
 
     fn first(self) -> Option<usize> {
-        self.0
-            .iter()
-            .position(|&w| w != 0)
-            .map(|i| 64 * i + self.0[i].trailing_zeros() as usize)
+        self.0.iter().position(|&w| w != 0).map(|i| 64 * i + self.0[i].trailing_zeros() as usize)
     }
 
     fn intersection(self, other: Self) -> Self {
@@ -100,9 +97,7 @@ impl Search<'_> {
 /// A witness of the same size as the upper bound certifies optimality.
 pub fn solve(n: usize, edges: &[(u32, u32)], node_limit: u64) -> Result<MisResult, String> {
     if !(1..=MAX_VERTICES).contains(&n) {
-        return Err(format!(
-            "independent-set search supports 1 to {MAX_VERTICES} vertices"
-        ));
+        return Err(format!("independent-set search supports 1 to {MAX_VERTICES} vertices"));
     }
     let mut conflicts = vec![Bits::default(); n];
     for &(u, v) in edges {
@@ -130,18 +125,9 @@ pub fn solve(n: usize, edges: &[(u32, u32)], node_limit: u64) -> Result<MisResul
             }
         }
     }
-    let mut search = Search {
-        adjacency: &adjacency,
-        incumbent: vec![0],
-        nodes: 0,
-        limit: node_limit,
-    };
+    let mut search = Search { adjacency: &adjacency, incumbent: vec![0], nodes: 0, limit: node_limit };
     let open = search.expand(full, &mut Vec::new());
     let mut vertices: Vec<_> = search.incumbent.into_iter().map(|v| labels[v]).collect();
     vertices.sort_unstable();
-    Ok(MisResult {
-        upper: open.max(vertices.len()),
-        vertices,
-        nodes: search.nodes,
-    })
+    Ok(MisResult { upper: open.max(vertices.len()), vertices, nodes: search.nodes })
 }

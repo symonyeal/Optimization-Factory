@@ -8,7 +8,7 @@ Dantzig-Wolfe decomposition needs (Bergner et al., Math. Programming 149, 2015, 
 same way with hMETIS).
 
 Usage: python tools/blocks.py CASE.json [-k K] [--eps EPS] [--seed S]
-The mmi binary is $MMI, else target/release/mmi under $CARGO_TARGET_DIR or the repository.
+The mmi binary is $MMI, else target/release/mmi under $CARGO_TARGET_DIR or the workspace root.
 """
 
 import argparse
@@ -23,7 +23,7 @@ import mtkahypar
 def mmi():
     if "MMI" in os.environ:
         return os.environ["MMI"]
-    t = Path(os.environ.get("CARGO_TARGET_DIR", Path(__file__).resolve().parents[1] / "target"))
+    t = Path(os.environ.get("CARGO_TARGET_DIR", Path(__file__).resolve().parents[3] / "target"))
     exe = t / "release" / ("mmi.exe" if os.name == "nt" else "mmi")
     if not exe.exists():
         raise SystemExit(f"{exe} not found: run cargo build --release or set MMI")

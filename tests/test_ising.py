@@ -18,14 +18,8 @@ class Ising(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             for _ in range(40):
                 n = rng.randint(2, 6)
-                pairs = [
-                    p
-                    for p in itertools.combinations(range(1, n + 1), 2)
-                    if rng.random() < 0.7
-                ]
-                text = f"{n} {len(pairs)}\n" + "".join(
-                    f"{a} {b} {rng.gauss(0, 1)}\n" for a, b in pairs
-                )
+                pairs = [p for p in itertools.combinations(range(1, n + 1), 2) if rng.random() < 0.7]
+                text = f"{n} {len(pairs)}\n" + "".join(f"{a} {b} {rng.gauss(0, 1)}\n" for a, b in pairs)
                 n, J = ising.couplings(text)
                 path = pathlib.Path(d) / "g.txt"
                 path.write_text(ising.rudy(n, J))

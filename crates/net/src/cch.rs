@@ -62,10 +62,8 @@ impl<'g> Cch<'g> {
         // Greedy minimum degree on the elimination graph (Tinney and Walker 1967;
         // George and Liu 1989). The neighbours of v when it is eliminated are its
         // upper neighbours in the chordal completion.
-        let mut adj: Vec<HashSet<usize>> =
-            adj.into_iter().map(|a| a.into_iter().collect()).collect();
-        let mut heap: BinaryHeap<Reverse<(usize, usize)>> =
-            (0..n).map(|v| Reverse((adj[v].len(), v))).collect();
+        let mut adj: Vec<HashSet<usize>> = adj.into_iter().map(|a| a.into_iter().collect()).collect();
+        let mut heap: BinaryHeap<Reverse<(usize, usize)>> = (0..n).map(|v| Reverse((adj[v].len(), v))).collect();
         let mut rank = vec![NONE; n];
         let mut upper: Vec<Vec<usize>> = vec![vec![]; n];
         let mut next = 0;
@@ -95,14 +93,7 @@ impl<'g> Cch<'g> {
             lo.extend(std::iter::repeat_n(v, upper[v].len()));
             first[v + 1] = nb.len();
         }
-        Self {
-            g,
-            rank,
-            first,
-            nb,
-            lo,
-            parent,
-        }
+        Self { g, rank, first, nb, lo, parent }
     }
 
     pub fn edges(&self) -> usize {
@@ -111,11 +102,7 @@ impl<'g> Cch<'g> {
 
     /// Edge joining `x` and `y`, and the direction x â†’ y.
     fn edge(&self, x: usize, y: usize) -> (usize, usize) {
-        let (l, h, dir) = if self.rank[x] < self.rank[y] {
-            (x, y, UP)
-        } else {
-            (y, x, DOWN)
-        };
+        let (l, h, dir) = if self.rank[x] < self.rank[y] { (x, y, UP) } else { (y, x, DOWN) };
         let span = &self.nb[self.first[l]..self.first[l + 1]];
         let i = span
             .binary_search_by_key(&self.rank[h], |&z| self.rank[z])
@@ -150,10 +137,7 @@ impl<'g> Cch<'g> {
             for ex in span.clone() {
                 for ey in ex + 1..span.end {
                     let (exy, _) = self.edge(self.nb[ex], self.nb[ey]);
-                    for (d, len) in [
-                        (UP, lw[DOWN][ex].plus(lw[UP][ey])),
-                        (DOWN, lw[DOWN][ey].plus(lw[UP][ex])),
-                    ] {
+                    for (d, len) in [(UP, lw[DOWN][ex].plus(lw[UP][ey])), (DOWN, lw[DOWN][ey].plus(lw[UP][ex]))] {
                         if len < lw[d][exy] {
                             lw[d][exy] = len;
                             via[d][exy] = Via::Mid(v);
@@ -163,12 +147,7 @@ impl<'g> Cch<'g> {
             }
         }
         let fresh = || (vec![u128::INF; n], vec![NONE; n]);
-        Metric {
-            cch: self,
-            w: lw,
-            via,
-            scratch: RefCell::new([fresh(), fresh()]),
-        }
+        Metric { cch: self, w: lw, via, scratch: RefCell::new([fresh(), fresh()]) }
     }
 }
 
@@ -250,10 +229,6 @@ impl Metric<'_, '_> {
         for (x, y) in hops {
             self.unpack(x, y, &mut arcs);
         }
-        Some(Route {
-            cost,
-            path: vertices(c.g, s, &arcs),
-            expanded: fp.len() + bp.len(),
-        })
+        Some(Route { cost, path: vertices(c.g, s, &arcs), expanded: fp.len() + bp.len() })
     }
 }

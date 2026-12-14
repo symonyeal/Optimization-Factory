@@ -32,9 +32,7 @@ def grid_search(energy, steps):
     for gamma in np.linspace(0, 2 * np.pi, steps, endpoint=False):
         for beta in np.linspace(0, np.pi, steps, endpoint=False):
             p = probabilities(energy, gamma, beta)
-            mean = float(
-                np.bincount(offsets, weights=p, minlength=values.size) @ values
-            )
+            mean = float(np.bincount(offsets, weights=p, minlength=values.size) @ values)
             if best is None or mean < best[0]:
                 best = mean, float(gamma), float(beta), p
     return best

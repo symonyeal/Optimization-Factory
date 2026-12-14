@@ -54,11 +54,8 @@ impl Graph {
         if penalty <= 1 {
             return Err("independent-set penalty must be greater than one".into());
         }
-        let quadratic: Vec<_> = self
-            .edges
-            .iter()
-            .map(|&e| (e.trailing_zeros(), e.ilog2(), i64::from(penalty)))
-            .collect();
+        let quadratic: Vec<_> =
+            self.edges.iter().map(|&e| (e.trailing_zeros(), e.ilog2(), i64::from(penalty))).collect();
         Qubo::new(0, &vec![-1; self.n as usize], &quadratic)
     }
 }

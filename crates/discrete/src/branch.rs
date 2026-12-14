@@ -180,11 +180,7 @@ impl Hub<'_> {
         for (bound, fix, warm, origin) in children {
             let id = t.next;
             if let Some(o) = origin {
-                self.pseudo
-                    .lock()
-                    .expect("pseudo lock")
-                    .origin
-                    .insert(id, o);
+                self.pseudo.lock().expect("pseudo lock").origin.insert(id, o);
             }
             t.open.push((bound, Reverse(id), fix, warm));
             t.next += 1;
@@ -220,10 +216,7 @@ struct Lp {
 impl Lp {
     fn new(w: &[i64]) -> Self {
         let mut lp = RowProblem::default();
-        let cols = w
-            .iter()
-            .map(|&wk| lp.add_column(wk as f64, 0.0..=1.0))
-            .collect();
+        let cols = w.iter().map(|&wk| lp.add_column(wk as f64, 0.0..=1.0)).collect();
         let mut model = Model::new(lp);
         model.make_quiet();
         model.set_sense(Sense::Maximise);
@@ -273,10 +266,7 @@ pub fn solve_with_recording(g: &Graph, set: &Settings, record_shrunk: bool) -> O
         wake: Condvar::new(),
         lower: AtomicI64::new(0),
         best: Mutex::new((vec![false; g.n], vec![(0.0, 0)])),
-        pool: rayon::ThreadPoolBuilder::new()
-            .num_threads(threads)
-            .build()
-            .expect("rayon pool"),
+        pool: rayon::ThreadPoolBuilder::new().num_threads(threads).build().expect("rayon pool"),
         inherit: threads > 1,
         pseudo: Mutex::new(Pseudo {
             sum: vec![[0.0; 2]; g.e.len()],
@@ -293,21 +283,12 @@ pub fn solve_with_recording(g: &Graph, set: &Settings, record_shrunk: bool) -> O
                 scope.spawn(move || work(hub, id))
             })
             .collect();
-        workers
-            .into_iter()
-            .map(|h| h.join().expect("worker"))
-            .collect()
+        workers.into_iter().map(|h| h.join().expect("worker")).collect()
     });
     let tree = hub.tree.into_inner().expect("tree lock");
     let lower = hub.lower.into_inner();
     let (s, trace) = hub.best.into_inner().expect("incumbent lock");
-    let upper = tree
-        .open
-        .iter()
-        .map(|n| n.0)
-        .chain([lower, tree.unresolved])
-        .max()
-        .expect("nonempty");
+    let upper = tree.open.iter().map(|n| n.0).chain([lower, tree.unresolved]).max().expect("nonempty");
     let mut split = [0.0; 3];
     for lp in &lps {
         (0..3).for_each(|i| split[i] += lp.split[i]);
@@ -341,10 +322,7 @@ fn work(hub: &Hub, id: usize) -> Tally {
         let origin = hub.pseudo.lock().expect("pseudo lock").origin.remove(&node);
         // Propagate fixings: an edge inside one parity class is implied.
         let mut uf = Parity::new(g.n);
-        if fix
-            .iter()
-            .any(|&(k, c)| uf.union(g.e[k].0, g.e[k].1, c).is_none())
-        {
+        if fix.iter().any(|&(k, c)| uf.union(g.e[k].0, g.e[k].1, c).is_none()) {
             hub.finish(Vec::new(), None);
             continue;
         }
@@ -355,10 +333,7 @@ fn work(hub: &Hub, id: usize) -> Tally {
                 let c = i64::from(pa != pb);
                 (l[k], u[k]) = (c, c);
             }
-            let model = lp
-                .model
-                .as_mut()
-                .expect("model is restored after each solve");
+            let model = lp.model.as_mut().expect("model is restored after each solve");
             model.change_column_bounds(lp.cols[k], l[k] as f64..=u[k] as f64);
         }
         purge(&mut lp);
@@ -378,10 +353,7 @@ fn work(hub: &Hub, id: usize) -> Tally {
         };
         // Reduced-cost fixings hold for every better cut in the subtree; contradictory
         // ones leave none, so the node closes.
-        if rc
-            .iter()
-            .any(|&(k, c)| uf.union(g.e[k].0, g.e[k].1, c).is_none())
-        {
+        if rc.iter().any(|&(k, c)| uf.union(g.e[k].0, g.e[k].1, c).is_none()) {
             hub.finish(Vec::new(), None);
             continue;
         }
@@ -398,35 +370,22 @@ fn work(hub: &Hub, id: usize) -> Tally {
                 Vec::new()
             })
         };
-        let free: Vec<usize> = (0..m)
-            .filter(|&k| uf.find(g.e[k].0).0 != uf.find(g.e[k].1).0)
-            .collect();
+        let free: Vec<usize> = (0..m).filter(|&k| uf.find(g.e[k].0).0 != uf.find(g.e[k].1).0).collect();
         // Branch on the fractional free edge of best pseudo-cost product score; with no
         // history every cost is 1 and the score x(1 − x) picks the edge nearest ½.
         let pick = {
             let ps = hub.pseudo.lock().expect("pseudo lock");
             let mean = |d: usize| {
-                let (s, c) = (0..m).fold((0.0, 0u32), |(s, c), k| {
-                    (s + ps.sum[k][d], c + ps.cnt[k][d])
-                });
+                let (s, c) = (0..m).fold((0.0, 0u32), |(s, c), k| (s + ps.sum[k][d], c + ps.cnt[k][d]));
                 if c == 0 { 1.0 } else { s / f64::from(c) }
             };
             let avg = [mean(0), mean(1)];
             let psi = |k: usize, d: usize| {
                 let c = ps.cnt[k][d];
-                if c == 0 {
-                    avg[d]
-                } else {
-                    ps.sum[k][d] / f64::from(c)
-                }
+                if c == 0 { avg[d] } else { ps.sum[k][d] / f64::from(c) }
             };
-            let score =
-                |k: usize| (psi(k, 1) * (1.0 - x[k])).max(1e-6) * (psi(k, 0) * x[k]).max(1e-6);
-            free.iter()
-                .copied()
-                .filter(|&k| frac(k))
-                .rev()
-                .max_by(|&i, &j| score(i).total_cmp(&score(j)))
+            let score = |k: usize| (psi(k, 1) * (1.0 - x[k])).max(1e-6) * (psi(k, 0) * x[k]).max(1e-6);
+            free.iter().copied().filter(|&k| frac(k)).rev().max_by(|&i, &j| score(i).total_cmp(&score(j)))
         };
         match pick {
             Some(k) => {
@@ -461,13 +420,7 @@ fn work(hub: &Hub, id: usize) -> Tally {
 /// Cutting-plane rounds at one node. Returns the node's safe bound, the last LP point,
 /// or `None` for `x` when the node is pruned, and the last round's reduced-cost
 /// fixings ([`fixings`]).
-fn cut_loop(
-    hub: &Hub,
-    lp: &mut Lp,
-    fix: &[(usize, bool)],
-    l: &[i64],
-    u: &[i64],
-) -> (i64, Option<Vec<f64>>, Fix) {
+fn cut_loop(hub: &Hub, lp: &mut Lp, fix: &[(usize, bool)], l: &[i64], u: &[i64]) -> (i64, Option<Vec<f64>>, Fix) {
     let mut history: Vec<i64> = Vec::new();
     loop {
         lp.tally.rounds += 1;
@@ -493,11 +446,7 @@ fn cut_loop(
         }
         let sol = solved.get_solution();
         let x = sol.columns().to_vec();
-        let y: Vec<f64> = sol
-            .dual_rows()
-            .iter()
-            .map(|&d| if d.is_finite() { d.abs() } else { 0.0 })
-            .collect();
+        let y: Vec<f64> = sol.dual_rows().iter().map(|&d| if d.is_finite() { d.abs() } else { 0.0 }).collect();
         lp.model = Some(solved.into());
         lp.tally.split[0] += t.elapsed().as_secs_f64();
         let bound = safe_bound(&hub.w, &lp.cuts, &y, l, u);
@@ -512,12 +461,7 @@ fn cut_loop(
         if hub.set.shrink > 0 {
             let mut order: Vec<(usize, bool)> = fix.to_vec();
             let mut free: Vec<usize> = (0..x.len()).collect();
-            free.sort_by(|&i, &j| {
-                (x[j] - 0.5)
-                    .abs()
-                    .total_cmp(&(x[i] - 0.5).abs())
-                    .then(i.cmp(&j))
-            });
+            free.sort_by(|&i, &j| (x[j] - 0.5).abs().total_cmp(&(x[i] - 0.5).abs()).then(i.cmp(&j)));
             order.extend(free.into_iter().map(|k| (k, x[k] > 0.5)));
             if let Some(sh) = hub.g.shrink(&order, hub.set.shrink) {
                 let before = hub.record_shrunk.then(|| hub.lower());
@@ -532,9 +476,7 @@ fn cut_loop(
             return (bound, None, Vec::new());
         }
         let t = Instant::now();
-        let found = hub
-            .pool
-            .install(|| hub.g.separate(&x, &hub.short, EPS, CAP));
+        let found = hub.pool.install(|| hub.g.separate(&x, &hub.short, EPS, CAP));
         lp.tally.split[2] += t.elapsed().as_secs_f64();
         let fresh: Vec<Cut> = found.into_iter().filter(|c| !lp.pool.contains(c)).collect();
         history.push(bound);
@@ -594,10 +536,7 @@ fn purge(lp: &mut Lp) {
 }
 
 fn settled(lp: &highs::SolvedModel) -> bool {
-    matches!(
-        lp.status(),
-        HighsModelStatus::Optimal | HighsModelStatus::ModelEmpty
-    )
+    matches!(lp.status(), HighsModelStatus::Optimal | HighsModelStatus::ModelEmpty)
 }
 
 /// Discard HiGHS's basis and factorization; the next solve starts from scratch.
@@ -621,7 +560,6 @@ fn delete_rows(model: &mut Model, drop: &[bool]) {
     let mut mask: Vec<highs_sys::HighsInt> = drop.iter().map(|&d| d.into()).collect();
     // SAFETY: the pointer is the live Highs instance owned by `model`, and `mask` holds
     // one entry per row, as Highs_deleteRowsByMask reads (and overwrites) it.
-    let status =
-        unsafe { highs_sys::Highs_deleteRowsByMask(model.as_mut_ptr(), mask.as_mut_ptr()) };
+    let status = unsafe { highs_sys::Highs_deleteRowsByMask(model.as_mut_ptr(), mask.as_mut_ptr()) };
     assert_eq!(status, highs_sys::STATUS_OK, "HiGHS row deletion");
 }

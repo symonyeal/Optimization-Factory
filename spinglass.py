@@ -61,11 +61,7 @@ def name(dist, L, seed):
 
 
 def instances(data, which):
-    return [
-        data / "instances" / f"{name(d, L, s)}.npz"
-        for d, L in CELLS
-        for s in SETS[which]
-    ]
+    return [data / "instances" / f"{name(d, L, s)}.npz" for d, L in CELLS for s in SETS[which]]
 
 
 def weights(J):
@@ -115,17 +111,11 @@ def fetch(data):
                 if not same:
                     sys.exit(f"generator does not reproduce {dist} L{L} seed {seed}")
             path = data / "instances" / f"{name(dist, L, seed)}.npz"
-            np.savez_compressed(
-                path, i=edges[:, 0], j=edges[:, 1], J=J, L=np.int32(L), dist=dist
-            )
+            np.savez_compressed(path, i=edges[:, 0], j=edges[:, 1], J=J, L=np.int32(L), dist=dist)
             w = weights(J)
-            rows = [f"{L**3} {len(w)}"] + [
-                f"{a + 1} {b + 1} {c}" for (a, b), c in zip(edges, w)
-            ]
+            rows = [f"{L**3} {len(w)}"] + [f"{a + 1} {b + 1} {c}" for (a, b), c in zip(edges, w)]
             path.with_suffix(".txt").write_text("\n".join(rows) + "\n")
-    print(
-        f"verified {len(sources['files'])} files; generator reproduces published seeds 1-5"
-    )
+    print(f"verified {len(sources['files'])} files; generator reproduces published seeds 1-5")
 
 
 def targets(data):
@@ -139,11 +129,7 @@ def targets(data):
 def run(data, solver, which, seconds, engine, only=None, jobs=1):
     """solvers.run on the set's instances; certified optima of earlier runs are the
     heuristics' targets."""
-    paths = [
-        p.with_suffix(".txt")
-        for p in instances(data, which)
-        if not only or only in p.stem
-    ]
+    paths = [p.with_suffix(".txt") for p in instances(data, which) if not only or only in p.stem]
     solvers.run(
         data / "runs.jsonl",
         solver,
@@ -172,9 +158,7 @@ def check(data):
         s = np.array([c == "1" for c in r["sides"]])
         cut = s[i] != s[j]
         if int(w[cut].sum()) != r["lower"]:
-            sys.exit(
-                f"{r['solver']} {r['instance']}: witness value {int(w[cut].sum())} != {r['lower']}"
-            )
+            sys.exit(f"{r['solver']} {r['instance']}: witness value {int(w[cut].sum())} != {r['lower']}")
         r["energy"] = float(-(J * np.where(cut, -1.0, 1.0)).sum())
         b = best.setdefault(r["instance"], [None, None])
         b[0] = r["lower"] if b[0] is None else max(b[0], r["lower"])
@@ -183,16 +167,12 @@ def check(data):
     bad = [k for k, (lo, up) in best.items() if up is not None and lo > up]
     if bad:
         sys.exit(f"a witness exceeds a proven bound on {bad}")
-    print(
-        f"{len(runs)} runs: every witness recomputes; no witness exceeds any proven bound"
-    )
+    print(f"{len(runs)} runs: every witness recomputes; no witness exceeds any proven bound")
     return runs, best
 
 
 def main():
-    p = argparse.ArgumentParser(
-        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
-    )
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("command", choices=["fetch", "run", "check"])
     p.add_argument("data", type=pathlib.Path)
     p.add_argument("solver", nargs="?")

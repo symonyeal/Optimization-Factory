@@ -20,16 +20,10 @@ fn separated_inequalities_hold_for_every_cut() {
         for cut in cuts.iter().chain(&cuts_exact) {
             assert_eq!(cut.rhs() % 2, 0, "|Q| odd");
             let lhs = |x: &[f64]| cut.terms().map(|(k, a)| a as f64 * x[k]).sum::<f64>();
-            assert!(
-                lhs(&x) > cut.rhs() as f64,
-                "returned inequality is violated"
-            );
+            assert!(lhs(&x) > cut.rhs() as f64, "returned inequality is violated");
             for m in 0..1u64 << n {
                 let s = sides(n, m);
-                let y: Vec<f64> =
-                    g.e.iter()
-                        .map(|&(u, v, _)| f64::from(s[u] != s[v]))
-                        .collect();
+                let y: Vec<f64> = g.e.iter().map(|&(u, v, _)| f64::from(s[u] != s[v])).collect();
                 assert!(lhs(&y) <= cut.rhs() as f64, "valid for cut {m}");
             }
         }
@@ -58,10 +52,7 @@ fn least_cycle_cost(g: &Graph, x: &[f64]) -> f64 {
                 es.push(k);
                 let mut c: f64 = es.iter().map(|&k| x[k].min(1.0 - x[k])).sum();
                 if es.iter().filter(|&&k| x[k] > 0.5).count() % 2 == 0 {
-                    c += es
-                        .iter()
-                        .map(|&k| (1.0 - 2.0 * x[k]).abs())
-                        .fold(f64::INFINITY, f64::min);
+                    c += es.iter().map(|&k| (1.0 - 2.0 * x[k]).abs()).fold(f64::INFINITY, f64::min);
                 }
                 *best = best.min(c);
                 es.pop();
@@ -104,29 +95,18 @@ fn exact_separation_matches_cycle_enumeration_and_returns_simple_cycles() {
         };
         let eps = 1e-9;
         let cuts = g.separate(&x, &[], eps, usize::MAX);
-        assert_eq!(
-            !cuts.is_empty(),
-            least_cycle_cost(&g, &x) < 1.0 - eps,
-            "exactness on n = {n}"
-        );
+        assert_eq!(!cuts.is_empty(), least_cycle_cost(&g, &x) < 1.0 - eps, "exactness on n = {n}");
         for cut in &cuts {
             let mut deg = vec![0; n];
             for &k in &cut.e {
                 deg[g.e[k].0] += 1;
                 deg[g.e[k].1] += 1;
             }
-            assert!(
-                deg.iter().all(|&d| d == 0 || d == 2),
-                "every vertex has degree 0 or 2"
-            );
+            assert!(deg.iter().all(|&d| d == 0 || d == 2), "every vertex has degree 0 or 2");
             // Connected: walk the cycle from one edge and count the edges met.
             let (mut v, mut prev, mut seen) = (g.e[cut.e[0]].1, cut.e[0], 1);
             while v != g.e[cut.e[0]].0 {
-                let &k = cut
-                    .e
-                    .iter()
-                    .find(|&&k| k != prev && (g.e[k].0 == v || g.e[k].1 == v))
-                    .unwrap();
+                let &k = cut.e.iter().find(|&&k| k != prev && (g.e[k].0 == v || g.e[k].1 == v)).unwrap();
                 v = if g.e[k].0 == v { g.e[k].1 } else { g.e[k].0 };
                 prev = k;
                 seen += 1;
@@ -197,17 +177,11 @@ fn reduced_cost_fixings_keep_every_better_cut() {
         let inbox: Vec<Vec<i64>> = (0..1u64 << n)
             .map(|m| {
                 let s = sides(n, m);
-                g.e.iter()
-                    .map(|&(a, b, _)| i64::from(s[a] != s[b]))
-                    .collect()
+                g.e.iter().map(|&(a, b, _)| i64::from(s[a] != s[b])).collect()
             })
             .filter(|xs: &Vec<i64>| (0..w.len()).all(|k| l[k] <= xs[k] && xs[k] <= u[k]))
             .collect();
-        let Some(best) = inbox
-            .iter()
-            .map(|xs| (0..w.len()).map(|k| w[k] * xs[k]).sum::<i64>())
-            .max()
-        else {
+        let Some(best) = inbox.iter().map(|xs| (0..w.len()).map(|k| w[k] * xs[k]).sum::<i64>()).max() else {
             continue;
         };
         let lower = best - r.below(4) as i64;
@@ -297,25 +271,14 @@ fn kernighan_lin_and_rank_two_heuristic() {
             assert!(g.value(&t) <= after, "no improving flip remains after KL");
         }
         let b = g.heuristic(7, Instant::now(), 1e9);
-        assert_eq!(
-            b,
-            g.heuristic(7, Instant::now(), 1e9),
-            "deterministic in the seed"
-        );
+        assert_eq!(b, g.heuristic(7, Instant::now(), 1e9), "deterministic in the seed");
         let late = Instant::now() - std::time::Duration::from_secs(1);
-        assert_eq!(
-            g.burer(7, 5, late),
-            vec![false; n],
-            "no restart after the deadline"
-        );
+        assert_eq!(g.burer(7, 5, late), vec![false; n], "no restart after the deadline");
         let opt = optimum(&g);
         assert!(g.value(&b) <= opt);
         hits += usize::from(g.value(&b) == opt);
     }
-    assert!(
-        hits * 10 >= cases * 9,
-        "optimal on {hits} of {cases} small graphs"
-    );
+    assert!(hits * 10 >= cases * 9, "optimal on {hits} of {cases} small graphs");
 }
 
 #[cfg(feature = "lp")]
@@ -329,13 +292,7 @@ fn branch_and_cut_certifies_the_brute_force_optimum() {
         let g = graph(&mut r, n, p);
         // One thread reproduces the sequential search; four share the tree.
         for (shrink, anneal, threads) in [(0, 0, 1), (1, 0, 1), (4, 20, 1), (0, 0, 4), (4, 20, 4)] {
-            let set = Settings {
-                seconds: 60.0,
-                nodes: u64::MAX,
-                shrink,
-                anneal,
-                threads,
-            };
+            let set = Settings { seconds: 60.0, nodes: u64::MAX, shrink, anneal, threads };
             let out = solve(&g, &set);
             assert!(out.shrunk.is_empty());
             let best = optimum(&g);
@@ -354,13 +311,7 @@ fn node_limit_keeps_a_valid_interval() {
         let g = graph(&mut r, 12, 60);
         let best = optimum(&g);
         for (nodes, threads) in [(0, 1), (1, 1), (2, 1), (2, 4), (5, 4)] {
-            let set = Settings {
-                seconds: 60.0,
-                nodes,
-                shrink: 0,
-                anneal: 0,
-                threads,
-            };
+            let set = Settings { seconds: 60.0, nodes, shrink: 0, anneal: 0, threads };
             let out = solve(&g, &set);
             assert!(out.lower <= best && best <= out.upper);
             assert_eq!(g.value(&out.s), out.lower);
@@ -416,26 +367,12 @@ fn granular_weights_certify_with_rounded_bounds() {
         for v in 0..n {
             for u in 0..v {
                 if r.below(100) < 60 {
-                    e.push((
-                        u,
-                        v,
-                        if r.below(2) == 0 {
-                            1_000_000
-                        } else {
-                            -1_000_000
-                        },
-                    ));
+                    e.push((u, v, if r.below(2) == 0 { 1_000_000 } else { -1_000_000 }));
                 }
             }
         }
         let g = Graph::new(n, e).unwrap();
-        let set = Settings {
-            seconds: 60.0,
-            nodes: u64::MAX,
-            shrink: 4,
-            anneal: 0,
-            threads,
-        };
+        let set = Settings { seconds: 60.0, nodes: u64::MAX, shrink: 4, anneal: 0, threads };
         let out = solve(&g, &set);
         let best = optimum(&g);
         assert_eq!((out.lower, out.upper), (best, best));
@@ -446,13 +383,7 @@ fn granular_weights_certify_with_rounded_bounds() {
 #[test]
 fn recording_preserves_the_single_thread_search() {
     use discrete::branch::{Settings, solve, solve_with_recording};
-    let set = Settings {
-        seconds: 60.0,
-        nodes: 10,
-        shrink: 4,
-        anneal: 0,
-        threads: 1,
-    };
+    let set = Settings { seconds: 60.0, nodes: 10, shrink: 4, anneal: 0, threads: 1 };
     let mut rng = Rng::new(42);
     let mut recorded = 0;
     for _ in 0..12 {

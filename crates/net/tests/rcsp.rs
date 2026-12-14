@@ -52,16 +52,12 @@ fn check(seed: u64, trials: usize, cmax: u64, rmax: u64) -> (usize, usize) {
     for trial in 0..trials {
         let n = 2 + (trial % 7);
         let m = n + rng.below(3 * n as u64) as usize;
-        let ends: Vec<_> = (0..m)
-            .map(|_| (rng.below(n as u64) as usize, rng.below(n as u64) as usize))
-            .collect();
+        let ends: Vec<_> = (0..m).map(|_| (rng.below(n as u64) as usize, rng.below(n as u64) as usize)).collect();
         let nr = trial % 3;
         let p = Problem {
             g: Digraph::new(n, ends).unwrap(),
             c: (0..m).map(|_| rng.below(cmax)).collect(),
-            r: (0..nr)
-                .map(|_| (0..m).map(|_| rng.below(rmax)).collect())
-                .collect(),
+            r: (0..nr).map(|_| (0..m).map(|_| rng.below(rmax)).collect()).collect(),
             limit: (0..nr).map(|_| 2 + rng.below(10)).collect(),
         };
         let (s, t) = (rng.below(n as u64) as usize, rng.below(n as u64) as usize);

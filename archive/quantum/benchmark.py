@@ -67,9 +67,7 @@ def summarize(p, size, feasible, optimum, rng):
         "exact_feasible_probability": feasible_mass,
         "exact_optimum_probability": float(p[feasible & (size == optimum)].sum()),
         "exact_mean_size_given_feasible": (
-            float(p[feasible] @ size[feasible] / feasible_mass)
-            if feasible_mass
-            else None
+            float(p[feasible] @ size[feasible] / feasible_mass) if feasible_mass else None
         ),
         "feasible_shots": int(accepted.size),
         "optimal_shots": int(np.count_nonzero(size[accepted] == optimum)),
@@ -91,9 +89,7 @@ def run(engine):
     output = subprocess.check_output([engine.resolve(), graph, str(PENALTY)])
     header, _, scores = output.partition(b"\n")
     mask, best, visited, pruned = map(int, header.split(b","))
-    size, conflicts, energy = np.loadtxt(
-        io.BytesIO(scores), delimiter=",", dtype=np.int64, unpack=True
-    )
+    size, conflicts, energy = np.loadtxt(io.BytesIO(scores), delimiter=",", dtype=np.int64, unpack=True)
     n = size.size.bit_length() - 1
     masks = np.arange(size.size, dtype=np.uint32)
     edges = []
@@ -112,44 +108,28 @@ def run(engine):
     row_conflicts = np.zeros(size.shape, dtype=np.int64)
     for u, v in edges:
         row_conflicts += selected[:, u - 1] & selected[:, v - 1]
-    if not np.array_equal(size, selected.sum(axis=1)) or not np.array_equal(
-        conflicts, row_conflicts
-    ):
+    if not np.array_equal(size, selected.sum(axis=1)) or not np.array_equal(conflicts, row_conflicts):
         raise ValueError("Rust scores disagree with the original binary rows")
 
     feasible = conflicts == 0
     optimum = int(size[feasible].max())
     reference = highs_reference(n, edges)
     lines = witness.read_text(encoding="utf-8").splitlines()
-    published = int(
-        next(s.split("=")[1] for s in lines if s.startswith("# Objective value ="))
-    )
+    published = int(next(s.split("=")[1] for s in lines if s.startswith("# Objective value =")))
     vertices = [int(s) for s in lines if s and not s.startswith("#")]
-    if (
-        len(vertices) != published
-        or len(set(vertices)) != published
-        or not all(1 <= u <= n for u in vertices)
-    ):
+    if len(vertices) != published or len(set(vertices)) != published or not all(1 <= u <= n for u in vertices):
         raise ValueError("published witness has invalid cardinality or labels")
     witness_mask = sum(1 << (u - 1) for u in vertices)
-    if (
-        not feasible[witness_mask]
-        or optimum != reference["objective"]
-        or optimum != published
-    ):
+    if not feasible[witness_mask] or optimum != reference["objective"] or optimum != published:
         raise ValueError("classical optimum and published witness disagree")
 
     if not np.array_equal(energy, -size + PENALTY * row_conflicts):
         raise ValueError("Rust QUBO energies disagree with the stated formulation")
     if not 0 <= mask < size.size or energy[mask] != best or best != int(energy.min()):
-        raise ValueError(
-            "branch-and-bound witness disagrees with exhaustive QUBO enumeration"
-        )
+        raise ValueError("branch-and-bound witness disagrees with exhaustive QUBO enumeration")
     minimizers = energy == energy.min()
     if np.any(minimizers & ~feasible) or np.any(size[minimizers] != optimum):
-        raise ValueError(
-            "QUBO minimizers disagree with the exact independent set optimum"
-        )
+        raise ValueError("QUBO minimizers disagree with the exact independent set optimum")
     mean, gamma, beta, p = grid_search(energy, GRID_STEPS)
     rng_uniform, rng_qaoa = np.random.SeedSequence(SEED).spawn(2)
     uniform = np.full(size.size, 1.0 / size.size)
@@ -188,9 +168,7 @@ def run(engine):
             "visited_nodes": visited,
             "pruned_nodes": pruned,
         },
-        "uniform": summarize(
-            uniform, size, feasible, optimum, np.random.default_rng(rng_uniform)
-        ),
+        "uniform": summarize(uniform, size, feasible, optimum, np.random.default_rng(rng_uniform)),
         "qaoa": {
             "gamma": gamma,
             "beta": beta,
@@ -202,12 +180,8 @@ def run(engine):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument(
-        "--engine", required=True, type=Path, help="compiled Rust executable"
-    )
-    parser.add_argument(
-        "--output", type=Path, help="result path, or stdout when omitted"
-    )
+    parser.add_argument("--engine", required=True, type=Path, help="compiled Rust executable")
+    parser.add_argument("--output", type=Path, help="result path, or stdout when omitted")
     args = parser.parse_args()
     report = json.dumps(run(args.engine), indent=2, allow_nan=False) + "\n"
     if args.output is None:

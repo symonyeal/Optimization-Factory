@@ -39,11 +39,7 @@ fn reductions_are_exact() {
         assert_eq!(best(&g), red.c + best(&red.g), "case {case}");
         for m in 0u32..1 << red.g.n {
             let t: Vec<bool> = (0..red.g.n).map(|v| m >> v & 1 == 1).collect();
-            assert_eq!(
-                g.value(&red.lift(&t)),
-                red.c + red.g.value(&t),
-                "case {case}"
-            );
+            assert_eq!(g.value(&red.lift(&t)), red.c + red.g.value(&t), "case {case}");
         }
     }
     assert!(removed > 3000, "the rules fire: {removed} vertices removed");

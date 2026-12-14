@@ -86,20 +86,10 @@ impl Problem {
             c.push(cost);
             u.push(cap);
         }
-        if let Some(q) = k
-            .iter()
-            .find(|q| q.0 >= n || q.1 >= n || q.0 == q.1 || q.2 < 1)
-        {
-            return Err(format!(
-                "commodity {q:?} needs distinct endpoints and demand >= 1"
-            ));
+        if let Some(q) = k.iter().find(|q| q.0 >= n || q.1 >= n || q.0 == q.1 || q.2 < 1) {
+            return Err(format!("commodity {q:?} needs distinct endpoints and demand >= 1"));
         }
-        Ok(Self {
-            g: Digraph::new(n, ends)?,
-            c,
-            u,
-            k,
-        })
+        Ok(Self { g: Digraph::new(n, ends)?, c, u, k })
     }
 
     /// Lengths `c − y ≥ 0` (0 in phase 1); a forbidden arc is infinitely long.
@@ -113,24 +103,13 @@ impl Problem {
         };
         // Commodities without forbidden arcs share one search per source.
         let free = |k: usize| !forbid[k].contains(&true);
-        let mut runs: Vec<(usize, Option<usize>)> = self
-            .k
-            .iter()
-            .enumerate()
-            .map(|(k, q)| (q.0, (!free(k)).then_some(k)))
-            .collect();
+        let mut runs: Vec<(usize, Option<usize>)> =
+            self.k.iter().enumerate().map(|(k, q)| (q.0, (!free(k)).then_some(k))).collect();
         runs.sort_unstable();
         runs.dedup();
         let mut new = vec![];
         for (s, own) in runs {
-            let (tree, _) = dijkstra(
-                &self.g,
-                Dir::Forward,
-                [(s, 0.0)],
-                |a| len(own, a),
-                |_| 0.0,
-                |_| false,
-            );
+            let (tree, _) = dijkstra(&self.g, Dir::Forward, [(s, 0.0)], |a| len(own, a), |_| 0.0, |_| false);
             for (k, &(sk, t, _)) in self.k.iter().enumerate() {
                 let mine = own.map_or(sk == s && free(k), |o| o == k);
                 if mine && tree.d[t] < sigma[k] - EPS {
@@ -147,10 +126,7 @@ impl Problem {
 
     fn add(&self, m: &mut Master, pool: &[Column], j: usize, phase1: bool) {
         let (k, arcs) = &pool[j];
-        let mut rows: Vec<(Row, f64)> = arcs
-            .iter()
-            .filter_map(|&a| m.cap_row[a].map(|r| (r.0, 1.0)))
-            .collect();
+        let mut rows: Vec<(Row, f64)> = arcs.iter().filter_map(|&a| m.cap_row[a].map(|r| (r.0, 1.0))).collect();
         rows.push((m.dem_row[*k].0, 1.0));
         let cost = if phase1 { 0.0 } else { self.cost(&pool[j]) };
         let col = m.model.as_mut().expect("model").add_col(cost, 0.0.., rows);
@@ -162,11 +138,7 @@ impl Problem {
         assert_eq!(solved.status(), HighsModelStatus::Optimal, "master LP");
         let sol = solved.get_solution();
         let dual = sol.dual_rows();
-        let y = m
-            .cap_row
-            .iter()
-            .map(|r| r.map_or(0.0, |r| dual[r.1].min(0.0)))
-            .collect();
+        let y = m.cap_row.iter().map(|r| r.map_or(0.0, |r| dual[r.1].min(0.0))).collect();
         let sigma = m.dem_row.iter().map(|r| dual[r.1]).collect();
         let f = sol.columns().to_vec();
         let obj = solved.objective_value();
@@ -184,44 +156,21 @@ impl Problem {
         let cap_row = self
             .u
             .iter()
-            .map(|&u| {
-                (u != INF).then(|| {
-                    (
-                        lp.add_row(..=u as f64),
-                        rows.next().expect("unbounded range"),
-                    )
-                })
-            })
+            .map(|&u| (u != INF).then(|| (lp.add_row(..=u as f64), rows.next().expect("unbounded range"))))
             .collect();
         let dem_row = self
             .k
             .iter()
-            .map(|q| {
-                (
-                    lp.add_row(q.2 as f64..=q.2 as f64),
-                    rows.next().expect("unbounded range"),
-                )
-            })
+            .map(|q| (lp.add_row(q.2 as f64..=q.2 as f64), rows.next().expect("unbounded range")))
             .collect();
         let mut model = Model::new(lp);
         model.make_quiet();
         model.set_sense(Sense::Minimise);
         model.set_option("threads", 1);
-        let mut m = Master {
-            model: Some(model),
-            cap_row,
-            dem_row,
-            paths: vec![],
-        };
+        let mut m = Master { model: Some(model), cap_row, dem_row, paths: vec![] };
         // Artificial columns 0..nk: cost 1 in phase 1.
-        let artificial: Vec<_> = (0..nk)
-            .map(|k| {
-                m.model
-                    .as_mut()
-                    .expect("model")
-                    .add_col(1.0, 0.0.., [(m.dem_row[k].0, 1.0)])
-            })
-            .collect();
+        let artificial: Vec<_> =
+            (0..nk).map(|k| m.model.as_mut().expect("model").add_col(1.0, 0.0.., [(m.dem_row[k].0, 1.0)])).collect();
         for j in 0..pool.len() {
             if !pool[j].1.iter().any(|&a| forbid[pool[j].0][a]) {
                 self.add(&mut m, pool, j, true);
@@ -267,12 +216,7 @@ impl Problem {
             }
         }
         let (cost, f, _, _) = self.solve_master(&mut m);
-        let flow = m
-            .paths
-            .iter()
-            .enumerate()
-            .map(|(i, &(j, _))| (j, f[nk + i]))
-            .collect();
+        let flow = m.paths.iter().enumerate().map(|(i, &(j, _))| (j, f[nk + i])).collect();
         Some(Relaxed { cost, flow })
     }
 
@@ -293,12 +237,9 @@ impl Problem {
         let none = vec![vec![false; self.g.m()]; self.k.len()];
         match self.relax(&none, &mut pool) {
             None => Outcome::Infeasible,
-            Some(lp) => Outcome::Optimal {
-                cost: lp.cost,
-                x: self.arcs(&pool, &lp.flow),
-                columns: pool.len(),
-                nodes: 1,
-            },
+            Some(lp) => {
+                Outcome::Optimal { cost: lp.cost, x: self.arcs(&pool, &lp.flow), columns: pool.len(), nodes: 1 }
+            }
         }
     }
 
@@ -319,10 +260,7 @@ impl Problem {
             let Some(lp) = self.relax(&forbid, &mut pool) else {
                 continue;
             };
-            if best
-                .as_ref()
-                .is_some_and(|b| lp.cost - slack > b.0 - 1.0 + EPS)
-            {
+            if best.as_ref().is_some_and(|b| lp.cost - slack > b.0 - 1.0 + EPS) {
                 continue;
             }
             let used: Vec<(usize, f64)> = lp.flow.into_iter().filter(|f| f.1 > EPS).collect();
@@ -333,23 +271,15 @@ impl Problem {
             });
             let Some((k, p, q)) = split else {
                 // One path per commodity: it carries the whole demand.
-                let exact: Vec<(usize, f64)> = used
-                    .iter()
-                    .map(|&(j, _)| (j, self.k[pool[j].0].2 as f64))
-                    .collect();
-                let cost = exact
-                    .iter()
-                    .map(|&(j, f)| f * self.cost(&pool[j]))
-                    .sum::<f64>();
+                let exact: Vec<(usize, f64)> = used.iter().map(|&(j, _)| (j, self.k[pool[j].0].2 as f64)).collect();
+                let cost = exact.iter().map(|&(j, f)| f * self.cost(&pool[j])).sum::<f64>();
                 if best.as_ref().is_none_or(|b| cost < b.0) {
                     best = Some((cost, exact));
                 }
                 continue;
             };
             let (p, q) = (&pool[p].1, &pool[q].1);
-            let i = (0..)
-                .find(|&i| p[i] != q[i])
-                .expect("distinct simple paths");
+            let i = (0..).find(|&i| p[i] != q[i]).expect("distinct simple paths");
             let v = self.g.tail[p[i]];
             let open: Vec<usize> = self
                 .g
@@ -369,12 +299,7 @@ impl Problem {
         }
         match best {
             None => Outcome::Infeasible,
-            Some((cost, flow)) => Outcome::Optimal {
-                cost,
-                x: self.arcs(&pool, &flow),
-                columns: pool.len(),
-                nodes,
-            },
+            Some((cost, flow)) => Outcome::Optimal { cost, x: self.arcs(&pool, &flow), columns: pool.len(), nodes },
         }
     }
 }

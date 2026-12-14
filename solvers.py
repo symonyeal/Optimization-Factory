@@ -64,10 +64,7 @@ def cut(i, j, w, sides):
 def edge_model(i, j, w):
     """Rows of the edge formulation: x_e ≤ y_u + y_v, x_e ≤ 2 − y_u − y_v for w > 0,
     x_e ≥ y_u − y_v, x_e ≥ y_v − y_u for w ≤ 0; y_0 = 0 removes the mirror symmetry."""
-    return [
-        (k, a, b, c)
-        for k, (a, b, c) in enumerate(zip(i.tolist(), j.tolist(), w.tolist()))
-    ]
+    return [(k, a, b, c) for k, (a, b, c) in enumerate(zip(i.tolist(), j.tolist(), w.tolist()))]
 
 
 def run_scip(path, seconds, threads=1):
@@ -145,9 +142,7 @@ def run_highs(path, seconds, threads=1):
         h.addVar(0, 0 if v == 0 else 1)
     for c in w.tolist():
         h.addVar(0, 1)
-    h.changeColsIntegrality(
-        n + mm, np.arange(n + mm, dtype=np.int32), np.ones(n + mm, dtype=np.uint8)
-    )
+    h.changeColsIntegrality(n + mm, np.arange(n + mm, dtype=np.int32), np.ones(n + mm, dtype=np.uint8))
     for k, a, b, c in edge_model(i, j, w):
         h.changeColCost(n + k, c)
         idx = np.array([n + k, a, b], dtype=np.int32)
@@ -241,9 +236,7 @@ def run_qof(path, seconds, engine, shrink=16, anneal=0, threads=1, sdp=None):
         "split": split,
         "status": "optimal" if lower == upper else "limit",
         "version": f"qof {engine_version(engine)}",
-        "config": {"bound": "sdp", "parts": sdp}
-        if sdp is not None
-        else {"shrink": shrink, "anneal": anneal},
+        "config": {"bound": "sdp", "parts": sdp} if sdp is not None else {"shrink": shrink, "anneal": anneal},
     }
 
 
@@ -261,9 +254,7 @@ def run_biqbin(path, seconds, engine, procs=3):
     for old in work.glob(graph.name + ".output*"):
         old.unlink()
     params = pathlib.Path(engine).parent / "params"
-    text = re.sub(
-        r"time_limit\s*=\s*\d+", f"time_limit = {int(seconds)}", params.read_text()
-    )
+    text = re.sub(r"time_limit\s*=\s*\d+", f"time_limit = {int(seconds)}", params.read_text())
     (work / "params").write_text(text)
     env = dict(
         os.environ,
@@ -314,9 +305,7 @@ def run_biqbin(path, seconds, engine, procs=3):
     solved = "Maximum value" in out
     return {
         "lower": round(float(out["Maximum value" if solved else "Best value"])),
-        "upper": round(float(out["Maximum value"]))
-        if solved
-        else int(np.floor(float(out["Root node bound"]) + 1e-6)),
+        "upper": round(float(out["Maximum value"])) if solved else int(np.floor(float(out["Root node bound"]) + 1e-6)),
         "seconds": wall,
         "sides": sides,
         "status": "optimal" if solved else "limit",
@@ -331,9 +320,7 @@ def run_dwave(path, seconds, target):
     import dwave.samplers
 
     n, i, j, w = read(path)
-    Jp = {
-        (int(a), int(b)): -int(c) for a, b, c in zip(i, j, w)
-    }  # J′ = −w, H′ = −Σ J′ s s
+    Jp = {(int(a), int(b)): -int(c) for a, b, c in zip(i, j, w)}  # J′ = −w, H′ = −Σ J′ s s
     ising = {k: -v for k, v in Jp.items()}  # dimod minimises Σ J s s
     sampler, t, trace, best, reads, seed = (
         dwave.samplers.SimulatedAnnealingSampler(),
@@ -388,9 +375,7 @@ def run_sa(path, seconds, engine, target, threads=1):
         "lower": int(best),
         "upper": None,
         "seconds": float(wall),
-        "trace": [
-            (float(a), int(b)) for a, b in (p.split(":") for p in out[1].split(";"))
-        ],
+        "trace": [(float(a), int(b)) for a, b in (p.split(":") for p in out[1].split(";"))],
         "sides": out[2].strip(),
         "restarts": int(restarts),
         "status": "heuristic",
@@ -422,19 +407,11 @@ def run(runs, solver, paths, seconds, engine, goal, tags, jobs=1):
     }
     todo = [p for p in paths if (p.stem, solver, seconds) not in done]
     with concurrent.futures.ProcessPoolExecutor(jobs) as pool:
-        futures = [
-            pool.submit(solve, p, solver, seconds, engine, goal.get(p.stem))
-            for p in todo
-        ]
+        futures = [pool.submit(solve, p, solver, seconds, engine, goal.get(p.stem)) for p in todo]
         for f in concurrent.futures.as_completed(futures):
             r = f.result() | tags | {"jobs": jobs}
             print(
-                json.dumps(
-                    {
-                        k: r[k]
-                        for k in ("instance", "solver", "lower", "upper", "seconds")
-                    }
-                ),
+                json.dumps({k: r[k] for k in ("instance", "solver", "lower", "upper", "seconds")}),
                 flush=True,
             )
             with open(runs, "a") as out:

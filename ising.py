@@ -37,19 +37,11 @@ DWAVE = {3558: 263, 3920: 678, 4101: 958, 4312: 1312, 4644: 2084, 5730: 5627}
 
 # group → files under data/, as registered in docs/ISING.md: the first ten of each size.
 GROUPS = {
-    "2d-ea40": [
-        f"2D/Spin_Glass/VNA/EA/1600/40x40_uniform_seed{k}.txt" for k in range(1, 11)
-    ],
+    "2d-ea40": [f"2D/Spin_Glass/VNA/EA/1600/40x40_uniform_seed{k}.txt" for k in range(1, 11)],
     "2d-drl35": [f"2D/Spin_Glass/DRL/1225/DRL_35_ID{k}.txt" for k in range(10)],
-    **{
-        f"3d-drl{L}": [f"3D/Spin_Glass/DRL/{L**3}/DRL_{L}_ID{k}.txt" for k in range(10)]
-        for L in (10, 15, 20)
-    },
+    **{f"3d-drl{L}": [f"3D/Spin_Glass/DRL/{L**3}/DRL_{L}_ID{k}.txt" for k in range(10)] for L in (10, 15, 20)},
     "3d-dwave": [f"3D/Spin_Glass/DWAVE/{n}/J_{k}.txt" for n, k in DWAVE.items()],
-    **{
-        f"4d-drl{L}": [f"4D/Spin_Glass/DRL/{L**4}/DRL_{L}_ID{k}.txt" for k in range(10)]
-        for L in (6, 7, 8)
-    },
+    **{f"4d-drl{L}": [f"4D/Spin_Glass/DRL/{L**4}/DRL_{L}_ID{k}.txt" for k in range(10)] for L in (6, 7, 8)},
 }
 
 
@@ -83,24 +75,14 @@ def rudy(n, J):
     """The integer Max-Cut instance w = round(−S·J), as rudy text."""
     w = {k: round(-S * c) for k, c in J.items()}
     w = {k: c for k, c in w.items() if c}
-    return (
-        "\n".join(
-            [f"{n} {len(w)}"]
-            + [f"{a + 1} {b + 1} {c}" for (a, b), c in sorted(w.items())]
-        )
-        + "\n"
-    )
+    return "\n".join([f"{n} {len(w)}"] + [f"{a + 1} {b + 1} {c}" for (a, b), c in sorted(w.items())]) + "\n"
 
 
 def fetch(data):
     import truststore
 
     truststore.inject_into_ssl()
-    pins = (
-        json.loads(SOURCES.read_text())
-        if SOURCES.exists()
-        else {"revision": REVISION, "files": {}}
-    )
+    pins = json.loads(SOURCES.read_text()) if SOURCES.exists() else {"revision": REVISION, "files": {}}
     assert pins["revision"] == REVISION
     raw, out = data / "raw", data / "instances"
     raw.mkdir(parents=True, exist_ok=True)
@@ -128,15 +110,8 @@ def rows(data):
 
 
 def run(data, solver, seconds, engine, only=None, jobs=1):
-    paths = [
-        data / "instances" / f"{name(f)}.txt"
-        for g, fs in GROUPS.items()
-        if not only or only in g
-        for f in fs
-    ]
-    solvers.run(
-        data / "runs.jsonl", solver, paths, seconds, engine, {}, {"set": "ising"}, jobs
-    )
+    paths = [data / "instances" / f"{name(f)}.txt" for g, fs in GROUPS.items() if not only or only in g for f in fs]
+    solvers.run(data / "runs.jsonl", solver, paths, seconds, engine, {}, {"set": "ising"}, jobs)
 
 
 def check(data):
@@ -156,9 +131,7 @@ def check(data):
         s = r["sides"]
         value = solvers.cut(i, j, w, s)
         if value != r["lower"]:
-            bad.append(
-                f"{r['solver']} {r['instance']}: cut {value} != lower {r['lower']}"
-            )
+            bad.append(f"{r['solver']} {r['instance']}: cut {value} != lower {r['lower']}")
         _, J = couplings((data / "raw" / f"{r['instance']}.txt").read_text())
         real = -sum(J.values()) - 2 * value / S
         if abs(energy(J, s) - real) > len(J) / S:
@@ -167,9 +140,7 @@ def check(data):
             bad.append(f"{r['solver']} {r['instance']}: witness beats a proven bound")
     if bad:
         sys.exit("\n".join(bad))
-    print(
-        f"{len(rs)} runs: witnesses recompute on the real files; no witness beats a bound"
-    )
+    print(f"{len(rs)} runs: witnesses recompute on the real files; no witness beats a bound")
 
 
 def summary(data):
@@ -180,9 +151,7 @@ def summary(data):
     for r in rs:
         if solvers.has_witness(r):
             best[r["instance"]] = max(best.get(r["instance"], r["lower"]), r["lower"])
-    print(
-        f"{'group':10} {'solver':7} {'certified':>10} {'median gap':>11} {'best cut':>9}"
-    )
+    print(f"{'group':10} {'solver':7} {'certified':>10} {'median gap':>11} {'best cut':>9}")
     for g in GROUPS:
         for s in sorted({r["solver"] for r in rs}):
             x = [r for r in rs if r["solver"] == s and group(r["instance"]) == g]
@@ -195,18 +164,12 @@ def summary(data):
                 for r in x
             ]
             ok = sum(solvers.certified(r) for r in x)
-            top = sum(
-                r["lower"] is not None and r["lower"] == best[r["instance"]] for r in x
-            )
-            print(
-                f"{g:10} {s:7} {ok:4}/{len(x):<5} {np.median(gap):11.2e} {top:4}/{len(x)}"
-            )
+            top = sum(r["lower"] is not None and r["lower"] == best[r["instance"]] for r in x)
+            print(f"{g:10} {s:7} {ok:4}/{len(x):<5} {np.median(gap):11.2e} {top:4}/{len(x)}")
 
 
 def main():
-    p = argparse.ArgumentParser(
-        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
-    )
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("command", choices=["fetch", "run", "check", "summary"])
     p.add_argument("data", type=pathlib.Path)
     p.add_argument("solver", nargs="?")

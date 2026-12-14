@@ -66,10 +66,7 @@ impl Clique {
     fn new(mut vb: Vec<(usize, i8)>) -> Self {
         vb.sort_unstable();
         let s = vb[0].1;
-        Self {
-            v: vb.iter().map(|p| p.0).collect(),
-            b: vb.iter().map(|p| p.1 * s).collect(),
-        }
+        Self { v: vb.iter().map(|p| p.0).collect(), b: vb.iter().map(|p| p.1 * s).collect() }
     }
 
     fn d(&self) -> f64 {
@@ -79,9 +76,7 @@ impl Clique {
     /// `(i, j, −b_i b_j)` over the pairs.
     fn edges(&self) -> impl Iterator<Item = (usize, usize, f64)> + '_ {
         let k = self.v.len();
-        (0..k).flat_map(move |i| {
-            (i + 1..k).map(move |j| (self.v[i], self.v[j], -f64::from(self.b[i] * self.b[j])))
-        })
+        (0..k).flat_map(move |i| (i + 1..k).map(move |j| (self.v[i], self.v[j], -f64::from(self.b[i] * self.b[j]))))
     }
 
     /// `B_k(M)`.
@@ -139,12 +134,7 @@ impl Admm {
     fn cg(&self, r: &[f64], u: &mut [f64], buf: &mut Mat<f64>) {
         let apply = |p: &[f64], buf: &mut Mat<f64>| -> Vec<f64> {
             self.add_bt(p, buf);
-            let out = self
-                .cuts
-                .iter()
-                .zip(p)
-                .map(|(t, &pk)| t.at(buf) + pk)
-                .collect();
+            let out = self.cuts.iter().zip(p).map(|(t, &pk)| t.at(buf) + pk).collect();
             for t in &self.cuts {
                 for (a, b, _) in t.edges() {
                     (buf[(a, b)], buf[(b, a)]) = (0.0, 0.0);
@@ -186,13 +176,9 @@ impl Admm {
         for it in 0..ITERS {
             let sig = self.sigma;
             // (y, u): stationarity of the augmented Lagrangian; AAᵀ = I and ABᵀ = 0.
-            let g = Mat::from_fn(n, n, |i, j| {
-                self.z[(i, j)] + self.c[(i, j)] + self.x[(i, j)] / sig
-            });
+            let g = Mat::from_fn(n, n, |i, j| self.z[(i, j)] + self.c[(i, j)] + self.x[(i, j)] / sig);
             self.y = (0..n).map(|i| g[(i, i)] - 1.0 / sig).collect();
-            let r: Vec<f64> = (0..m)
-                .map(|k| self.cuts[k].at(&g) + self.v[k] + (self.s[k] - d[k]) / sig)
-                .collect();
+            let r: Vec<f64> = (0..m).map(|k| self.cuts[k].at(&g) + self.v[k] + (self.s[k] - d[k]) / sig).collect();
             let mut u = std::mem::take(&mut self.u);
             self.cg(&r, &mut u, &mut buf);
             self.u = u;
@@ -202,14 +188,10 @@ impl Admm {
                 w[(i, i)] += self.y[i];
             }
             self.add_bt(&self.u, &mut w);
-            let eig = w
-                .self_adjoint_eigen(Side::Lower)
-                .expect("eigendecomposition");
+            let eig = w.self_adjoint_eigen(Side::Lower).expect("eigendecomposition");
             let (q, lam) = (eig.U(), eig.S().column_vector());
             let neg: Vec<usize> = (0..n).filter(|&i| lam[i] < 0.0).collect();
-            self.f = Mat::from_fn(n, neg.len(), |i, j| {
-                q[(i, neg[j])] * (-sig * lam[neg[j]]).sqrt()
-            });
+            self.f = Mat::from_fn(n, neg.len(), |i, j| q[(i, neg[j])] * (-sig * lam[neg[j]]).sqrt());
             let x = &self.f * self.f.transpose();
             let dx = Mat::from_fn(n, n, |i, j| x[(i, j)] - self.x[(i, j)]).norm_l2();
             self.x = x;
@@ -220,9 +202,7 @@ impl Admm {
                 self.s[k] = sig * (self.s[k] / sig - self.u[k]).max(0.0);
             }
             let diag: f64 = (0..n).map(|i| (self.x[(i, i)] - 1.0).powi(2)).sum();
-            let rows: f64 = (0..m)
-                .map(|k| (self.cuts[k].at(&self.x) + self.s[k] - d[k]).powi(2))
-                .sum();
+            let rows: f64 = (0..m).map(|k| (self.cuts[k].at(&self.x) + self.s[k] - d[k]).powi(2)).sum();
             let rp = (diag + rows).sqrt() / (1.0 + (n as f64).sqrt());
             let rd = dx / sig / (1.0 + norm_c);
             if rp.max(rd) < tol || Instant::now() > deadline {
@@ -243,9 +223,7 @@ impl Admm {
     /// Drop inactive inequalities, then add the most violated triangles and, with `odd`,
     /// pentagonal and heptagonal ones found by local search; the number added.
     fn separate(&mut self, odd: bool, rand: &mut impl FnMut() -> f64) -> usize {
-        let keep: Vec<usize> = (0..self.cuts.len())
-            .filter(|&k| self.u[k] >= INACTIVE)
-            .collect();
+        let keep: Vec<usize> = (0..self.cuts.len()).filter(|&k| self.u[k] >= INACTIVE).collect();
         for vec in [&mut self.u, &mut self.v, &mut self.s] {
             *vec = keep.iter().map(|&k| vec[k]).collect();
         }
@@ -261,8 +239,7 @@ impl Admm {
                         let (a, b, c) = (x[(i, j)], x[(i, k)], x[(j, k)]);
                         // −(b_i b_j X_ij + ...) − 1 for b = (1, ±1, ±1).
                         for (bj, bk) in [(1, 1), (1, -1), (-1, 1), (-1, -1)] {
-                            let lhs =
-                                -(f64::from(bj) * a + f64::from(bk) * b + f64::from(bj * bk) * c);
+                            let lhs = -(f64::from(bj) * a + f64::from(bk) * b + f64::from(bj * bk) * c);
                             if lhs - 1.0 > VIOLATION {
                                 let t = Clique::new(vec![(i, 1), (j, bj), (k, bk)]);
                                 out.push((lhs - 1.0, t));
@@ -315,16 +292,12 @@ fn odd_search(x: &Mat<f64>, k: usize, rand: &mut impl FnMut() -> f64) -> Option<
         }
     }
     let q_of = |set: &[(usize, f64)]| -> f64 {
-        set.iter()
-            .map(|&(a, ba)| set.iter().map(|&(c, bc)| ba * bc * x[(a, c)]).sum::<f64>())
-            .sum()
+        set.iter().map(|&(a, ba)| set.iter().map(|&(c, bc)| ba * bc * x[(a, c)]).sum::<f64>()).sum()
     };
     let mut q = q_of(&set);
     for _ in 0..4 * k {
         // h_w = Σ_j b_j X_{w v_j}.
-        let h: Vec<f64> = (0..n)
-            .map(|w| set.iter().map(|&(c, bc)| bc * x[(w, c)]).sum())
-            .collect();
+        let h: Vec<f64> = (0..n).map(|w| set.iter().map(|&(c, bc)| bc * x[(w, c)]).sum()).collect();
         let mut best = (0.0, 0, 0, 0.0);
         for (p, &(vp, bp)) in set.iter().enumerate() {
             // Flipping b_p changes q by −4 b_p (h_p − b_p X_pp).
@@ -351,10 +324,7 @@ fn odd_search(x: &Mat<f64>, k: usize, rand: &mut impl FnMut() -> f64) -> Option<
     let q = q_of(&set);
     let viol = (1.0 - q) / 2.0;
     (viol > VIOLATION).then(|| {
-        let vb = set
-            .iter()
-            .map(|&(v, b)| (v, if b > 0.0 { 1 } else { -1 }))
-            .collect();
+        let vb = set.iter().map(|&(v, b)| (v, if b > 0.0 { 1 } else { -1 })).collect();
         (viol, Clique::new(vb))
     })
 }
@@ -406,14 +376,7 @@ pub fn bound(g: &Graph, warm: Vec<Clique>, prune: i64, deadline: Instant, opt: O
         tol *= TOL.1;
     }
     let keep = (0..a.cuts.len()).filter(|&k| a.u[k] >= INACTIVE);
-    Bound {
-        upper,
-        cuts: keep.map(|k| a.cuts[k].clone()).collect(),
-        x: a.x,
-        f: a.f,
-        rounds,
-        added,
-    }
+    Bound { upper, cuts: keep.map(|k| a.cuts[k].clone()).collect(), x: a.x, f: a.f, rounds, added }
 }
 
 /// `L = Diag(We) − W`, row-major.
@@ -442,10 +405,7 @@ fn safe(n: usize, l: &[i64], cuts: &[Clique], y: &[f64], u: &[f64]) -> i64 {
     let bits = (49 - (big + 2.0).log2().ceil() as i32).clamp(0, 24);
     let q = f64::from(bits).exp2();
     let yi: Vec<i64> = y.iter().map(|v| (v * q).round() as i64).collect();
-    let ui: Vec<i64> = u
-        .iter()
-        .map(|v| (v * q / 2.0).round().max(0.0) as i64)
-        .collect();
+    let ui: Vec<i64> = u.iter().map(|v| (v * q / 2.0).round().max(0.0) as i64).collect();
     let mut m: Vec<i64> = l.iter().map(|v| v << bits).collect();
     for i in 0..n {
         m[i * n + i] -= yi[i];
@@ -460,9 +420,7 @@ fn safe(n: usize, l: &[i64], cuts: &[Clique], y: &[f64], u: &[f64]) -> i64 {
         }
     }
     let mf = Mat::from_fn(n, n, |i, j| m[i * n + j] as f64);
-    let guess = mf
-        .self_adjoint_eigenvalues(Side::Lower)
-        .map_or(f64::INFINITY, |e| e[n - 1]);
+    let guess = mf.self_adjoint_eigenvalues(Side::Lower).map_or(f64::INFINITY, |e| e[n - 1]);
     let mu = i128::from(lmax_upper(&m, n, guess));
     // dᵀU = Σ (k − 1)/2 · 2q·ui = Σ (k − 1)·ui in grid units.
     let total = n as i128 * mu + yi.iter().map(|&v| i128::from(v)).sum::<i128>() + du;
@@ -572,10 +530,7 @@ fn fold(g: &Graph, fix: &[(usize, bool)]) -> (Graph, i64, Vec<(usize, bool)>) {
             *w.entry((ia.min(ib), ia.max(ib))).or_insert(0) += wt;
         }
     }
-    let e = w
-        .into_iter()
-        .filter(|e| e.1 != 0)
-        .map(|((a, b), w)| (a, b, w));
+    let e = w.into_iter().filter(|e| e.1 != 0).map(|((a, b), w)| (a, b, w));
     let h = Graph::new(k, e.collect()).expect("a folded simple graph");
     (h, c, map)
 }
@@ -610,12 +565,7 @@ fn transfer(cuts: &[Clique], from: &[(usize, bool)], to: &[(usize, bool)]) -> Ve
 
 /// Open node: parent bound, id (older first on ties), fixings `s_v = s_0 ⊕ p`, and the
 /// parent's active inequalities with the parent's fold.
-type Node = (
-    i64,
-    Reverse<u64>,
-    Vec<(usize, bool)>,
-    Arc<(Vec<Clique>, Vec<(usize, bool)>)>,
-);
+type Node = (i64, Reverse<u64>, Vec<(usize, bool)>, Arc<(Vec<Clique>, Vec<(usize, bool)>)>);
 
 /// Optional parts of the node bound, compared on the Biq Mac dev set: early branching,
 /// pentagonal and heptagonal inequalities, and children starting from their parent's
@@ -672,10 +622,7 @@ pub fn solve(g: &Graph, set: &Settings) -> Outcome {
         t => t,
     };
     faer::set_global_parallelism(Par::Seq);
-    let pool = rayon::ThreadPoolBuilder::new()
-        .num_threads(threads)
-        .build()
-        .expect("rayon pool");
+    let pool = rayon::ThreadPoolBuilder::new().num_threads(threads).build().expect("rayon pool");
     let mut s0 = g.heuristic(1, clock, set.seconds);
     let v0 = g.kl(&mut s0);
     let lower = AtomicI64::new(v0);
@@ -711,9 +658,7 @@ pub fn solve(g: &Graph, set: &Settings) -> Outcome {
             }
             match t.open.pop() {
                 Some(node) if node.0 <= lower.load(Ordering::Acquire) => {}
-                Some(node)
-                    if t.nodes >= set.nodes || clock.elapsed().as_secs_f64() > set.seconds =>
-                {
+                Some(node) if t.nodes >= set.nodes || clock.elapsed().as_secs_f64() > set.seconds => {
                     t.open.push(node);
                     t.stop = true;
                     wake.notify_all();
@@ -747,15 +692,7 @@ pub fn solve(g: &Graph, set: &Settings) -> Outcome {
                 let warm = transfer(&parent.0, &parent.1, &map);
                 let deadline = clock + std::time::Duration::from_secs_f64(set.seconds);
                 let warm = if set.opt.warm { warm } else { Vec::new() };
-                let node = pool.install(|| {
-                    bound(
-                        &h,
-                        warm,
-                        lower.load(Ordering::Acquire) - c,
-                        deadline,
-                        set.opt,
-                    )
-                });
+                let node = pool.install(|| bound(&h, warm, lower.load(Ordering::Acquire) - c, deadline, set.opt));
                 (rounds, added) = (node.rounds as u64, node.added);
                 // The parent's bound covers the node's cuts too; it is the tighter one when the
                 // deadline stopped this node's ADMM early. Without it, 39 of 107 uncertified Biq
@@ -765,9 +702,8 @@ pub fn solve(g: &Graph, set: &Settings) -> Outcome {
                 let (r, mut top) = (node.f.ncols(), (i64::MIN, Vec::new()));
                 for _ in 0..h.n.min(PLANES) {
                     let z: Vec<f64> = (0..r).map(|_| normal(&mut rand)).collect();
-                    let mut t: Vec<bool> = (0..h.n)
-                        .map(|i| (0..r).map(|j| node.f[(i, j)] * z[j]).sum::<f64>() >= 0.0)
-                        .collect();
+                    let mut t: Vec<bool> =
+                        (0..h.n).map(|i| (0..r).map(|j| node.f[(i, j)] * z[j]).sum::<f64>() >= 0.0).collect();
                     let v = h.descend(&mut t);
                     if v > top.0 {
                         top = (v, t);
@@ -853,15 +789,10 @@ mod tests {
         // X = I on 9 vertices except −0.3 off the diagonal within {1, 3, 4, 6, 8},
         // signs flipped on 3 and 6: q = 5 − 20·0.3 = −1 with the planted signs.
         let (set, b) = ([1, 3, 4, 6, 8], [1.0, -1.0, 1.0, -1.0, 1.0]);
-        let x = Mat::from_fn(9, 9, |i, j| {
-            match (
-                set.iter().position(|&v| v == i),
-                set.iter().position(|&v| v == j),
-            ) {
-                _ if i == j => 1.0,
-                (Some(p), Some(q)) => -0.3 * b[p] * b[q],
-                _ => 0.0,
-            }
+        let x = Mat::from_fn(9, 9, |i, j| match (set.iter().position(|&v| v == i), set.iter().position(|&v| v == j)) {
+            _ if i == j => 1.0,
+            (Some(p), Some(q)) => -0.3 * b[p] * b[q],
+            _ => 0.0,
         });
         let mut rand = uniform(3);
         let hit = (0..60).filter_map(|_| odd_search(&x, 5, &mut rand)).next();
@@ -885,11 +816,7 @@ mod tests {
             fix.dedup_by_key(|f| f.0);
             let (_, _, from) = fold(&g, &fix);
             let mut more = fix.clone();
-            more.extend(
-                fixes(1 + below(2), &mut below)
-                    .into_iter()
-                    .filter(|f| fix.iter().all(|g| g.0 != f.0)),
-            );
+            more.extend(fixes(1 + below(2), &mut below).into_iter().filter(|f| fix.iter().all(|g| g.0 != f.0)));
             more.sort_unstable();
             more.dedup_by_key(|f| f.0);
             let (_, _, to) = fold(&g, &more);
@@ -907,18 +834,14 @@ mod tests {
             let cut = Clique::new(vb);
             let moved = transfer(std::slice::from_ref(&cut), &from, &to);
             // A cut consistent with the finer fixings, read in both folds.
-            let x0: Vec<bool> = (0..to.iter().map(|p| p.0).max().unwrap() + 1)
-                .map(|_| below(2) == 1)
-                .collect();
+            let x0: Vec<bool> = (0..to.iter().map(|p| p.0).max().unwrap() + 1).map(|_| below(2) == 1).collect();
             let x: Vec<bool> = to.iter().map(|&(i, p)| x0[i] ^ p).collect();
             let read = |map: &[(usize, bool)], c: &Clique| -> f64 {
                 let mut side = vec![false; map.len()];
                 for (v, &(i, p)) in map.iter().enumerate() {
                     side[i] = x[v] ^ p;
                 }
-                let m = Mat::from_fn(map.len(), map.len(), |a, b| {
-                    if side[a] == side[b] { 1.0 } else { -1.0 }
-                });
+                let m = Mat::from_fn(map.len(), map.len(), |a, b| if side[a] == side[b] { 1.0 } else { -1.0 });
                 c.at(&m)
             };
             if let [t] = &moved[..] {

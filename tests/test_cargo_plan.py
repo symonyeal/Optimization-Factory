@@ -14,9 +14,7 @@ class Line:
         self.world = SimpleNamespace(stations={"A", "B", "C", "D"})
 
     def leg(self, a, b, ship):
-        return SimpleNamespace(
-            seconds=60 * abs(ord(a) - ord(b)), jumps=1, lines=[f"{a} to {b}"]
-        )
+        return SimpleNamespace(seconds=60 * abs(ord(a) - ord(b)), jumps=1, lines=[f"{a} to {b}"])
 
 
 class Manifest(unittest.TestCase):
@@ -109,9 +107,7 @@ class Manifest(unittest.TestCase):
             for i, q in enumerate(left):
                 for units in range(1, min(q, 3 - load) + 1):
                     new = (*left[:i], q - units, *left[i + 1 :])
-                    choices.append(
-                        abs(here - i - 1) + 1 + exhaustive(new, i + 1, load + units)
-                    )
+                    choices.append(abs(here - i - 1) + 1 + exhaustive(new, i + 1, load + units))
             return min(choices)
 
         for demand in itertools.product(range(1, 5), repeat=3):

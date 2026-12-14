@@ -30,33 +30,12 @@ fn brute(inst: &Instance) -> i128 {
 
 fn random(rng: &mut Rng, nreq: usize, vehicles: usize) -> Instance {
     let np = 1 + 2 * nreq;
-    let xy: Vec<(i64, i64)> = (0..np)
-        .map(|_| (rng.below(20) as i64, rng.below(20) as i64))
-        .collect();
-    let d = xy
-        .iter()
-        .map(|a| {
-            xy.iter()
-                .map(|b| ((a.0 - b.0).abs() + (a.1 - b.1).abs()) as u64)
-                .collect()
-        })
-        .collect();
+    let xy: Vec<(i64, i64)> = (0..np).map(|_| (rng.below(20) as i64, rng.below(20) as i64)).collect();
+    let d = xy.iter().map(|a| xy.iter().map(|b| ((a.0 - b.0).abs() + (a.1 - b.1).abs()) as u64).collect()).collect();
     let req = (0..nreq)
-        .map(|i| Request {
-            p: 1 + 2 * i,
-            q: 2 + 2 * i,
-            load: 1 + rng.below(4),
-            prize: rng.below(60) as i64,
-        })
+        .map(|i| Request { p: 1 + 2 * i, q: 2 + 2 * i, load: 1 + rng.below(4), prize: rng.below(60) as i64 })
         .collect();
-    Instance {
-        d,
-        req,
-        cap: 3 + rng.below(4),
-        budget: 40 + rng.below(60),
-        vehicles,
-        rate: 1,
-    }
+    Instance { d, req, cap: 3 + rng.below(4), budget: 40 + rng.below(60), vehicles, rate: 1 }
 }
 
 /// ALNS is a heuristic: on small instances it never exceeds the enumerated optimum,
@@ -86,9 +65,7 @@ fn alns_handles_lengths_without_triangle_inequality() {
     for trial in 0..300 {
         let mut inst = random(&mut rng, 3 + trial % 4, 1 + trial % 2);
         let np = inst.d.len();
-        inst.d = (0..np)
-            .map(|_| (0..np).map(|_| 1 + rng.below(40)).collect())
-            .collect();
+        inst.d = (0..np).map(|_| (0..np).map(|_| 1 + rng.below(40)).collect()).collect();
         let sol = inst.alns(300, trial as u64);
         assert_eq!(inst.profit(&sol.routes), Some(sol.profit), "trial {trial}");
         if inst.vehicles == 1 && inst.req.len() <= 4 {
@@ -107,11 +84,7 @@ fn vehicles_and_service_are_consistent() {
     for trial in 0..20 {
         let inst = random(&mut rng, 8, 1);
         let one = inst.alns(400, 1);
-        let three = Instance {
-            vehicles: 3,
-            ..inst
-        }
-        .alns(400, 1);
+        let three = Instance { vehicles: 3, ..inst }.alns(400, 1);
         assert!(three.profit >= one.profit, "trial {trial}");
         let mut seen = std::collections::HashSet::new();
         for s in three.routes.iter().flatten().filter(|s| s.1) {

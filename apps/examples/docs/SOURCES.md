@@ -31,7 +31,7 @@ notebook's saved Gurobi log reports, in the order they were solved.
 | Component | Source | Use |
 | --- | --- | --- |
 | SCIP 10.0.2 | https://scipopt.org (Apache-2.0), through russcip 0.11 and scip-sys 0.1.28 (`bundled`: scipopt/scipoptsuite-deploy v0.12.0) | Every model with a quadratic term; the cross-check of linear cases |
-| HiGHS 1.12.0 | https://github.com/ERGO-Code/HiGHS (MIT); Q. Huangfu, J. A. J. Hall, "Parallelizing the dual revised simplex method", *Math. Programming Computation* 10 (2018) 119–142 | LP, MILP and convex QP solves |
+| HiGHS 1.16.0 | https://github.com/ERGO-Code/HiGHS (MIT); Q. Huangfu, J. A. J. Hall, "Parallelizing the dual revised simplex method", *Math. Programming Computation* 10 (2018) 119–142 | LP, MILP and convex QP solves |
 | DeepHypergraph | https://github.com/iMoonLab/DeepHypergraph (`dhg/structure/hypergraphs/hypergraph.py`, read 2026-11-03) | Conventions of `Hg`: `Hypergraph(num_v, e_list, e_weight)`, `nbr_e`, `L_HGNN` = Θ, `L_sym` = I − Θ, `from_bigraph` |
 | Mt-KaHyPar 1.7 | https://github.com/kahypar/mt-kahypar, PyPI `mtkahypar` | `tools/blocks.py`, cut-net partitioning |
 | Row-net model | C. Aykanat, A. Pinar, Ü. V. Çatalyürek, "Permuting sparse rectangular matrices into block-diagonal form", *SIAM J. Sci. Comput.* 25 (2004) 1860–1879 | `mmi hgr` |

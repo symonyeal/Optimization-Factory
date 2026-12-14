@@ -5,15 +5,7 @@ use base::rng::Rng;
 
 /// Longest simple path by enumeration.
 fn brute(g: &Digraph, w: &[i64], s: usize, t: usize) -> Option<i128> {
-    fn go(
-        g: &Digraph,
-        w: &[i64],
-        v: usize,
-        t: usize,
-        on: &mut [bool],
-        len: i128,
-        best: &mut Option<i128>,
-    ) {
+    fn go(g: &Digraph, w: &[i64], v: usize, t: usize, on: &mut [bool], len: i128, best: &mut Option<i128>) {
         if v == t {
             *best = Some(best.map_or(len, |b| b.max(len)));
             return;
@@ -48,10 +40,7 @@ fn check(g: &Digraph, w: &[i64], s: usize, t: usize) -> usize {
         seen[v] = true;
     }
     assert_eq!(v, t);
-    assert_eq!(
-        p.arcs.iter().map(|&a| i128::from(w[a])).sum::<i128>(),
-        p.length
-    );
+    assert_eq!(p.arcs.iter().map(|&a| i128::from(w[a])).sum::<i128>(), p.length);
     p.rounds
 }
 
@@ -80,9 +69,7 @@ fn cyclic_graphs_use_cycle_cuts() {
     let mut cut = 0;
     for _ in 0..150 {
         let n = 3 + r.below(5) as usize;
-        let ends: Vec<_> = (0..3 * n)
-            .map(|_| (r.below(n as u64) as usize, r.below(n as u64) as usize))
-            .collect();
+        let ends: Vec<_> = (0..3 * n).map(|_| (r.below(n as u64) as usize, r.below(n as u64) as usize)).collect();
         let w: Vec<i64> = ends.iter().map(|_| r.below(21) as i64 - 5).collect();
         let g = Digraph::new(n, ends).unwrap();
         cut += check(&g, &w, 0, n - 1);

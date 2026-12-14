@@ -52,9 +52,7 @@ def read_graph(data):
 
 def rust(engine, path):
     start = perf_counter()
-    output = subprocess.check_output(
-        [engine, "--mis", path, str(LIMIT_NODES)], text=True
-    )
+    output = subprocess.check_output([engine, "--mis", path, str(LIMIT_NODES)], text=True)
     seconds = perf_counter() - start
     summary, witness = output.splitlines()
     lower, upper, nodes = map(int, summary.split(","))
@@ -76,9 +74,7 @@ def highs(n, edges):
     col = np.asarray(edges, dtype=int).reshape(-1)
     a = coo_array((np.ones(row.size), (row, col)), shape=(len(edges), n)).tocsc()
     with warnings.catch_warnings():
-        warnings.filterwarnings(
-            "ignore", message="Unrecognized options detected: .*threads"
-        )
+        warnings.filterwarnings("ignore", message="Unrecognized options detected: .*threads")
         result = milp(
             -np.ones(n),
             integrality=np.ones(n),
@@ -149,13 +145,9 @@ def validate(result, n, edges, published):
     lower = len(vertices)
     upper = float(upper)
     if lower > published or not published - 1e-7 <= upper <= n + 1e-7:
-        raise ValueError(
-            f"solver interval [{lower}, {upper}] contradicts the reference"
-        )
+        raise ValueError(f"solver interval [{lower}, {upper}] contradicts the reference")
     if status == "optimal" and (lower != published or abs(upper - lower) > 1e-7):
-        raise ValueError(
-            "solver claimed optimality without a matching witness and bound"
-        )
+        raise ValueError("solver claimed optimality without a matching witness and bound")
     return {
         "status": status,
         "lower_bound": lower,
@@ -168,9 +160,7 @@ def validate(result, n, edges, published):
 
 
 def run(engine, inputs, hybrid):
-    manifest = json.loads(
-        (ROOT / "benchmarks/frontierco.json").read_text(encoding="utf-8")
-    )
+    manifest = json.loads((ROOT / "benchmarks/frontierco.json").read_text(encoding="utf-8"))
     revision = manifest["revision"]
     base = f"https://huggingface.co/datasets/CO-Bench/FrontierCO/resolve/{revision}/MIS/easy_test_instances"
     inputs.mkdir(parents=True, exist_ok=True)
@@ -193,23 +183,16 @@ def run(engine, inputs, hybrid):
         rust_result = rust(engine, path)
         rust_record = validate(rust_result, n, edges, optimum)
         if hybrid:
-            fallback = (
-                rust_record["status"] != "optimal"
-                and rust_record["wall_seconds"] < LIMIT_SECONDS
-            )
+            fallback = rust_record["status"] != "optimal" and rust_record["wall_seconds"] < LIMIT_SECONDS
             if fallback:
                 scip_result, scip_version = scip(n, edges, start, shared_budget=True)
                 scip_record = validate(scip_result, n, edges, optimum)
-                best = max(
-                    (scip_record, rust_record), key=lambda row: row["lower_bound"]
-                )
+                best = max((scip_record, rust_record), key=lambda row: row["lower_bound"])
                 hybrid_record = {
                     **scip_record,
                     "lower_bound": best["lower_bound"],
                     "witness": best["witness"],
-                    "upper_bound": min(
-                        scip_record["upper_bound"], rust_record["upper_bound"]
-                    ),
+                    "upper_bound": min(scip_record["upper_bound"], rust_record["upper_bound"]),
                 }
             else:
                 hybrid_record = rust_record
@@ -263,11 +246,7 @@ if __name__ == "__main__":
     parser.add_argument("--engine", required=True, type=Path)
     parser.add_argument("--inputs", required=True, type=Path)
     parser.add_argument("--output", required=True, type=Path)
-    parser.add_argument(
-        "--hybrid", action="store_true", help="run the post hoc Rust-to-SCIP fallback"
-    )
+    parser.add_argument("--hybrid", action="store_true", help="run the post hoc Rust-to-SCIP fallback")
     args = parser.parse_args()
     result = run(args.engine.resolve(strict=True), args.inputs, args.hybrid)
-    args.output.write_text(
-        json.dumps(result, indent=2, allow_nan=False) + "\n", encoding="utf-8"
-    )
+    args.output.write_text(json.dumps(result, indent=2, allow_nan=False) + "\n", encoding="utf-8")

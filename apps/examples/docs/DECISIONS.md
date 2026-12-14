@@ -17,7 +17,7 @@ recorded objective; their methods are unit-tested instead. Still to port:
 
 ## Solvers
 
-- **Two backends, one model type.** `milp::Model` holds linear rows plus optional quadratic terms. `solve` sends a
+- **Two backends, one model type.** `lp::Model` holds linear rows plus optional quadratic terms. `solve` sends a
   linear model to HiGHS and anything with a quadratic term to SCIP. `solve_on` picks one explicitly, and a test runs
   every linear case on both solvers and requires equal optima, so each solver checks the other.
 - **SCIP through russcip's bundled build.** The `scip-sys` crate ships pregenerated bindings and downloads the
@@ -74,8 +74,9 @@ recorded objective; their methods are unit-tested instead. Still to port:
 
 ## Engineering choices
 
-- **HiGHS 1.12.0 is built from source (git submodule) with hand-written C bindings**, following the author's
-  Sparse-Portfolio-Optimization (`pf-highs`), including the optimisation flags without which HiGHS builds unoptimised.
+- **HiGHS comes from the workspace's `highs-sys` (HiGHS 1.16.0)**, one HiGHS for every crate; the root
+  `.cargo/config.toml` sets `CL=/O2`, without which HiGHS builds unoptimised on MSVC. The cases were first
+  written against a vendored HiGHS 1.12.0 with hand-written bindings; every Gurobi oracle was re-checked on 1.16.0.
 - **Rows are stored by row (CSR) and passed to HiGHS that way**; `mmi hgr` reads the same rows.
 - **Instance data are extracted, not retyped.** `tools/import_gurobi.py` runs each notebook's parameter cells
   against a stub `gurobipy`. Data built inside a solve function are captured from that function's local variables

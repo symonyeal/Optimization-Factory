@@ -1,7 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/*"]
-default-members = ["crates/*"]
+members = ["crates/*", "apps/*"]
 
 [workspace.package]
 version = "0.2.0"
@@ -14,7 +13,24 @@ publish = false
 base = { path = "crates/base" }
 net = { path = "crates/net" }
 discrete = { path = "crates/discrete" }
+lp = { path = "crates/lp" }
+hyper = { path = "crates/hyper" }
 rayon = "1.11.0"
 faer = { version = "0.24.4", default-features = false, features = ["std", "rayon", "linalg"] }
 highs = "2.4.0"
 highs-sys = "1.16.0"
+russcip = { version = "0.11", default-features = false, features = ["bundled"] }
+# Named directly so that lp's build script receives DEP_SCIP_LIBDIR.
+scip-sys = { version = "0.1.28", default-features = false, features = ["bundled"] }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+
+[workspace.lints.rust]
+unsafe_op_in_unsafe_fn = "deny"
+
+[workspace.lints.clippy]
+# The code transcribes the sources' notation: single-letter and short symbols are deliberate.
+many_single_char_names = "allow"
+similar_names = "allow"
+too_many_arguments = "allow"
+needless_range_loop = "allow"

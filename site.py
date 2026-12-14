@@ -129,19 +129,13 @@ def ecdf(series, budget, w=640, h=260):
         pts.append((X(budget), Y(len(times))))
         path = " ".join(f"{x:.1f},{y:.1f}" for x, y in pts)
         width = 2.5 if s == "qof" else 1.5
-        out.append(
-            f'<polyline points="{path}" fill="none" stroke="{INK[s]}" stroke-width="{width}"/>'
-        )
-        labels.append(
-            [Y(len(times)), f"{LABEL[s]} {len(times)}/{len(v['all'])}", INK[s]]
-        )
+        out.append(f'<polyline points="{path}" fill="none" stroke="{INK[s]}" stroke-width="{width}"/>')
+        labels.append([Y(len(times)), f"{LABEL[s]} {len(times)}/{len(v['all'])}", INK[s]])
     labels.sort()
     for k in range(1, len(labels)):  # keep direct labels 13 px apart
         labels[k][0] = max(labels[k][0], labels[k - 1][0] + 13)
     for y, text, ink in labels:
-        out.append(
-            f'<text x="{w - pad_r + 6}" y="{y + 4:.1f}" class="lab" fill="{ink}">{esc(text)}</text>'
-        )
+        out.append(f'<text x="{w - pad_r + 6}" y="{y + 4:.1f}" class="lab" fill="{ink}">{esc(text)}</text>')
     out.append("</svg></div>")
     return "".join(out)
 
@@ -178,9 +172,7 @@ def table(head, rows, cls="data"):
 
 
 def build(results, out):
-    held, dev, slot = (
-        load(results / f) for f in ("heldout.jsonl", "dev.jsonl", "slot.jsonl")
-    )
+    held, dev, slot = (load(results / f) for f in ("heldout.jsonl", "dev.jsonl", "slot.jsonl"))
     best = audit(held + dev)
     budget = max((r["budget"] for r in held), default=300)
     by = {}
@@ -197,11 +189,7 @@ def build(results, out):
     hard = [n for n in names if cell(n)[1] >= 6]
     gauss_hard = [n for n in hard if cell(n)[0] == "gaussian"]
     facts = [f"<b>{count(s)}</b>/{len(by[s])} certified by {LABEL[s]}" for s in solvers]
-    qof_times = [
-        by["qof"][n]["seconds"]
-        for n in gauss_hard
-        if n in by.get("qof", {}) and certified(by["qof"][n])
-    ]
+    qof_times = [by["qof"][n]["seconds"] for n in gauss_hard if n in by.get("qof", {}) and certified(by["qof"][n])]
     lead = (
         f"On {n_all} held-out 3D spin glasses (L = 4, 6, 8; {budget:g} s per instance, one core), "
         + "; ".join(facts)
@@ -213,10 +201,7 @@ def build(results, out):
         rows = []
         for d, L in CELLS:
             ns = [n for n in names if cell(n) == (d, L)]
-            rows.append(
-                [f"{d} L={L} (n={len(ns)})"]
-                + [f"{count(s, lambda n, ns=ns: n in ns)}" for s in ss]
-            )
+            rows.append([f"{d} L={L} (n={len(ns)})"] + [f"{count(s, lambda n, ns=ns: n in ns)}" for s in ss])
         return table(["Cell"] + [LABEL[s] for s in ss], rows, "data counts")
 
     counts = counts_table(solvers)
@@ -226,21 +211,14 @@ def build(results, out):
     series = {
         s: {
             "all": [n for n in gauss_hard if n in by[s]],
-            "cert": [
-                by[s][n]["seconds"]
-                for n in gauss_hard
-                if n in by[s] and certified(by[s][n])
-            ],
+            "cert": [by[s][n]["seconds"] for n in gauss_hard if n in by[s] and certified(by[s][n])],
         }
         for s in solvers
     }
     med = statistics.median(qof_times) if qof_times else None
 
     # Gaps left when uncertified.
-    open_ = {
-        s: [gap(by[s][n]) * 100 for n in hard if n in by[s] and gap(by[s][n])]
-        for s in solvers
-    }
+    open_ = {s: [gap(by[s][n]) * 100 for n in hard if n in by[s] and gap(by[s][n])] for s in solvers}
     med_gap = {s: statistics.median(g) if g else 0.0 for s, g in open_.items()}
     top = max(med_gap.values(), default=0) or 1
     gap_rows = [
@@ -248,9 +226,7 @@ def build(results, out):
             LABEL[s],
             med_gap[s],
             top,
-            f"median {med_gap[s]:.2f}% over {len(open_[s])} open"
-            if open_[s]
-            else "none open",
+            f"median {med_gap[s]:.2f}% over {len(open_[s])} open" if open_[s] else "none open",
             s == "qof",
         )
         for s in solvers
@@ -261,11 +237,7 @@ def build(results, out):
     for s in HEUR:
         if s not in by:
             continue
-        hit = [
-            by[s][n]
-            for n in gauss_hard
-            if n in by[s] and by[s][n].get("target") is not None
-        ]
+        hit = [by[s][n] for n in gauss_hard if n in by[s] and by[s][n].get("target") is not None]
         reached = [r for r in hit if r["lower"] >= r["target"]]
         t = statistics.median([r["seconds"] for r in reached]) if reached else None
         fp.append((LABEL[s], len(reached), len(hit), t))
@@ -308,9 +280,7 @@ def build(results, out):
     # Quantum slot.
     slot_html = "<p>No slot results.</p>"
     if slot:
-        shots = sorted(
-            {int(k.split("_")[-1]) for k in slot[0] if k.startswith("hit_qaoa_")}
-        )
+        shots = sorted({int(k.split("_")[-1]) for k in slot[0] if k.startswith("hit_qaoa_")})
         useful = [r for r in slot if r["gain"] > 0]
         srows = []
         for s in shots:
@@ -319,9 +289,7 @@ def build(results, out):
                     [
                         f"{'Depth-1 QAOA' if name == 'qaoa' else 'Uniform'}, {s} shots",
                         f"{statistics.mean(r[f'hit_{name}_{s}'] for r in slot):.4f}",
-                        f"{statistics.mean(r[f'hit_{name}_{s}'] for r in useful):.4f}"
-                        if useful
-                        else "—",
+                        f"{statistics.mean(r[f'hit_{name}_{s}'] for r in useful):.4f}" if useful else "—",
                     ]
                 )
         srows.append(["Exact classical solve (any shot count)", "1.0000", "1.0000"])
@@ -344,10 +312,7 @@ def build(results, out):
             if r is None:
                 row.append("—")
             elif s in HEUR:
-                row.append(
-                    f"{fmt_s(r['seconds'])} s"
-                    + ("" if r["lower"] == lo else f" (−{lo - r['lower']})")
-                )
+                row.append(f"{fmt_s(r['seconds'])} s" + ("" if r["lower"] == lo else f" (−{lo - r['lower']})"))
             elif certified(r):
                 row.append(f"<span class=ok>{fmt_s(r['seconds'])} s</span>")
             elif r["lower"] is None:
@@ -356,8 +321,7 @@ def build(results, out):
                 row.append(f"<span class=bad>gap {gap(r) * 100:.2f}%</span>")
         inst_rows.append(row)
     inst = table(
-        ["Instance", "Best cut", "Status"]
-        + [LABEL[s] for s in solvers + [h for h in HEUR if h in by]],
+        ["Instance", "Best cut", "Status"] + [LABEL[s] for s in solvers + [h for h in HEUR if h in by]],
         inst_rows,
         "data inst",
     )
@@ -366,11 +330,7 @@ def build(results, out):
     src = json.loads(SOURCES.read_text())
     versions = sorted({(r["solver"], r["version"]) for r in held})
     hosts = sorted({r["host"] for r in held})
-    raw = (
-        base64.b64encode((results / "heldout.jsonl").read_bytes()).decode()
-        if held
-        else ""
-    )
+    raw = base64.b64encode((results / "heldout.jsonl").read_bytes()).decode() if held else ""
     prov = (
         table(["Solver", "Version"], [[LABEL.get(a, a), esc(b)] for a, b in versions])
         + f"<p>Data: QQA4CO <code>ea3d</code> at Hugging Face revision <code>{REV[:12]}</code>, "

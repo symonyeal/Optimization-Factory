@@ -53,9 +53,7 @@ def graph(Q):
     n = len(Q)
     c = Q.sum(axis=1)
     rows = [(1, i + 2, -c[i]) for i in range(n) if c[i]]
-    rows += [
-        (i + 2, j + 2, Q[i, j]) for i in range(n) for j in range(i + 1, n) if Q[i, j]
-    ]
+    rows += [(i + 2, j + 2, Q[i, j]) for i in range(n) for j in range(i + 1, n) if Q[i, j]]
     return n + 1, rows
 
 
@@ -72,9 +70,7 @@ def table(tex):
         name = m.group(1).replace("\\_", "_")
         cells = m.group(2).split("&")
         cells = cells[2:] if len(cells) >= 3 else cells
-        nums = [
-            round(float(x)) for x in re.findall(r"-?\d+(?:\.\d+)?", "&".join(cells))
-        ]
+        nums = [round(float(x)) for x in re.findall(r"-?\d+(?:\.\d+)?", "&".join(cells))]
         if nums and not name.lower().startswith(("problem", "name")):
             known[name] = (min(nums), max(nums))
     return known
@@ -122,11 +118,7 @@ def original(data, name):
 
 def part(name):
     """dev when the name's SHA-256 is divisible by 4 (docs/BIQMAC.md), else heldout."""
-    return (
-        "dev"
-        if int(hashlib.sha256(name.encode()).hexdigest(), 16) % 4 == 0
-        else "heldout"
-    )
+    return "dev" if int(hashlib.sha256(name.encode()).hexdigest(), 16) % 4 == 0 else "heldout"
 
 
 def sparse(path):
@@ -153,40 +145,22 @@ def run(data, solver, which, seconds, engine, only=None, jobs=1):
     paths = sorted(
         p
         for p in (data / "instances").glob("*.txt")
-        if (p.stem in names if names is not None else part(p.stem) == which)
-        and (not only or only in p.stem)
+        if (p.stem in names if names is not None else part(p.stem) == which) and (not only or only in p.stem)
     )
-    solvers.run(
-        data / "runs.jsonl", solver, paths, seconds, engine, {}, {"set": which}, jobs
-    )
+    solvers.run(data / "runs.jsonl", solver, paths, seconds, engine, {}, {"set": which}, jobs)
 
 
 def summary(data, which):
     """Per solver and class: certified count and shifted geometric mean time (shift 1 s,
     uncertified runs at the budget), as registered in docs/BIQMAC.md."""
-    rows = [
-        r
-        for r in map(json.loads, (data / "runs.jsonl").read_text().splitlines())
-        if r["set"] == which
-    ]
-    cls = {
-        r["instance"]: "sparse"
-        if sparse(data / "instances" / f"{r['instance']}.txt")
-        else "dense"
-        for r in rows
-    }
+    rows = [r for r in map(json.loads, (data / "runs.jsonl").read_text().splitlines()) if r["set"] == which]
+    cls = {r["instance"]: "sparse" if sparse(data / "instances" / f"{r['instance']}.txt") else "dense" for r in rows}
     print(f"{'solver':10} {'class':6} {'jobs':>4} {'certified':>10} {'sgm s':>7}")
     keys = sorted({(r["solver"], cls[r["instance"]], r["jobs"]) for r in rows})
     for s, c, jobs in keys:
-        rs = [
-            r
-            for r in rows
-            if (r["solver"], cls[r["instance"]], r["jobs"]) == (s, c, jobs)
-        ]
+        rs = [r for r in rows if (r["solver"], cls[r["instance"]], r["jobs"]) == (s, c, jobs)]
         ok = [solvers.certified(r) for r in rs]
-        t = [
-            min(r["seconds"], r["budget"]) if k else r["budget"] for r, k in zip(rs, ok)
-        ]
+        t = [min(r["seconds"], r["budget"]) if k else r["budget"] for r, k in zip(rs, ok)]
         sgm = np.exp(np.mean(np.log(np.array(t) + 1))) - 1
         print(f"{s:10} {c:6} {jobs:4} {sum(ok):4}/{len(rs):<5} {sgm:7.2f}")
 
@@ -227,15 +201,11 @@ def check(data):
                 bad.append(f"{r['solver']} {name}: certified {r['lower']} != table")
     if bad:
         sys.exit("\n".join(bad))
-    print(
-        f"{len(runs)} runs: every witness recomputes on the original files; table agrees"
-    )
+    print(f"{len(runs)} runs: every witness recomputes on the original files; table agrees")
 
 
 def main():
-    p = argparse.ArgumentParser(
-        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
-    )
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("command", choices=["fetch", "run", "check", "summary"])
     p.add_argument("data", type=pathlib.Path)
     p.add_argument("solver", nargs="?")

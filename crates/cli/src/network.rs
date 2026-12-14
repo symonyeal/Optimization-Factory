@@ -24,10 +24,7 @@ use net::{longest, rcsp, vrp};
 use std::str::FromStr;
 
 fn labels(vs: impl IntoIterator<Item = usize>) -> String {
-    vs.into_iter()
-        .map(|v| (v + 1).to_string())
-        .collect::<Vec<_>>()
-        .join(",")
+    vs.into_iter().map(|v| (v + 1).to_string()).collect::<Vec<_>>().join(",")
 }
 
 /// An arc `(u, v, w)`.
@@ -112,32 +109,20 @@ pub fn min_cost_flow(args: &[String]) -> Result<(), String> {
         }
         let v = index(f[1], n, *l)?;
         if b[v].replace(parse::<i64>(f[2], *l)?).is_some() {
-            return Err(format!(
-                "line {l}: a second `n` record for vertex {}",
-                v + 1
-            ));
+            return Err(format!("line {l}: a second `n` record for vertex {}", v + 1));
         }
     }
     let b: Vec<i64> = b.into_iter().map(|x| x.unwrap_or(0)).collect();
     let arcs = named(&rest, "a", 5, sz[1])?
         .into_iter()
         .map(|(l, f)| {
-            Ok((
-                index(f[0], n, l)?,
-                index(f[1], n, l)?,
-                parse(f[2], l)?,
-                capacity(f[3], l)?,
-                parse(f[4], l)?,
-            ))
+            Ok((index(f[0], n, l)?, index(f[1], n, l)?, parse(f[2], l)?, capacity(f[3], l)?, parse(f[4], l)?))
         })
         .collect::<Result<Vec<_>, String>>()?;
     match flow::Problem::new(b, arcs)?.simplex() {
         flow::Outcome::Optimal { cost, x, .. } => {
             println!("optimal,{cost}");
-            println!(
-                "{}",
-                x.iter().map(i64::to_string).collect::<Vec<_>>().join(" ")
-            );
+            println!("{}", x.iter().map(i64::to_string).collect::<Vec<_>>().join(" "));
         }
         flow::Outcome::Infeasible => println!("infeasible"),
         flow::Outcome::Unbounded => println!("unbounded"),
@@ -159,14 +144,7 @@ pub fn multicommodity(args: &[String]) -> Result<(), String> {
     let n = sz[0];
     let arcs = named(&rest, "a", 4, sz[1])?
         .into_iter()
-        .map(|(l, f)| {
-            Ok((
-                index(f[0], n, l)?,
-                index(f[1], n, l)?,
-                parse(f[3], l)?,
-                capacity(f[2], l)?,
-            ))
-        })
+        .map(|(l, f)| Ok((index(f[0], n, l)?, index(f[1], n, l)?, parse(f[3], l)?, capacity(f[2], l)?)))
         .collect::<Result<Vec<_>, String>>()?;
     let k = named(&rest, "k", 3, sz[2])?
         .into_iter()
@@ -180,18 +158,11 @@ pub fn multicommodity(args: &[String]) -> Result<(), String> {
     };
     match out {
         mcf::Outcome::Infeasible => println!("infeasible"),
-        mcf::Outcome::Optimal {
-            cost,
-            x,
-            columns,
-            nodes,
-        } => {
+        mcf::Outcome::Optimal { cost, x, columns, nodes } => {
             println!("optimal,{cost},{columns},{nodes}");
             for (k, xk) in x.iter().enumerate() {
-                let used: Vec<String> = (0..xk.len())
-                    .filter(|&a| xk[a] > 1e-9)
-                    .map(|a| format!("{}={}", a + 1, xk[a]))
-                    .collect();
+                let used: Vec<String> =
+                    (0..xk.len()).filter(|&a| xk[a] > 1e-9).map(|a| format!("{}={}", a + 1, xk[a])).collect();
                 println!("{}: {}", k + 1, used.join(" "));
             }
         }
@@ -217,11 +188,7 @@ pub fn constrained(args: &[String]) -> Result<(), String> {
             rk.push(parse(f[3 + k], l)?);
         }
     }
-    let limit = named(&rest, "l", nr, 1)?[0]
-        .1
-        .iter()
-        .map(|t| parse(t, 0))
-        .collect::<Result<_, _>>()?;
+    let limit = named(&rest, "l", nr, 1)?[0].1.iter().map(|t| parse(t, 0)).collect::<Result<_, _>>()?;
     let g = Digraph::new(n, ends)?;
     let (s, t) = (index(s, n, 0)?, index(t, n, 0)?);
     let p = rcsp::Problem { g, c, r, limit };
@@ -271,10 +238,8 @@ pub fn routing(args: &[String]) -> Result<(), String> {
     let sol = inst.alns(parse(iterations, 0)?, parse(seed, 0)?);
     println!("{}", sol.profit);
     for r in sol.routes.iter().filter(|r| !r.is_empty()) {
-        let stops: Vec<String> = r
-            .iter()
-            .map(|&(i, pick)| format!("{}{}", if pick { '+' } else { '-' }, i + 1))
-            .collect();
+        let stops: Vec<String> =
+            r.iter().map(|&(i, pick)| format!("{}{}", if pick { '+' } else { '-' }, i + 1)).collect();
         println!("{}", stops.join(" "));
     }
     Ok(())

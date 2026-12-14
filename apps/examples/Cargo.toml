@@ -1,0 +1,33 @@
+[workspace]
+resolver = "3"
+members = ["crates/*"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.88"
+publish = false
+license = "Apache-2.0"
+
+[workspace.dependencies]
+milp = { path = "crates/milp" }
+hyper = { path = "crates/hyper" }
+cmake = "0.1.58"
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+russcip = { version = "0.11", default-features = false, features = ["bundled"] }
+# Named directly so that milp's build script receives DEP_SCIP_LIBDIR.
+scip-sys = { version = "0.1.28", default-features = false, features = ["bundled"] }
+
+[workspace.lints.rust]
+unsafe_op_in_unsafe_fn = "deny"
+
+[workspace.lints.clippy]
+# The code transcribes the sources' notation: single-letter and short symbols are deliberate.
+many_single_char_names = "allow"
+similar_names = "allow"
+too_many_arguments = "allow"
+needless_range_loop = "allow"
+
+[profile.release]
+debug = false

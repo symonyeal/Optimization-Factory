@@ -3,6 +3,7 @@
 //! Every method must return the same cost for every pair, or the run panics.
 
 use quantum_optimization_factory::cch::Cch;
+use quantum_optimization_factory::rng::Rng;
 use quantum_optimization_factory::routing::Network;
 use std::time::Instant;
 
@@ -37,13 +38,8 @@ fn main() {
     let metric = cch.customize(&g.w);
     let custom = clock.elapsed();
 
-    let mut seed = 1u64;
-    let mut draw = || {
-        seed = seed
-            .wrapping_mul(6364136223846793005)
-            .wrapping_add(1442695040888963407);
-        (seed >> 33) as usize % n
-    };
+    let mut rng = Rng::new(1);
+    let mut draw = || rng.below(n as u64) as usize;
     let queries: Vec<(usize, usize)> = (0..pairs).map(|_| (draw(), draw())).collect();
 
     let mut reference = vec![];

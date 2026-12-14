@@ -87,9 +87,10 @@ impl Problem {
         Outcome::Optimal { cost, x, pi }
     }
 
-    /// Successive shortest paths after saturating every negative-cost arc. An optimal
-    /// flow exceeds `B = Σ b⁺ + Σ finite u` on no arc unless the problem is unbounded,
-    /// so uncapacitated arcs get capacity `B + 1` and a flow above `B` reports it.
+    /// Successive shortest paths after saturating every negative-cost arc. A feasible
+    /// problem is unbounded exactly when the uncapacitated arcs hold a negative cycle
+    /// (Bellman–Ford). Otherwise some optimal flow carries at most
+    /// `B = Σ b⁺ + Σ finite u` on every arc, so uncapacitated arcs get capacity `B + 1`.
     pub fn ssp(&self) -> Outcome {
         let m = self.g.m();
         let (mut e, mut cap) = self.shifted();
@@ -103,6 +104,19 @@ impl Problem {
             .chain(finite)
             .fold(0i64, |s, &v| s.saturating_add(v));
         let open: Vec<bool> = cap.iter().map(|&u| u == INF).collect();
+        let mut d = vec![0i128; self.g.n];
+        // Rounds stop changing within n rounds unless a negative cycle exists.
+        let converged = (0..=self.g.n).any(|_| {
+            let mut changed = false;
+            for a in (0..m).filter(|&a| open[a]) {
+                let via = d[self.g.tail[a]] + i128::from(self.c[a]);
+                if via < d[self.g.head[a]] {
+                    d[self.g.head[a]] = via;
+                    changed = true;
+                }
+            }
+            !changed
+        });
         for u in cap.iter_mut().filter(|u| **u == INF) {
             *u = big.saturating_add(1);
         }
@@ -165,7 +179,7 @@ impl Problem {
             e[root] -= delta;
             e[t] += delta;
         }
-        if (0..m).any(|a| open[a] && y[a] > big) {
+        if !converged {
             return Outcome::Unbounded;
         }
         self.finish(y, pi)

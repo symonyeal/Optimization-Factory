@@ -9,14 +9,18 @@ pub mod branch;
 pub mod cch;
 pub mod flow;
 pub mod graph;
+pub mod longest;
 pub mod maxcut;
 #[cfg(feature = "lp")]
 pub mod mcf;
 pub mod mis;
 pub mod qubo;
+pub mod rcsp;
 pub mod reduce;
+pub mod rng;
 pub mod routing;
 pub mod sdp;
+pub mod vrp;
 
 use qubo::Qubo;
 

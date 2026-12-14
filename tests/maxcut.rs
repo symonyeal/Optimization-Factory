@@ -3,47 +3,14 @@
 use quantum_optimization_factory::maxcut::{Graph, fixings, safe_bound};
 use std::time::Instant;
 
-/// Deterministic xorshift64 stream.
-struct Rng(u64);
-impl Rng {
-    fn next(&mut self) -> u64 {
-        self.0 ^= self.0 << 13;
-        self.0 ^= self.0 >> 7;
-        self.0 ^= self.0 << 17;
-        self.0
-    }
-    fn below(&mut self, k: u64) -> u64 {
-        self.next() % k
-    }
-}
+use quantum_optimization_factory::rng::Rng;
 
-/// Random simple graph on `n` vertices with weights in −5..=5.
-fn graph(r: &mut Rng, n: usize, p: u64) -> Graph {
-    let mut e = Vec::new();
-    for v in 0..n {
-        for u in 0..v {
-            if r.below(100) < p {
-                e.push((u, v, r.below(11) as i64 - 5));
-            }
-        }
-    }
-    Graph::new(n, e).unwrap()
-}
-
-fn sides(n: usize, mask: u64) -> Vec<bool> {
-    (0..n).map(|v| mask >> v & 1 == 1).collect()
-}
-
-fn optimum(g: &Graph) -> i64 {
-    (0..1u64 << g.n)
-        .map(|m| g.value(&sides(g.n, m)))
-        .max()
-        .unwrap()
-}
+mod common;
+use common::{graph, optimum, sides};
 
 #[test]
 fn separated_inequalities_hold_for_every_cut() {
-    let mut r = Rng(7);
+    let mut r = Rng::new(7);
     for _ in 0..200 {
         let n = 3 + r.below(6) as usize;
         let g = graph(&mut r, n, 60);
@@ -118,7 +85,7 @@ fn least_cycle_cost(g: &Graph, x: &[f64]) -> f64 {
 
 #[test]
 fn exact_separation_matches_cycle_enumeration_and_returns_simple_cycles() {
-    let mut r = Rng(23);
+    let mut r = Rng::new(23);
     for t in 0..800 {
         let n = 3 + r.below(9) as usize;
         let g = graph(&mut r, n, 30 + 40 / n as u64 * 4);
@@ -182,7 +149,7 @@ fn exact_separation_finds_a_violation_whenever_one_exists() {
 
 #[test]
 fn shrunk_qubo_energy_is_minus_the_lifted_cut() {
-    let mut r = Rng(11);
+    let mut r = Rng::new(11);
     for _ in 0..200 {
         let n = 2 + r.below(8) as usize;
         let g = graph(&mut r, n, 50);
@@ -197,7 +164,7 @@ fn shrunk_qubo_energy_is_minus_the_lifted_cut() {
         assert_eq!(best.energy, *energies.iter().min().unwrap());
     }
     // With k = n nothing is imposed, so the shrunk optimum is the global optimum.
-    let mut r = Rng(5);
+    let mut r = Rng::new(5);
     for _ in 0..50 {
         let n = 2 + r.below(8) as usize;
         let g = graph(&mut r, n, 50);
@@ -210,7 +177,7 @@ fn shrunk_qubo_energy_is_minus_the_lifted_cut() {
 /// for random duals, boxes and thresholds; and the rule fires.
 #[test]
 fn reduced_cost_fixings_keep_every_better_cut() {
-    let mut r = Rng(29);
+    let mut r = Rng::new(29);
     let mut fired = 0;
     for _ in 0..600 {
         let n = 3 + r.below(6) as usize;
@@ -260,7 +227,7 @@ fn reduced_cost_fixings_keep_every_better_cut() {
 
 #[test]
 fn safe_bound_holds_for_any_nonnegative_duals_and_box() {
-    let mut r = Rng(13);
+    let mut r = Rng::new(13);
     for _ in 0..200 {
         let n = 3 + r.below(5) as usize;
         let g = graph(&mut r, n, 70);
@@ -294,7 +261,7 @@ fn safe_bound_holds_for_any_nonnegative_duals_and_box() {
 
 #[test]
 fn descent_and_annealing_are_deterministic_local_optima() {
-    let mut r = Rng(17);
+    let mut r = Rng::new(17);
     for _ in 0..100 {
         let n = 2 + r.below(9) as usize;
         let g = graph(&mut r, n, 50);
@@ -314,7 +281,7 @@ fn descent_and_annealing_are_deterministic_local_optima() {
 
 #[test]
 fn kernighan_lin_and_rank_two_heuristic() {
-    let mut r = Rng(31);
+    let mut r = Rng::new(31);
     let mut hits = 0;
     let cases = 300;
     for _ in 0..cases {
@@ -355,7 +322,7 @@ fn kernighan_lin_and_rank_two_heuristic() {
 #[test]
 fn branch_and_cut_certifies_the_brute_force_optimum() {
     use quantum_optimization_factory::branch::{Settings, solve};
-    let mut r = Rng(19);
+    let mut r = Rng::new(19);
     for case in 0..150 {
         let n = 2 + r.below(10) as usize;
         let p = 40 + r.below(60);
@@ -382,7 +349,7 @@ fn branch_and_cut_certifies_the_brute_force_optimum() {
 #[test]
 fn node_limit_keeps_a_valid_interval() {
     use quantum_optimization_factory::branch::{Settings, solve};
-    let mut r = Rng(23);
+    let mut r = Rng::new(23);
     for _ in 0..40 {
         let g = graph(&mut r, 12, 60);
         let best = optimum(&g);
@@ -441,7 +408,7 @@ fn granular_weights_certify_with_rounded_bounds() {
     use quantum_optimization_factory::maxcut::granule;
     assert_eq!(granule(&[6, -9, 0, 15]), 3);
     assert_eq!(granule(&[0, 0]), 1);
-    let mut r = Rng(29);
+    let mut r = Rng::new(29);
     for case in 0..60 {
         let threads = 1 + 3 * (case % 2);
         let n = 3 + r.below(9) as usize;
@@ -486,7 +453,7 @@ fn recording_preserves_the_single_thread_search() {
         anneal: 0,
         threads: 1,
     };
-    let mut rng = Rng(42);
+    let mut rng = Rng::new(42);
     let mut recorded = 0;
     for _ in 0..12 {
         let g = graph(&mut rng, 12, 70);

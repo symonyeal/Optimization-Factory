@@ -1,41 +1,40 @@
 ﻿use quantum_optimization_factory::flow::{INF, Outcome, Problem};
 
-struct Lcg(u64);
-impl Lcg {
-    fn next(&mut self, k: u64) -> i64 {
-        self.0 = self
-            .0
-            .wrapping_mul(6364136223846793005)
-            .wrapping_add(1442695040888963407);
-        ((self.0 >> 33) % k) as i64
-    }
-}
+use quantum_optimization_factory::rng::Rng;
 
 /// Random problem: balanced supplies, some negative costs, some uncapacitated arcs.
-fn random(r: &mut Lcg, n: usize, m: usize) -> Problem {
+fn random(r: &mut Rng, n: usize, m: usize) -> Problem {
     let mut b = vec![0i64; n];
     for _ in 0..n / 2 {
         let (s, t, q) = (
-            r.next(n as u64) as usize,
-            r.next(n as u64) as usize,
-            r.next(6),
+            r.below(n as u64) as usize,
+            r.below(n as u64) as usize,
+            (r.below(6) as i64),
         );
         b[s] += q;
         b[t] -= q;
     }
     let arcs: Vec<_> = (0..m)
         .map(|_| {
-            let (t, h) = (r.next(n as u64) as usize, r.next(n as u64) as usize);
-            let l = if r.next(5) == 0 { r.next(2) } else { 0 };
-            let u = if r.next(4) == 0 { INF } else { l + r.next(7) };
-            let c = r.next(21) - 6;
+            let (t, h) = (r.below(n as u64) as usize, r.below(n as u64) as usize);
+            let l = if r.below(5) == 0 {
+                r.below(2) as i64
+            } else {
+                0
+            };
+            let u = if r.below(4) == 0 {
+                INF
+            } else {
+                l + (r.below(7) as i64)
+            };
+            let c = (r.below(21) as i64) - 6;
             // Most uncapacitated arcs are nonnegative so most instances stay bounded.
             (
                 t,
                 h,
                 l,
                 u,
-                if u == INF && r.next(8) > 0 {
+                if u == INF && (r.below(8) as i64) > 0 {
                     c.abs()
                 } else {
                     c
@@ -75,11 +74,11 @@ fn certify(p: &Problem, out: &Outcome) {
 
 #[test]
 fn simplex_matches_successive_shortest_paths() {
-    let mut r = Lcg(11);
+    let mut r = Rng::new(11);
     let mut seen = [0; 3];
     for trial in 0..3000 {
         let n = 2 + trial % 9;
-        let m = n + r.next(3 * n as u64) as usize;
+        let m = n + r.below(3 * n as u64) as usize;
         let p = random(&mut r, n, m);
         let (a, b) = (p.simplex(), p.ssp());
         certify(&p, &a);
@@ -110,7 +109,7 @@ fn simplex_matches_successive_shortest_paths() {
 #[test]
 fn simplex_matches_highs_lp() {
     use highs::{HighsModelStatus, RowProblem, Sense};
-    let mut r = Lcg(5);
+    let mut r = Rng::new(5);
     for _ in 0..300 {
         let p = random(&mut r, 8, 20);
         let mut lp = RowProblem::default();

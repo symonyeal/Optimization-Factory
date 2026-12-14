@@ -1,19 +1,42 @@
-# Algorithm choices for the network families
+# Network algorithms
 
-Each problem family gets three candidates, in order of preference. Choices favour methods that lead current computational studies and can be written as plain Rust array code without a framework. The local textbooks cover labelling, column generation, branch-and-price and knapsack symmetry. Speedup techniques and flow algorithms come from the primary papers listed. A choice is adopted only after it matches an exact baseline on every test pair and beats the incumbent on a named instance set.
+This page lists the network-optimization modules in the Rust core and the code they share. It records each choice, the exact oracle it was tested against and the measurements behind it. The local textbooks cover labelling, column generation, branch-and-price and knapsack symmetry. The speedup and flow methods come from the primary papers cited in each module header.
 
-| Family | 1st | 2nd | 3rd | Instances |
-| --- | --- | --- | --- | --- |
-| Point-to-point shortest path | Customizable contraction hierarchies (Dibbelt, Strasser and Wagner 2016), one nested-dissection order, cheap re-weighting per ship | Contraction hierarchies (Geisberger et al. 2008) | ALT (Goldberg and Harrelson 2005), built | DIMACS 9th challenge road graphs, EVE state graph |
-| Resource-constrained shortest path | Bidirectional labelling with a dynamic halfway point (Righini and Salani 2006; Tilk et al. 2017) | Pulse algorithm (Lozano and Medaglia 2013) | Lagrangian bound and path ranking, with learned feasibility pruning (Ondei, Ceselli and Trubian, CTW 2023, pp. 135–150) | SPPRC pricing instances, EVE jump planner |
-| Longest path | Directed acyclic graph: topological dynamic programming, exact and O(m) | General graph: MILP with lazy cycle-elimination cuts in the factory's branch-and-cut | Bounded length k: colour coding (Alon, Yuster and Zwick 1995) | Random and DIMACS graphs, against brute force |
-| Minimum-cost flow | Network simplex with block-search pivoting (Király and Kovács 2012 study) | Cost-scaling push-relabel (Goldberg 1997) | Successive shortest paths with potentials, for small cases and as the test oracle | DIMACS NETGEN, GRIDGEN and GOTO, against LEMON and HiGHS |
-| Multicommodity flow | Path-based column generation with shortest-path pricing (Wagner, ch. 3), branch-and-price for integer flows | Lagrangian relaxation with a bundle method (Frangioni and Gallo 1999) | Arc formulation solved by HiGHS interior point, as the baseline | Mnetgen and PDS |
-| Routing with pickups, capacity and selection | Hybrid genetic search (Vidal 2022) | Adaptive large neighbourhood search (Ropke and Pisinger 2006) | Branch-price-and-cut with ng-route labelling (Baldacci, Mingozzi and Roberti 2011; Ropke and Cordeau 2009) | CVRPLIB X set, Li and Lim PDPTW, SCBench contracts |
-| MILP presolve and strengthening | Presolve reductions from Achterberg et al. 2020: dominated columns, dual fixing, coefficient tightening, probing | Symmetry handling with orbitopes and sub-symmetry callbacks (Hojny et al., CTW 2023, pp. 95–113) | Knapsack cover, flow cover and MIR cuts, plus conflict analysis | MIPLIB 2017 subsets for each family |
+## Shared parts
 
-Three faster methods were rejected. The deterministic O(m log^(2/3) n) single-source algorithm (Duan et al. 2025) and almost-linear minimum-cost flow (Chen et al. 2022) improve asymptotic bounds, but have not been shown to beat the methods above on practical graphs. Quantum and quantum-inspired heuristics from the supply-chain book were rejected because the factory's own QAOA trial gave no gain ([archive](../archive/quantum/README.md)).
+Every module builds on the same pieces, so each step exists once.
 
-## Fit with the factory
+| Part | Module | Used by |
+| --- | --- | --- |
+| Arc-list digraph with forward and backward adjacency | `graph::Digraph` | all modules below |
+| Label-setting search (Dijkstra / A*) over any `Weight` (`u128`, `i64`, `i128`, `f64`) | `graph::Search`, `graph::dijkstra` | `routing`, `flow::ssp`, `mcf` pricing, `rcsp` bounds, `longest` reachability, `vrp` lengths |
+| Route type and arc-to-vertex path | `routing::Route`, `routing::vertices` | `routing`, `cch` |
+| Pseudo-random stream (xorshift64*) | `rng::Rng`, `rng::uniform` | `maxcut` annealing, `sdp` sampling, `vrp`, every test and the benchmark |
+| Capacity sentinel `INF` | `flow::INF` | `flow`, `mcf` |
+| Random Max-Cut instances and brute-force optimum | `tests/common` | `tests/maxcut.rs`, `tests/sdp.rs` |
 
-Each family is one Rust module over integer arrays, such as `routing`, `rcsp`, `flow`, `mcf` and `vrp`. Thin Python entries parse files, call the Rust executable and write results. Tests compare each algorithm with an exact oracle on random small cases, such as brute force, Floyd–Warshall or a HiGHS model. Benchmarks record instance hashes, settings, and both primal and dual bounds where the method gives them. HiGHS stays the LP engine. Its presolve runs before the factory's problem-specific reductions.
+## Modules
+
+| Problem | Module and method | Tested against | Measured |
+| --- | --- | --- | --- |
+| Point-to-point shortest path | `routing`: Dijkstra, bidirectional Dijkstra, ALT with farthest landmarks (Goldberg and Harrelson 2005) | Floyd–Warshall on random graphs | EVE gate state graph, 13,776 states, 2,000 pairs: Dijkstra 632 µs, bidirectional 367 µs, ALT 121 µs per query |
+| Repeated queries, one topology, many cost profiles | `cch`: customizable contraction hierarchies (Dibbelt, Strasser and Wagner 2016), minimum-degree order | Floyd–Warshall; Dijkstra on all 2,000 EVE pairs | 87 µs per query; ordering 82 ms once, customization 47 ms per cost profile |
+| Minimum-cost flow | `flow::simplex`: network simplex, strongly feasible tree, block pricing | `flow::ssp` (successive shortest paths) on 3,000 random instances; HiGHS LP on 300; optimality certificate on every optimum | all three outcomes (optimal, infeasible, unbounded) agree |
+| Multicommodity flow (LP) | `mcf`: path column generation, two phases, Dijkstra pricing | arc-formulation LP in HiGHS on 200 instances; `flow::simplex` for one commodity | agree within 1e-6 |
+| Resource-constrained shortest path | `rcsp`: bidirectional labelling with a halfway point (Righini and Salani 2006), dominance, Dijkstra resource bounds | enumeration of simple paths, 400 instances, 0–2 resources | exact on all |
+| Selective pickup and delivery, capacitated routing | `vrp`: adaptive large neighbourhood search (Ropke and Pisinger 2006), three removals, greedy and regret insertion with and without noise | enumeration, one vehicle, up to 4 requests | optimum on 199 of 200 at 300 iterations; never above it |
+| Longest simple path | `longest`: s–t reachability pruning, then topological dynamic programming if acyclic, otherwise MILP with lazy cycle cuts in HiGHS | enumeration on 300 acyclic and 150 cyclic graphs | exact on all |
+
+## Decisions
+
+- **One routing heuristic, not two.** ALNS covers capacitated routing when every pickup is at the depot. Hybrid genetic search (Vidal 2022) would be a second engine for the same family, so it waits until a CVRPLIB comparison shows ALNS falls short.
+- **No general MILP presolve.** HiGHS already presolves every model the factory sends it, so a second general-purpose presolve would duplicate it. Preprocessing in the factory is problem-specific: landmarks and contraction for routing, reachability pruning and the acyclic shortcut for longest path, and the Max-Cut reductions in `reduce`.
+- **Minimum-degree order for CCH.** Breadth-first nested dissection was measured on the EVE graph. It produced 875,684 shortcut edges against 144,316, and queries took 1.1 ms against 87 µs. Inertial-flow dissection needs vertex coordinates. It is the next step for road graphs.
+- **Rejected on evidence.** The O(m log^(2/3) n) single-source algorithm (Duan et al. 2025) and almost-linear minimum-cost flow (Chen et al. 2022) improve asymptotic bounds. Neither has been shown faster than the methods above on practical graphs. The factory's own QAOA trial gave no gain ([archive](../archive/quantum/README.md)).
+- **The SCBench command lines stay in pure Python.** `hauling.py` and `did_he_say_jump.py` are benchmark submissions that must run without the compiled engine. The Rust modules are the factory's engine, and `examples/route_bench.rs` cross-checks them on the same EVE graph.
+
+## Not yet done
+
+- Benchmarks on the public instance sets: DIMACS road graphs, DIMACS minimum-cost flow, Mnetgen, CVRPLIB and Li and Lim. So far every measurement uses random instances or the EVE graph.
+- Integer multicommodity flow by branch-and-price. `mcf` solves the LP relaxation only.
+- A command-line entry for the new modules in `src/main.rs`.

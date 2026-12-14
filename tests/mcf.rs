@@ -3,30 +3,25 @@
 use highs::{HighsModelStatus, RowProblem, Sense};
 use quantum_optimization_factory::{flow, mcf};
 
-struct Lcg(u64);
-impl Lcg {
-    fn next(&mut self, k: u64) -> i64 {
-        self.0 = self
-            .0
-            .wrapping_mul(6364136223846793005)
-            .wrapping_add(1442695040888963407);
-        ((self.0 >> 33) % k) as i64
-    }
-}
+use quantum_optimization_factory::rng::Rng;
 
-fn random(r: &mut Lcg, n: usize, m: usize, nk: usize) -> mcf::Problem {
+fn random(r: &mut Rng, n: usize, m: usize, nk: usize) -> mcf::Problem {
     let arcs: Vec<_> = (0..m)
         .map(|_| {
-            let (t, h) = (r.next(n as u64) as usize, r.next(n as u64) as usize);
-            let u = if r.next(5) == 0 { flow::INF } else { r.next(9) };
-            (t, h, r.next(10), u)
+            let (t, h) = (r.below(n as u64) as usize, r.below(n as u64) as usize);
+            let u = if r.below(5) == 0 {
+                flow::INF
+            } else {
+                r.below(9) as i64
+            };
+            (t, h, (r.below(10) as i64), u)
         })
         .collect();
     let k = (0..nk)
         .map(|_| {
-            let s = r.next(n as u64) as usize;
-            let t = (s + 1 + r.next(n as u64 - 1) as usize) % n;
-            (s, t, 1 + r.next(5))
+            let s = r.below(n as u64) as usize;
+            let t = (s + 1 + r.below(n as u64 - 1) as usize) % n;
+            (s, t, 1 + (r.below(5) as i64))
         })
         .collect();
     mcf::Problem::new(n, arcs, k).unwrap()
@@ -81,11 +76,11 @@ fn arc_lp(p: &mcf::Problem) -> Option<f64> {
 /// Column generation agrees with the arc formulation and returns a feasible flow.
 #[test]
 fn column_generation_matches_arc_lp() {
-    let mut r = Lcg(3);
+    let mut r = Rng::new(3);
     let (mut optimal, mut infeasible) = (0, 0);
     for _ in 0..200 {
-        let n = 3 + r.next(6) as usize;
-        let (m, nk) = (n + r.next(3 * n as u64) as usize, 1 + r.next(4) as usize);
+        let n = 3 + r.below(6) as usize;
+        let (m, nk) = (n + r.below(3 * n as u64) as usize, 1 + r.below(4) as usize);
         let p = random(&mut r, n, m, nk);
         match (p.solve(), arc_lp(&p)) {
             (mcf::Outcome::Optimal { cost, x, .. }, Some(lp)) => {
@@ -131,7 +126,7 @@ fn column_generation_matches_arc_lp() {
 /// One commodity is a min-cost flow; the network simplex gives the same cost.
 #[test]
 fn one_commodity_matches_network_simplex() {
-    let mut r = Lcg(9);
+    let mut r = Rng::new(9);
     for _ in 0..200 {
         let p = random(&mut r, 6, 14, 1);
         let (s, t, d) = p.k[0];

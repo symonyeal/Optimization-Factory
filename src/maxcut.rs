@@ -13,6 +13,7 @@
 //! Wagner (2024, §4.2) for shrinking by relaxation correlations.
 
 use crate::qubo::Qubo;
+use crate::rng::uniform;
 use rayon::prelude::*;
 use std::collections::{BinaryHeap, HashMap};
 use std::time::Instant;
@@ -658,17 +659,6 @@ impl Graph {
             out.push((Cut { e, q }, cost));
         }
         out
-    }
-}
-
-/// Uniform numbers in `[0, 1)` from xorshift64*, deterministic in `seed`.
-pub(crate) fn uniform(seed: u64) -> impl FnMut() -> f64 {
-    let mut r = seed.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1;
-    move || {
-        r ^= r >> 12;
-        r ^= r << 25;
-        r ^= r >> 27;
-        (r.wrapping_mul(0x2545_F491_4F6C_DD1D) >> 11) as f64 / (1u64 << 53) as f64
     }
 }
 

@@ -1,20 +1,21 @@
 use quantum_optimization_factory::cch::Cch;
+use quantum_optimization_factory::rng::Rng;
 use quantum_optimization_factory::routing::Network;
 
 #[test]
 fn all_pairs_match_floyd_warshall() {
     let n = 15;
-    let mut seed = 7u64;
+    let mut rng = Rng::new(7);
     for _ in 0..20 {
         let mut arcs = vec![];
         let mut direct = vec![vec![u128::MAX; n]; n];
         for (i, row) in direct.iter_mut().enumerate() {
             row[i] = 0;
             for (j, cost) in row.iter_mut().enumerate() {
-                seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1);
-                if i != j && seed >> 60 < 3 {
-                    *cost = u128::from(seed % 7);
-                    arcs.push((i, j, seed % 7));
+                if i != j && rng.below(16) < 3 {
+                    let w = rng.below(7);
+                    *cost = u128::from(w);
+                    arcs.push((i, j, w));
                 }
             }
         }

@@ -4,39 +4,10 @@ use faer::{Mat, Side};
 use quantum_optimization_factory::maxcut::Graph;
 use quantum_optimization_factory::sdp::{Options, Settings, bound, lmax_upper, solve};
 
-/// Deterministic xorshift64 stream.
-struct Rng(u64);
-impl Rng {
-    fn next(&mut self) -> u64 {
-        self.0 ^= self.0 << 13;
-        self.0 ^= self.0 >> 7;
-        self.0 ^= self.0 << 17;
-        self.0
-    }
-    fn below(&mut self, k: u64) -> u64 {
-        self.next() % k
-    }
-}
+use quantum_optimization_factory::rng::Rng;
 
-/// Random simple graph on `n` vertices with weights in −5..=5.
-fn graph(r: &mut Rng, n: usize, p: u64) -> Graph {
-    let mut e = Vec::new();
-    for v in 0..n {
-        for u in 0..v {
-            if r.below(100) < p {
-                e.push((u, v, r.below(11) as i64 - 5));
-            }
-        }
-    }
-    Graph::new(n, e).unwrap()
-}
-
-fn optimum(g: &Graph) -> i64 {
-    (0..1u64 << g.n)
-        .map(|m| g.value(&(0..g.n).map(|v| m >> v & 1 == 1).collect::<Vec<_>>()))
-        .max()
-        .unwrap()
-}
+mod common;
+use common::{graph, optimum};
 
 fn far() -> std::time::Instant {
     std::time::Instant::now() + std::time::Duration::from_secs(3600)
@@ -50,7 +21,7 @@ fn lmax(m: &[i64], n: usize) -> f64 {
 /// The certificate refuses any μ below λmax, even from a guess below it, and is tight.
 #[test]
 fn lmax_upper_is_a_certified_and_tight_upper_bound() {
-    let mut r = Rng(41);
+    let mut r = Rng::new(41);
     for case in 0..400 {
         let n = 1 + r.below(30) as usize;
         let scale = [1, 1000, 1 << 30][case % 3];
@@ -89,7 +60,7 @@ fn lmax_upper_is_a_certified_and_tight_upper_bound() {
 
 #[test]
 fn sdp_bound_holds_and_is_tight_on_odd_cycles_and_cliques() {
-    let mut r = Rng(43);
+    let mut r = Rng::new(43);
     let mut tight = 0;
     let cases = 300;
     for _ in 0..cases {
@@ -128,7 +99,7 @@ fn sdp_bound_holds_and_is_tight_on_odd_cycles_and_cliques() {
 /// end while nodes are in flight, the reported bound never exceeds the root's.
 #[test]
 fn sdp_tree_bound_never_exceeds_the_root_bound() {
-    let mut r = Rng(53);
+    let mut r = Rng::new(53);
     let g = graph(&mut r, 90, 60);
     let t = std::time::Instant::now();
     let root = bound(&g, Vec::new(), i64::MIN, far(), Options::default()).upper;
@@ -152,7 +123,7 @@ fn sdp_tree_bound_never_exceeds_the_root_bound() {
 
 #[test]
 fn sdp_branch_and_bound_certifies_the_brute_force_optimum() {
-    let mut r = Rng(47);
+    let mut r = Rng::new(47);
     for case in 0..120 {
         // Every combination of the optional parts across the cases.
         let set = Settings {

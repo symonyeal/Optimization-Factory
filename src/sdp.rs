@@ -21,7 +21,8 @@
 //! by a Cholesky certificate ([`lmax_upper`]), so the bound holds whatever the accuracy of
 //! `y, u`. ADMM only has to make it tight.
 
-use crate::maxcut::{Graph, Parity, granule, uniform};
+use crate::maxcut::{Graph, Parity, granule};
+use crate::rng::uniform;
 use faer::{Mat, Par, Side};
 use rayon::prelude::*;
 use std::cmp::Reverse;

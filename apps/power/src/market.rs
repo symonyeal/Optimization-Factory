@@ -114,17 +114,13 @@ impl Market {
         }
         if d.is_empty()
             || d[0].is_empty()
-            || d.iter()
-                .any(|r| r.len() != d[0].len() || r.iter().any(|v| !v.is_finite() || *v < 0.))
+            || d.iter().any(|r| r.len() != d[0].len() || r.iter().any(|v| !v.is_finite() || *v < 0.))
         {
             return Err("demand must be a non-empty finite non-negative matrix".into());
         }
         let net = match net {
             Some(n) => n,
-            None if d.len() == 1 => Network {
-                bus: vec![0; g.len()],
-                ln: vec![],
-            },
+            None if d.len() == 1 => Network { bus: vec![0; g.len()], ln: vec![] },
             None => return Err("demand at several buses needs a network".into()),
         };
         net.check(g.len(), d.len())?;
@@ -162,11 +158,7 @@ impl Market {
     }
 
     /// Solve a closed continuous program and select its balance prices pi[b][k].
-    pub(crate) fn price(
-        &self,
-        p: &Problem,
-        rows: &[usize],
-    ) -> Result<(Solution, Vec<Vec<f64>>, Selection), Error> {
+    pub(crate) fn price(&self, p: &Problem, rows: &[usize]) -> Result<(Solution, Vec<Vec<f64>>, Selection), Error> {
         let (s, selection) = crate::lp::price(p, rows)?;
         let prices: Vec<_> = rows.iter().map(|&j| s.dual[j]).collect();
         let pi = prices.chunks(self.t()).map(<[f64]>::to_vec).collect();
@@ -175,17 +167,10 @@ impl Market {
 }
 
 fn matrix(x: &[Vec<f64>], n: usize, t: usize, name: &str, nonnegative: bool) -> Result<(), String> {
-    if x.len() != n
-        || x.iter()
-            .any(|r| r.len() != t || r.iter().any(|v| !v.is_finite() || (nonnegative && *v < 0.)))
-    {
+    if x.len() != n || x.iter().any(|r| r.len() != t || r.iter().any(|v| !v.is_finite() || (nonnegative && *v < 0.))) {
         return Err(format!(
             "{name} must be a finite {n} by {t} matrix{}",
-            if nonnegative {
-                " with nonnegative entries"
-            } else {
-                ""
-            }
+            if nonnegative { " with nonnegative entries" } else { "" }
         ));
     }
     Ok(())

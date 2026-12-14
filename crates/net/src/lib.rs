@@ -6,6 +6,7 @@ pub mod flow;
 pub mod longest;
 #[cfg(feature = "lp")]
 pub mod mcf;
+pub mod price;
 pub mod rcsp;
 pub mod routing;
 pub mod vrp;

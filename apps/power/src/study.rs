@@ -28,11 +28,7 @@ pub struct Study {
 }
 
 fn point(m: &Market, scale: f64) -> Point {
-    let demand = m
-        .demand()
-        .iter()
-        .map(|r| r.iter().map(|v| v * scale).collect())
-        .collect();
+    let demand = m.demand().iter().map(|r| r.iter().map(|v| v * scale).collect()).collect();
     let result = Market::new(m.units().to_vec(), demand, Some(m.network().clone()))
         .map_err(crate::error::Error::from)
         .and_then(|m| pricing::run(&m));
@@ -40,10 +36,7 @@ fn point(m: &Market, scale: f64) -> Point {
         Ok(run) => Outcome::Computed { run: Box::new(run) },
         Err(error) => Outcome::Failed { error },
     };
-    Point {
-        demand_scale: scale,
-        outcome,
-    }
+    Point { demand_scale: scale, outcome }
 }
 
 /// Prioritize intervals whose sampled commitments or solve availability change,
@@ -53,8 +46,7 @@ fn priority(a: &Point, b: &Point) -> f64 {
         (Outcome::Computed { run: a }, Outcome::Computed { run: b }) => {
             let ua: f64 = a.pay_lmp.up.iter().sum();
             let ub: f64 = b.pay_lmp.up.iter().sum();
-            (if a.uc.u != b.uc.u { 10. } else { 0. })
-                + (ua - ub).abs() / ua.abs().max(ub.abs()).max(1.)
+            (if a.uc.u != b.uc.u { 10. } else { 0. }) + (ua - ub).abs() / ua.abs().max(ub.abs()).max(1.)
         }
         (Outcome::Failed { .. }, Outcome::Failed { .. }) => 0.,
         _ => 10.,
@@ -66,9 +58,7 @@ fn priority(a: &Point, b: &Point) -> f64 {
 /// points seed the search; each later solve bisects the highest-priority interval.
 /// Scaling is a modeled perturbation of supplied inputs, never an observed demand forecast.
 pub fn demand(m: &Market) -> Study {
-    let mut points: Vec<_> = (0..5)
-        .map(|i| point(m, f64::from(80 + 5 * i) / 100.))
-        .collect();
+    let mut points: Vec<_> = (0..5).map(|i| point(m, f64::from(80 + 5 * i) / 100.)).collect();
     while points.len() < 17 {
         let j = points
             .windows(2)
@@ -76,17 +66,10 @@ pub fn demand(m: &Market) -> Study {
             .max_by(|(_, a), (_, b)| priority(&a[0], &a[1]).total_cmp(&priority(&b[0], &b[1])))
             .unwrap()
             .0;
-        let next = point(
-            m,
-            (points[j].demand_scale + points[j + 1].demand_scale) / 2.,
-        );
+        let next = point(m, (points[j].demand_scale + points[j + 1].demand_scale) / 2.);
         points.insert(j + 1, next);
     }
-    Study {
-        model_version: env!("CARGO_PKG_VERSION"),
-        market: m.clone(),
-        points,
-    }
+    Study { model_version: env!("CARGO_PKG_VERSION"), market: m.clone(), points }
 }
 
 #[cfg(test)]
@@ -102,9 +85,7 @@ mod tests {
         assert_eq!(s.points.first().unwrap().demand_scale, 0.8);
         assert_eq!(s.points.last().unwrap().demand_scale, 1.);
         for p in s.points {
-            let Outcome::Computed { run } = p.outcome else {
-                panic!("feasible point failed")
-            };
+            let Outcome::Computed { run } = p.outcome else { panic!("feasible point failed") };
             assert!((run.uc.z - 250. * p.demand_scale).abs() < 1e-7);
             assert!(run.pay_chp.up.iter().sum::<f64>().abs() < 1e-5);
         }

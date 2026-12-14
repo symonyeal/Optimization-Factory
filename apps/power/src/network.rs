@@ -61,12 +61,7 @@ impl Network {
                 Line::Dc((a, b, x, f)) => {
                     for k in 0..t {
                         let (i, j, y) = (th[a * t + k], th[b * t + k], 1. / x);
-                        terms.extend([
-                            (a * t + k, i, -y),
-                            (a * t + k, j, y),
-                            (b * t + k, i, y),
-                            (b * t + k, j, -y),
-                        ]);
+                        terms.extend([(a * t + k, i, -y), (a * t + k, j, y), (b * t + k, i, y), (b * t + k, j, -y)]);
                         p.row(vec![(i, y), (j, -y)], f);
                         p.row(vec![(i, -y), (j, y)], f);
                     }
@@ -85,12 +80,7 @@ impl Network {
     /// W(π) = min over network flows of −Σ π_bk · (net import into b in k): the network
     /// term left by relaxing the nodal balances at prices π[b][k].
     pub fn value(&self, t: usize, pi: &[Vec<f64>]) -> Result<f64, Error> {
-        if t == 0
-            || pi.is_empty()
-            || pi
-                .iter()
-                .any(|r| r.len() != t || r.iter().any(|v| !v.is_finite()))
-        {
+        if t == 0 || pi.is_empty() || pi.iter().any(|r| r.len() != t || r.iter().any(|v| !v.is_finite())) {
             return Err("network prices must be a nonempty finite bus-by-period matrix".into());
         }
         self.check(self.bus.len(), pi.len())?;
@@ -112,10 +102,7 @@ mod tests {
     #[test]
     fn mixed_dc_and_transfer_lines_clear_and_certify() {
         let g = vec![Unit::new(0., 100., 10.), Unit::new(0., 100., 50.)];
-        let net = Network {
-            bus: vec![0, 2],
-            ln: vec![Line::Dc((0, 1, 1., 30.)), Line::Ntc((1, 2, (-20., 20.)))],
-        };
+        let net = Network { bus: vec![0, 2], ln: vec![Line::Dc((0, 1, 1., 30.)), Line::Ntc((1, 2, (-20., 20.)))] };
         let m = Market::new(g, vec![vec![0.], vec![10.], vec![60.]], Some(net)).unwrap();
         let s = hc(&m, None).unwrap();
         // 30 MW crosses the DC line, 20 MW of it reaches bus 2; unit 1 serves the rest.

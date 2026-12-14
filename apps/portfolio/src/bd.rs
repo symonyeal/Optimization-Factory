@@ -15,34 +15,9 @@ use std::process::Command;
 // key : case key, a file stem; pa : case parameters; r : result record; ip : {input: sha256}
 // code: {commit, dirty, source}; out : results directory
 
-/// Files besides `src/**/*.rs` that decide a result; build.rs embeds the digest of the same set.
-const CODE: &[&str] = &["Cargo.toml", "Cargo.lock", "build.rs", ".cargo/config.toml", "data/orlib/SHA256"];
-
-fn rs(d: &Path, base: &Path, out: &mut Vec<String>) {
-    for e in std::fs::read_dir(d).into_iter().flatten().flatten() {
-        let p = e.path();
-        if p.is_dir() {
-            rs(&p, base, out);
-        } else if p.extension().is_some_and(|x| x == "rs") {
-            out.push(p.strip_prefix(base).unwrap().to_string_lossy().replace('\\', "/"));
-        }
-    }
-}
-
-/// Digest over (path, sha256 with LF line ends) of every source and configuration file.
-pub fn source(r: &Path) -> String {
-    let mut f = Vec::new();
-    rs(&r.join("src"), r, &mut f);
-    f.extend(CODE.iter().filter(|p| r.join(p).exists()).map(|p| p.to_string()));
-    f.sort();
-    let mut h = Sha256::new();
-    for p in &f {
-        let b = std::fs::read(r.join(p)).unwrap_or_default();
-        let b = String::from_utf8_lossy(&b).replace("\r\n", "\n");
-        h.update(format!("{p}\0{:x}\n", Sha256::digest(b.as_bytes())));
-    }
-    format!("{:x}", h.finalize())
-}
+#[path = "digest.rs"]
+mod digest;
+pub use digest::source;
 
 /// Successful Git output, or None when Git cannot establish the requested fact.
 fn git(r: &Path, args: &[&str]) -> Option<String> {
@@ -55,14 +30,29 @@ pub fn committed(commit: &str, r: &Path) -> bool {
     let full = (commit.len() == 40 || commit.len() == 64)
         && commit.bytes().all(|b| b.is_ascii_hexdigit() && !b.is_ascii_uppercase());
     let top = git(r, &["rev-parse", "--show-toplevel"]);
-    full && top.is_some_and(|t| Path::new(&t).canonicalize().ok() == r.canonicalize().ok())
+    full && top.is_some_and(|t| Path::new(&t).join("apps/portfolio").canonicalize().ok() == r.canonicalize().ok())
         && git(r, &["cat-file", "-t", commit]).as_deref() == Some("commit")
 }
 
 /// Full commit, dirty flag (results and prose excluded; stale binary included) and digest.
 pub fn identity(r: &Path) -> Value {
     let commit = git(r, &["rev-parse", "--verify", "HEAD^{commit}"]).filter(|c| committed(c, r));
-    let d = git(r, &["status", "--porcelain", "--untracked-files=all", "--", ".", ":!docs/results", ":!*.md"]);
+    let d = git(
+        r,
+        &[
+            "status",
+            "--porcelain",
+            "--untracked-files=all",
+            "--",
+            ".",
+            "../../Cargo.toml",
+            "../../Cargo.lock",
+            "../../.cargo/config.toml",
+            "../../crates/lp",
+            ":!docs/results",
+            ":!*.md",
+        ],
+    );
     let src = source(r);
     let dirty = commit.is_none() || d.is_none_or(|d| !d.is_empty()) || src != env!("PF_SOURCE");
     json!({"commit": commit, "dirty": dirty, "source": src})
@@ -520,7 +510,7 @@ mod tests {
 
     #[test]
     fn source_digest_tracks_the_tree() {
-        assert_eq!(source(&root()), source(&root()));
+        assert_eq!(source(&root()), env!("PF_SOURCE"));
         assert_ne!(source(&root()), source(&root().join("src")));
     }
 }

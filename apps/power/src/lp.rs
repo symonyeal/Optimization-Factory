@@ -91,18 +91,9 @@ impl Problem {
             || self.a.len() != self.b.len()
             || self.ae.len() != self.be.len()
             || self.c.iter().any(|x| !x.is_finite())
-            || self
-                .lb
-                .iter()
-                .zip(&self.ub)
-                .any(|(a, b)| a.is_nan() || b.is_nan() || a > b)
+            || self.lb.iter().zip(&self.ub).any(|(a, b)| a.is_nan() || b.is_nan() || a > b)
             || self.b.iter().chain(&self.be).any(|x| !x.is_finite())
-            || self
-                .a
-                .iter()
-                .chain(&self.ae)
-                .flatten()
-                .any(|(j, x)| *j >= n || !x.is_finite())
+            || self.a.iter().chain(&self.ae).flatten().any(|(j, x)| *j >= n || !x.is_finite())
         {
             return Err("invalid linear program".into());
         }
@@ -112,9 +103,7 @@ impl Problem {
     fn row_problem(&self) -> RowProblem {
         let mut p = RowProblem::new();
         let cols: Vec<_> = (0..self.c.len())
-            .map(|j| {
-                p.add_column_with_integrality(self.c[j], self.lb[j]..=self.ub[j], self.integer[j])
-            })
+            .map(|j| p.add_column_with_integrality(self.c[j], self.lb[j]..=self.ub[j], self.integer[j]))
             .collect();
         // Combine repeated indices: row assembly may add several line terms to one angle.
         for (rows, rhs, equality) in [(&self.a, &self.b, false), (&self.ae, &self.be, true)] {
@@ -123,11 +112,7 @@ impl Problem {
                 for &(j, v) in a {
                     *terms.entry(j).or_default() += v;
                 }
-                let terms: Vec<_> = terms
-                    .into_iter()
-                    .filter(|(_, v)| *v != 0.0)
-                    .map(|(j, v)| (cols[j], v))
-                    .collect();
+                let terms: Vec<_> = terms.into_iter().filter(|(_, v)| *v != 0.0).map(|(j, v)| (cols[j], v)).collect();
                 if equality {
                     p.add_row(*b..=*b, terms);
                 } else {
@@ -138,17 +123,10 @@ impl Problem {
         p
     }
 
-    pub(crate) fn solve_with(
-        &self,
-        bound: bool,
-        no_presolve: bool,
-        ipm: bool,
-    ) -> Result<Solution, Error> {
+    pub(crate) fn solve_with(&self, bound: bool, no_presolve: bool, ipm: bool) -> Result<Solution, Error> {
         self.validate()?;
         let p = self.row_problem();
-        let mut model = p
-            .try_optimise(Sense::Minimise)
-            .map_err(|e| Error::Solver(format!("model: {e:?}")))?;
+        let mut model = p.try_optimise(Sense::Minimise).map_err(|e| Error::Solver(format!("model: {e:?}")))?;
         model.set_option("output_flag", false);
         model.set_option("threads", 1_i32);
         model.set_option("mip_rel_gap", 0.0);
@@ -156,11 +134,7 @@ impl Problem {
             model.set_option("presolve", "off");
         }
         if bound {
-            for key in [
-                "primal_feasibility_tolerance",
-                "dual_feasibility_tolerance",
-                "mip_feasibility_tolerance",
-            ] {
+            for key in ["primal_feasibility_tolerance", "dual_feasibility_tolerance", "mip_feasibility_tolerance"] {
                 model.set_option(key, 1e-9);
             }
         }
@@ -168,9 +142,7 @@ impl Problem {
             model.set_option("solver", "ipm");
             model.set_option("run_crossover", "off");
         }
-        let solved = model
-            .try_solve()
-            .map_err(|e| Error::Solver(format!("solve: {e:?}")))?;
+        let solved = model.try_solve().map_err(|e| Error::Solver(format!("solve: {e:?}")))?;
         let status = solved.status();
         // Presolve can report infeasibility of a feasible program; confirm without it.
         if status == HighsModelStatus::Infeasible && !bound && !no_presolve {
@@ -195,9 +167,7 @@ impl Problem {
         let z = solved.objective_value();
         let gap = if integer { solved.mip_gap() } else { 0.0 };
         let lb = if integer {
-            solved
-                .double_info_value(c"mip_dual_bound")
-                .map_err(|e| Error::Solver(format!("bound: {e:?}")))?
+            solved.double_info_value(c"mip_dual_bound").map_err(|e| Error::Solver(format!("bound: {e:?}")))?
         } else {
             z
         };
@@ -230,11 +200,7 @@ pub enum Selection {
 impl Selection {
     /// Require successful demand-payment minimisation; raw primal duals do not meet it.
     pub fn require_payment(self) -> Result<(), Error> {
-        if self == Self::Raw {
-            Err(Error::Solver("demand-payment selection failed".into()))
-        } else {
-            Ok(())
-        }
+        if self == Self::Raw { Err(Error::Solver("demand-payment selection failed".into())) } else { Ok(()) }
     }
 }
 
@@ -255,17 +221,8 @@ fn dual_face(p: &Problem, balances: &[usize], z: f64) -> Problem {
     let (m, e, n) = (p.a.len(), p.ae.len(), p.c.len());
     let mut d = Problem::default();
     for j in 0..m + e {
-        let c = if j >= m && balances.contains(&(j - m)) {
-            p.be[j - m]
-        } else {
-            0.0
-        };
-        d.col(
-            c,
-            f64::NEG_INFINITY,
-            if j < m { 0.0 } else { f64::INFINITY },
-            false,
-        );
+        let c = if j >= m && balances.contains(&(j - m)) { p.be[j - m] } else { 0.0 };
+        d.col(c, f64::NEG_INFINITY, if j < m { 0.0 } else { f64::INFINITY }, false);
     }
     let mut stationarity = vec![vec![]; n];
     for (i, row) in p.a.iter().chain(&p.ae).enumerate() {
@@ -276,14 +233,7 @@ fn dual_face(p: &Problem, balances: &[usize], z: f64) -> Problem {
     for (row, c) in stationarity.into_iter().zip(&p.c) {
         d.eq(row, *c);
     }
-    d.row(
-        p.b.iter()
-            .chain(&p.be)
-            .enumerate()
-            .map(|(j, v)| (j, -v))
-            .collect(),
-        ceiling(-z),
-    );
+    d.row(p.b.iter().chain(&p.be).enumerate().map(|(j, v)| (j, -v)).collect(), ceiling(-z));
     d
 }
 
@@ -294,14 +244,8 @@ fn price_with(
 ) -> Result<(Solution, Selection), Error> {
     let nt = balances.len();
     let unique: std::collections::BTreeSet<_> = balances.iter().collect();
-    if nt == 0
-        || unique.len() != nt
-        || balances.iter().any(|&j| j >= p.be.len())
-        || p.integer.iter().any(|x| *x)
-    {
-        return Err(
-            "price selection needs distinct valid balance rows of a continuous program".into(),
-        );
+    if nt == 0 || unique.len() != nt || balances.iter().any(|&j| j >= p.be.len()) || p.integer.iter().any(|x| *x) {
+        return Err("price selection needs distinct valid balance rows of a continuous program".into());
     }
     let mut p = p.clone();
     for j in 0..p.c.len() {
@@ -321,24 +265,14 @@ fn price_with(
         return Ok((s, Selection::Raw));
     };
     s.dual = q.x[m..].to_vec();
-    d.row(
-        d.c.iter()
-            .enumerate()
-            .filter(|(_, v)| **v != 0.0)
-            .map(|(j, v)| (j, *v))
-            .collect(),
-        ceiling(q.z),
-    );
+    d.row(d.c.iter().enumerate().filter(|(_, v)| **v != 0.0).map(|(j, v)| (j, *v)).collect(), ceiling(q.z));
     let mut probe = d.clone();
     probe.c.fill(0.0);
     for b in &mut probe.b {
         *b += 1e-7 * b.abs().max(1.0);
     }
     if let Ok(q) = probe.solve_with(false, false, true) {
-        let delta = balances
-            .iter()
-            .map(|&j| (q.x[m + j] - s.dual[j]).abs())
-            .fold(0.0, f64::max);
+        let delta = balances.iter().map(|&j| (q.x[m + j] - s.dual[j]).abs()).fold(0.0, f64::max);
         if delta <= 1e-3 {
             return Ok((s, Selection::Probe));
         }
@@ -405,10 +339,7 @@ mod tests {
         let mut p = Problem::default();
         p.col(7., 0., 10., false);
         p.eq(vec![(0, 1.)], 3.);
-        let (s, selection) = price_with(&p, &[0], |_| {
-            Err(Error::Solver("injected face failure".into()))
-        })
-        .unwrap();
+        let (s, selection) = price_with(&p, &[0], |_| Err(Error::Solver("injected face failure".into()))).unwrap();
         assert!((s.z - 21.).abs() < 1e-8);
         assert_eq!(selection, Selection::Raw);
         assert!(selection.require_payment().is_err());

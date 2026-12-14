@@ -166,7 +166,7 @@ initial conditions are available.
 **4. M1 as implemented: connection form**
 
 The per-bus form above indexes identical candidate buses, so every relabeling of an optimal schedule is again optimal; with 20
-or more buses this symmetry weakens the branch-and-bound bound. `crates/efo/src/transit/fleet.rs` therefore writes M1 without a
+or more buses this symmetry weakens the branch-and-bound bound. `src/transit/fleet.rs` therefore writes M1 without a
 bus index, in the connection form of M0. x_ij = 1 when trip j is the next trip after trip i on a bus; x_0j and x_i0 are
 pull-outs and pull-ins, and the fleet is sum x_0j, as in M0. Rows (2) and (3) become in- and out-degree rows over these arcs.
 
@@ -238,7 +238,7 @@ full day's L, 7,071.51 against U 8,046.01.
 
 Rows (5) and (6) are summed per site and slot over the windows present, with the base load L_s y_s in every capacity and peak
 row; the rows L_s y_s <= G0_s + h_s and D_s >= L_s y_s are written once per site, so the meter's obligations do not depend on
-which slots carry a charging variable. `crates/efo/src/transit/mod.rs` compiles the instance (compatibility arcs, deadhead
+which slots carry a charging variable. `src/transit/mod.rs` compiles the instance (compatibility arcs, deadhead
 distances, energies, windows, input digests) once; M2's fixed-integer subproblems reuse the rows and change only bounds and
 nonlinear terms. The replay (`transit/replay.rs`) simulates each bus slot by slot, checks energy, windows, presence, plugs and
 grid, and recomputes the cost from the schedule alone. `transit/enumerate.rs` solves tiny one-site timetables by enumerating
@@ -286,7 +286,7 @@ second-order cone {(a,b,v): 2ab >= ||v||^2, a,b >= 0}.
 Since M2 tightens M1's feasible set and adds a nonnegative loss cost, the M1 optimum is a lower bound on M2 only when all other
 inputs, costs, connection rules, and the time graph are identical. A different tariff or grid is not a relaxation comparison.
 
-*As implemented.* `crates/efo/src/transit/fleet.rs` solves M2 by outer approximation ([Algorithms](ALGORITHMS.md) §5). At the
+*As implemented.* `src/transit/fleet.rs` solves M2 by outer approximation ([Algorithms](ALGORITHMS.md) §5). At the
 integers of a master point every integer is fixed at its rounded value, p = g = 0 where u = 0, and r_i = 0 where trip i is not a
 pull-in, so no barrier acts on a face without interior; the barrier method then solves the continuous problem. For a convex
 charging subproblem, a grid-capacity multiplier is a local marginal value with all discrete decisions fixed; for the fleet

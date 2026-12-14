@@ -23,12 +23,8 @@ fn whole_class_solutions_have_matrix_witnesses() {
                 assert_eq!(r["count"]["panels"], 0);
             }
             "optimal" => {
-                let labels: Vec<String> = sol["panel"]
-                    .as_array()
-                    .unwrap()
-                    .iter()
-                    .map(|v| v.as_str().unwrap().to_string())
-                    .collect();
+                let labels: Vec<String> =
+                    sol["panel"].as_array().unwrap().iter().map(|v| v.as_str().unwrap().to_string()).collect();
                 let T = I.index(&labels).unwrap();
                 assert!(certify::feasible(&I, &T));
                 assert!(certify::minimal(&I, &T));

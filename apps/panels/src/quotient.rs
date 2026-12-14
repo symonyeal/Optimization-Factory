@@ -67,29 +67,17 @@ pub fn binom(n: usize, r: usize) -> Option<u128> {
 
 /// The count, or the stop reason (clock, or a product above u128).
 pub fn count(I: &Instance, clock: &Clock) -> Result<Count, Stop> {
-    let cls: Vec<Vec<usize>> = classes(I)
-        .into_iter()
-        .filter(|c| I.E().iter().any(|Ep| Ep.contains(&c[0])))
-        .collect();
-    let r: Vec<usize> = cls
-        .iter()
-        .map(|c| c.len().min(I.k().saturating_add(1)))
-        .collect();
+    let cls: Vec<Vec<usize>> = classes(I).into_iter().filter(|c| I.E().iter().any(|Ep| Ep.contains(&c[0]))).collect();
+    let r: Vec<usize> = cls.iter().map(|c| c.len().min(I.k().saturating_add(1))).collect();
     // reduced instance: the first r_c members of each class stand for it
-    let keep: Vec<usize> = cls
-        .iter()
-        .zip(&r)
-        .flat_map(|(c, &r)| c[..r].iter().copied())
-        .collect();
+    let keep: Vec<usize> = cls.iter().zip(&r).flat_map(|(c, &r)| c[..r].iter().copied()).collect();
     let mut of = vec![usize::MAX; I.V().len()];
     for (j, c) in cls.iter().enumerate() {
         for &v in c {
             of[v] = j;
         }
     }
-    let J = I
-        .restrict(&keep)
-        .expect("signature representatives are distinct support members");
+    let J = I.restrict(&keep).expect("signature representatives are distinct support members");
     crate::with_width!(J.support().len(), W => {
         let S = hypergraph::<W>(&J);
         let mut M: HashSet<Vec<usize>> = HashSet::new();
@@ -129,10 +117,7 @@ mod tests {
         let c = count(&I, &Clock::unlimited()).unwrap();
         assert_eq!((c.panels, c.orbits), (exhaustive(&I).len() as u128, 2));
         let J = inst("abcdef", &["abc", "cdef", "ef"], 1, &[]);
-        assert_eq!(
-            count(&J, &Clock::unlimited()).unwrap().panels,
-            exhaustive(&J).len() as u128
-        );
+        assert_eq!(count(&J, &Clock::unlimited()).unwrap().panels, exhaustive(&J).len() as u128);
     }
 
     #[test]
@@ -151,15 +136,10 @@ mod tests {
     }
     #[test]
     fn unrepresentable_counts_have_an_explicit_overflow_status() {
-        let E: Vec<Vec<String>> = (0..20)
-            .map(|p| (0..100).map(|v| format!("p{p}s{v}")).collect())
-            .collect();
+        let E: Vec<Vec<String>> = (0..20).map(|p| (0..100).map(|v| format!("p{p}s{v}")).collect()).collect();
         let V = E.iter().flatten().cloned().collect();
         let P = (0..20).map(|p| format!("p{p}")).collect();
         let I = Instance::new(V, P, E, 0, vec![]).unwrap();
-        assert!(matches!(
-            count(&I, &Clock::unlimited()),
-            Err(Stop::Overflow)
-        ));
+        assert!(matches!(count(&I, &Clock::unlimited()), Err(Stop::Overflow)));
     }
 }

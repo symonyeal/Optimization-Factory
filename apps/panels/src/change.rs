@@ -44,8 +44,7 @@ fn split<T: Ord + Clone>(a: &BTreeSet<T>, b: &BTreeSet<T>) -> Value {
 pub fn step(a: &Snapshot, b: &Snapshot) -> Value {
     let (Sa, Sb) = (supply(a), supply(b));
     let ids = |s: &Snapshot| -> BTreeSet<Key> { s.S.values().map(key).collect() };
-    let names =
-        |S: &BTreeMap<String, BTreeSet<Key>>| -> BTreeSet<String> { S.keys().cloned().collect() };
+    let names = |S: &BTreeMap<String, BTreeSet<Key>>| -> BTreeSet<String> { S.keys().cloned().collect() };
     let single = |S: &BTreeMap<String, BTreeSet<Key>>| S.values().filter(|E| E.len() == 1).count();
     let (mut gained, mut lost, mut added, mut removed) = (Vec::new(), Vec::new(), 0, 0);
     for (p, Ea) in &Sa {
@@ -77,11 +76,7 @@ pub fn status(M: &Matrix, P: &[String], k: usize) -> &'static str {
 
 /// Primary baskets (uniform ∪ overlap) of a seed on a matrix.
 fn primary(M: &Matrix, seed: u64) -> Vec<Vec<String>> {
-    bench::baskets(M, seed)
-        .into_iter()
-        .filter(|b| b.1 != "scarce")
-        .map(|b| b.3)
-        .collect()
+    bench::baskets(M, seed).into_iter().filter(|b| b.1 != "scarce").map(|b| b.3).collect()
 }
 
 /// The snapshot series: per snapshot its size and the k = 1 status of (a) the primary baskets
@@ -90,10 +85,7 @@ fn primary(M: &Matrix, seed: u64) -> Vec<Vec<String>> {
 ///
 /// INPUT  W .... [(name, date, snapshot)] in date order
 pub fn series(W: &[(String, String, Snapshot)], seed: u64) -> Value {
-    let M: Vec<Matrix> = W
-        .iter()
-        .map(|w| audit::matrix(&w.2, crate::catalog::Variant::Strict))
-        .collect();
+    let M: Vec<Matrix> = W.iter().map(|w| audit::matrix(&w.2, crate::catalog::Variant::Strict)).collect();
     let fixed = primary(M.last().expect("a snapshot"), seed);
     let tally = |m: &Matrix, B: &[Vec<String>]| {
         let s: Vec<&str> = B.iter().map(|P| status(m, P, 1)).collect();
@@ -115,9 +107,7 @@ pub fn series(W: &[(String, String, Snapshot)], seed: u64) -> Value {
         .iter()
         .filter_map(|P| {
             let s: Vec<&str> = M.iter().map(|m| status(m, P, 1)).collect();
-            s.windows(2)
-                .any(|w| w[0] != w[1])
-                .then(|| json!({"P": P, "status": s}))
+            s.windows(2).any(|w| w[0] != w[1]).then(|| json!({"P": P, "status": s}))
         })
         .collect();
     let steps: Vec<Value> = W

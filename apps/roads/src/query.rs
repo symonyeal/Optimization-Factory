@@ -66,10 +66,7 @@ impl BiSearch {
         let mut best = f64::INFINITY;
 
         loop {
-            let (mf, mr) = (
-                minimum(&mut self.hf, &self.df),
-                minimum(&mut self.hr, &self.dr),
-            );
+            let (mf, mr) = (minimum(&mut self.hf, &self.df), minimum(&mut self.hr, &self.dr));
             if mf + mr >= best {
                 break;
             }
@@ -92,11 +89,7 @@ impl BiSearch {
                 let dy = dx + graph.w[a];
                 if dy < d[y] {
                     if d[y] == f64::INFINITY {
-                        if forward {
-                            self.tf.push(y as u32)
-                        } else {
-                            self.tr.push(y as u32)
-                        }
+                        if forward { self.tf.push(y as u32) } else { self.tr.push(y as u32) }
                     }
                     d[y] = dy;
                     pi[y] = x as u32;

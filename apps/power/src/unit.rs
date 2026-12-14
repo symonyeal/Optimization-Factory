@@ -73,11 +73,7 @@ impl Unit {
 
     pub fn check(&self) -> Result<(), String> {
         let r = self.ramps();
-        if [self.lo, self.hi, self.c, self.nl, self.su, self.p0]
-            .iter()
-            .chain(&r)
-            .any(|v| !v.is_finite())
-        {
+        if [self.lo, self.hi, self.c, self.nl, self.su, self.p0].iter().chain(&r).any(|v| !v.is_finite()) {
             return Err("unit offers, limits and ramps must be finite".into());
         }
         if self.hi <= 0. || self.lo < 0. || self.lo > self.hi {
@@ -149,25 +145,11 @@ pub(crate) fn rows(x: &Unit, t: usize, cap: Option<&[f64]>) -> Block {
         q.row(vec![(p + k, 1.), (u + k, -x.hi)], 0.);
         q.row(vec![(p + k, 1.), (u + k, -x.hi), (v + k, x.hi - sr)], 0.);
         if k + 1 < t {
-            q.row(
-                vec![(p + k, 1.), (u + k, -x.hi), (w + k + 1, x.hi - dr)],
-                0.,
-            );
+            q.row(vec![(p + k, 1.), (u + k, -x.hi), (w + k + 1, x.hi - dr)], 0.);
         }
         if k > 0 {
-            q.row(
-                vec![
-                    (p + k, 1.),
-                    (p + k - 1, -1.),
-                    (u + k - 1, -ru),
-                    (v + k, -sr),
-                ],
-                0.,
-            );
-            q.row(
-                vec![(p + k - 1, 1.), (p + k, -1.), (u + k, -rd), (w + k, -dr)],
-                0.,
-            );
+            q.row(vec![(p + k, 1.), (p + k - 1, -1.), (u + k - 1, -ru), (v + k, -sr)], 0.);
+            q.row(vec![(p + k - 1, 1.), (p + k, -1.), (u + k, -rd), (w + k, -dr)], 0.);
         } else {
             q.row(vec![(p, 1.), (v, -sr)], x.p0 + ru * u0);
             q.row(vec![(p, -1.), (u, -rd), (w, -dr)], -x.p0);
@@ -229,15 +211,9 @@ pub fn trajectory(x: &Unit, t: usize, u: &[f64], cap: Option<&[f64]>) -> Option<
     // v and w follow from u, so the transition equalities hold by construction.
     let mut y = u.to_vec();
     let mut prev = f64::from(x.u0);
-    y.extend(
-        u.iter()
-            .map(|&q| (q - std::mem::replace(&mut prev, q)).max(0.)),
-    );
+    y.extend(u.iter().map(|&q| (q - std::mem::replace(&mut prev, q)).max(0.)));
     prev = f64::from(x.u0);
-    y.extend(
-        u.iter()
-            .map(|&q| (std::mem::replace(&mut prev, q) - q).max(0.)),
-    );
+    y.extend(u.iter().map(|&q| (std::mem::replace(&mut prev, q) - q).max(0.)));
     let mut q = Problem::default();
     for j in 0..t {
         q.col(full.c[j], full.lb[j], full.ub[j], false);
@@ -272,21 +248,11 @@ mod tests {
         q.integrality(true);
         assert!(!q.p.integer[j]);
         assert!(!q.p.integer[q.dispatch[0]]);
-        assert!(
-            q.commitment
-                .iter()
-                .chain(&q.start)
-                .chain(&q.stop)
-                .all(|&j| q.p.integer[j])
-        );
+        assert!(q.commitment.iter().chain(&q.start).chain(&q.stop).all(|&j| q.p.integer[j]));
     }
     #[test]
     fn trajectory_fixes_schedule_and_respects_minimum_up_time() {
-        let x = Unit {
-            nl: 3.,
-            su: 7.,
-            ..Unit::new(10., 50., 20.)
-        };
+        let x = Unit { nl: 3., su: 7., ..Unit::new(10., 50., 20.) };
         let (q, k) = trajectory(&x, 1, &[1.], None).unwrap();
         assert_eq!(k, 10.);
         assert_eq!(q.a.len(), q.b.len());

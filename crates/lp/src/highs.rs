@@ -35,9 +35,6 @@ impl H {
         assert!(!h.0.is_null(), "HiGHS allocation failed");
         // MILP_LOG set: show the solver log (diagnosis only).
         h.flag("output_flag", std::env::var_os("MILP_LOG").is_some());
-        // Relative MIP gap 1e-9, not HiGHS's 1e-4: "optimal" means optimal, not within 0.01%
-        // (SCIP's default gap is already 0).
-        h.real("mip_rel_gap", 1e-9);
         // HiGHS fixes its thread pool at the first solve in a process; every model in the
         // factory uses one thread, so models of different crates can share a process.
         let k = CString::new("threads").unwrap();
@@ -49,7 +46,7 @@ impl H {
     pub fn real(&self, k: &str, v: f64) {
         let k = CString::new(k).unwrap();
         // SAFETY: live handle, NUL-terminated key.
-        unsafe { Highs_setDoubleOptionValue(self.0, k.as_ptr(), v) };
+        assert_eq!(unsafe { Highs_setDoubleOptionValue(self.0, k.as_ptr(), v) }, 0, "invalid HiGHS option {k:?}");
     }
 
     pub fn flag(&self, k: &str, v: bool) {
@@ -121,7 +118,11 @@ impl H {
     pub fn solution(&self, n: usize, m: usize) -> (Vec<f64>, Vec<f64>) {
         let (mut x, mut z, mut r, mut y) = (vec![0.0; n], vec![0.0; n], vec![0.0; m], vec![0.0; m]);
         // SAFETY: live handle, arrays sized to the model.
-        unsafe { Highs_getSolution(self.0, x.as_mut_ptr(), z.as_mut_ptr(), r.as_mut_ptr(), y.as_mut_ptr()) };
+        assert_eq!(
+            unsafe { Highs_getSolution(self.0, x.as_mut_ptr(), z.as_mut_ptr(), r.as_mut_ptr(), y.as_mut_ptr()) },
+            0,
+            "HiGHS solution unavailable"
+        );
         (x, y)
     }
 
@@ -129,23 +130,83 @@ impl H {
         let k = CString::new(k).unwrap();
         let mut v = 0.0;
         // SAFETY: live handle, valid out pointer.
-        unsafe { Highs_getDoubleInfoValue(self.0, k.as_ptr(), &mut v) };
-        v
+        if unsafe { Highs_getDoubleInfoValue(self.0, k.as_ptr(), &mut v) } == 0 { v } else { f64::NAN }
     }
 }
 
-/// A linear model, or a continuous QP, solved by HiGHS with its defaults.
+/// Time in seconds, relative and absolute MIP gaps, integrality tolerance and a full primal start.
+/// None keeps the solver default. A relative gap of 1e-9 is the factory default.
+#[derive(Clone, Debug)]
+pub struct Options<'a> {
+    pub time: f64,
+    pub gap: f64,
+    pub absolute: Option<f64>,
+    pub mip_tol: Option<f64>,
+    pub presolve: Option<bool>,
+    pub start: Option<&'a [f64]>,
+}
+
+impl Default for Options<'_> {
+    fn default() -> Self {
+        Self { time: f64::INFINITY, gap: 1e-9, absolute: None, mip_tol: None, presolve: None, start: None }
+    }
+}
+
+/// HiGHS model status code (-1 for a rejected setup), primal availability and MIP statistics.
+#[derive(Debug)]
+pub struct Run {
+    pub sol: crate::Sol,
+    pub nodes: Option<i64>,
+    pub gap: f64,
+    pub code: i32,
+    pub feasible: bool,
+}
+
+impl crate::Model {
+    /// Solve a linear model or a continuous QP. A start contains one value per column.
+    pub fn highs(&self, opts: &Options<'_>) -> Run {
+        let (n, m) = (self.n(), self.m());
+        assert!(n <= i32::MAX as usize && m <= i32::MAX as usize && self.a.len() <= i32::MAX as usize);
+        assert_eq!((self.l.len(), self.u.len(), self.int.len()), (n, n, n));
+        assert_eq!((self.hi.len(), self.p.len(), self.j.len()), (m, m + 1, self.a.len()));
+        assert!(self.p[0] == 0 && self.p.is_sorted() && self.p[m] as usize == self.a.len());
+        assert!(self.j.iter().all(|&j| (j as usize) < n));
+        assert!(self.qc.iter().all(|&(j, k, _)| j < n && k < n));
+        assert!(self.qa.is_empty(), "HiGHS takes no quadratic rows");
+        assert!(self.qc.is_empty() || !self.int.iter().any(|&b| b), "HiGHS takes no integer QP");
+        assert!(!opts.time.is_nan() && opts.time >= 0. && opts.gap >= 0.);
+        solve(self, opts)
+    }
+}
+
+/// A linear model, or a continuous QP, solved by HiGHS with caller-supplied limits.
 ///
 /// A QP's objective is first scaled by 2^k so that its largest Hessian entry lies in [1, 2):
 /// HiGHS 1.12's QP solver cycled without progress on a covariance Hessian with entries 7e-8 to
 /// 1e-3 (measured on the portfolio case) and converged once scaled. A power of two scales exactly,
 /// so the objective and duals are unscaled without rounding.
-pub fn solve(m: &crate::Model) -> crate::Sol {
+fn solve(m: &crate::Model, opts: &Options<'_>) -> Run {
     use crate::{Sol, Status};
     let h = H::new();
     if let Some(t) = m.feastol {
         h.real("primal_feasibility_tolerance", t);
         h.real("mip_feasibility_tolerance", t);
+    }
+
+    h.real("mip_rel_gap", opts.gap);
+    if opts.time.is_finite() {
+        h.real("time_limit", opts.time);
+    }
+    if let Some(v) = opts.absolute {
+        h.real("mip_abs_gap", v);
+    }
+    if let Some(v) = opts.mip_tol {
+        h.real("mip_feasibility_tolerance", v);
+    }
+    if let Some(on) = opts.presolve {
+        let value = if on { c"on" } else { c"off" };
+        // SAFETY: live handle and NUL-terminated option name and value.
+        unsafe { highs_sys::Highs_setStringOptionValue(h.0, c"presolve".as_ptr(), value.as_ptr()) };
     }
     let mip = m.int.iter().any(|&b| b);
     let integ: Vec<i32> = if mip { m.int.iter().map(|&b| b as i32).collect() } else { vec![] };
@@ -162,26 +223,51 @@ pub fn solve(m: &crate::Model) -> crate::Sol {
     let mut s = Sol { st: Status::Error(2), obj: f64::NAN, bound: f64::NAN, x: vec![], y: vec![] };
     let qr = q.as_ref().map(|(a, b, c)| (&a[..], &b[..], &c[..]));
     if !h.pass(sense, m.c0 * w, &c, &m.l, &m.u, &m.lo, &m.hi, &m.p, &m.j, &m.a, &integ, qr) {
-        return s;
+        return Run { sol: s, nodes: None, gap: f64::NAN, code: -1, feasible: false };
+    }
+    if let Some(x) = opts.start {
+        assert_eq!(x.len(), m.n(), "a start gives every column");
+        let null = std::ptr::null();
+        // SAFETY: the model is loaded and x has exactly n entries. All other vectors are optional.
+        if unsafe { highs_sys::Highs_setSolution(h.0, x.as_ptr(), null, null, null) } < 0 {
+            return Run { sol: s, nodes: None, gap: f64::NAN, code: -1, feasible: false };
+        }
     }
     let ms = h.run();
     s.st = match ms {
         7 => Status::Optimal,
         8 => Status::Infeasible,
-        9 | 10 => Status::Unbounded,
-        13 | 14 | 16 => Status::Limit,
+        10 => Status::Unbounded,
+        11..=14 | 16 => Status::Limit,
         _ => Status::Error(ms),
     };
-    if matches!(s.st, Status::Optimal | Status::Limit) {
+    let mut primal = 0;
+    // SAFETY: live handle, static NUL-terminated key and one writable HighsInt.
+    let feasible = unsafe { highs_sys::Highs_getIntInfoValue(h.0, c"primal_solution_status".as_ptr(), &mut primal) }
+        == 0
+        && primal == 2
+        && matches!(s.st, Status::Optimal | Status::Limit);
+    if mip && matches!(s.st, Status::Optimal | Status::Limit) {
+        s.bound = h.info("mip_dual_bound") / w;
+    }
+    if feasible {
         let (x, y) = h.solution(m.n(), m.m());
         s.obj = h.info("objective_function_value") / w;
-        s.bound = if mip { h.info("mip_dual_bound") / w } else { s.obj };
         s.x = x;
-        if !mip {
+        if !mip && s.st == Status::Optimal {
+            s.bound = s.obj;
             s.y = y.iter().map(|v| v / w).collect();
         }
+    } else if s.st == Status::Optimal {
+        s.st = Status::Error(ms);
     }
-    s
+    let mut count = 0i64;
+    // SAFETY: live handle, static NUL-terminated key and one writable int64_t.
+    let nodes = (mip
+        && unsafe { highs_sys::Highs_getInt64InfoValue(h.0, c"mip_node_count".as_ptr(), &mut count) } == 0
+        && count >= 0)
+        .then_some(count);
+    Run { sol: s, code: ms, feasible, nodes, gap: if mip { h.info("mip_gap") } else { f64::NAN } }
 }
 
 /// Q₀ as HiGHS's lower-triangular Hessian: v x_j x_k adds 2v to Q_jj when j = k, else v to
@@ -210,4 +296,9 @@ fn hessian(m: &crate::Model) -> Option<(Vec<Hi>, Vec<Hi>, Vec<f64>)> {
     p.pop();
     let (i, v) = e.iter().map(|&(_, r, x)| (r as Hi, x)).unzip();
     Some((p, i, v))
+}
+
+#[test]
+fn absent_info() {
+    assert!(H::new().info("nonexistent_information").is_nan());
 }

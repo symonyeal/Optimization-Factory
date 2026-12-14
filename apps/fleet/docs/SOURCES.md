@@ -56,8 +56,8 @@ it, then update the status).
 
 | Source | Used for | Status |
 | --- | --- | --- |
-| [faer 0.24.4](https://crates.io/crates/faer) | Sparse LDL' with approximate minimum degree ordering and sign-based dynamic regularization, `crates/efo-kernels/src/ldl.rs` | Source inspected 24 October 2026: `sparse/linalg/cholesky.rs` (symbolic and numeric LDL', `LdltRegularization`, solve) and its tests |
-| [HiGHS](https://highs.dev) through the `highs` crate | MILP and LP solves, `crates/efo/src/lp.rs`; the bound is HiGHS's MIP dual bound | Used through its documented interface |
+| [faer 0.24.4](https://crates.io/crates/faer) | Sparse LDL' with approximate minimum degree ordering and sign-based dynamic regularization, `../../crates/lp/src/ldl.rs` | Source inspected 24 October 2026: `sparse/linalg/cholesky.rs` (symbolic and numeric LDL', `LdltRegularization`, solve) and its tests |
+| [HiGHS](https://highs.dev) through the factory LP backend | MILP and LP solves, `src/lp.rs`; the bound is HiGHS's MIP dual bound | Used through its documented interface |
 | TransLink static GTFS, snapshot 26SEP_20260925 ([Data](DATA.md) §2) | Transit timetable | Inspected 29 September 2026: all files; counts and checksum recorded |
 | [TransLink GTFS Static Data terms](https://www.translink.ca/about-us/doing-business-with-translink/app-developer-resources/gtfs/gtfs-data) | Licence and attribution legend | Inspected 29 September 2026 (search summary of the page) |
 | [The Buzzer, May 2019](https://buzzer.translink.ca/2019/05/translinks-four-battery-electric-buses-are-here/); [Daily Hive](https://dailyhive.com/vancouver/translink-electric-battery-bus-route-100) | Route 100 as TransLink's battery-electric pilot, chargers at Marpole Loop and 22nd Street Station, 4-7 minute charges | Inspected 29 September 2026 (search summary) |

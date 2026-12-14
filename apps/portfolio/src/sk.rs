@@ -67,7 +67,7 @@ pub fn f5(
     let c = scale(sm);
     let mut p = Lp::default();
     let cols = x.set(&mut p);
-    let y0 = p.c.len();
+    let y0 = p.0.n();
     for t in 0..s {
         let lo: f64 = a.row(t).iter().map(|v| v.min(0.0)).sum();
         let hi: f64 = a.row(t).iter().map(|v| v.max(0.0)).sum();

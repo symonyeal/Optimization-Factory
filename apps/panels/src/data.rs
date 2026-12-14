@@ -24,10 +24,7 @@ pub fn snapshot() -> String {
 
 /// Packaged bytes of a data file by its path below data/.
 pub fn bytes(name: &str) -> Result<Vec<u8>, String> {
-    if let Some(i) = name
-        .strip_prefix("raw/")
-        .and_then(|w| SNAPSHOTS.iter().position(|s| *s == w))
-    {
+    if let Some(i) = name.strip_prefix("raw/").and_then(|w| SNAPSHOTS.iter().position(|s| *s == w)) {
         return Ok(QBL[i].to_vec());
     }
     match name {
@@ -62,16 +59,9 @@ impl Dataset {
             .or_else(|| std::env::var("SRL_SNAPSHOT").ok())
             .unwrap_or_else(crate::data::snapshot);
         if !SNAPSHOTS.contains(&snapshot.as_str()) {
-            return Err(format!(
-                "--snapshot {snapshot}: not one of {}",
-                SNAPSHOTS.join(", ")
-            ));
+            return Err(format!("--snapshot {snapshot}: not one of {}", SNAPSHOTS.join(", ")));
         }
-        let required = [
-            format!("raw/{snapshot}"),
-            "catalog/mappings.csv".into(),
-            "manifest.json".into(),
-        ];
+        let required = [format!("raw/{snapshot}"), "catalog/mappings.csv".into(), "manifest.json".into()];
         let names = SNAPSHOTS.iter().map(|s| format!("raw/{s}")).chain(
             [
                 "manifest.json",
@@ -85,8 +75,7 @@ impl Dataset {
         let mut files = std::collections::BTreeMap::new();
         for name in names {
             let content = if let Some(dir) = &dir {
-                std::fs::read(dir.join(&name))
-                    .map_err(|e| format!("{}: {e}", dir.join(&name).display()))
+                std::fs::read(dir.join(&name)).map_err(|e| format!("{}: {e}", dir.join(&name).display()))
             } else {
                 bytes(&name)
             };
@@ -109,10 +98,7 @@ impl Dataset {
         &self.snapshot
     }
     pub fn bytes(&self, name: &str) -> Result<Vec<u8>, String> {
-        self.files
-            .get(name)
-            .cloned()
-            .ok_or_else(|| format!("{name} is absent from the selected dataset"))
+        self.files.get(name).cloned().ok_or_else(|| format!("{name} is absent from the selected dataset"))
     }
     pub fn text(&self, name: &str) -> Result<String, String> {
         String::from_utf8(self.bytes(name)?).map_err(|e| format!("{name}: {e}"))
@@ -125,8 +111,5 @@ impl Dataset {
 /// SHA-256 of bytes, lowercase hex.
 pub fn sha256(b: &[u8]) -> String {
     use sha2::{Digest, Sha256};
-    Sha256::digest(b)
-        .iter()
-        .map(|x| format!("{x:02x}"))
-        .collect()
+    Sha256::digest(b).iter().map(|x| format!("{x:02x}")).collect()
 }

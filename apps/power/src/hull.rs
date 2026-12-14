@@ -22,23 +22,13 @@ struct Arc {
 }
 
 /// Dispatch rows of the single on-interval [s, s + n) and its fixed cost, or None.
-fn interval(
-    y: &Unit,
-    t: usize,
-    s: usize,
-    n: usize,
-    ceil: Option<&[f64]>,
-) -> Option<(Problem, f64)> {
+fn interval(y: &Unit, t: usize, s: usize, n: usize, ceil: Option<&[f64]>) -> Option<(Problem, f64)> {
     let mut u = vec![0.; t];
     u[s..s + n].fill(1.);
     let (q, k) = unit::trajectory(y, t, &u, ceil)?;
     let mut r = Problem::default();
     for (a, &b) in q.a.iter().zip(&q.b) {
-        let a: Vec<_> = a
-            .iter()
-            .filter(|(j, _)| (s..s + n).contains(j))
-            .map(|&(j, v)| (j - s, v))
-            .collect();
+        let a: Vec<_> = a.iter().filter(|(j, _)| (s..s + n).contains(j)).map(|&(j, v)| (j - s, v)).collect();
         if !a.is_empty() {
             r.row(a, b);
         } else if b < -TOL {
@@ -50,23 +40,9 @@ fn interval(
 
 fn arcs(x: &Unit, t: usize, ceil: Option<&[f64]>) -> Vec<Arc> {
     let on = |y: &Unit, from: usize, s: usize, n: usize| {
-        interval(y, t, s, n, ceil).map(|(q, k)| Arc {
-            from,
-            to: (s + n + x.md).min(t),
-            s,
-            n,
-            q,
-            k,
-        })
+        interval(y, t, s, n, ceil).map(|(q, k)| Arc { from, to: (s + n + x.md).min(t), s, n, q, k })
     };
-    let idle = |from, to| Arc {
-        from,
-        to,
-        s: 0,
-        n: 0,
-        q: Problem::default(),
-        k: 0.,
-    };
+    let idle = |from, to| Arc { from, to, s: 0, n: 0, q: Problem::default(), k: 0. };
     let mut v: Vec<Arc> = (0..t).map(|q| idle(q, q + 1)).collect();
     if x.u0 == 1 {
         // Continue the initial run for n periods, or stop at once (n = 0).
@@ -76,12 +52,7 @@ fn arcs(x: &Unit, t: usize, ceil: Option<&[f64]>) -> Vec<Arc> {
         v.push(idle(t + 1, x.md.saturating_sub(x.e0()).min(t)));
     }
     // Later runs start from rest, free of the initial state.
-    let y = Unit {
-        u0: 0,
-        p0: 0.,
-        e0: None,
-        ..x.clone()
-    };
+    let y = Unit { u0: 0, p0: 0., e0: None, ..x.clone() };
     for s in 0..t {
         v.extend((1..=t - s).filter_map(|n| on(&y, s, s, n)));
     }
@@ -94,11 +65,7 @@ pub fn hc(m: &Market, ceil: Option<&[Vec<f64>]>) -> Result<Sol, Error> {
     m.caps(ceil)?;
     let t = m.t();
     let w = t + 2;
-    let sets: Vec<Vec<Arc>> =
-        m.g.iter()
-            .enumerate()
-            .map(|(i, x)| arcs(x, t, cap(ceil, i)))
-            .collect();
+    let sets: Vec<Vec<Arc>> = m.g.iter().enumerate().map(|(i, x)| arcs(x, t, cap(ceil, i))).collect();
     let mut p = Problem::default();
     // Columns per arc: n dispatch columns from o, then its flow λ.
     let cols: Vec<Vec<(usize, usize)>> = sets
@@ -171,16 +138,9 @@ pub fn qd(m: &Market, pi: &[Vec<f64>], ceil: Option<&[Vec<f64>]>) -> Result<f64,
     m.prices(pi)?;
     m.caps(ceil)?;
     let t = m.t();
-    let mut z: f64 = pi
-        .iter()
-        .flatten()
-        .zip(m.d.iter().flatten())
-        .map(|(a, b)| a * b)
-        .sum();
+    let mut z: f64 = pi.iter().flatten().zip(m.d.iter().flatten()).map(|(a, b)| a * b).sum();
     for (i, x) in m.g.iter().enumerate() {
-        z += unit::oracle(x, t, &pi[m.net.bus[i]], cap(ceil, i))
-            .solve(true)?
-            .lb;
+        z += unit::oracle(x, t, &pi[m.net.bus[i]], cap(ceil, i)).solve(true)?.lb;
     }
     Ok(z + m.net.value(t, pi)?)
 }

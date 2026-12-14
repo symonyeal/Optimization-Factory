@@ -43,7 +43,7 @@ including the central depot", the files govern). NODE_COORD_SECTION lists every 
 depot, with demand 0, and the customers; STATIONS_COORD_SECTION station identifiers only; DEPOT_SECTION ends with -1. The 2019
 header uses `Name:` and `EDGE_WEIGHT_FORMAT`, the 2022 header `NAME:` and `EDGE_WEIGHT_TYPE`.
 
-The reader (`crates/efo/src/evrp/mod.rs`) parses by keyword, checks every count against the sections it read, and rejects any
+The reader (`src/evrp/mod.rs`) parses by keyword, checks every count against the sections it read, and rejects any
 other edge-weight type. evrp-python's reader uses fixed line offsets; the project does not copy it.
 
 Terms: the set's README asks for a citation of the CEC 2020 paper and states no license; evrp-python's MIT license covers its
@@ -102,7 +102,7 @@ or ratchet where applicable, and a common peak variable across all modeled days;
 with the number and weights of represented days. The benchmark's distances are unitless: routing results are stated in its
 units, never converted to money.
 
-`crates/efo/src/scenario.rs` refuses a scenario outside the domains the models assume, before any row is built: every number
+`src/scenario.rs` refuses a scenario outside the domains the models assume, before any row is built: every number
 finite; delta, window, speeds, B, P > 0; 0 < eta <= 1; 0 <= reserve <= s0 <= smax <= 1; kappa, alpha, layover >= 0; every cost
 coefficient >= 0 except the rider (> -1); the billing window given whole, with 0 <= `peak_from` < 24, 0 < `peak_to` <= 24 and
 `peak_from` != `peak_to` (`peak_from` > `peak_to` wraps across midnight); per site, nbar a finite nonnegative integer, hbar, G0
@@ -127,7 +127,7 @@ reconstruction of TransLink's operation.
 | Riders | -1.5% | RS 1901 "(1.5)%" read as a credit; RS 1904 0% |
 | Charger power P, depot location, operating band (s0, reserve, smax), deadhead speed, capital and operating costs | - | Not found; `illustrative` |
 
-The tariff terms (billing window, `rider`, `basic`) are in `crates/efo/src/transit/fleet.rs` and, written separately,
+The tariff terms (billing window, `rider`, `basic`) are in `src/transit/fleet.rs` and, written separately,
 `transit/replay.rs` and `transit/enumerate.rs` ([Models](MODELS.md) §4). A scenario without these keys prices as before. Not
 modeled: the billing month and its shared peak, the monthly minimum charge (50% of the highest winter demand charge), the
 discounts for primary-voltage metering or customer transformation, depot charging, and taxes.

@@ -1,6 +1,6 @@
 # Sparse Portfolio Optimization
 
-Results: [benchmark tables](docs/results/README.md), [industry experiment results](docs/results/INDUSTRY.md). Open issues and unavailable empirical evidence: [ISSUES](docs/ISSUES.md).
+Historical results from the standalone crate at b3e21958 include [benchmark tables](docs/results/README.md), [industry experiment results](docs/results/INDUSTRY.md). Open issues and unavailable empirical evidence: [ISSUES](docs/ISSUES.md).
 
 ## Problem
 
@@ -41,20 +41,22 @@ Cardinality-constrained models:
 
 ## Execution
 
+Run from the `apps/portfolio` directory. The factory supplies sparse model construction, the HiGHS solve and SCIP runtime. Portfolio certificates retain the presolve retry and the nonlinear SCIP adapter.
+
 One Rust crate, `pf`, with HiGHS and SCIP as its solvers. No commercial solver is required.
 
 - Building HiGHS needs CMake and a C++ compiler; SCIP's bindings need libclang. The build downloads SCIP's prebuilt library.
 - On Windows, CMake and libclang must be on the path (or `CMAKE` and `LIBCLANG_PATH` set), and `CARGO_TARGET_DIR` must be a short path such as `C:\t\pf`, because highs-sys fails at 260 characters.
 
 ```text
-cargo test --locked
-cargo run --release -- bench --run --only g1-port1 --time 10
-cargo run --release -- bench --run --only rq5-port1-K5 --time 60 --missing
-cargo run --release -- bench
-cargo run --release -- learn --input PATH_TO_12_Industry_Portfolios_CSV.zip --out industry.json
+cargo test --locked --release -p pf
+cargo run --locked --release -p pf -- bench --run --only g1-port1 --time 10
+cargo run --locked --release -p pf -- bench --run --only rq5-port1-K5 --time 60 --missing
+cargo run --locked --release -p pf -- bench
+cargo run --locked --release -p pf -- learn --input PATH_TO_12_Industry_Portfolios_CSV.zip --out industry.json
 ```
 
-- `bench` without `--run` regenerates the benchmark table from admitted bundles.
+- `bench` without `--run` regenerates the benchmark table from admitted bundles under `docs/results/factory/`. The original bundles have a different source digest and remain in their historical directory.
 - Bundles require a committed, clean tree and a binary built from it; Markdown-only changes do not dirty code identity.
 - `--missing` reuses only admitted bundles with matching code, parameters and inputs.
 - `--jobs` sets parallel cases; each completed case is saved.
@@ -62,4 +64,4 @@ cargo run --release -- learn --input PATH_TO_12_Industry_Portfolios_CSV.zip --ou
 - A writer lease protects each output, and schema-3 bundle admission checks the payload as well as its provenance.
 - `pf boot --crsp PATH` runs the Bessembinder replication; `pf oos --crsp PATH` runs the empirical comparisons; `pf eval --crsp PATH` runs on the synthetic fixture.
 
-Code: [MIT](LICENSE). OR-Library data: [separate MIT notice](data/orlib/LICENSE).
+Code: [MIT](../../LICENSE). OR-Library data: [separate MIT notice](data/orlib/LICENSE).

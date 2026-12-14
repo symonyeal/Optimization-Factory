@@ -1,4 +1,5 @@
 """Check retained USAspending records, recipient sums and the published candidate links."""
+
 import gzip
 import hashlib
 import json
@@ -35,8 +36,10 @@ def check():
         assert abs(totals[uei] - Decimal(str(recipient["amount"]))) <= Decimal("0.01"), uei
         assert recipient["awards"] == counts[uei], uei
     assert all(u in catalog["recipients"] for links in catalog["links"].values() for u in links)
-    print(f"Evidence checked: {len(raw)} distinct awards, {len(catalog['recipients'])} recipient totals, "
-          f"{len(catalog['links'])} candidate supplier links, {len(manifest)} hashes.")
+    print(
+        f"Evidence checked: {len(raw)} distinct awards, {len(catalog['recipients'])} recipient totals, "
+        f"{len(catalog['links'])} candidate supplier links, {len(manifest)} hashes."
+    )
 
 
 if __name__ == "__main__":

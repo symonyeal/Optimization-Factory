@@ -23,7 +23,7 @@ pub struct Sp {
 /// A SCIP model holding the columns (with objective) and rows of p.
 pub fn open(p: &Lp, sn: Sense, ft: f64, gp: f64) -> Result<Sp, String> {
     limits(None, gp)?;
-    if (0..p.c.len()).any(|j| p.int[j] && (p.lb[j] != 0.0 || p.ub[j] != 1.0)) {
+    if (0..p.0.c.len()).any(|j| p.0.int[j] && (p.0.l[j] != 0.0 || p.0.u[j] != 1.0)) {
         return Err("SCIP adapter supports binary integer columns only".into());
     }
     let mut m = Model::default().hide_output();
@@ -32,14 +32,13 @@ pub fn open(p: &Lp, sn: Sense, ft: f64, gp: f64) -> Result<Sp, String> {
     m = m.set_real_param("numerics/feastol", ft).map_err(r)?;
     m = m.set_real_param("limits/gap", gp).map_err(r)?;
     m = m.set_real_param("limits/absgap", 0.0).map_err(r)?;
-    let v: Vec<Variable> = (0..p.c.len())
+    let v: Vec<Variable> = (0..p.0.c.len())
         .map(|j| {
-            let b = var().obj(p.c[j]);
-            m.add(if p.int[j] && p.lb[j] == 0.0 && p.ub[j] == 1.0 { b.bin() } else { b.cont(p.lb[j]..=p.ub[j]) })
+            let b = var().obj(p.0.c[j]);
+            m.add(if p.0.int[j] && p.0.l[j] == 0.0 && p.0.u[j] == 1.0 { b.bin() } else { b.cont(p.0.l[j]..=p.0.u[j]) })
         })
         .collect();
-    for (a, (&lo, &hi)) in p.a.iter().zip(p.lo.iter().zip(&p.hi)) {
-        let a: Vec<_> = a.iter().filter(|t| t.1 != 0.0).collect();
+    for (a, lo, hi) in p.rows() {
         m.add(cons().coefs(a.iter().map(|t| &v[t.0]).collect(), a.iter().map(|t| t.1).collect()).bounds(lo, hi));
     }
     Ok(Sp { m, v })

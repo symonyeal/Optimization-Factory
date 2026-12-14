@@ -32,31 +32,20 @@ impl Ch {
     }
 
     fn prepared(g: &Graph, order: Option<&[usize]>) -> Ch {
-        assert!(
-            g.n as u128 <= u32::MAX as u128 + 1,
-            "node IDs exceed Graph's u32 format"
-        );
+        assert!(g.n as u128 <= u32::MAX as u128 + 1, "node IDs exceed Graph's u32 format");
         let mut input = fast_paths::InputGraph::new();
         let mut maxw = 0usize;
         for u in 0..g.n {
             for (v, w) in g.arcs(u) {
-                assert!(
-                    w.is_finite() && w >= 1.0 && w.fract() == 0.0,
-                    "CH weights must be positive integers"
-                );
-                assert!(
-                    w < (1u64 << 52) as f64,
-                    "CH weight exceeds exact f64 integer range"
-                );
+                assert!(w.is_finite() && w >= 1.0 && w.fract() == 0.0, "CH weights must be positive integers");
+                assert!(w < (1u64 << 52) as f64, "CH weight exceeds exact f64 integer range");
                 assert!((w as u128) <= usize::MAX as u128, "CH weight exceeds usize");
                 let weight = w as usize;
                 maxw = maxw.max(weight);
                 input.add_edge(u, v as usize, weight);
             }
         }
-        let bound = maxw
-            .checked_mul(g.n)
-            .expect("max weight times node count overflows usize");
+        let bound = maxw.checked_mul(g.n).expect("max weight times node count overflows usize");
         assert!(
             (bound as u128) < (usize::MAX as u128 / 4).min(1u128 << 52),
             "simple-path weight bound exceeds exact range"
@@ -66,15 +55,9 @@ impl Ch {
         let graph = match order {
             _ if input.get_num_edges() == 0 => fast_paths::FastGraph::new(0),
             None => fast_paths::prepare(&input),
-            Some(order) => {
-                fast_paths::prepare_with_order(&input, order).expect("invalid contraction order")
-            }
+            Some(order) => fast_paths::prepare_with_order(&input, order).expect("invalid contraction order"),
         };
-        Ch {
-            graph,
-            n: g.n,
-            prepared_nodes: nodes,
-        }
+        Ch { graph, n: g.n, prepared_nodes: nodes }
     }
 
     /// Create reusable query state. Use one calculator per concurrent query worker.
@@ -88,13 +71,7 @@ impl Ch {
     }
 
     /// Exact distance and optional unpacked node path, cleared for unreachable endpoints.
-    pub fn path(
-        &self,
-        calc: &mut fast_paths::PathCalculator,
-        s: usize,
-        t: usize,
-        out: Option<&mut Vec<u32>>,
-    ) -> f64 {
+    pub fn path(&self, calc: &mut fast_paths::PathCalculator, s: usize, t: usize, out: Option<&mut Vec<u32>>) -> f64 {
         assert!(s < self.n && t < self.n, "query node is outside the graph");
         let mut out = out;
         if let Some(out) = &mut out {
@@ -109,13 +86,12 @@ impl Ch {
         if s >= self.prepared_nodes || t >= self.prepared_nodes {
             return f64::INFINITY;
         }
-        calc.calc_path(&self.graph, s, t)
-            .map_or(f64::INFINITY, |path| {
-                if let Some(out) = out {
-                    out.extend(path.get_nodes().iter().map(|&v| v as u32));
-                }
-                path.get_weight() as f64
-            })
+        calc.calc_path(&self.graph, s, t).map_or(f64::INFINITY, |path| {
+            if let Some(out) = out {
+                out.extend(path.get_nodes().iter().map(|&v| v as u32));
+            }
+            path.get_weight() as f64
+        })
     }
 
     /// Number of forward and backward arcs in the prepared hierarchy.

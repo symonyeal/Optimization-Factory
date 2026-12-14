@@ -33,16 +33,8 @@ fn cost(g: &[Unit], u: &[Vec<bool>], d: &[f64]) -> Option<f64> {
         }
     }
     for (k, &dk) in d.iter().enumerate() {
-        let on: Vec<&Unit> = g
-            .iter()
-            .zip(u)
-            .filter(|(_, u)| u[k])
-            .map(|(x, _)| x)
-            .collect();
-        let (lo, hi) = (
-            on.iter().map(|x| x.lo).sum::<f64>(),
-            on.iter().map(|x| x.hi).sum::<f64>(),
-        );
+        let on: Vec<&Unit> = g.iter().zip(u).filter(|(_, u)| u[k]).map(|(x, _)| x).collect();
+        let (lo, hi) = (on.iter().map(|x| x.lo).sum::<f64>(), on.iter().map(|x| x.hi).sum::<f64>());
         if dk < lo - 1e-9 || dk > hi + 1e-9 {
             return None;
         }
@@ -62,9 +54,7 @@ fn cost(g: &[Unit], u: &[Vec<bool>], d: &[f64]) -> Option<f64> {
 fn best(g: &[Unit], d: &[f64]) -> Option<f64> {
     let mut z: Option<f64> = None;
     for code in 0..1usize << (N * T) {
-        let u: Vec<Vec<bool>> = (0..N)
-            .map(|i| (0..T).map(|k| code >> (i * T + k) & 1 == 1).collect())
-            .collect();
+        let u: Vec<Vec<bool>> = (0..N).map(|i| (0..T).map(|k| code >> (i * T + k) & 1 == 1).collect()).collect();
         if let Some(c) = cost(g, &u, d).filter(|_| g.iter().zip(&u).all(|(x, u)| timed(x, u))) {
             z = Some(z.map_or(c, |z| z.min(c)));
         }
@@ -76,9 +66,7 @@ fn best(g: &[Unit], d: &[f64]) -> Option<f64> {
 fn commitment_cost_matches_enumeration() {
     let mut seed = 12345u64;
     let mut r = |n: u64| {
-        seed = seed
-            .wrapping_mul(6364136223846793005)
-            .wrapping_add(1442695040888963407);
+        seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
         (seed >> 33) % n
     };
     let (mut feasible, mut infeasible) = (0, 0);
@@ -102,18 +90,11 @@ fn commitment_cost_matches_enumeration() {
         match (uc(&m, None), best(&g, &d)) {
             (Ok(s), Some(z)) => {
                 feasible += 1;
-                assert!(
-                    (s.z - z).abs() < 1e-5 * z.abs().max(1.),
-                    "uc {} != {z}",
-                    s.z
-                );
+                assert!((s.z - z).abs() < 1e-5 * z.abs().max(1.), "uc {} != {z}", s.z);
             }
             (Err(_), None) => infeasible += 1,
             (a, b) => panic!("uc {:?} vs enumeration {b:?}", a.map(|s| s.z)),
         }
     }
-    assert!(
-        feasible >= 20,
-        "{feasible} feasible, {infeasible} infeasible"
-    );
+    assert!(feasible >= 20, "{feasible} feasible, {infeasible} infeasible");
 }

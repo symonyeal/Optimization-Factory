@@ -7,11 +7,11 @@ a feasible schedule as a certified optimum.
 
 | Method | Where | Role |
 | --- | --- | --- |
-| HiGHS (`crates/efo/src/lp.rs`, through the `highs` crate) | R1, M1, OA masters, the R2 restricted master | MILP and LP solves; a bound is HiGHS's MIP dual bound; R2 duals are its simplex duals |
-| ng-route labeling (`crates/efo-kernels/src/price.rs`) | R2 | Exact pricing for the bound (R2.4), [Routing](ROUTING.md) §3 |
-| Primal-dual interior-point method (`crates/efo-kernels/src/ipm.rs`, `ldl.rs`) | M2, R3 | Kernel of the barrier subproblems, §2-§3 |
-| Barrier wrapper (`crates/efo/src/barrier.rs`) | M2, R3 | Reduces a fixed-integer convex subproblem to the kernel, §4 |
-| Outer approximation (`crates/efo/src/oa.rs`) | M2, R3 | Convex MINLP with a master dual bound, §5 |
+| HiGHS (`src/lp.rs`, through the factory LP backend) | R1, M1, OA masters, the R2 restricted master | MILP and LP solves; a bound is HiGHS's MIP dual bound; R2 duals are its simplex duals |
+| ng-route labeling (`../../crates/net/src/price.rs`) | R2 | Exact pricing for the bound (R2.4), [Routing](ROUTING.md) §3 |
+| Primal-dual interior-point method (`../../crates/lp/src/ipm.rs`, `ldl.rs`) | M2, R3 | Kernel of the barrier subproblems, §2-§3 |
+| Barrier wrapper (`src/barrier.rs`) | M2, R3 | Reduces a fixed-integer convex subproblem to the kernel, §4 |
+| Outer approximation (`src/oa.rs`) | M2, R3 | Convex MINLP with a master dual bound, §5 |
 
 A bound is admitted only from a trusted source (HiGHS's MIP dual bound, (R2.4) after exact pricing, the OA master's dual bound,
 the M0 matching), and a solution only through the independent replay ([Validation](VALIDATION.md) §3); the contract is §6. The
@@ -95,7 +95,7 @@ Fixed variables are eliminated and the original variable map restored after solu
 energies, and arcs are fixed to zero; putting a log barrier on a variable fixed at zero is invalid, so such faces are removed
 before the kernel runs (§4).
 
-*As implemented* (`crates/efo-kernels/src/ipm.rs`, `ldl.rs`). Each Newton system is factored by a sparse LDL' (faer) in an
+*As implemented* (`../../crates/lp/src/ipm.rs`, `ldl.rs`). Each Newton system is factored by a sparse LDL' (faer) in an
 approximate-minimum-degree order chosen once from the pattern. For an LP the normal matrix A(D + d_p I)^{-1}A' + d_d I is
 positive definite, and its LDL' is backward stable in any order. The quasi-definite system loses accuracy as D spreads near the
 optimum (Gill, Saunders and Shinnerl, 1996). The normal equations are therefore used unless their factor would hold more than
@@ -182,7 +182,7 @@ makes duty pricing a substantial independent problem. R2 uses column generation 
 
 **6. Result contract**
 
-A result keeps apart what each party established (`crates/efo/src/cert.rs`):
+A result keeps apart what each party established (`src/cert.rs`):
 
 | Field | Values | Established by |
 | --- | --- | --- |

@@ -2,6 +2,8 @@
 
 Results: [live site](https://symonyeal.github.io/Resilient-Supplier-Panels/), [case study](docs/CASE_STUDY.md), [findings](docs/findings/) (including the [release 0.4 analysis](docs/findings/2026-10-25-open-work.md) and the [seed-1 campaign](docs/findings/2026-10-25-rust-campaign.md)). [Releases](https://github.com/symonyeal/Resilient-Supplier-Panels/releases).
 
+Run the commands below from `apps/panels`. The factory gate runs from the workspace root.
+
 ## Problem
 
 - The USDA's Agricultural Marketing Service approves vendors for specific products before they may bid on its food purchases. The approved vendors and their products appear on the [Qualified Bidders List](https://www.ams.usda.gov/selling-food/solicitations).
@@ -78,7 +80,7 @@ The site opens from `site/index.html` with no server or network; Plotly basic 4.
 | Read qualifications and preserve provenance | `src/xlsx.rs`, `src/qbl.rs`, `src/catalog.rs`, `src/audit.rs` |
 | Failure model and scenario hypergraph | `src/instance.rs` |
 | Minimum and ordered enumeration | `src/solve.rs` |
-| Thesis algorithms: Berge, FK-A, FK-B | `transversal::dual` in [Optimization-Kernels](https://github.com/symonyeal/Optimization-Kernels), pinned in `Cargo.toml` |
+| Thesis algorithms: Berge, FK-A, FK-B | `transversal::dual` in [the shared crate](../../crates/transversal) |
 | Specialist enumerator and class count | `src/mmcs.rs`, `src/quotient.rs` |
 | Certify from the matrix | `src/certify.rs` |
 | Versioned documents and data | `src/contracts.rs`, `src/data.rs`, `src/json.rs` |

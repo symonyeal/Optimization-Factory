@@ -18,31 +18,19 @@ pub const CASES: [(&str, &str, &str, [&str; 3]); 3] = [
         "canned",
         "Three canned products",
         "Many alternatives, one precise coverage question.",
-        [
-            "beans pinto can",
-            "beans vegetarian can",
-            "tomato sauce can",
-        ],
+        ["beans pinto can", "beans vegetarian can", "tomato sauce can"],
     ),
     (
         "poultry",
         "Three poultry products",
         "Overlapping qualifications permit a compact panel.",
-        [
-            "chicken leg qtr frz bag-4/10 lb",
-            "chicken oven roasted frz 8 pc ctn-30 lb",
-            "chicken small chilled-bulk",
-        ],
+        ["chicken leg qtr frz bag-4/10 lb", "chicken oven roasted frz 8 pc ctn-30 lb", "chicken small chilled-bulk"],
     ),
     (
         "scarce",
         "A scarce-product basket",
         "A single-source product blocks backup coverage.",
-        [
-            "lentils dry bag",
-            "pears halves ex lt can",
-            "sweet potato fresh ctn 40",
-        ],
+        ["lentils dry bag", "pears halves ex lt can", "sweet potato fresh ctn 40"],
     ),
 ];
 
@@ -56,12 +44,7 @@ fn sorted(I: &Instance, C: &[Vec<usize>]) -> Vec<Vec<usize>> {
 /// Keep an optimum, representatives by size, then maximise the least symmetric difference to
 /// the panels kept (fewer members, then label order, on ties). An illustrative shortlist,
 /// not a ranking. C is in (size, labels) order.
-pub fn shortlist(
-    I: &Instance,
-    C: &[Vec<usize>],
-    T: Option<&Vec<usize>>,
-    n: usize,
-) -> Vec<Vec<usize>> {
+pub fn shortlist(I: &Instance, C: &[Vec<usize>], T: Option<&Vec<usize>>, n: usize) -> Vec<Vec<usize>> {
     let Some(T) = T else { return Vec::new() };
     let mut out = vec![T.clone()];
     let sizes: std::collections::BTreeSet<usize> = C.iter().map(Vec::len).collect();
@@ -75,17 +58,10 @@ pub fn shortlist(
         a.iter().filter(|v| !b.contains(v)).count() + b.iter().filter(|v| !a.contains(v)).count()
     };
     while out.len() < n.min(C.len()) {
-        let key = |S: &Vec<usize>| {
-            (
-                out.iter().map(|U| sym(S, U)).min().unwrap(),
-                std::cmp::Reverse(S.len()),
-            )
-        };
+        let key = |S: &Vec<usize>| (out.iter().map(|U| sym(S, U)).min().unwrap(), std::cmp::Reverse(S.len()));
         let mut best: Option<&Vec<usize>> = None;
         for S in C.iter().filter(|S| !out.contains(S)) {
-            if best
-                .is_none_or(|b| key(S) > key(b) || (key(S) == key(b) && I.labels(S) > I.labels(b)))
-            {
+            if best.is_none_or(|b| key(S) > key(b) || (key(S) == key(b) && I.labels(S) > I.labels(b))) {
                 best = Some(S);
             }
         }
@@ -99,34 +75,16 @@ pub fn coverage(I: &Instance, T: &[usize], F: &[usize]) -> Value {
     let E: Vec<Vec<String>> = I
         .E()
         .iter()
-        .map(|Ep| {
-            I.labels(
-                &Ep.iter()
-                    .copied()
-                    .filter(|v| T.contains(v) && !F.contains(v))
-                    .collect::<Vec<_>>(),
-            )
-        })
+        .map(|Ep| I.labels(&Ep.iter().copied().filter(|v| T.contains(v) && !F.contains(v)).collect::<Vec<_>>()))
         .collect();
-    let uncovered: Vec<&String> = I
-        .P()
-        .iter()
-        .zip(&E)
-        .filter(|(_, e)| e.is_empty())
-        .map(|(p, _)| p)
-        .collect();
+    let uncovered: Vec<&String> = I.P().iter().zip(&E).filter(|(_, e)| e.is_empty()).map(|(p, _)| p).collect();
     json!({"suppliers": E, "uncovered": uncovered, "covered": E.iter().all(|e| !e.is_empty())})
 }
 
 fn witnesses(I: &Instance, S: &[usize]) -> Value {
     let W: Map<String, Value> = certify::witnesses(I, S)
         .iter()
-        .map(|(v, w)| {
-            (
-                I.V()[*v].clone(),
-                w.as_ref().map_or(Value::Null, |w| bench::witness(I, w)),
-            )
-        })
+        .map(|(v, w)| (I.V()[*v].clone(), w.as_ref().map_or(Value::Null, |w| bench::witness(I, w))))
         .collect();
     Value::Object(W)
 }
@@ -135,18 +93,13 @@ fn witnesses(I: &Instance, S: &[usize]) -> Value {
 pub fn analyse(I: &Instance) -> Result<Value, String> {
     let (C, mut run) = bench::run("berge", I, 10.0, 10_000, &LIMITS);
     if run["status"] != "complete" || run["count"].as_u64() != Some(C.len() as u64) {
-        return Err(format!(
-            "public case was not fully stored: {}",
-            run["status"]
-        ));
+        return Err(format!("public case was not fully stored: {}", run["status"]));
     }
     if !C.iter().all(|T| certify::minimal(I, T)) {
         return Err("public case contains an uncertified panel".into());
     }
     // Wall-clock fields are measurements, not case data: leaving them out keeps `srl site` byte-stable.
-    run.as_object_mut()
-        .unwrap()
-        .retain(|k, _| !k.starts_with("t_"));
+    run.as_object_mut().unwrap().retain(|k, _| !k.starts_with("t_"));
     let C = sorted(I, &C);
     let exhaustion = certify::complete(I, &C);
     let m = solve::minimum(I, &[], &Clock::limit(10.0));
@@ -171,21 +124,16 @@ pub fn analyse(I: &Instance) -> Result<Value, String> {
         Map::from_iter([
             ("kind".to_string(), json!("enumeration")),
             ("run".to_string(), run),
-            (
-                "panels".to_string(),
-                json!(C.iter().map(|S| I.labels(S)).collect::<Vec<_>>()),
-            ),
+            ("panels".to_string(), json!(C.iter().map(|S| I.labels(S)).collect::<Vec<_>>())),
         ]),
     );
-    Ok(
-        json!({"status": bench::minimum_status(&m), "minimum_size": T.map(Vec::len), "count": C.len(),
+    Ok(json!({"status": bench::minimum_status(&m), "minimum_size": T.map(Vec::len), "count": C.len(),
               "sizes": sizes.iter().map(|(k, v)| (k.to_string(), json!(v))).collect::<Map<_, _>>(),
               "essential": essential_json(I), "infeasibility": infeasibility_json(I),
               "checks": {"all_minimal": true, "exhaustion": "complete", "minimum_matches_family": true},
               "family": family,
               "panels": shortlist(I, &C, T, 6).iter().map(|S| json!({"members": I.labels(S), "witnesses": witnesses(I, S)}))
-                  .collect::<Vec<_>>()}),
-    )
+                  .collect::<Vec<_>>()}))
 }
 
 /// Both uniform failure budgets and fixed-panel outage checks for a real basket.
@@ -204,56 +152,33 @@ pub fn case(
         modes.insert(k.to_string(), analyse(&I.with_k(k))?);
     }
     let pair: Vec<String> = match modes["1"]["panels"].as_array().unwrap().first() {
-        Some(p) => p["members"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .take(2)
-            .map(|x| x.as_str().unwrap().into())
-            .collect(),
+        Some(p) => p["members"].as_array().unwrap().iter().take(2).map(|x| x.as_str().unwrap().into()).collect(),
         None => I.V().iter().take(2).cloned().collect(),
     };
     let mut outages = vec![json!({"id": "none", "label": "No outage", "failed": []})];
-    outages.extend(
-        I.V()
-            .iter()
-            .map(|v| json!({"id": v, "label": names[v], "failed": [v]})),
-    );
+    outages.extend(I.V().iter().map(|v| json!({"id": v, "label": names[v], "failed": [v]})));
     outages.push(json!({"id": "pair", "label": "Two-supplier stress test", "failed": pair}));
     for m in modes.values_mut() {
         for panel in m["panels"].as_array_mut().unwrap() {
-            let T: Vec<String> = panel["members"]
-                .as_array()
-                .unwrap()
-                .iter()
-                .map(|x| x.as_str().unwrap().into())
-                .collect();
+            let T: Vec<String> =
+                panel["members"].as_array().unwrap().iter().map(|x| x.as_str().unwrap().into()).collect();
             let T = I.index(&T).unwrap();
             let o: Map<String, Value> = outages
                 .iter()
                 .map(|o| {
-                    let F: Vec<String> = o["failed"]
-                        .as_array()
-                        .unwrap()
-                        .iter()
-                        .map(|x| x.as_str().unwrap().into())
-                        .collect();
-                    (
-                        o["id"].as_str().unwrap().to_string(),
-                        coverage(&I, &T, &I.index(&F).unwrap()),
-                    )
+                    let F: Vec<String> =
+                        o["failed"].as_array().unwrap().iter().map(|x| x.as_str().unwrap().into()).collect();
+                    (o["id"].as_str().unwrap().to_string(), coverage(&I, &T, &I.index(&F).unwrap()))
                 })
                 .collect();
             panel["outages"] = Value::Object(o);
         }
     }
-    Ok(
-        json!({"id": id, "title": title, "note": note, "products": I.P(),
+    Ok(json!({"id": id, "title": title, "note": note, "products": I.P(),
               "suppliers": I.V().iter().enumerate().map(|(v, s)| json!({"id": s, "name": names[s],
                   "qualifications": I.E().iter().map(|E| E.contains(&v)).collect::<Vec<_>>()})).collect::<Vec<_>>(),
               "eligible": I.V().len(), "product_sizes": I.E().iter().map(Vec::len).collect::<Vec<_>>(),
-              "outages": outages, "modes": modes}),
-    )
+              "outages": outages, "modes": modes}))
 }
 
 /// Keys of a saved record the explorer shows; 0.2 and 0.3 campaigns name the exhaustion
@@ -305,13 +230,8 @@ fn saved_instance(x: &Value, M: &Matrix) -> Result<Instance, String> {
     {
         return Err("Invalid saved basket".into());
     }
-    let k = x["k"]
-        .as_u64()
-        .filter(|&k| k <= i64::MAX as u64)
-        .ok_or("Invalid saved failure budget")? as usize;
-    if !x["class"]
-        .as_str()
-        .is_some_and(|c| crate::catalog::CLASSES.contains(&c) && P.iter().all(|p| M[p].0 == c))
+    let k = x["k"].as_u64().filter(|&k| k <= i64::MAX as u64).ok_or("Invalid saved failure budget")? as usize;
+    if !x["class"].as_str().is_some_and(|c| crate::catalog::CLASSES.contains(&c) && P.iter().all(|p| M[p].0 == c))
         || contracts::count(&x["size"])? != P.len() as u128
         || !matches!(x["rule"].as_str(), Some("uniform" | "overlap" | "scarce"))
     {
@@ -362,21 +282,11 @@ fn admit_minimum(x: &Value, I: &Instance) -> Result<u128, String> {
 }
 
 fn admit_runs(x: &Value, exact: u128) -> Result<u128, String> {
-    let runs = x["runs"]
-        .as_array()
-        .filter(|r| !r.is_empty())
-        .ok_or("Saved runs must be a nonempty list")?;
+    let runs = x["runs"].as_array().filter(|r| !r.is_empty()).ok_or("Saved runs must be a nonempty list")?;
     let mut lower = 0u128;
     for run in runs {
-        let status = run["status"]
-            .as_str()
-            .and_then(crate::run::Status::parse)
-            .ok_or("Unknown saved run status")?;
-        if run["method"]
-            .as_str()
-            .and_then(crate::run::Method::parse)
-            .is_none()
-        {
+        let status = run["status"].as_str().and_then(crate::run::Status::parse).ok_or("Unknown saved run status")?;
+        if run["method"].as_str().and_then(crate::run::Method::parse).is_none() {
             return Err("Unknown saved enumeration method".into());
         }
         let count = contracts::count(&run["count"])?;
@@ -391,10 +301,7 @@ fn admit_runs(x: &Value, exact: u128) -> Result<u128, String> {
         lower = lower.max(count);
     }
     if let Some(q) = x.get("quotient").filter(|q| !q.is_null()) {
-        let status = q["status"]
-            .as_str()
-            .and_then(crate::run::Status::parse)
-            .ok_or("Unknown saved quotient status")?;
+        let status = q["status"].as_str().and_then(crate::run::Status::parse).ok_or("Unknown saved quotient status")?;
         if status == crate::run::Status::Complete && contracts::count(&q["count"])? != exact {
             return Err("Saved quotient count disagrees with independent class count".into());
         }
@@ -412,15 +319,10 @@ pub fn outcome(x: &Value, M: &Matrix) -> Result<Value, String> {
     if infeasibility_json(&I) != x["infeasibility"] || essential_json(&I) != x["essential"] {
         return Err(format!("saved essential set or witness disagrees: {P:?}"));
     }
-    let mut out: Map<String, Value> = keep(x)
-        .iter()
-        .map(|k| (k.to_string(), x.get(*k).cloned().unwrap_or(Value::Null)))
-        .collect();
+    let mut out: Map<String, Value> =
+        keep(x).iter().map(|k| (k.to_string(), x.get(*k).cloned().unwrap_or(Value::Null))).collect();
     out.insert("V".into(), json!(I.V().len()));
-    out.insert(
-        "E_p".into(),
-        json!(I.E().iter().map(Vec::len).collect::<Vec<_>>()),
-    );
+    out.insert("E_p".into(), json!(I.E().iter().map(Vec::len).collect::<Vec<_>>()));
     out.insert("count_lower_bound".into(), bench::count_json(lower));
     out.insert("admission".into(),json!({"minimum":"re-solved and certified minimal","exact_count":bench::count_json(exact),"count_method":"signature_classes"}));
     Ok(Value::Object(out))
@@ -459,10 +361,7 @@ pub fn spearman(x: &[f64], y: &[f64]) -> f64 {
 /// Summaries and every record of a saved campaign, retaining its revision and limits. The
 /// records are re-certified, not rerun.
 pub fn evidence(R: &Value, M: &Matrix, names: &BTreeMap<String, String>) -> Result<Value, String> {
-    let X = R["instances"]
-        .as_array()
-        .filter(|x| !x.is_empty())
-        .ok_or("Campaign instances must be a nonempty list")?;
+    let X = R["instances"].as_array().filter(|x| !x.is_empty()).ok_or("Campaign instances must be a nonempty list")?;
     let records: Vec<Value> = X.iter().map(|x| outcome(x, M)).collect::<Result<_, _>>()?;
     let mut used: std::collections::BTreeSet<String> = std::collections::BTreeSet::new();
     for x in &records {
@@ -473,13 +372,8 @@ pub fn evidence(R: &Value, M: &Matrix, names: &BTreeMap<String, String>) -> Resu
             used.extend(e.keys().cloned());
         }
     }
-    let feasible: Vec<&Value> = records
-        .iter()
-        .filter(|x| x["min"]["status"] == "optimal")
-        .collect();
-    let primary = X
-        .iter()
-        .filter(|x| ["uniform", "overlap"].contains(&x["rule"].as_str().unwrap()) && x["k"] == 1);
+    let feasible: Vec<&Value> = records.iter().filter(|x| x["min"]["status"] == "optimal").collect();
+    let primary = X.iter().filter(|x| ["uniform", "overlap"].contains(&x["rule"].as_str().unwrap()) && x["k"] == 1);
     let mut methods: Vec<String> = Vec::new();
     for r in X.iter().flat_map(|x| x["runs"].as_array().unwrap()) {
         let m = r["method"].as_str().unwrap().to_string();
@@ -493,54 +387,38 @@ pub fn evidence(R: &Value, M: &Matrix, names: &BTreeMap<String, String>) -> Resu
         json!({"method": m, "complete": runs.iter().filter(|r| r["status"] == "complete").count(), "runs": runs.len(),
                "first_median_s": median(first.clone()).f(), "first_n": first.len()})
     }).collect();
-    let (vx, cy): (Vec<f64>, Vec<f64>) = feasible
-        .iter()
-        .map(|x| {
-            (
-                x["V"].as_f64().unwrap(),
-                x["count_lower_bound"].as_f64().unwrap(),
-            )
-        })
-        .unzip();
-    Ok(
-        json!({"instances": X.len(), "resilient": primary.clone().filter(|x| x["min"]["status"] == "optimal").count(),
+    let (vx, cy): (Vec<f64>, Vec<f64>) =
+        feasible.iter().map(|x| (x["V"].as_f64().unwrap(), x["count_lower_bound"].as_f64().unwrap())).unzip();
+    Ok(json!({"instances": X.len(), "resilient": primary.clone().filter(|x| x["min"]["status"] == "optimal").count(),
               "primary": primary.count(), "routes": routes, "provenance": R["provenance"],
               "names": used.iter().map(|v| (v.clone(), json!(names[v]))).collect::<Map<_, _>>(),
               "checks": {"matrix_records": records.len(), "partial": records.iter().filter(|x| x["count_exact"].is_null()).count()},
               "spearman_V_count": round(spearman(&vx, &cy), 2), "feasible": feasible.len(),
-              "records": records}),
-    )
+              "records": records}))
 }
 
 /// The distinct supplier names used, as a map.
 pub fn names(s: &audit::Snapshot) -> BTreeMap<String, String> {
-    s.S.iter()
-        .map(|(v, x)| (v.clone(), x.name.clone()))
-        .collect()
+    s.S.iter().map(|(v, x)| (v.clone(), x.name.clone())).collect()
 }
 
 /// Identity candidates of the snapshot.
 pub fn identity_candidates(s: &audit::Snapshot) -> usize {
-    s.issues
-        .iter()
-        .filter(|(_, k, _)| *k == "identity_candidate")
-        .count()
+    s.issues.iter().filter(|(_, k, _)| *k == "identity_candidate").count()
 }
 
 /// Every public case; fails when a certificate does not pass.
 pub fn cases(M: &Matrix, names: &BTreeMap<String, String>) -> Result<Vec<Value>, String> {
-    CASES
-        .iter()
-        .map(|(id, t, n, P)| case(M, names, id, t, n, P))
-        .collect()
+    CASES.iter().map(|(id, t, n, P)| case(M, names, id, t, n, P)).collect()
 }
 
 /// SHA-256 over the crate sources (path, then LF-normalised bytes) in path order.
 pub fn code_sha256(root: &Path) -> Result<String, String> {
-    let mut files: Vec<PathBuf> = ["Cargo.toml", "Cargo.lock", "build.rs"]
-        .map(PathBuf::from)
-        .to_vec();
-    let mut stack = vec![PathBuf::from("src")];
+    let mut files: Vec<PathBuf> =
+        ["Cargo.toml", "../../Cargo.lock", "../../Cargo.toml", "../../crates/transversal/Cargo.toml", "build.rs"]
+            .map(PathBuf::from)
+            .to_vec();
+    let mut stack = vec![PathBuf::from("src"), PathBuf::from("../../crates/transversal/src")];
     while let Some(d) = stack.pop() {
         for e in std::fs::read_dir(root.join(&d)).map_err(|e| e.to_string())? {
             let p = d.join(e.map_err(|e| e.to_string())?.file_name());
@@ -569,20 +447,8 @@ mod tests {
     #[test]
     fn a_minimal_saved_panel_does_not_establish_an_optimum_or_count() {
         let M: Matrix = [
-            (
-                "p".into(),
-                (
-                    "description".into(),
-                    ["a".into(), "b".into()].into_iter().collect(),
-                ),
-            ),
-            (
-                "q".into(),
-                (
-                    "description".into(),
-                    ["b".into(), "c".into()].into_iter().collect(),
-                ),
-            ),
+            ("p".into(), ("description".into(), ["a".into(), "b".into()].into_iter().collect())),
+            ("q".into(), ("description".into(), ["b".into(), "c".into()].into_iter().collect())),
         ]
         .into_iter()
         .collect();

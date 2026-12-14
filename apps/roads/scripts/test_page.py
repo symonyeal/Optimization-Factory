@@ -16,7 +16,7 @@ class PageTests(unittest.TestCase):
         self.assertEqual((page.ROOT / "site/data.js").read_text(encoding="utf-8"), page.javascript(payload))
         self.assertEqual(set(payload), {"schema", "labels", "scale", "traffic", "industry"})
         self.assertTrue(payload["traffic"]["regions"])
-        self.assertEqual(json.loads(page.javascript(payload)[len("window.DATA = "):-2]), payload)
+        self.assertEqual(json.loads(page.javascript(payload)[len("window.DATA = ") : -2]), payload)
 
     def test_missing_scale_is_pending_without_borrowing_traffic_timings(self):
         folder = page.ROOT / "data/page-tests"
@@ -31,8 +31,11 @@ class PageTests(unittest.TestCase):
         folder.mkdir(parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory(dir=folder) as name:
             path = Path(name) / "scale.jsonl"
-            path.write_text(json.dumps({"kind": "source", "size": "sejong", "nodes": 10,
-                                        "timing_contract": "mixed distance/path"}) + "\n", encoding="utf-8")
+            path.write_text(
+                json.dumps({"kind": "source", "size": "sejong", "nodes": 10, "timing_contract": "mixed distance/path"})
+                + "\n",
+                encoding="utf-8",
+            )
             payload = page.scale_payload(path)
         self.assertEqual(payload["sizes"], [])
         self.assertIn("sejong", payload["rejected"])

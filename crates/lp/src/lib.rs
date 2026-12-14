@@ -15,9 +15,13 @@
 //!   y ....... row duals of an LP solved by HiGHS, HiGHS sign: c - A'y is the reduced cost
 
 mod highs;
+pub mod ipm;
+pub mod ldl;
+#[cfg(test)]
+mod options;
 mod scip;
 
-pub use highs::version;
+pub use highs::{Options, Run, version};
 
 pub const INF: f64 = f64::INFINITY;
 
@@ -219,11 +223,7 @@ impl Model {
     /// objective's epigraph row only to its feasibility tolerance (1e-6 absolute).
     pub fn solve_on(&self, b: Backend) -> Sol {
         match b {
-            Backend::Highs => {
-                assert!(self.qa.is_empty(), "HiGHS takes no quadratic rows");
-                assert!(self.qc.is_empty() || !self.int.iter().any(|&b| b), "HiGHS takes no integer QP");
-                highs::solve(self)
-            }
+            Backend::Highs => self.highs(&Options::default()).sol,
             Backend::Scip => scip::solve(self),
         }
     }

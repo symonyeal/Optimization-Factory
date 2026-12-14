@@ -26,30 +26,13 @@ Every algorithm below is written in this repository. The exact ones are tested a
 | Minimal transversals (hitting sets) | MMCS enumeration with twin reduction and a size bound (Murakami and Uno 2014); Berge's algorithm; FK-A and FK-B duality tests and dualization (Fredman and Khachiyan 1996) | `transversal` |
 | Hypergraph ranking | Zhou's normalized operator and ranking (Zhou, Huang and Schölkopf 2006) | `hyper` |
 | General LP, MILP, QP | Models are built here and solved by HiGHS (linear, convex QP) or SCIP (nonconvex, MIQP); lexicographic objectives; an independent solution check | `lp` |
-| Elementary flux modes | Double description in exact integer arithmetic with a combinatorial adjacency test (Fukuda and Prodon 1996) | `apps/metabolic` `dd` |
-| Random numbers for the heuristics and tests | xorshift64* (Vigna 2016) | `rng` |
-
-## Written here and taken from libraries
-
-- **Written here:** every algorithm in the table, the command-line program, the benchmark adapters and checkers, and the Lean proofs.
-- **HiGHS** (through the `highs` crate) solves the linear programs inside `branch`, `mcf` and `longest`. This repository writes the formulations, cuts, pricing and branching; HiGHS solves each LP or MILP.
-- **`lp`** builds general models (sparse rows, optional quadratic terms) and sends them to HiGHS when linear or convex QP and to **SCIP** (through `russcip`, bundled SCIP 10.0.2) otherwise. The network and Max-Cut modules keep the `highs` crate because they add rows and columns to a live LP; both link the one HiGHS 1.16.0 from `highs-sys`.
-- **faer** supplies the dense linear algebra for `sdp`; **rayon** runs the parallel loops; **serde_json** reads the example data.
-- **SCIP, HiGHS, D-Wave samplers and SciPy** (Python) are the competing solvers in the benchmarks, not parts of the factory.
-
-## Where things are
-
-| Path | Contents |
-| --- | --- |
-| `crates/base` | The shared digraph, label-setting search (`graph`) and random stream (`rng`) |
-| `crates/net` | Network modules: `routing`, `cch`, `flow`, `mcf`, `rcsp`, `longest`, `vrp`; `examples/route_bench.rs` |
-| `crates/discrete` | Max-Cut, QUBO and independent set: `branch`, `maxcut`, `sdp`, `reduce`, `qubo`, `mis` |
-| `crates/lp` | The model type `Model`, `solve` (HiGHS or SCIP), lexicographic objectives and the solution check `viol` |
-| `crates/hyper` | Weighted hypergraphs: Zhou's ranking operator, hMETIS export |
-| `crates/transversal` | Minimal transversals (hitting sets): MMCS (Murakami and Uno 2014) with twin reduction, a checker and a search census; Berge, the FK-A and FK-B duality tests (Fredman and Khachiyan 1996) and dualization on fixed-width bitsets |
-| `apps/metabolic` | Minimal cut sets of metabolic networks: elementary modes by exact double description, MMCS on `transversal`, the `mcs` program, census report and frozen results ([README](apps/metabolic/README.md)) |
-| `apps/power` | Unit commitment, locational marginal, convex-hull and approximate prices, uplift and settlement on small electricity systems (`ecp`, [README](apps/power/README.md)) |
-| `apps/examples` | 38 cases from Gurobi's modeling-examples on `lp` and `hyper`, the `mmi` program and their data (Apache-2.0; [README](apps/examples/README.md)) |
+| Elementary flux modes | Double description in exact integer arithmetic with a combinatorial adjacency test (Fukuda and Prodon 1996) | [`apps/metabolic`](apps/metabolic/README.md) | Elementary modes and minimal reaction cut sets (`mcs`) |
+| [`apps/power`](apps/power/README.md) | Unit commitment, prices and settlements (`ecp`) |
+| [`apps/portfolio`](apps/portfolio/README.md) | Cardinality constraints and wealth creation (`pf`) |
+| [`apps/fleet`](apps/fleet/README.md) | Vehicle routing and charging (`efo`) |
+| [`apps/roads`](apps/roads/README.md) | Shortest paths with traffic updates (`route`) |
+| [`apps/panels`](apps/panels/README.md) | Minimum panels and certified alternatives under supplier failure (`srl`) |
+| [`apps/examples`](apps/examples/README.md) | 38 models with reference objective intervals (`mmi`) |
 | `crates/cli` | The `factory` program: argument handling (`main.rs`), the network commands (`network.rs`) and the text-file reader (`text.rs`) |
 | `crates/*/tests/` | Rust tests against exact oracles (`crates/discrete/tests/common` holds shared helpers) |
 | `tests/` | Python tests (`test_*.py`) |
@@ -66,7 +49,7 @@ Use Rust 1.99.1, Python 3.14.3 and the Lean release in [lean-toolchain](lean-too
 
 ```text
 python -m pip install -r requirements.txt
-cargo build --release --locked
+cargo build --workspace --release --locked
 ```
 
 The default build compiles HiGHS with CMake and a C++ compiler (`.cargo/config.toml` sets `CL=/O2` for MSVC); `lp` downloads the prebuilt SCIP 10.0.2 on its first build. Set `LIBCLANG_PATH` to the directory containing libclang if bindgen cannot find it.
@@ -144,6 +127,13 @@ python gate.py
 
 [Method](docs/METHOD.md) describes the algorithms, theorem scope and metrics. [Working contract](CLAUDE.md) and [Sources](docs/SOURCES.md) give the experiment rules and provenance.
 
+## Application reports
+
+Run `python site.py` from the root and open `site/index.html`. The road and supplier dashboards work locally.
+The other links lead to the application documentation. Run `python gate.py` from the root with Node, Python
+Playwright and a browser installed. The fleet check downloads the seven pinned E instances on first use and
+checks each SHA-256 digest. The original portfolio results retain their source revision.
+
 ## Licence
 
-MIT ([LICENSE](LICENSE)), except `apps/examples`, which is Apache-2.0 because its cases derive from Gurobi's Apache-licensed modeling-examples ([NOTICE](apps/examples/NOTICE)).
+The [MIT licence](LICENSE) covers the shared crates. [Supplier panels](apps/panels/LICENSE) retains GPL-3.0-or-later. The MIT crates have no dependency on that application. The other exception is `apps/examples`, which is Apache-2.0 because its cases derive from Gurobi's Apache-licensed modeling-examples ([NOTICE](apps/examples/NOTICE)).

@@ -97,12 +97,7 @@ impl<const W: usize> Bnb<'_, W> {
         }
         let v = tight
             .iter()
-            .max_by_key(|&v| {
-                (
-                    short.iter().filter(|(f, _)| f.has(v)).count(),
-                    std::cmp::Reverse(v),
-                )
-            })
+            .max_by_key(|&v| (short.iter().filter(|(f, _)| f.has(v)).count(), std::cmp::Reverse(v)))
             .unwrap();
         self.go(inn.with(v), out);
         self.go(inn, out.with(v));
@@ -138,19 +133,8 @@ pub fn minimum(I: &Instance, cuts: &[Vec<usize>], clock: &Clock) -> Minimum {
 }
 
 /// None when stopped by the clock; Some(None) when infeasible.
-fn min_bits<const W: usize>(
-    A: &[(Bits<W>, usize)],
-    cuts: &[Bits<W>],
-    clock: &Clock,
-) -> Option<Option<Bits<W>>> {
-    let mut b = Bnb {
-        A,
-        cuts,
-        best: None,
-        clock,
-        nodes: 0,
-        stopped: false,
-    };
+fn min_bits<const W: usize>(A: &[(Bits<W>, usize)], cuts: &[Bits<W>], clock: &Clock) -> Option<Option<Bits<W>>> {
+    let mut b = Bnb { A, cuts, best: None, clock, nodes: 0, stopped: false };
     b.go(Bits::EMPTY, Bits::EMPTY);
     (!b.stopped).then_some(b.best)
 }
@@ -158,11 +142,7 @@ fn min_bits<const W: usize>(
 /// All minimal panels in nondecreasing size: an optimum avoiding supersets of the panels
 /// found is minimal (a proper feasible subset would be cheaper and still avoid them);
 /// infeasibility of the cut problem proves completeness. `emit` returns false to stop.
-pub fn cut_stream(
-    I: &Instance,
-    clock: &Clock,
-    emit: &mut dyn FnMut(Vec<usize>) -> bool,
-) -> Result<(), Stop> {
+pub fn cut_stream(I: &Instance, clock: &Clock, emit: &mut dyn FnMut(Vec<usize>) -> bool) -> Result<(), Stop> {
     let labels = I.support();
     crate::with_width!(labels.len(), W => {
         let A = rows::<W>(I, &labels);
@@ -210,14 +190,9 @@ mod tests {
     fn hand_example_minimum_and_resilience() {
         let I = inst("abcd", &["ab", "bc", "cd"], 0, &[]);
         let c = Clock::unlimited();
-        let Minimum::Optimal(T) = minimum(&I, &[], &c) else {
-            panic!()
-        };
+        let Minimum::Optimal(T) = minimum(&I, &[], &c) else { panic!() };
         assert_eq!(T.len(), 2);
-        assert_eq!(
-            minimum(&I.with_k(1), &[], &c),
-            Minimum::Optimal(vec![0, 1, 2, 3])
-        );
+        assert_eq!(minimum(&I.with_k(1), &[], &c), Minimum::Optimal(vec![0, 1, 2, 3]));
         let mut all = Vec::new();
         cut_stream(&I, &c, &mut |T| {
             all.push(T);
@@ -232,13 +207,7 @@ mod tests {
     #[test]
     fn empty_cases() {
         let c = Clock::unlimited();
-        assert_eq!(
-            minimum(&inst("ab", &[], 0, &[]), &[], &c),
-            Minimum::Optimal(vec![])
-        );
-        assert_eq!(
-            minimum(&inst("ab", &["a", ""], 0, &[]), &[], &c),
-            Minimum::Infeasible
-        );
+        assert_eq!(minimum(&inst("ab", &[], 0, &[]), &[], &c), Minimum::Optimal(vec![]));
+        assert_eq!(minimum(&inst("ab", &["a", ""], 0, &[]), &[], &c), Minimum::Infeasible);
     }
 }

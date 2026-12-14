@@ -20,9 +20,9 @@ const CASES: [&str; 5] = [
 /// Whether any result carries `price_selection: "payment"`.
 fn payment_only(v: &serde_json::Value) -> bool {
     match v {
-        serde_json::Value::Object(o) => o
-            .iter()
-            .any(|(k, x)| (k == "price_selection" && x == "payment") || payment_only(x)),
+        serde_json::Value::Object(o) => {
+            o.iter().any(|(k, x)| (k == "price_selection" && x == "payment") || payment_only(x))
+        }
         serde_json::Value::Array(a) => a.iter().any(payment_only),
         _ => false,
     }
@@ -36,9 +36,7 @@ fn input(command: &str, value: &str) -> Result<String, String> {
         },
         ("solve", "-") => {
             let mut data = String::new();
-            io::stdin()
-                .read_to_string(&mut data)
-                .map_err(|e| e.to_string())?;
+            io::stdin().read_to_string(&mut data).map_err(|e| e.to_string())?;
             data
         }
         ("solve", path) => fs::read_to_string(path).map_err(|e| format!("{path}: {e}"))?,
@@ -84,10 +82,7 @@ fn execute(args: &[String]) -> Result<(), String> {
              (price_selection \"payment\") and are one vertex of the optimal dual face"
         );
     }
-    println!(
-        "{}",
-        serde_json::to_string_pretty(&result).map_err(|e| e.to_string())?
-    );
+    println!("{}", serde_json::to_string_pretty(&result).map_err(|e| e.to_string())?);
     Ok(())
 }
 

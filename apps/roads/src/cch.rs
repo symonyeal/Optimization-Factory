@@ -139,9 +139,7 @@ impl Cch {
         let mut off = vec![0; n + 1];
         (0..n).for_each(|v| off[v + 1] = off[v] + up[v].len());
         let head: Vec<u32> = up.into_iter().flatten().collect();
-        let low: Vec<u32> = (0..n)
-            .flat_map(|x| std::iter::repeat_n(x as u32, off[x + 1] - off[x]))
-            .collect();
+        let low: Vec<u32> = (0..n).flat_map(|x| std::iter::repeat_n(x as u32, off[x + 1] - off[x])).collect();
         let mut doff = vec![0; n + 1];
         head.iter().for_each(|&y| doff[y as usize + 1] += 1);
         (0..n).for_each(|v| doff[v + 1] += doff[v]);
@@ -154,27 +152,12 @@ impl Cch {
         for (v, &r) in rank.iter().enumerate() {
             node[r as usize] = v as u32;
         }
-        let mut cch = Cch {
-            rank,
-            node,
-            off,
-            head,
-            low,
-            doff,
-            down,
-            parent,
-            slot: Vec::new(),
-            pieces,
-        };
+        let mut cch = Cch { rank, node, off, head, low, doff, down, parent, slot: Vec::new(), pieces };
         cch.slot = (0..n)
             .flat_map(|u| g.arcs(u).map(move |(v, _)| (u, v)))
             .map(|(u, v)| {
                 let (x, y) = (cch.rank[u], cch.rank[v as usize]);
-                (if x < y {
-                    2 * cch.edge(x, y)
-                } else {
-                    2 * cch.edge(y, x) + 1
-                }) as u32
+                (if x < y { 2 * cch.edge(x, y) } else { 2 * cch.edge(y, x) + 1 }) as u32
             })
             .collect();
         cch
@@ -232,11 +215,7 @@ impl Cch {
 
     /// The input-arc values of every G⁺ edge under the weights of `g`, cheapest of parallel arcs.
     fn arcs(&self, g: &Graph) -> Vec<[f64; 2]> {
-        assert_eq!(
-            g.weights().len(),
-            self.slot.len(),
-            "graph does not match the hierarchy"
-        );
+        assert_eq!(g.weights().len(), self.slot.len(), "graph does not match the hierarchy");
         let mut arc = vec![[f64::INFINITY; 2]; self.head.len()];
         for (&s, &c) in self.slot.iter().zip(g.weights()) {
             let x = &mut arc[s as usize / 2][s as usize % 2];
@@ -254,9 +233,7 @@ impl Cch {
         if threads == 1 {
             return (Vec::new(), (0..n).collect());
         }
-        let d = (0..=DEPTH)
-            .find(|&d| self.pieces.iter().filter(|p| p[2] == d).count() >= 4 * threads)
-            .unwrap_or(DEPTH);
+        let d = (0..=DEPTH).find(|&d| self.pieces.iter().filter(|p| p[2] == d).count() >= 4 * threads).unwrap_or(DEPTH);
         let size = |p: &[u32; 3]| self.off[p[1] as usize] - self.off[p[0] as usize];
         let mut pieces: Vec<&[u32; 3]> = self.pieces.iter().filter(|p| p[2] == d).collect();
         pieces.sort_by_key(|p| Reverse(size(p)));
@@ -270,9 +247,7 @@ impl Cch {
             })
             .collect();
         let mut inside = vec![false; n];
-        ranges
-            .iter()
-            .for_each(|&(lo, hi, _)| inside[lo..hi].fill(true));
+        ranges.iter().for_each(|&(lo, hi, _)| inside[lo..hi].fill(true));
         (ranges, (0..n).filter(|&x| !inside[x]).collect())
     }
 
@@ -301,14 +276,12 @@ impl Cch {
     /// The lower triangles of edge e = (x, y): pairs of edges ((v, x), (v, y)), v ascending.
     fn lower(&self, e: usize) -> impl Iterator<Item = (usize, usize)> + '_ {
         let (x, y) = (self.low[e] as usize, self.head[e]);
-        self.down[self.doff[x]..self.doff[x + 1]]
-            .iter()
-            .filter_map(move |&i| {
-                let r = self.off[self.low[i as usize] as usize + 1];
-                let r = i as usize + 1..r;
-                let j = r.start + self.head[r].binary_search(&y).ok()?;
-                Some((i as usize, j))
-            })
+        self.down[self.doff[x]..self.doff[x + 1]].iter().filter_map(move |&i| {
+            let r = self.off[self.low[i as usize] as usize + 1];
+            let r = i as usize + 1..r;
+            let j = r.start + self.head[r].binary_search(&y).ok()?;
+            Some((i as usize, j))
+        })
     }
 
     /// Bring `m`, customized to some metric, to the weights of `g`, given the input arcs (CSR
@@ -323,15 +296,9 @@ impl Cch {
         };
         for &a in changed {
             let e = self.slot[a] as usize / 2;
-            let (x, y) = (
-                self.node[self.low[e] as usize],
-                self.node[self.head[e] as usize],
-            );
-            let cost = |u: u32, v: u32| {
-                g.arcs(u as usize)
-                    .filter(|&(h, _)| h == v)
-                    .fold(f64::INFINITY, |c, (_, w)| c.min(w))
-            };
+            let (x, y) = (self.node[self.low[e] as usize], self.node[self.head[e] as usize]);
+            let cost =
+                |u: u32, v: u32| g.arcs(u as usize).filter(|&(h, _)| h == v).fold(f64::INFINITY, |c, (_, w)| c.min(w));
             m.arc[e] = [cost(x, y), cost(y, x)];
             mark(self.low[e], &mut heap);
         }
@@ -428,35 +395,18 @@ impl Cch {
             (off, id, head, c)
         };
         let ((o0, i0, h0, w0), (o1, i1, h1, w1)) = (rows(0), rows(1));
-        Perfect {
-            off: [o0, o1],
-            id: [i0, i1],
-            head: [h0, h1],
-            w: [w0, w1],
-        }
+        Perfect { off: [o0, o1], id: [i0, i1], head: [h0, h1], w: [w0, w1] }
     }
 
     /// Query state for this hierarchy.
     pub fn workspace(&self) -> Workspace {
         let n = self.parent.len();
-        Workspace {
-            df: vec![f64::INFINITY; n],
-            db: vec![f64::INFINITY; n],
-            pf: vec![NONE; n],
-            pb: vec![NONE; n],
-        }
+        Workspace { df: vec![f64::INFINITY; n], db: vec![f64::INFINITY; n], pf: vec![NONE; n], pb: vec![NONE; n] }
     }
 
     /// d(s, t) under metric `m`; infinity when t is unreachable. With `path`, it is overwritten by
     /// the nodes of one shortest s–t path, s first, or left empty when t is unreachable.
-    pub fn query(
-        &self,
-        m: &Metric,
-        q: &mut Workspace,
-        s: usize,
-        t: usize,
-        path: Option<&mut Vec<u32>>,
-    ) -> f64 {
+    pub fn query(&self, m: &Metric, q: &mut Workspace, s: usize, t: usize, path: Option<&mut Vec<u32>>) -> f64 {
         let rows = |x: usize| self.off[x]..self.off[x + 1];
         let edges = |d: usize, x: usize| rows(x).map(move |e| (e as u32, self.head[e], m.w[e][d]));
         self.search(m, q, s, t, path, edges)
@@ -474,9 +424,8 @@ impl Cch {
         t: usize,
         path: Option<&mut Vec<u32>>,
     ) -> f64 {
-        let edges = |d: usize, x: usize| {
-            (p.off[d][x]..p.off[d][x + 1]).map(move |e| (p.id[d][e], p.head[d][e], p.w[d][e]))
-        };
+        let edges =
+            |d: usize, x: usize| (p.off[d][x]..p.off[d][x + 1]).map(move |e| (p.id[d][e], p.head[d][e], p.w[d][e]));
         self.search(m, q, s, t, path, edges)
     }
 
@@ -559,21 +508,13 @@ impl Cch {
             let (i, j) = self
                 .lower(e)
                 .find(|&(i, j)| {
-                    let via = if dir == 0 {
-                        m.w[i][1] + m.w[j][0]
-                    } else {
-                        m.w[j][1] + m.w[i][0]
-                    };
+                    let via = if dir == 0 { m.w[i][1] + m.w[j][0] } else { m.w[j][1] + m.w[i][0] };
                     via == m.w[e][dir]
                 })
                 .expect("shortcut without a supporting triangle");
             let (i, j) = (i as u32, j as u32);
             // x→y is x→v then v→y; y→x is y→v then v→x. The first half goes on top.
-            stack.extend(if dir == 0 {
-                [(j, 0), (i, 1)]
-            } else {
-                [(i, 0), (j, 1)]
-            });
+            stack.extend(if dir == 0 { [(j, 0), (i, 1)] } else { [(i, 0), (j, 1)] });
         }
     }
 
@@ -617,9 +558,7 @@ impl Cch {
 
     /// Lower triangles of G⁺, the work of one basic customization.
     pub fn triangles(&self) -> usize {
-        (0..self.head.len())
-            .map(|i| self.off[self.low[i] as usize + 1] - i - 1)
-            .sum()
+        (0..self.head.len()).map(|i| self.off[self.low[i] as usize + 1] - i - 1).sum()
     }
 }
 
@@ -682,12 +621,7 @@ fn dissect(nb: &[Vec<u32>], xy: &[(f64, f64)]) -> (Vec<u32>, Vec<[u32; 3]>) {
                 parts[c as usize].push(v);
             }
         }
-        stack.extend(
-            parts
-                .into_iter()
-                .filter(|p| !p.is_empty())
-                .map(|p| (p, depth + 1)),
-        );
+        stack.extend(parts.into_iter().filter(|p| !p.is_empty()).map(|p| (p, depth + 1)));
     }
     (rank, pieces)
 }
@@ -707,19 +641,13 @@ mod tests {
             z
         };
         for n in [1usize, 2, 3, 5, 9, 17, 40] {
-            let arcs: Vec<(u32, u32)> = (0..3 * n)
-                .map(|_| ((next() % n as u64) as u32, (next() % n as u64) as u32))
-                .collect();
-            let xy: Vec<(f64, f64)> = (0..n)
-                .map(|_| ((next() % 100) as f64, (next() % 100) as f64))
-                .collect();
+            let arcs: Vec<(u32, u32)> =
+                (0..3 * n).map(|_| ((next() % n as u64) as u32, (next() % n as u64) as u32)).collect();
+            let xy: Vec<(f64, f64)> = (0..n).map(|_| ((next() % 100) as f64, (next() % 100) as f64)).collect();
             let topo = Graph::new(n, arcs.iter().map(|&(u, v)| (u, v, 1.0)));
             let cch = Cch::new(&topo, &xy);
             for low in [0, 1] {
-                let g = Graph::new(
-                    n,
-                    arcs.iter().map(|&(u, v)| (u, v, (low + next() % 9) as f64)),
-                );
+                let g = Graph::new(n, arcs.iter().map(|&(u, v)| (u, v, (low + next() % 9) as f64)));
                 let m = cch.customize(&g, 1).0;
                 let p = cch.perfect(&m);
                 let (mut q, mut path) = (cch.workspace(), Vec::new());
@@ -730,9 +658,7 @@ mod tests {
                     }
                     path.windows(2)
                         .map(|a| {
-                            g.arcs(a[0] as usize)
-                                .filter(|&(v, _)| v == a[1])
-                                .fold(f64::INFINITY, |c, (_, w)| c.min(w))
+                            g.arcs(a[0] as usize).filter(|&(v, _)| v == a[1]).fold(f64::INFINITY, |c, (_, w)| c.min(w))
                         })
                         .sum()
                 };

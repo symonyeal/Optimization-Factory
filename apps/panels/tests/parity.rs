@@ -12,9 +12,7 @@ use srl::pyrand::Random;
 use srl::{audit, bench, catalog};
 
 fn reference() -> PathBuf {
-    std::env::var_os("SRL_REF")
-        .map(PathBuf::from)
-        .expect("SRL_REF must name the captured reference directory")
+    std::env::var_os("SRL_REF").map(PathBuf::from).expect("SRL_REF must name the captured reference directory")
 }
 
 fn load(name: &str) -> Value {
@@ -48,8 +46,7 @@ fn data_layer() {
     let R: Vec<Value> = rows
         .iter()
         .map(|r| {
-            let mut m: serde_json::Map<String, Value> =
-                r.f.iter().map(|(k, v)| (k.clone(), json!(v))).collect();
+            let mut m: serde_json::Map<String, Value> = r.f.iter().map(|(k, v)| (k.clone(), json!(v))).collect();
             m.insert("row".into(), json!(r.row));
             Value::Object(m)
         })
@@ -68,36 +65,17 @@ fn data_layer() {
             .collect();
     let Q: Vec<Value> = s.Q.iter().map(|(a, b, c)| json!([a, b, c])).collect();
     let issues: Vec<Value> = s.issues.iter().map(|(a, b, c)| json!([a, b, c])).collect();
-    check(
-        "records",
-        &json!({"S": S, "Q": Q, "issues": issues}),
-        &load("records.json"),
-    );
+    check("records", &json!({"S": S, "Q": Q, "issues": issues}), &load("records.json"));
     let D: serde_json::Map<String, Value> =
-        s.D.iter()
-            .map(|(t, e)| {
-                (
-                    t.clone(),
-                    json!([e.class, e.strict, e.merged, e.justification]),
-                )
-            })
-            .collect();
+        s.D.iter().map(|(t, e)| (t.clone(), json!([e.class, e.strict, e.merged, e.justification]))).collect();
     check("catalog", &Value::Object(D), &load("catalog.json"));
-    check(
-        "merged_of",
-        &json!(catalog::merged_of(&s.D)),
-        &load("merged_of.json"),
-    );
+    check("merged_of", &json!(catalog::merged_of(&s.D)), &load("merged_of.json"));
     check("audit", &audit::audit(&rows, &s), &load("audit.json"));
-    for (v, f) in [
-        ("strict", "matrix-strict.json"),
-        ("merged", "matrix-merged.json"),
-    ] {
-        let M: serde_json::Map<String, Value> =
-            audit::matrix(&s, srl::catalog::Variant::parse(v).unwrap())
-                .into_iter()
-                .map(|(p, (c, E))| (p, json!([c, E])))
-                .collect();
+    for (v, f) in [("strict", "matrix-strict.json"), ("merged", "matrix-merged.json")] {
+        let M: serde_json::Map<String, Value> = audit::matrix(&s, srl::catalog::Variant::parse(v).unwrap())
+            .into_iter()
+            .map(|(p, (c, E))| (p, json!([c, E])))
+            .collect();
         check(v, &Value::Object(M), &load(f));
     }
 }
@@ -130,12 +108,7 @@ fn python_random_and_baskets() {
         .map(|seed| {
             (
                 seed.to_string(),
-                json!(
-                    bench::baskets(&M, seed)
-                        .into_iter()
-                        .map(|(c, r, n, P)| json!([c, r, n, P]))
-                        .collect::<Vec<_>>()
-                ),
+                json!(bench::baskets(&M, seed).into_iter().map(|(c, r, n, P)| json!([c, r, n, P])).collect::<Vec<_>>()),
             )
         })
         .collect();
@@ -166,30 +139,15 @@ fn suite_seed1_instances() {
             );
             let I = audit::basket(&M, P, k);
             let name = format!("{c}/{rule}/{size}/k{k}");
-            diff(
-                &format!("{name}.strict"),
-                &record(&I, true, 300, &x["strict"]),
-                &x["strict"],
-                &mut d,
-            );
+            diff(&format!("{name}.strict"), &record(&I, true, 300, &x["strict"]), &x["strict"], &mut d);
             for v in ["merged", "identity"] {
                 let J = instance(&x[v]);
-                diff(
-                    &format!("{name}.{v}"),
-                    &record(&J, false, 0, &x[v]),
-                    &x[v],
-                    &mut d,
-                );
+                diff(&format!("{name}.{v}"), &record(&J, false, 0, &x[v]), &x[v], &mut d);
             }
         }
     }
     assert_eq!(i, ref_suite.as_array().unwrap().len());
-    assert!(
-        d.is_empty(),
-        "{} differences:\n{}",
-        d.len(),
-        d[..d.len().min(40)].join("\n")
-    );
+    assert!(d.is_empty(), "{} differences:\n{}", d.len(), d[..d.len().min(40)].join("\n"));
 }
 
 #[test]
@@ -198,17 +156,7 @@ fn random_instances() {
     let mut d = Vec::new();
     for (i, x) in load("random.json").as_array().unwrap().iter().enumerate() {
         let I = instance(x);
-        diff(
-            &format!("random[{i}]"),
-            &record(&I, true, 300, x),
-            x,
-            &mut d,
-        );
+        diff(&format!("random[{i}]"), &record(&I, true, 300, x), x, &mut d);
     }
-    assert!(
-        d.is_empty(),
-        "{} differences:\n{}",
-        d.len(),
-        d[..d.len().min(40)].join("\n")
-    );
+    assert!(d.is_empty(), "{} differences:\n{}", d.len(), d[..d.len().min(40)].join("\n"));
 }

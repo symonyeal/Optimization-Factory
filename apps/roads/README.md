@@ -36,12 +36,12 @@ The retained [traffic study](results/traffic.md) re-prices the route chosen on s
 
 ## Reproduce
 
-`python gate.py` runs the checks. Python dependencies: NumPy, pandas and PyArrow. Rust dependencies are locked in `Cargo.lock`. Local checks:
+Run the factory gate from the workspace root. Run the commands below from this directory. Python dependencies: NumPy, pandas and PyArrow. Rust dependencies are locked in `Cargo.lock`. Local checks:
 
 ```sh
-cargo fmt --check
-cargo clippy --release --locked --all-targets -- -D warnings
-cargo test --release --locked
+cargo +1.99.1 fmt -p route --check
+cargo +1.99.1 clippy -p route --release --locked --all-targets -- -D warnings
+cargo +1.99.1 test -p route --release --locked
 python -m unittest discover -s scripts -p 'test_*.py' -v
 python scripts/page.py
 node --check site/app.js
@@ -51,15 +51,15 @@ Fetch and run one size in CI, then summarize its complete raw shards:
 
 ```sh
 python scripts/scale.py fetch sejong
-cargo build --release --locked --bin scale
+cargo +1.99.1 build -p route --release --locked --bin scale
 python scripts/scale.py run sejong time results/scale/sejong-time.jsonl
 python scripts/scale.py run sejong partial results/scale/sejong-partial.jsonl
 python scripts/scale.py run sejong memory results/scale/sejong-memory.jsonl
-# RoutingKit requires the pinned native build in scale.yml and both driver modes.
+# RoutingKit requires the original native build from Exact-Routing revision 82b9712 and both driver modes.
 python scripts/scale.py report results/scale
 python scripts/page.py
 ```
 
-The workflow's `previous_run` input reuses completed shard artifacts. A changed timing contract requires fresh timing measurements; summaries reject mixed contracts. Raw rows stream to `.partial`; summaries and generated `site/data.js` use LF. The page reads that generated file.
+A changed timing contract requires fresh timing measurements; summaries reject mixed contracts. Raw rows stream to `.partial`; summaries and generated `site/data.js` use LF. The page reads that generated file.
 
 Code: MIT. [Korea Road Network ETA](https://huggingface.co/datasets/CAMUS-LAB/data-road_network_eta), revision `b111710756ee5727a0fbe3f6203c0cc2f93de2be`: **CC BY-NC 4.0, non-commercial use**. Topology derives from OpenStreetMap (ODbL); observed speeds are from KTDB 2024. Data and build outputs are fetched or built rather than committed.

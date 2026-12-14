@@ -91,9 +91,7 @@ pub fn nest(g: &Graph, xy: &[(f64, f64)], us: &[usize]) -> Nest {
         }
         stack.extend([(a, id.clone()), (b, id)]);
     }
-    let lv = (0..l)
-        .map(|k| assemble(g.n, &edges, &edge, &owner[k], cells[k]))
-        .collect();
+    let lv = (0..l).map(|k| assemble(g.n, &edges, &edge, &owner[k], cells[k])).collect();
     Nest { lv, up }
 }
 
@@ -206,16 +204,12 @@ impl Query {
             let base = (g.off[x]..g.off[x + 1])
                 .filter(|&a| p.lv[0].cell[a] != NONE && near(0, p.lv[0].cell[a]))
                 .map(|a| (g.head[a], g.w[a], usize::MAX, a));
-            let over = (0..l)
-                .take_while(|&k| p.lv[k].home[x] == NONE)
-                .flat_map(|k| {
-                    let v = &m.lv[k];
-                    (v.g.off[x]..v.g.off[x + 1])
-                        .filter(move |&a| {
-                            !near(k, v.own[a]) && (k + 1 == l || near(k + 1, v.group[a]))
-                        })
-                        .map(move |a| (v.g.head[a], v.g.w[a], k, a))
-                });
+            let over = (0..l).take_while(|&k| p.lv[k].home[x] == NONE).flat_map(|k| {
+                let v = &m.lv[k];
+                (v.g.off[x]..v.g.off[x + 1])
+                    .filter(move |&a| !near(k, v.own[a]) && (k + 1 == l || near(k + 1, v.group[a])))
+                    .map(move |a| (v.g.head[a], v.g.w[a], k, a))
+            });
             for (y, w, k, a) in base.chain(over) {
                 let y = y as usize;
                 if dx + w < self.d[y] {
@@ -233,15 +227,7 @@ impl Query {
 
     /// Exact distance and base-node path. Shortcuts are unpacked by searches restricted to their
     /// cells, descending one overlay level at a time; this recovery is part of the request cost.
-    pub fn path(
-        &mut self,
-        g: &Graph,
-        p: &Nest,
-        m: &Multi,
-        s: usize,
-        t: usize,
-        out: &mut Vec<u32>,
-    ) -> f64 {
+    pub fn path(&mut self, g: &Graph, p: &Nest, m: &Multi, s: usize, t: usize, out: &mut Vec<u32>) -> f64 {
         let d = self.run(g, p, m, s, t);
         out.clear();
         if !d.is_finite() {
@@ -270,11 +256,7 @@ impl Query {
             }
             let below = if k == 0 { g } else { &m.lv[k - 1].g };
             let allowed = |b: usize| {
-                if k == 0 {
-                    p.lv[0].cell[b] == cell
-                } else {
-                    m.lv[k - 1].group[b] == cell
-                }
+                if k == 0 { p.lv[0].cell[b] == cell } else { m.lv[k - 1].group[b] == cell }
             };
             assert_eq!(self.search.run(below, u, Some(v), allowed), lv.g.w[a]);
             self.search.path(u, v, &mut nodes);

@@ -7,7 +7,6 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
-
 import scale
 import traffic
 
@@ -16,8 +15,10 @@ RESULTS = Path(__file__).resolve().parents[1] / "results" / "scale.jsonl"
 
 def raw(q=8, drop=None):
     """Minimal rows of one size: one time shard, the partial study and the memory pass."""
-    rows = [{"kind": "graph", "mode": "time", "nodes": 10, "queries": q, "reachable": [q] * 8, "size": "sejong"},
-            {"kind": "graph", "mode": "partial", "nodes": 10, "queries": q, "reachable": [q] * 16}]
+    rows = [
+        {"kind": "graph", "mode": "time", "nodes": 10, "queries": q, "reachable": [q] * 8, "size": "sejong"},
+        {"kind": "graph", "mode": "partial", "nodes": 10, "queries": q, "reachable": [q] * 16},
+    ]
     rows += [{"kind": "prepare", "method": m, "seconds": 1.0} for m in scale.PREPARED]
     for e in scale.ENGINES:
         for p in range(scale.PASSES):
@@ -25,11 +26,28 @@ def raw(q=8, drop=None):
                 if (e, p, s) == drop:
                     continue
                 mine = [i for i in range(q) if (i + p) % scale.SLOT_COUNT == s]
-                rows.append({"kind": "slot", "method": e, "pass": p, "slot": s, "update_s": 0.5, "update_wall_s": 0.5,
-                             "queries": len(mine), "query_s": 1e-3 * len(mine), "checked": q, "wrong": 0})
+                rows.append(
+                    {
+                        "kind": "slot",
+                        "method": e,
+                        "pass": p,
+                        "slot": s,
+                        "update_s": 0.5,
+                        "update_wall_s": 0.5,
+                        "queries": len(mine),
+                        "query_s": 1e-3 * len(mine),
+                        "checked": q,
+                        "wrong": 0,
+                    }
+                )
     for p in range(scale.PASSES):
-        for seq, n in (("weekday-consecutive", 8), ("weekday-observed", 4), ("weekend-consecutive", 8),
-                       ("weekend-observed", 4), ("synthetic", 4 * len(scale.F))):
+        for seq, n in (
+            ("weekday-consecutive", 8),
+            ("weekday-observed", 4),
+            ("weekend-consecutive", 8),
+            ("weekend-observed", 4),
+            ("synthetic", 4 * len(scale.F)),
+        ):
             rows += [{"kind": "update", "pass": p, "sequence": seq, "identical": True, "wrong": 0} for _ in range(n)]
     rows += [{"kind": "memory", "method": m} for m in ("none", *scale.ENGINES)]
     return rows
@@ -38,16 +56,37 @@ def raw(q=8, drop=None):
 class Fits(unittest.TestCase):
     def test_slope_recovers_an_exact_power_law(self):
         n = [1e5, 3e5, 1e6, 3e6, 9e6]
-        a, c, se = scale.fit(n, [2.0 * x ** 0.7 for x in n])
+        a, c, se = scale.fit(n, [2.0 * x**0.7 for x in n])
         self.assertAlmostEqual(a, 0.7)
         self.assertAlmostEqual(np.exp(c), 2.0)
         self.assertLess(se, 1e-9)
 
     def test_curve_averages_each_f_and_the_dataset_transitions(self):
-        ups = [{"sequence": "synthetic", "target_f": f, "f": f, "changed": 1, "ratio": r, "partial_pass": [r] * 3,
-                "full_pass": [1.0] * 3} for f in scale.F for r in (0.5 * f / 0.01, 1.5 * f / 0.01)]
-        ups += [{"sequence": "weekday-consecutive", "target_f": None, "f": f, "changed": c, "ratio": 3.0,
-                 "partial_pass": [3.0] * 3, "full_pass": [1.0] * 3} for f, c in ((0.98, 1), (0.99, 1), (0.0, 0))]
+        ups = [
+            {
+                "sequence": "synthetic",
+                "target_f": f,
+                "f": f,
+                "changed": 1,
+                "ratio": r,
+                "partial_pass": [r] * 3,
+                "full_pass": [1.0] * 3,
+            }
+            for f in scale.F
+            for r in (0.5 * f / 0.01, 1.5 * f / 0.01)
+        ]
+        ups += [
+            {
+                "sequence": "weekday-consecutive",
+                "target_f": None,
+                "f": f,
+                "changed": c,
+                "ratio": 3.0,
+                "partial_pass": [3.0] * 3,
+                "full_pass": [1.0] * 3,
+            }
+            for f, c in ((0.98, 1), (0.99, 1), (0.0, 0))
+        ]
         f, r = scale.curve(ups)
         self.assertEqual(f[:5], list(scale.F))
         self.assertAlmostEqual(f[5], 0.985)
@@ -73,7 +112,7 @@ class Breakeven(unittest.TestCase):
         self.assertAlmostEqual(k, 0.005 / 0.00099)
         # All engines: CCH-perfect at K = 0, CCH above 0.006 / 0.00009.
         self.assertEqual(first, "CCH-perfect")
-        self.assertEqual([e for _, e in switches][0], "CCH")
+        self.assertEqual(next(e for _, e in switches), "CCH")
         self.assertAlmostEqual(switches[0][0], 0.006 / 0.00009)
 
 
@@ -81,7 +120,8 @@ class Validation(unittest.TestCase):
     def test_memory_is_absolute_process_peak_even_when_baseline_pages_are_reused(self):
         rows = raw()
         next(r for r in rows if r["kind"] == "memory" and r["method"] == "dijkstra").update(
-            baseline_rss_bytes=4096, peak_rss_bytes=4096)
+            baseline_rss_bytes=4096, peak_rss_bytes=4096
+        )
         self.assertEqual(scale.engines(rows)["dijkstra"]["memory_bytes"], 4096)
 
     def test_update_cost_is_the_mean_over_passes(self):
@@ -114,11 +154,13 @@ class Validation(unittest.TestCase):
                 common = {"pass": p, "slot": s, "wrong": 0, "queries": 8, "checked": 8, "query_s": 0.001}
                 rows.append({"kind": "routingkit_ch_slot", "build_s": 1.0, **common})
                 rows.append({"kind": "routingkit_slot", "customize_s": 0.01, "customize4_wall_s": 0.005, **common})
-        rows += [{"kind": "routingkit_update", "target_f": f, "partial_s": f, "full_s": 1.0, "wrong": 0}
-                 for _ in range(scale.PASSES * 4) for f in scale.F]
+        rows += [
+            {"kind": "routingkit_update", "target_f": f, "partial_s": f, "full_s": 1.0, "wrong": 0}
+            for _ in range(scale.PASSES * 4)
+            for f in scale.F
+        ]
         self.assertEqual(len(scale.routingkit(rows)), 1)
-        rows.append({"kind": "graph", "mode": "time", "queries": 8,
-                     "timing_contract": "paths-reverse-update-v1"})
+        rows.append({"kind": "graph", "mode": "time", "queries": 8, "timing_contract": "paths-reverse-update-v1"})
         with self.assertRaisesRegex(ValueError, "timing contract"):
             scale.routingkit(rows)
         for row in rows:
@@ -148,8 +190,13 @@ class Validation(unittest.TestCase):
 
     def test_plan_covers_every_pass_and_slot_once_per_size(self):
         for size in scale.SIZES:
-            cells = [(p, s) for x in scale.plan(size) if "time" in x["modes"]
-                     for p in map(int, x["passes"].split(",")) for s in map(int, x["slots"].split(","))]
+            cells = [
+                (p, s)
+                for x in scale.plan(size)
+                if "time" in x["modes"]
+                for p in map(int, x["passes"].split(","))
+                for s in map(int, x["slots"].split(","))
+            ]
             self.assertEqual(sorted(cells), [(p, s) for p in range(3) for s in range(8)], size)
             modes = {m for x in scale.plan(size) for m in x["modes"].split(",")}
             self.assertEqual(modes, {"time", "partial", "routingkit", "routingkit-ch", "memory"}, size)

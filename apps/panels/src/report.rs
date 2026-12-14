@@ -14,11 +14,7 @@ pub enum Num {
 
 impl Num {
     pub fn of(v: &Value) -> Num {
-        if v.is_f64() {
-            Num::F(v.as_f64().unwrap())
-        } else {
-            Num::I(v.as_i64().unwrap())
-        }
+        if v.is_f64() { Num::F(v.as_f64().unwrap()) } else { Num::I(v.as_i64().unwrap()) }
     }
 
     pub fn f(self) -> f64 {
@@ -42,11 +38,7 @@ impl std::fmt::Display for Num {
 pub fn median(mut xs: Vec<Num>) -> Num {
     xs.sort_by(|a, b| a.f().partial_cmp(&b.f()).unwrap());
     let n = xs.len();
-    if n % 2 == 1 {
-        xs[n / 2]
-    } else {
-        Num::F((xs[n / 2 - 1].f() + xs[n / 2].f()) / 2.0)
-    }
+    if n % 2 == 1 { xs[n / 2] } else { Num::F((xs[n / 2 - 1].f() + xs[n / 2].f()) / 2.0) }
 }
 
 /// Python `format(x, ".{p}g")`.
@@ -58,19 +50,10 @@ pub fn g(x: f64, p: usize) -> String {
     let (m, ex) = e.split_once('e').unwrap();
     let X: i32 = ex.parse().unwrap();
     let strip = |s: String| {
-        if s.contains('.') {
-            s.trim_end_matches('0').trim_end_matches('.').to_string()
-        } else {
-            s
-        }
+        if s.contains('.') { s.trim_end_matches('0').trim_end_matches('.').to_string() } else { s }
     };
     if X < -4 || X >= p as i32 {
-        format!(
-            "{}e{}{:02}",
-            strip(m.to_string()),
-            if X < 0 { '-' } else { '+' },
-            X.abs()
-        )
+        format!("{}e{}{:02}", strip(m.to_string()), if X < 0 { '-' } else { '+' }, X.abs())
     } else {
         strip(format!("{:.*}", (p as i32 - 1 - X) as usize, x))
     }
@@ -80,13 +63,9 @@ pub fn g(x: f64, p: usize) -> String {
 pub fn repr(v: &Value) -> String {
     match v {
         Value::String(s) => format!("'{s}'"),
-        Value::Object(o) => format!(
-            "{{{}}}",
-            o.iter()
-                .map(|(k, x)| format!("'{k}': {}", repr(x)))
-                .collect::<Vec<_>>()
-                .join(", ")
-        ),
+        Value::Object(o) => {
+            format!("{{{}}}", o.iter().map(|(k, x)| format!("'{k}': {}", repr(x))).collect::<Vec<_>>().join(", "))
+        }
         Value::Array(a) => format!("[{}]", a.iter().map(repr).collect::<Vec<_>>().join(", ")),
         Value::Null => "None".into(),
         Value::Bool(b) => {
@@ -133,17 +112,12 @@ fn sec(t: &Value) -> String {
 /// Panels up to signature symmetry: from the stored complete family, else (0.3 campaigns)
 /// from the class count, which equals it wherever both exist (MODEL, Theorem 4).
 pub fn orbits(r: &Value) -> Option<&Value> {
-    r.get("orbits")
-        .or_else(|| r.get("quotient").and_then(|q| q.get("orbits")))
+    r.get("orbits").or_else(|| r.get("quotient").and_then(|q| q.get("orbits")))
 }
 
 /// A proved minimum size, or the solve status when no optimum was returned.
 fn minimum(r: &Value) -> String {
-    if r["status"] == "optimal" {
-        r["size"].to_string()
-    } else {
-        r["status"].as_str().unwrap().into()
-    }
+    if r["status"] == "optimal" { r["size"].to_string() } else { r["status"].as_str().unwrap().into() }
 }
 
 /// Markdown table titled by its claim.
@@ -161,23 +135,11 @@ pub fn exhibit(title: &str, head: &[&str], rows: Vec<String>, note: Option<Strin
 }
 
 fn basket_id(r: &Value) -> String {
-    format!(
-        "{}/{}/{}",
-        r["class"].as_str().unwrap(),
-        r["rule"].as_str().unwrap(),
-        r["size"]
-    )
+    format!("{}/{}/{}", r["class"].as_str().unwrap(), r["rule"].as_str().unwrap(), r["size"])
 }
 
 fn min_count(r: &Value) -> String {
-    let lead = |s: &String| {
-        s.trim_start_matches('≥')
-            .split(' ')
-            .next()
-            .unwrap()
-            .parse::<i64>()
-            .unwrap()
-    };
+    let lead = |s: &String| s.trim_start_matches('≥').split(' ').next().unwrap().parse::<i64>().unwrap();
     let mut best: Option<String> = None;
     for u in r["runs"].as_array().unwrap() {
         let c = count(u);
@@ -195,17 +157,11 @@ pub fn tables(res: &Value) -> String {
     let mut ids: Vec<String> = X.iter().map(basket_id).collect();
     ids.sort_by_key(|s| {
         let p: Vec<&str> = s.split('/').collect();
-        (
-            p[0].to_string(),
-            p[1].to_string(),
-            p[2].parse::<i64>().unwrap(),
-        )
+        (p[0].to_string(), p[1].to_string(), p[2].parse::<i64>().unwrap())
     });
     ids.dedup();
-    let primary: Vec<&String> = ids
-        .iter()
-        .filter(|b| ["uniform", "overlap"].contains(&b.split('/').nth(1).unwrap()))
-        .collect();
+    let primary: Vec<&String> =
+        ids.iter().filter(|b| ["uniform", "overlap"].contains(&b.split('/').nth(1).unwrap())).collect();
     let is_primary = |b: &String| primary.contains(&b);
     let mut out = Vec::new();
 
@@ -224,45 +180,22 @@ pub fn tables(res: &Value) -> String {
             r0["stats"]["V"],
             minimum(&r0["min"]),
             minimum(&r1["min"]),
-            if w.is_null() {
-                String::new()
-            } else {
-                w[0].as_str().unwrap().to_string()
-            }
+            if w.is_null() { String::new() } else { w[0].as_str().unwrap().to_string() }
         ));
     }
-    let feas = primary
-        .iter()
-        .filter(|b| !by(b, 1)["min"]["size"].is_null())
-        .count();
+    let feas = primary.iter().filter(|b| !by(b, 1)["min"]["size"].is_null()).count();
     let unknown = primary
         .iter()
-        .filter(|b| {
-            !["optimal", "infeasible"].contains(&by(b, 1)["min"]["status"].as_str().unwrap())
-        })
+        .filter(|b| !["optimal", "infeasible"].contains(&by(b, 1)["min"]["status"].as_str().unwrap()))
         .count();
-    let note = if unknown > 0 {
-        format!(" ({unknown} unresolved)")
-    } else {
-        String::new()
-    };
+    let note = if unknown > 0 { format!(" ({unknown} unresolved)") } else { String::new() };
     let dash = |x: Option<String>| x.unwrap_or("—".into());
     let head = format!(
         "k = 1 is feasible for {feas} of {} primary baskets{note}; where feasible it adds a median of {} suppliers (range {}–{})",
         primary.len(),
         dash((!inc.is_empty()).then(|| median(inc.clone()).to_string())),
-        dash(
-            inc.iter()
-                .map(|x| x.f() as i64)
-                .min()
-                .map(|x| x.to_string())
-        ),
-        dash(
-            inc.iter()
-                .map(|x| x.f() as i64)
-                .max()
-                .map(|x| x.to_string())
-        )
+        dash(inc.iter().map(|x| x.f() as i64).min().map(|x| x.to_string())),
+        dash(inc.iter().map(|x| x.f() as i64).max().map(|x| x.to_string()))
     );
     out.extend(exhibit(
         &head,
@@ -290,28 +223,15 @@ pub fn tables(res: &Value) -> String {
             rows.push(format!(
                 "| {b} | {k} | {} | {} | {} | {} |",
                 r["min"]["size"],
-                if c.is_null() {
-                    min_count(r)
-                } else {
-                    c.to_string()
-                },
+                if c.is_null() { min_count(r) } else { c.to_string() },
                 orbits(r).map_or("—".into(), |o| o.to_string()),
                 essential(r)
             ));
         }
     }
     out.extend(exhibit(
-        &format!(
-            "{many} feasible primary basket/k cases have at least 2 minimal panels (complete count)"
-        ),
-        &[
-            "basket",
-            "k",
-            "min size",
-            "minimal panels",
-            "up to signature symmetry",
-            "essential suppliers",
-        ],
+        &format!("{many} feasible primary basket/k cases have at least 2 minimal panels (complete count)"),
+        &["basket", "k", "min size", "minimal panels", "up to signature symmetry", "essential suppliers"],
         rows,
         None,
     ));
@@ -337,33 +257,20 @@ pub fn tables(res: &Value) -> String {
                 .as_array()
                 .unwrap()
                 .iter()
-                .map(|u| {
-                    format!(
-                        "{} · {} / {} / {}",
-                        count(u),
-                        sec(&u["t_first"]),
-                        sec(&u["t_K"]),
-                        sec(&u["t_total"])
-                    )
-                })
+                .map(|u| format!("{} · {} / {} / {}", count(u), sec(&u["t_first"]), sec(&u["t_K"]), sec(&u["t_total"])))
                 .collect();
             rows.push(format!("| {b} | {k} | {} |", cells.join(" | ")));
         }
     }
-    let done: Vec<String> = stat
-        .iter()
-        .map(|(m, v)| format!("{m} {}/{}", v.iter().filter(|&&c| c).count(), v.len()))
-        .collect();
+    let done: Vec<String> =
+        stat.iter().map(|(m, v)| format!("{m} {}/{}", v.iter().filter(|&&c| c).count(), v.len())).collect();
     let mut head = vec!["basket", "k"];
     head.extend(stat.iter().map(|(m, _)| m.as_str()));
     out.extend(exhibit(
         &format!("Complete runs within the limit: {}", done.join(", ")),
         &head,
         rows,
-        Some(
-            "Each cell: count · time to first / to K=10 / total (s). '≥n (timeout)' is censored."
-                .into(),
-        ),
+        Some("Each cell: count · time to first / to K=10 / total (s). '≥n (timeout)' is censored.".into()),
     ));
 
     // Exhibit 4: thesis tree against memoised DAG
@@ -392,15 +299,7 @@ pub fn tables(res: &Value) -> String {
                 "FK-A memoisation: median tree/DAG node ratio {:.2} over {n} certified instances",
                 median(ratios).f()
             ),
-            &[
-                "basket",
-                "k",
-                "FK-A tree nodes",
-                "distinct subproblems",
-                "ratio",
-                "t tree (s)",
-                "t memo (s)",
-            ],
+            &["basket", "k", "FK-A tree nodes", "distinct subproblems", "ratio", "t tree (s)", "t memo (s)"],
             rows,
             None,
         ));
@@ -411,15 +310,11 @@ pub fn tables(res: &Value) -> String {
     for b in &ids {
         for k in [0, 1] {
             let r = by(b, k);
-            let Some(s) = r
-                .get("sensitivity")
-                .filter(|s| s.as_object().is_some_and(|o| !o.is_empty()))
-            else {
+            let Some(s) = r.get("sensitivity").filter(|s| s.as_object().is_some_and(|o| !o.is_empty())) else {
                 continue;
             };
             let base = !r["min"]["size"].is_null();
-            let resolved =
-                ["optimal", "infeasible"].contains(&r["min"]["status"].as_str().unwrap());
+            let resolved = ["optimal", "infeasible"].contains(&r["min"]["status"].as_str().unwrap());
             let mut cells = Vec::new();
             for name in ["merged", "identity_candidates_merged"] {
                 let v = &s[name];
@@ -434,23 +329,19 @@ pub fn tables(res: &Value) -> String {
                     v["status"].as_str().unwrap().to_string()
                 });
             }
-            rows.push(format!(
-                "| {b} | {k} | {} | {} |",
-                minimum(&r["min"]),
-                cells.join(" | ")
-            ));
+            rows.push(format!("| {b} | {k} | {} | {} |", minimum(&r["min"]), cells.join(" | ")));
         }
     }
     if rows.is_empty() {
-        out.extend([
-            "Sensitivity variants were not measured.".to_string(),
-            String::new(),
-        ]);
+        out.extend(["Sensitivity variants were not measured.".to_string(), String::new()]);
     } else {
         let note = (unknown > 0).then(|| format!("{unknown} primary comparisons unresolved."));
-        out.extend(exhibit(&format!("Feasibility verdict changes in {flips} primary cases under the two sensitivity variants"),
-                           &["basket", "k", "min (strict)", "min (merged products)", "min (identity candidates merged)"],
-                           rows, note));
+        out.extend(exhibit(
+            &format!("Feasibility verdict changes in {flips} primary cases under the two sensitivity variants"),
+            &["basket", "k", "min (strict)", "min (merged products)", "min (identity candidates merged)"],
+            rows,
+            note,
+        ));
     }
 
     // Exhibit 6 (0.3 campaigns): exact counts by signature classes
@@ -462,8 +353,8 @@ pub fn tables(res: &Value) -> String {
                 let r = by(b, k);
                 let q = &r["quotient"];
                 exact += (q["status"] == "complete") as usize;
-                let enumerated = (q["status"] == "complete" && !r["count_exact"].is_null())
-                    .then(|| q["count"] == r["count_exact"]);
+                let enumerated =
+                    (q["status"] == "complete" && !r["count_exact"].is_null()).then(|| q["count"] == r["count_exact"]);
                 counted += enumerated.is_some() as usize;
                 equal += (enumerated == Some(true)) as usize;
                 if let Some(a) = r.get("quotient_agrees").and_then(Value::as_bool) {
@@ -477,11 +368,7 @@ pub fn tables(res: &Value) -> String {
                     "| {b} | {k} | {} | {} | {} | {} |",
                     show(&q["count"]),
                     q["orbits"],
-                    if r["count_exact"].is_null() {
-                        min_count(r)
-                    } else {
-                        r["count_exact"].to_string()
-                    },
+                    if r["count_exact"].is_null() { min_count(r) } else { r["count_exact"].to_string() },
                     enumerated.map_or("—", |a| if a { "yes" } else { "no" })
                 ));
             }
@@ -498,11 +385,8 @@ pub fn tables(res: &Value) -> String {
 pub fn markdown(res: &Value, name: &str, score: Vec<(String, Value)>) -> String {
     let p = &res["provenance"];
     let s = |k: &str| p[k].as_str().unwrap_or("").to_string();
-    let lang = if p.get("python").is_some() {
-        format!("Python {}", s("python"))
-    } else {
-        format!("Rust {}", s("rustc"))
-    };
+    let lang =
+        if p.get("python").is_some() { format!("Python {}", s("python")) } else { format!("Rust {}", s("rustc")) };
     let mut md = format!(
         "# Results: seed {}\n\nGenerated by `srl report {name}` from saved results only.\n\n\
         Source: QBL snapshot `{}…`; code `{}`{}; thesis `{}`; limits {} s, cap {}; {}, {}, {lang}. \
@@ -523,10 +407,7 @@ pub fn markdown(res: &Value, name: &str, score: Vec<(String, Value)>) -> String 
     md += &exhibit(
         "Pre-registered tests (docs/findings/hypotheses.md)",
         &["test", "result"],
-        score
-            .iter()
-            .map(|(k, v)| format!("| {k} | {} |", show(v)))
-            .collect(),
+        score.iter().map(|(k, v)| format!("| {k} | {} |", show(v))).collect(),
         None,
     )
     .join("\n");
@@ -556,22 +437,10 @@ mod tests {
 
     #[test]
     fn partial_counts_are_never_exact() {
-        assert_eq!(
-            count(&json!({"status": "complete", "count": 12000, "stored": 10000})),
-            "12000"
-        );
-        assert_eq!(
-            count(&json!({"status": "timeout", "count": 41})),
-            "≥41 (timeout)"
-        );
-        assert_eq!(
-            count(&json!({"status": "cap", "count": 10001})),
-            "≥10001 (cap)"
-        );
-        assert_eq!(
-            essential(&json!({"essential": {"a": ["p", []]}})),
-            "1 (matrix witness)"
-        );
+        assert_eq!(count(&json!({"status": "complete", "count": 12000, "stored": 10000})), "12000");
+        assert_eq!(count(&json!({"status": "timeout", "count": 41})), "≥41 (timeout)");
+        assert_eq!(count(&json!({"status": "cap", "count": 10001})), "≥10001 (cap)");
+        assert_eq!(essential(&json!({"essential": {"a": ["p", []]}})), "1 (matrix witness)");
         assert_eq!(essential(&json!({"essential": null})), "— (infeasible)");
     }
 
@@ -582,9 +451,6 @@ mod tests {
             "{'merged': 4, 'x': 'not measured', 'd': {'a': 0}}"
         );
         assert_eq!(median(vec![Num::I(10), Num::I(12)]).to_string(), "11.0");
-        assert_eq!(
-            median(vec![Num::I(3), Num::I(1), Num::I(2)]).to_string(),
-            "2"
-        );
+        assert_eq!(median(vec![Num::I(3), Num::I(1), Num::I(2)]).to_string(), "2");
     }
 }

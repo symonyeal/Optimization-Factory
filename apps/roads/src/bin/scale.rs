@@ -97,9 +97,7 @@ impl Work {
         Self {
             search: need(0).then(|| Search::new(n)),
             bi: need(1).then(|| BiSearch::new(n)),
-            ws: (4..8)
-                .any(&need)
-                .then(|| p.cch.as_ref().unwrap().workspace()),
+            ws: (4..8).any(&need).then(|| p.cch.as_ref().unwrap().workspace()),
             multi: (8..10).any(need).then(|| Query::new(n)),
             path: Vec::new(),
         }
@@ -110,11 +108,8 @@ impl Work {
 fn prepare(need: impl Fn(usize) -> bool, free: &Graph, xy: &[(f64, f64)]) -> Prep {
     let mut p = Prep::default();
     let row = |method: &str, t0: Instant, extra: Value| {
-        let mut r =
-            json!({"kind":"prepare", "method":method, "seconds":t0.elapsed().as_secs_f64()});
-        r.as_object_mut()
-            .unwrap()
-            .extend(extra.as_object().unwrap().clone());
+        let mut r = json!({"kind":"prepare", "method":method, "seconds":t0.elapsed().as_secs_f64()});
+        r.as_object_mut().unwrap().extend(extra.as_object().unwrap().clone());
         println!("{r}");
         eprintln!("prepare {method} {:.1} s", t0.elapsed().as_secs_f64());
     };
@@ -123,22 +118,14 @@ fn prepare(need: impl Fn(usize) -> bool, free: &Graph, xy: &[(f64, f64)]) -> Pre
             let t0 = Instant::now();
             let x = nest(free, xy, us);
             let boundary: Vec<usize> = (0..x.levels()).map(|l| x.boundary(l)).collect();
-            row(
-                ENGINES[8 + i],
-                t0,
-                json!({"metric_independent":true, "boundary":boundary}),
-            );
+            row(ENGINES[8 + i], t0, json!({"metric_independent":true, "boundary":boundary}));
             x
         }));
     }
     if need(3) {
         let t0 = Instant::now();
         p.order = Some(Ch::new(free).order());
-        row(
-            ENGINES[3],
-            t0,
-            json!({"metric_independent":false, "order_metric":0}),
-        );
+        row(ENGINES[3], t0, json!({"metric_independent":false, "order_metric":0}));
     }
     if (4..8).any(&need) {
         let t0 = Instant::now();
@@ -156,13 +143,7 @@ fn prepare(need: impl Fn(usize) -> bool, free: &Graph, xy: &[(f64, f64)]) -> Pre
 
 /// Bring engine e to the metric of g: the index, its core-seconds when the engine measures them
 /// itself, and extra row fields. `carry` is CCH-partial's metric and `changed` the arcs that differ.
-fn update(
-    e: usize,
-    p: &Prep,
-    g: &Graph,
-    carry: &mut Option<Metric>,
-    changed: &[usize],
-) -> (Index, Option<f64>, Value) {
+fn update(e: usize, p: &Prep, g: &Graph, carry: &mut Option<Metric>, changed: &[usize]) -> (Index, Option<f64>, Value) {
     let cch = || p.cch.as_ref().unwrap();
     match e {
         0 | 1 => (Index::Plain, None, json!({})),
@@ -182,11 +163,7 @@ fn update(
             let mut m = carry.take().unwrap();
             let recomputed = cch().update(&mut m, g, changed);
             let f = changed.len() as f64 / g.weights().len() as f64;
-            (
-                Index::Cch(m),
-                None,
-                json!({"f":f, "changed":changed.len(), "recomputed":recomputed}),
-            )
+            (Index::Cch(m), None, json!({"f":f, "changed":changed.len(), "recomputed":recomputed}))
         }
         7 => {
             let (m, basic) = cch().customize(g, 1);
@@ -194,11 +171,7 @@ fn update(
             let x = cch().perfect(&m);
             let perfect = t0.elapsed().as_secs_f64();
             let edges = x.edges();
-            (
-                Index::Perfect(x, m),
-                None,
-                json!({"basic_s":basic, "perfect_s":perfect, "kept":edges}),
-            )
+            (Index::Perfect(x, m), None, json!({"basic_s":basic, "perfect_s":perfect, "kept":edges}))
         }
         _ => {
             let m = route::levels::customize(g, p.nests[e - 8].as_ref().unwrap());
@@ -210,16 +183,7 @@ fn update(
 
 /// Engine e's distance from s to t on metric graph g (reverse r).
 #[allow(clippy::too_many_arguments)]
-fn answer(
-    e: usize,
-    x: &mut Index,
-    p: &Prep,
-    w: &mut Work,
-    g: &Graph,
-    r: &Graph,
-    s: usize,
-    t: usize,
-) -> f64 {
+fn answer(e: usize, x: &mut Index, p: &Prep, w: &mut Work, g: &Graph, r: &Graph, s: usize, t: usize) -> f64 {
     match x {
         Index::Plain if e == 0 => {
             let search = w.search.as_mut().unwrap();
@@ -231,26 +195,13 @@ fn answer(
         Index::Ch(ch, calc) => ch.path(calc, s, t, Some(&mut w.path)),
         Index::Cch(m) => {
             let ws = w.ws.as_mut().unwrap();
-            p.cch
-                .as_ref()
-                .unwrap()
-                .query(m, ws, s, t, Some(&mut w.path))
+            p.cch.as_ref().unwrap().query(m, ws, s, t, Some(&mut w.path))
         }
         Index::Perfect(q, m) => {
             let ws = w.ws.as_mut().unwrap();
-            p.cch
-                .as_ref()
-                .unwrap()
-                .query_perfect(q, m, ws, s, t, Some(&mut w.path))
+            p.cch.as_ref().unwrap().query_perfect(q, m, ws, s, t, Some(&mut w.path))
         }
-        Index::Multi(m) => w.multi.as_mut().unwrap().path(
-            g,
-            p.nests[e - 8].as_ref().unwrap(),
-            m,
-            s,
-            t,
-            &mut w.path,
-        ),
+        Index::Multi(m) => w.multi.as_mut().unwrap().path(g, p.nests[e - 8].as_ref().unwrap(), m, s, t, &mut w.path),
     }
 }
 
@@ -282,11 +233,7 @@ fn priced(g: &Graph, path: &[u32], s: usize, t: usize) -> f64 {
         return f64::INFINITY;
     }
     path.windows(2)
-        .map(|a| {
-            g.arcs(a[0] as usize)
-                .filter(|&(v, _)| v == a[1])
-                .fold(f64::INFINITY, |c, (_, w)| c.min(w))
-        })
+        .map(|a| g.arcs(a[0] as usize).filter(|&(v, _)| v == a[1]).fold(f64::INFINITY, |c, (_, w)| c.min(w)))
         .sum()
 }
 
@@ -320,36 +267,16 @@ fn main() {
         "time" => {
             assert!(args.len() == 7, "{usage}");
             let (passes, slots) = (list(&args[4]), list(&args[5]));
-            time(
-                &road,
-                &cols,
-                &xy,
-                q,
-                &passes,
-                &slots,
-                args[6].parse().unwrap(),
-            );
+            time(&road, &cols, &xy, q, &passes, &slots, args[6].parse().unwrap());
         }
         "partial" | "export" => {
             assert!(args.len() == 6, "{usage}");
             let study = args[2] == "partial";
-            partial(
-                &road,
-                &cols,
-                &xy,
-                q,
-                args[4].parse().unwrap(),
-                &args[5],
-                study,
-            );
+            partial(&road, &cols, &xy, q, args[4].parse().unwrap(), &args[5], study);
         }
         "memory" => {
             let e = ENGINES.iter().position(|&x| x == args[4]);
-            assert!(
-                e.is_some() || args[4] == "none",
-                "unknown engine {}",
-                args[4]
-            );
+            assert!(e.is_some() || args[4] == "none", "unknown engine {}", args[4]);
             memory(&road, &cols, &xy, e, q.min(1000));
         }
         _ => panic!("{usage}"),
@@ -367,21 +294,11 @@ fn graph_row(g: &Graph, pairs: &[(usize, usize)], extra: Value) {
     let mut r = json!({"kind":"graph", "nodes":g.n, "arcs":g.weights().len(), "queries":pairs.len(),
         "scale":SCALE, "seed":20261123, "metric":"max(1, round(scale * seconds))", "pairs":pairs,
         "identical_endpoints":pairs.iter().filter(|(s, t)| s == t).count()});
-    r.as_object_mut()
-        .unwrap()
-        .extend(extra.as_object().unwrap().clone());
+    r.as_object_mut().unwrap().extend(extra.as_object().unwrap().clone());
     println!("{r}");
 }
 
-fn time(
-    road: &[u8],
-    cols: &[u8],
-    xy: &[(f64, f64)],
-    q: usize,
-    passes: &[usize],
-    slots: &[usize],
-    threads: usize,
-) {
+fn time(road: &[u8], cols: &[u8], xy: &[(f64, f64)], q: usize, passes: &[usize], slots: &[usize], threads: usize) {
     assert!(slots.iter().all(|&s| s < SLOTS) && threads > 0);
     let gs = load(road, cols, |j| j == 0 || slots.iter().any(|&s| s + 1 == j));
     let g = |j: usize| gs[j].as_ref().unwrap();
@@ -390,23 +307,11 @@ fn time(
     let refs: Vec<Option<Vec<f64>>> = gs
         .iter()
         .enumerate()
-        .map(|(j, x)| {
-            x.as_ref()
-                .filter(|_| j > 0)
-                .map(|x| reference(x, &pairs, threads))
-        })
+        .map(|(j, x)| x.as_ref().filter(|_| j > 0).map(|x| reference(x, &pairs, threads)))
         .collect();
     let reference_s = t0.elapsed().as_secs_f64();
-    eprintln!(
-        "{} nodes: {} certified trees in {reference_s:.1} s",
-        g(0).n,
-        q * slots.len()
-    );
-    let reachable: Vec<usize> = refs
-        .iter()
-        .flatten()
-        .map(|d| d.iter().filter(|d| d.is_finite()).count())
-        .collect();
+    eprintln!("{} nodes: {} certified trees in {reference_s:.1} s", g(0).n, q * slots.len());
+    let reachable: Vec<usize> = refs.iter().flatten().map(|d| d.iter().filter(|d| d.is_finite()).count()).collect();
     graph_row(
         g(0),
         &pairs,
@@ -469,11 +374,7 @@ fn time(
                 if let (6, Index::Cch(m)) = (e, x) {
                     carry = (j, Some(m));
                 }
-                let (u, uw) = if e == 0 {
-                    (0.0, 0.0)
-                } else {
-                    (core.unwrap_or(wall), wall)
-                };
+                let (u, uw) = if e == 0 { (0.0, 0.0) } else { (core.unwrap_or(wall), wall) };
                 eprintln!(
                     "pass {pass} slot {slot} {}: update {u:.3} s, {} queries {seconds:.3} s",
                     ENGINES[e],
@@ -485,9 +386,7 @@ fn time(
                 if e == 6 {
                     r["from"] = json!(from);
                 }
-                r.as_object_mut()
-                    .unwrap()
-                    .extend(extra.as_object().unwrap().clone());
+                r.as_object_mut().unwrap().extend(extra.as_object().unwrap().clone());
                 println!("{r}");
             }
         }
@@ -498,10 +397,7 @@ fn time(
 /// indices: 1–8 weekday, 9–16 weekend.
 fn updates() -> Vec<(&'static str, usize, usize, Option<f64>)> {
     let mut u = Vec::new();
-    let names = [
-        (0, "weekday-consecutive", "weekday-observed"),
-        (SLOTS, "weekend-consecutive", "weekend-observed"),
-    ];
+    let names = [(0, "weekday-consecutive", "weekday-observed"), (SLOTS, "weekend-consecutive", "weekend-observed")];
     for (base, consecutive, observed) in names {
         for j in 1..=SLOTS {
             u.push((consecutive, base + j, base + j % SLOTS + 1, None));
@@ -535,15 +431,7 @@ fn synthetic(diff: &[usize], m: usize, a: usize, f: f64) -> Vec<usize> {
 
 /// The partial-update study, or with `study` false only the RoutingKit input (`export`), which
 /// needs certified distances on the weekday metrics alone.
-fn partial(
-    road: &[u8],
-    cols: &[u8],
-    xy: &[(f64, f64)],
-    q: usize,
-    threads: usize,
-    out: &str,
-    study: bool,
-) {
+fn partial(road: &[u8], cols: &[u8], xy: &[(f64, f64)], q: usize, threads: usize, out: &str, study: bool) {
     let gs: Vec<Graph> = load(road, cols, |_| true).into_iter().flatten().collect();
     let pairs = pairs(&gs[0], q);
     let t0 = Instant::now();
@@ -551,19 +439,10 @@ fn partial(
     let refs: Vec<Vec<f64>> = gs
         .iter()
         .enumerate()
-        .map(|(j, g)| {
-            if j == 0 || j > last {
-                Vec::new()
-            } else {
-                reference(g, &pairs, threads)
-            }
-        })
+        .map(|(j, g)| if j == 0 || j > last { Vec::new() } else { reference(g, &pairs, threads) })
         .collect();
     let reference_s = t0.elapsed().as_secs_f64();
-    let reachable: Vec<usize> = refs[1..=last]
-        .iter()
-        .map(|d| d.iter().filter(|d| d.is_finite()).count())
-        .collect();
+    let reachable: Vec<usize> = refs[1..=last].iter().map(|d| d.iter().filter(|d| d.is_finite()).count()).collect();
     graph_row(
         &gs[0],
         &pairs,
@@ -614,29 +493,18 @@ fn partial(
                     part_s = t0.elapsed().as_secs_f64();
                 }
             }
-            assert!(
-                full.as_ref() == Some(&part),
-                "partial differs from full: {sequence} {a}->{b} {f:?}"
-            );
+            assert!(full.as_ref() == Some(&part), "partial differs from full: {sequence} {a}->{b} {f:?}");
             let checked = match f {
                 None => {
                     for (i, &(s, t)) in pairs.iter().enumerate() {
-                        assert_eq!(
-                            cch.query(&part, &mut ws, s, t, None),
-                            refs[b][i],
-                            "{sequence} {a}->{b} {s}->{t}"
-                        );
+                        assert_eq!(cch.query(&part, &mut ws, s, t, None), refs[b][i], "{sequence} {a}->{b} {s}->{t}");
                     }
                     q
                 }
                 Some(_) if pass == 0 => {
                     let d = reference(to, &pairs[..CHECK.min(q)], threads);
                     for (i, &(s, t)) in pairs[..d.len()].iter().enumerate() {
-                        assert_eq!(
-                            cch.query(&part, &mut ws, s, t, None),
-                            d[i],
-                            "synthetic {a}->{b} {f:?} {s}->{t}"
-                        );
+                        assert_eq!(cch.query(&part, &mut ws, s, t, None), d[i], "synthetic {a}->{b} {f:?} {s}->{t}");
                     }
                     d.len()
                 }
@@ -676,18 +544,13 @@ fn write_routingkit(
     let u32s = |b: &mut Vec<u8>, x: u32| b.extend(x.to_le_bytes());
     u64s(&mut b, g.n as u64);
     u64s(&mut b, g.weights().len() as u64);
-    let arcs: Vec<(u32, u32)> = (0..g.n)
-        .flat_map(|u| g.arcs(u).map(move |(v, _)| (u as u32, v)))
-        .collect();
+    let arcs: Vec<(u32, u32)> = (0..g.n).flat_map(|u| g.arcs(u).map(move |(v, _)| (u as u32, v))).collect();
     arcs.iter().for_each(|a| u32s(&mut b, a.0));
     arcs.iter().for_each(|a| u32s(&mut b, a.1));
     xy.iter().for_each(|p| b.extend((p.1 as f32).to_le_bytes()));
     // The partition uses equirectangular x; OSM import needs geographic longitude.
-    let cos = (xy.iter().map(|p| p.1).sum::<f64>() / xy.len() as f64)
-        .to_radians()
-        .cos();
-    xy.iter()
-        .for_each(|p| b.extend(((p.0 / cos) as f32).to_le_bytes()));
+    let cos = (xy.iter().map(|p| p.1).sum::<f64>() / xy.len() as f64).to_radians().cos();
+    xy.iter().for_each(|p| b.extend(((p.0 / cos) as f32).to_le_bytes()));
     for gj in &gs[1..=SLOTS] {
         gj.weights().iter().for_each(|&w| u32s(&mut b, w as u32));
     }
@@ -697,8 +560,7 @@ fn write_routingkit(
         u32s(&mut b, t as u32);
     });
     for d in &refs[1..=SLOTS] {
-        d.iter()
-            .for_each(|&d| u32s(&mut b, if d.is_finite() { d as u32 } else { u32::MAX }));
+        d.iter().for_each(|&d| u32s(&mut b, if d.is_finite() { d as u32 } else { u32::MAX }));
     }
     let syn: Vec<usize> = (0..ups.len()).filter(|&k| ups[k].3.is_some()).collect();
     u64s(&mut b, syn.len() as u64);
@@ -732,12 +594,7 @@ fn memory(road: &[u8], cols: &[u8], xy: &[(f64, f64)], e: Option<usize>, q: usiz
         let mut w = Work::new(n, &p, |x| x == e);
         let mut x = update(e, &p, g, &mut carry, &changed).0;
         for (i, &(s, t)) in pairs.iter().enumerate() {
-            assert_eq!(
-                answer(e, &mut x, &p, &mut w, g, &r, s, t),
-                d[i],
-                "{} {s}->{t}",
-                ENGINES[e]
-            );
+            assert_eq!(answer(e, &mut x, &p, &mut w, g, &r, s, t), d[i], "{} {s}->{t}", ENGINES[e]);
         }
     }
     row["peak_rss_bytes"] = json!(status("VmHWM:"));

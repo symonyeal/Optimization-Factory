@@ -36,8 +36,10 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import roads  # noqa: E402
-import traffic  # noqa: E402
+import itertools
+
+import roads
+import traffic
 
 REPO = Path(__file__).resolve().parents[1]
 DATA = REPO / "data" / "scale"
@@ -45,14 +47,34 @@ CITIES = ("sejong", "daejeon", "ulsan", "gwangju", "daegu", "busan", "incheon", 
 UNION = ("seoul", "incheon", "gyeonggi", "gangwon", "chungbuk")
 SIZES = CITIES + ("gyeongbuk", "union")
 LABELS = {"union": "Seoul, Incheon, Gyeonggi, Gangwon, Chungbuk"}
-COLUMNS = (("default_speed_kmh",) + tuple(f"weekday_{s}_p50" for s in traffic.SLOTS)
-           + tuple(f"weekend_{s}_p50" for s in traffic.SLOTS))
+COLUMNS = (
+    ("default_speed_kmh",)
+    + tuple(f"weekday_{s}_p50" for s in traffic.SLOTS)
+    + tuple(f"weekend_{s}_p50" for s in traffic.SLOTS)
+)
 METRICS = ("free",) + tuple(f"weekday {s}" for s in traffic.SLOTS) + tuple(f"weekend {s}" for s in traffic.SLOTS)
-ENGINES = ("dijkstra", "bidirectional", "fast_paths-CH", "fast_paths-CH-fixed-order", "CCH", "CCH-4-threads",
-           "CCH-partial", "CCH-perfect", "overlay-1024-32768", "overlay-256-4096-65536")
+ENGINES = (
+    "dijkstra",
+    "bidirectional",
+    "fast_paths-CH",
+    "fast_paths-CH-fixed-order",
+    "CCH",
+    "CCH-4-threads",
+    "CCH-partial",
+    "CCH-perfect",
+    "overlay-1024-32768",
+    "overlay-256-4096-65536",
+)
 # The engines without the CCH update variants: K* is where CCH becomes the cheapest of these.
-BASE = ("dijkstra", "bidirectional", "fast_paths-CH", "fast_paths-CH-fixed-order", "CCH",
-        "overlay-1024-32768", "overlay-256-4096-65536")
+BASE = (
+    "dijkstra",
+    "bidirectional",
+    "fast_paths-CH",
+    "fast_paths-CH-fixed-order",
+    "CCH",
+    "overlay-1024-32768",
+    "overlay-256-4096-65536",
+)
 PREPARED = {"overlay-1024-32768", "overlay-256-4096-65536", "fast_paths-CH-fixed-order", "CCH"}
 SAME = ("CCH", "CCH-4-threads", "CCH-partial")
 PASSES, SLOT_COUNT = 3, len(traffic.SLOTS)
@@ -69,10 +91,20 @@ def fetch(size):
         stem = f"regions/{size}"
         nodes, nodes_hash = roads.read_table(f"{stem}_road_graph_nodes.parquet", ["node_id", "lat", "lon"])
         edges, edges_hash = roads.read_table(f"{stem}_road_graph_edges.parquet", EDGE_COLUMNS)
-        source = {"files": [{"url": roads.URL.format(f"{stem}_road_graph_{t}.parquet"), "sha256": h}
-                            for t, h in (("nodes", nodes_hash), ("edges", edges_hash))]}
-    source = {"dataset": "CAMUS-LAB/data-road_network_eta", "revision": roads.REVISION, "licence": traffic.LICENCE,
-              "size": size, "edge_rows": len(edges), **source}
+        source = {
+            "files": [
+                {"url": roads.URL.format(f"{stem}_road_graph_{t}.parquet"), "sha256": h}
+                for t, h in (("nodes", nodes_hash), ("edges", edges_hash))
+            ]
+        }
+    source = {
+        "dataset": "CAMUS-LAB/data-road_network_eta",
+        "revision": roads.REVISION,
+        "licence": traffic.LICENCE,
+        "size": size,
+        "edge_rows": len(edges),
+        **source,
+    }
     traffic.store(DATA, size, nodes, edges, COLUMNS, METRICS, source)
 
 
@@ -93,8 +125,10 @@ def union():
         keys.append(part)
     edges, edges_hash = roads.read_table("nationwide/korea_road_graph_edges.parquet", EDGE_COLUMNS)
     nodes, edges = induce(korea, edges, pd.concat(keys))
-    files += [{"url": roads.URL.format(f"nationwide/korea_road_graph_{t}.parquet"), "sha256": h}
-              for t, h in (("nodes", korea_hash), ("edges", edges_hash))]
+    files += [
+        {"url": roads.URL.format(f"nationwide/korea_road_graph_{t}.parquet"), "sha256": h}
+        for t, h in (("nodes", korea_hash), ("edges", edges_hash))
+    ]
     rule = "nationwide nodes at the exact coordinates of a region node; nationwide edges between them"
     return nodes, edges, {"files": files, "regions": list(UNION), "matched": matched, "rule": rule}
 
@@ -123,8 +157,11 @@ def machine(repo):
         except OSError:
             pass
     try:
-        memory = next(int(line.split()[1]) * 1024 for line in Path("/proc/meminfo").read_text().splitlines()
-                      if line.startswith("MemTotal:"))
+        memory = next(
+            int(line.split()[1]) * 1024
+            for line in Path("/proc/meminfo").read_text().splitlines()
+            if line.startswith("MemTotal:")
+        )
     except (OSError, StopIteration, ValueError):
         memory = None
     return {
@@ -147,7 +184,11 @@ def run(size, mode, output, args):
     for path, key in ((road, "output_sha256"), (cols, "metrics_sha256")):
         if hashlib.sha256(path.read_bytes()).hexdigest() != meta[key]:
             raise ValueError(f"{path.name} does not match its metadata")
-    exe = lambda name: str(REPO / "target" / "release" / (name + (".exe" if sys.platform == "win32" else "")))
+    exe = lambda name: str(
+        Path(os.environ.get("CARGO_TARGET_DIR", REPO.parents[1] / "target"))
+        / "release"
+        / (name + (".exe" if sys.platform == "win32" else ""))
+    )
     rk = DATA / f"{size}.rk.bin"
     if mode == "time":
         cmd = [exe("scale"), road, cols, "time", args.queries, args.passes, args.slots, args.threads]
@@ -156,7 +197,9 @@ def run(size, mode, output, args):
     elif mode == "memory":
         rows = []
         for e in (args.engine,) if args.engine else ("none",) + ENGINES:
-            rows += stream([exe("scale"), road, cols, "memory", min(20, int(args.queries)), e], output, append=bool(rows))
+            rows += stream(
+                [exe("scale"), road, cols, "memory", min(20, int(args.queries)), e], output, append=bool(rows)
+            )
         return finish(rows, size, meta, output)
     else:
         if mode == "routingkit-ch" and not rk.exists():
@@ -171,8 +214,10 @@ def stream(cmd, output, append=False):
     output.parent.mkdir(parents=True, exist_ok=True)
     partial = output.with_name(output.name + ".partial")
     lines = []
-    with subprocess.Popen([str(c) for c in cmd], cwd=REPO, stdout=subprocess.PIPE, text=True) as proc, \
-            partial.open("a" if append else "w", encoding="utf-8", newline="\n") as f:
+    with (
+        subprocess.Popen([str(c) for c in cmd], cwd=REPO, stdout=subprocess.PIPE, text=True) as proc,
+        partial.open("a" if append else "w", encoding="utf-8", newline="\n") as f,
+    ):
         for line in proc.stdout:
             lines.append(line)
             f.write(line)
@@ -185,14 +230,16 @@ def stream(cmd, output, append=False):
 def finish(rows, size, meta, output):
     try:
         import resource  # POSIX only; ru_maxrss is in KiB on Linux
+
         peak = resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss * 1024
     except ImportError:
         peak = None
     rows[0].update(source=meta, machine=machine(REPO), process_peak_rss_bytes=peak)
     for row in rows:
         row["size"] = size
-    output.write_text("".join(json.dumps(r, sort_keys=True, allow_nan=False) + "\n" for r in rows),
-                      encoding="utf-8", newline="\n")
+    output.write_text(
+        "".join(json.dumps(r, sort_keys=True, allow_nan=False) + "\n" for r in rows), encoding="utf-8", newline="\n"
+    )
 
 
 def validate(rows):
@@ -240,12 +287,21 @@ def engines(rows):
         u_slot = [float(np.mean([r["update_s"] for r in slot if r["slot"] == s])) for s in range(SLOT_COUNT)]
         u_pass = [float(np.mean([r["update_s"] for r in slot if r["pass"] == p])) for p in range(PASSES)]
         wall = [float(np.mean([r["update_wall_s"] for r in slot if r["slot"] == s])) for s in range(SLOT_COUNT)]
-        prep = [r["seconds"] for r in rows if r["kind"] == "prepare"
-                and r["method"] == ("CCH" if e.startswith("CCH") else e)]
+        prep = [
+            r["seconds"]
+            for r in rows
+            if r["kind"] == "prepare" and r["method"] == ("CCH" if e.startswith("CCH") else e)
+        ]
         m = memory.get(e, {})
         out[e] = {
-            "q": rate(pool), "q_pass": q_pass, "q_own": rate(slot), "u": float(np.mean(u_slot)), "u_pass": u_pass, "u_wall": float(np.mean(wall)),
-            "prepare_s": float(np.mean(prep)) if prep else 0.0, "prepare_runs": len(prep),
+            "q": rate(pool),
+            "q_pass": q_pass,
+            "q_own": rate(slot),
+            "u": float(np.mean(u_slot)),
+            "u_pass": u_pass,
+            "u_wall": float(np.mean(wall)),
+            "prepare_s": float(np.mean(prep)) if prep else 0.0,
+            "prepare_runs": len(prep),
             "memory_bytes": m.get("peak_rss_bytes"),
             "checked": sum(r["checked"] for r in slot),
         }
@@ -277,7 +333,7 @@ def crossing(f, ratio):
     pts = sorted(zip(f, ratio))
     if pts[0][1] >= 1:
         return 0.0
-    for (f0, r0), (f1, r1) in zip(pts, pts[1:]):
+    for (f0, r0), (f1, r1) in itertools.pairwise(pts):
         if r0 < 1 <= r1:
             t = (1 - r0) / (r1 - r0)
             return float(np.exp(np.log(f0) + t * (np.log(f1) - np.log(f0))))
@@ -291,27 +347,43 @@ def curve(ups, p=None):
     r = (lambda u: u["ratio"]) if p is None else (lambda u: u["partial_pass"][p] / u["full_pass"][p])
     groups = [[u for u in ups if u["target_f"] == f] for f in F]
     groups.append([u for u in ups if u["sequence"] != "synthetic" and u["changed"]])
-    return ([float(np.mean([u["f"] for u in g])) for g in groups],
-            [float(np.mean([r(u) for u in g])) for g in groups])
+    return ([float(np.mean([u["f"] for u in g])) for g in groups], [float(np.mean([r(u) for u in g])) for g in groups])
 
 
 def updates(rows):
     """One row per update a → b of the partial study: f, mean and per-pass partial and full
     core-seconds, their ratio and whether the per-pass ranges are distinguishable."""
     ups = [r for r in rows if r["kind"] == "update"]
-    keys = sorted({(r["sequence"], r["from"], r["to"], r["target_f"]) for r in ups},
-                  key=lambda k: (SEQUENCES.index(k[0]), k[3] or 0, k[1]))
+    keys = sorted(
+        {(r["sequence"], r["from"], r["to"], r["target_f"]) for r in ups},
+        key=lambda k: (SEQUENCES.index(k[0]), k[3] or 0, k[1]),
+    )
     out = []
     for seq, a, b, tf in keys:
-        g = sorted((r for r in ups if (r["sequence"], r["from"], r["to"], r["target_f"]) == (seq, a, b, tf)),
-                   key=lambda r: r["pass"])
+        g = sorted(
+            (r for r in ups if (r["sequence"], r["from"], r["to"], r["target_f"]) == (seq, a, b, tf)),
+            key=lambda r: r["pass"],
+        )
         part, full = [r["partial_s"] for r in g], [r["full_s"] for r in g]
-        out.append({"sequence": seq, "from": METRICS[a], "to": METRICS[b], "target_f": tf, "f": g[0]["f"],
-                    "changed": g[0]["changed"], "recomputed": g[0]["recomputed"], "edges": g[0]["edges"],
-                    "partial_s": float(np.mean(part)), "full_s": float(np.mean(full)),
-                    "partial_pass": part, "full_pass": full, "ratio": float(np.mean(part) / np.mean(full)),
-                    "distinguishable": not traffic.overlaps(part, full),
-                    "checked": sum(r["checked"] for r in g)})
+        out.append(
+            {
+                "sequence": seq,
+                "from": METRICS[a],
+                "to": METRICS[b],
+                "target_f": tf,
+                "f": g[0]["f"],
+                "changed": g[0]["changed"],
+                "recomputed": g[0]["recomputed"],
+                "edges": g[0]["edges"],
+                "partial_s": float(np.mean(part)),
+                "full_s": float(np.mean(full)),
+                "partial_pass": part,
+                "full_pass": full,
+                "ratio": float(np.mean(part) / np.mean(full)),
+                "distinguishable": not traffic.overlaps(part, full),
+                "checked": sum(r["checked"] for r in g),
+            }
+        )
     return out
 
 
@@ -327,8 +399,11 @@ def routingkit(rows):
     rate = lambda s: sum(r["query_s"] for r in s) / sum(r["queries"] for r in s) * 1e9 / 3600
     slots = [r for r in rows if r["kind"] == "routingkit_slot"]
     ups = [r for r in rows if r["kind"] == "routingkit_update"]
-    if (sorted((r["pass"], r["slot"]) for r in slots) != expected
-            or len(ups) != PASSES * 4 * len(F) or any(r["wrong"] for r in slots + ups)):
+    if (
+        sorted((r["pass"], r["slot"]) for r in slots) != expected
+        or len(ups) != PASSES * 4 * len(F)
+        or any(r["wrong"] for r in slots + ups)
+    ):
         raise ValueError("incomplete or wrong RoutingKit population")
     graphs = [r for r in rows if r["kind"] == "graph" and r["mode"] == "time"]
     if graphs and graphs[0].get("timing_contract") == "paths-reverse-update-v1":
@@ -339,22 +414,32 @@ def routingkit(rows):
                 raise ValueError("RoutingKit timing contract or query population differs from Rust")
     per_slot = lambda key: float(np.mean([r[key] for r in slots]))
     p = prep[0]
-    return [{"kind": "routingkit", "commit": p["commit"], "order_s": p["order_s"], "build_s": p["build_s"],
-             "prepare_s": p["order_s"] + p["build_s"], "customize_s": per_slot("customize_s"),
-             "customize4_wall_s": per_slot("customize4_wall_s"),
-             "q": sum(r["query_s"] for r in slots) / sum(r["queries"] for r in slots) * 1e9 / 3600,
-             "q_pass": [rate([r for r in slots if r["pass"] == p]) for p in range(PASSES)],
-             "u_pass": [float(np.mean([r["customize_s"] for r in slots if r["pass"] == p])) for p in range(PASSES)],
-             "queries": sum(r["queries"] for r in slots), "query_s": sum(r["query_s"] for r in slots),
-             "checked": sum(r["checked"] for r in slots) + sum(r["checked"] for r in ch),
-             "ch_build_s": float(np.mean([r["build_s"] for r in ch])),
-             "ch_q": rate(ch),
-             "ch_q_pass": [rate([r for r in ch if r["pass"] == p]) for p in range(PASSES)],
-             "ch_u_pass": [float(np.mean([r["build_s"] for r in ch if r["pass"] == p])) for p in range(PASSES)],
-             "process_peak_rss_bytes": p.get("process_peak_rss_bytes"),
-             "ch_process_peak_rss_bytes": ch[0].get("process_peak_rss_bytes"),
-             "ratio_by_f": {str(f): float(np.mean([r["partial_s"] / r["full_s"] for r in ups if r["target_f"] == f]))
-                            for f in F}}]
+    return [
+        {
+            "kind": "routingkit",
+            "commit": p["commit"],
+            "order_s": p["order_s"],
+            "build_s": p["build_s"],
+            "prepare_s": p["order_s"] + p["build_s"],
+            "customize_s": per_slot("customize_s"),
+            "customize4_wall_s": per_slot("customize4_wall_s"),
+            "q": sum(r["query_s"] for r in slots) / sum(r["queries"] for r in slots) * 1e9 / 3600,
+            "q_pass": [rate([r for r in slots if r["pass"] == p]) for p in range(PASSES)],
+            "u_pass": [float(np.mean([r["customize_s"] for r in slots if r["pass"] == p])) for p in range(PASSES)],
+            "queries": sum(r["queries"] for r in slots),
+            "query_s": sum(r["query_s"] for r in slots),
+            "checked": sum(r["checked"] for r in slots) + sum(r["checked"] for r in ch),
+            "ch_build_s": float(np.mean([r["build_s"] for r in ch])),
+            "ch_q": rate(ch),
+            "ch_q_pass": [rate([r for r in ch if r["pass"] == p]) for p in range(PASSES)],
+            "ch_u_pass": [float(np.mean([r["build_s"] for r in ch if r["pass"] == p])) for p in range(PASSES)],
+            "process_peak_rss_bytes": p.get("process_peak_rss_bytes"),
+            "ch_process_peak_rss_bytes": ch[0].get("process_peak_rss_bytes"),
+            "ratio_by_f": {
+                str(f): float(np.mean([r["partial_s"] / r["full_s"] for r in ups if r["target_f"] == f])) for f in F
+            },
+        }
+    ]
 
 
 def plan(selected="all", modes=None):
@@ -364,17 +449,57 @@ def plan(selected="all", modes=None):
     for size in SIZES if selected == "all" else (selected,):
         q, every, slots = "1000", "0,1,2", "0,1,2,3,4,5,6,7"
         if size in CITIES + ("gyeongbuk",):
-            out.append({"name": size, "size": size, "modes": "time,partial,routingkit,routingkit-ch,memory", "passes": every,
-                        "slots": slots, "queries": q})
+            out.append(
+                {
+                    "name": size,
+                    "size": size,
+                    "modes": "time,partial,routingkit,routingkit-ch,memory",
+                    "passes": every,
+                    "slots": slots,
+                    "queries": q,
+                }
+            )
             continue
-        out += [{"name": f"{size}-time-{p}-0", "size": size, "modes": "time", "passes": str(p), "slots": slots,
-                 "queries": q} for p in range(PASSES)]
-        out += [{"name": f"{size}-partial", "size": size, "modes": "partial,routingkit", "passes": every,
-                 "slots": slots, "queries": q},
-                {"name": f"{size}-routingkit-ch", "size": size, "modes": "routingkit-ch", "passes": every,
-                 "slots": slots, "queries": q}]
-        out.append({"name": f"{size}-memory", "size": size, "modes": "memory", "passes": every, "slots": slots,
-                    "queries": q, "engine": ""})
+        out += [
+            {
+                "name": f"{size}-time-{p}-0",
+                "size": size,
+                "modes": "time",
+                "passes": str(p),
+                "slots": slots,
+                "queries": q,
+            }
+            for p in range(PASSES)
+        ]
+        out += [
+            {
+                "name": f"{size}-partial",
+                "size": size,
+                "modes": "partial,routingkit",
+                "passes": every,
+                "slots": slots,
+                "queries": q,
+            },
+            {
+                "name": f"{size}-routingkit-ch",
+                "size": size,
+                "modes": "routingkit-ch",
+                "passes": every,
+                "slots": slots,
+                "queries": q,
+            },
+        ]
+        out.append(
+            {
+                "name": f"{size}-memory",
+                "size": size,
+                "modes": "memory",
+                "passes": every,
+                "slots": slots,
+                "queries": q,
+                "engine": "",
+            }
+        )
     if modes:
         wanted = set(modes.split(","))
         known = {"time", "partial", "routingkit", "routingkit-ch", "memory"}
@@ -390,50 +515,91 @@ def summarize(files):
     raws = [(f, f.read_bytes()) for f in files]
     rows = [json.loads(line) for _, raw in raws for line in raw.decode("utf-8").splitlines()]
     # Runs before the refocus also timed one-level overlays; they are not part of the comparison.
-    rows = [r for r in rows if r["kind"] not in ("slot", "prepare", "memory") or r["method"] in ENGINES + ("none", "CCH")]
+    rows = [
+        r for r in rows if r["kind"] not in ("slot", "prepare", "memory") or r["method"] in ENGINES + ("none", "CCH")
+    ]
     q, shards = validate(rows)
     size = rows[0]["size"]
     g = next(r for r in rows if r["kind"] == "graph" and r["mode"] == "time")
     part = next(r for r in rows if r["kind"] == "graph" and r["mode"] == "partial")
     cch = next(r for r in rows if r["kind"] == "prepare" and r["method"] == "CCH")
-    out = [{"kind": "source", "size": size, "label": LABELS.get(size, size.capitalize()), "nodes": g["nodes"],
+    out = [
+        {
+            "kind": "source",
+            "size": size,
+            "label": LABELS.get(size, size.capitalize()),
+            "nodes": g["nodes"],
             "answer_kind": g.get("answer_kind", "mixed distance/path"),
             "timing_contract": g.get("timing_contract", "legacy"),
-            "arcs": g["arcs"], "queries": q, "time_shards": shards, "identical_endpoints": g["identical_endpoints"],
+            "arcs": g["arcs"],
+            "queries": q,
+            "time_shards": shards,
+            "identical_endpoints": g["identical_endpoints"],
             "reachable_time": [x for r in rows if r["kind"] == "graph" and r["mode"] == "time" for x in r["reachable"]],
             "reachable_partial": part["reachable"],
             "certified_trees": sum(r["certified_trees"] for r in rows if r["kind"] == "graph"),
-            "cch_edges": cch["edges"], "cch_triangles": cch["triangles"], "cch_tree_height": cch["tree_height"],
+            "cch_edges": cch["edges"],
+            "cch_triangles": cch["triangles"],
+            "cch_tree_height": cch["tree_height"],
             "raw_sha256": {f.name: hashlib.sha256(raw).hexdigest() for f, raw in raws},
             "machines": {f.name: json.loads(raw.splitlines()[0]).get("machine") for f, raw in raws},
-            "source": g["source"], "machine": g["machine"]}]
+            "source": g["source"],
+            "machine": g["machine"],
+        }
+    ]
     eng = engines(rows)
     rk = routingkit(rows)
     for r in rk:
         for name, prefix, u, preparation, peak in (
-                ("routingkit-cch", "", r["customize_s"], r["prepare_s"], r["process_peak_rss_bytes"]),
-                ("routingkit-ch", "ch_", r["ch_build_s"], 0.0, r["ch_process_peak_rss_bytes"])):
-            eng[name] = {"q": r[prefix + "q"], "u": u, "q_pass": r[prefix + "q_pass"],
-                         "u_pass": r[prefix + "u_pass"], "u_wall": u, "prepare_s": preparation,
-                         "memory_bytes": None, "process_peak_rss_bytes": peak,
-                         "checked": sum(x["checked"] for x in rows
-                                        if x["kind"] == ("routingkit_ch_slot" if prefix else "routingkit_slot"))}
+            ("routingkit-cch", "", r["customize_s"], r["prepare_s"], r["process_peak_rss_bytes"]),
+            ("routingkit-ch", "ch_", r["ch_build_s"], 0.0, r["ch_process_peak_rss_bytes"]),
+        ):
+            eng[name] = {
+                "q": r[prefix + "q"],
+                "u": u,
+                "q_pass": r[prefix + "q_pass"],
+                "u_pass": r[prefix + "u_pass"],
+                "u_wall": u,
+                "prepare_s": preparation,
+                "memory_bytes": None,
+                "process_peak_rss_bytes": peak,
+                "checked": sum(
+                    x["checked"] for x in rows if x["kind"] == ("routingkit_ch_slot" if prefix else "routingkit_slot")
+                ),
+            }
     out += [{"kind": "engine", "size": size, "method": e, **v} for e, v in eng.items()]
     for r in traffic.REQUESTS:
         first, switches, k = kstar(eng, r)
         passes = [kstar(eng, r, p) for p in range(PASSES)]
-        out.append({"kind": "breakeven", "size": size, "requests": r, "cheapest_static": first,
-                    "switches": [{"k": x, "to": e} for x, e in switches], "k_cch": k,
-                    "k_cch_pass": [x[2] for x in passes],
-                    "passes_agree": all(x[0] == first and [e for _, e in x[1]] == [e for _, e in switches]
-                                        for x in passes)})
+        out.append(
+            {
+                "kind": "breakeven",
+                "size": size,
+                "requests": r,
+                "cheapest_static": first,
+                "switches": [{"k": x, "to": e} for x, e in switches],
+                "k_cch": k,
+                "k_cch_pass": [x[2] for x in passes],
+                "passes_agree": all(x[0] == first and [e for _, e in x[1]] == [e for _, e in switches] for x in passes),
+            }
+        )
     ups = updates(rows)
     out += [{"kind": "update", "size": size, **u} for u in ups]
     f, ratio = curve(ups)
-    out.append({"kind": "partial", "size": size, "f": f, "ratio": ratio, "f_star": crossing(f, ratio),
-                "f_star_pass": [crossing(*curve(ups, p)) for p in range(PASSES)],
-                "dataset_f": [float(min(u["f"] for u in ups if u["sequence"] != "synthetic" and u["changed"])),
-                              float(max(u["f"] for u in ups if u["sequence"] != "synthetic" and u["changed"]))]})
+    out.append(
+        {
+            "kind": "partial",
+            "size": size,
+            "f": f,
+            "ratio": ratio,
+            "f_star": crossing(f, ratio),
+            "f_star_pass": [crossing(*curve(ups, p)) for p in range(PASSES)],
+            "dataset_f": [
+                float(min(u["f"] for u in ups if u["sequence"] != "synthetic" and u["changed"])),
+                float(max(u["f"] for u in ups if u["sequence"] != "synthetic" and u["changed"])),
+            ],
+        }
+    )
     out += [{**r, "size": size} for r in rk]
     return out
 
@@ -463,8 +629,7 @@ def growth(rows):
     pts = [(s["nodes"], k[s["size"]]) for s in sizes if k[s["size"]]]
     if len(pts) >= 2:
         slope, c0, se = fit(*zip(*pts))
-        out.append({"kind": "growth", "method": "K*", "sizes": len(pts), "c": slope, "c_se": se,
-                    "log_intercept": c0})
+        out.append({"kind": "growth", "method": "K*", "sizes": len(pts), "c": slope, "c_se": se, "log_intercept": c0})
     return out
 
 
@@ -485,63 +650,102 @@ def report(directory, results):
                 raise ValueError(f"{size}: {error}") from error
     rows += growth(rows)
     (results / "scale.jsonl").write_text(
-        "".join(json.dumps(r, sort_keys=True, allow_nan=False) + "\n" for r in rows), encoding="utf-8", newline="\n")
+        "".join(json.dumps(r, sort_keys=True, allow_nan=False) + "\n" for r in rows), encoding="utf-8", newline="\n"
+    )
     (results / "scale.md").write_text(markdown(rows), encoding="utf-8", newline="\n")
 
 
 def markdown(rows):
     src = [r for r in rows if r["kind"] == "source"]
     eng = {(r["size"], r["method"]): r for r in rows if r["kind"] == "engine"}
-    lines = ["# Size and partial-update study", "",
-             "Generated by `scripts/scale.py report` from per-size raw shard files; Korea Road Network ETA, "
-             "CC BY-NC 4.0 (non-commercial). Integer-millisecond travel times; q in core-hours per 10⁹ requests, "
-             "u in core-seconds per update, ranges over three passes.", "",
-             "## Engines by size", "",
-             "Rust memory is whole-process peak RSS; native memory is the maximum child-process "
-             "RSS (CH includes the exporter when input must be generated). These scopes differ. "
-             "Both include loaded input and checking state, rather than index storage alone. "
-             "Every new-contract request returns a path; checked counts include repeated checks.", "",
-             "| Size | Nodes | Engine | q (pass range) | u (pass range) | u wall | Prepare, s | Memory, MB | Checked |",
-             "| --- | ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: |"]
+    lines = [
+        "# Size and partial-update study",
+        "",
+        (
+            "Generated by `scripts/scale.py report` from per-size raw shard files; Korea Road Network ETA, "
+            "CC BY-NC 4.0 (non-commercial). Integer-millisecond travel times; q in core-hours per 10⁹ requests, "
+            "u in core-seconds per update, ranges over three passes."
+        ),
+        "",
+        "## Engines by size",
+        "",
+        (
+            "Rust memory is whole-process peak RSS; native memory is the maximum child-process "
+            "RSS (CH includes the exporter when input must be generated). These scopes differ. "
+            "Both include loaded input and checking state, rather than index storage alone. "
+            "Every new-contract request returns a path; checked counts include repeated checks."
+        ),
+        "",
+        "| Size | Nodes | Engine | q (pass range) | u (pass range) | u wall | Prepare, s | Memory, MB | Checked |",
+        "| --- | ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: |",
+    ]
     for s in src:
         for e in (r["method"] for r in rows if r["kind"] == "engine" and r["size"] == s["size"]):
             v = eng[s["size"], e]
             peak = v["memory_bytes"] if v["memory_bytes"] is not None else v.get("process_peak_rss_bytes")
             mem = f"{peak / 1e6:.0f}" if peak is not None else "not measured"
-            lines.append(f"| {s['label']} | {s['nodes']:,} | {e} | {v['q']:.3g} ({min(v['q_pass']):.3g}–"
-                         f"{max(v['q_pass']):.3g}) | {v['u']:.3g} ({min(v['u_pass']):.3g}–{max(v['u_pass']):.3g}) "
-                         f"| {v['u_wall']:.3g} | {v['prepare_s']:.3g} | {mem} | {v['checked']} |")
-    lines += ["", "## Break-even at 10⁶ requests per day", "",
-              "| Size | Nodes | Cheapest without updates | K* (entry into BASE CCH), pass range | All-engine switches |",
-              "| --- | ---: | --- | ---: | --- |"]
+            lines.append(
+                f"| {s['label']} | {s['nodes']:,} | {e} | {v['q']:.3g} ({min(v['q_pass']):.3g}–"
+                f"{max(v['q_pass']):.3g}) | {v['u']:.3g} ({min(v['u_pass']):.3g}–{max(v['u_pass']):.3g}) "
+                f"| {v['u_wall']:.3g} | {v['prepare_s']:.3g} | {mem} | {v['checked']} |"
+            )
+    lines += [
+        "",
+        "## Break-even at 10⁶ requests per day",
+        "",
+        "| Size | Nodes | Cheapest without updates | K* (entry into BASE CCH), pass range | All-engine switches |",
+        "| --- | ---: | --- | ---: | --- |",
+    ]
     for r in (x for x in rows if x["kind"] == "breakeven" and x["requests"] == 10**6):
         s = next(x for x in src if x["size"] == r["size"])
         kp = [k for k in r["k_cch_pass"] if k is not None]
         k = "never" if r["k_cch"] is None else f"{r['k_cch']:.3g}" + (f" ({min(kp):.3g}–{max(kp):.3g})" if kp else "")
         sw = "; ".join(f"{x['k']:.3g} → {x['to']}" for x in r["switches"]) or "none"
         lines.append(f"| {s['label']} | {s['nodes']:,} | {r['cheapest_static']} | {k} | {sw} |")
-    lines += ["", "## Growth exponents over all sizes", "",
-              "| Engine | a (q ∝ nᵃ) ± s.e. | a per pass | b (u ∝ nᵇ) ± s.e. | b per pass |", "| --- | ---: | --- | ---: | --- |"]
+    lines += [
+        "",
+        "## Growth exponents over all sizes",
+        "",
+        "| Engine | a (q ∝ nᵃ) ± s.e. | a per pass | b (u ∝ nᵇ) ± s.e. | b per pass |",
+        "| --- | ---: | --- | ---: | --- |",
+    ]
     for r in (x for x in rows if x["kind"] == "growth" and x["method"] != "K*"):
-        cell = lambda k: (f"{r[k]:.3f} ± {r[k + '_se']:.3f}", ", ".join(f"{x:.3f}" for x in r[k + "_pass"])) if k in r else ("–", "–")
+        cell = lambda k, r=r: (
+            (f"{r[k]:.3f} ± {r[k + '_se']:.3f}", ", ".join(f"{x:.3f}" for x in r[k + "_pass"]))
+            if k in r
+            else ("–", "–")
+        )
         lines.append(f"| {r['method']} | {cell('a')[0]} | {cell('a')[1]} | {cell('b')[0]} | {cell('b')[1]} |")
     for r in (x for x in rows if x["kind"] == "growth" and x["method"] == "K*"):
         lines += ["", f"K* ∝ n^c with c = {r['c']:.3f} ± {r['c_se']:.3f} over {r['sizes']} sizes."]
-    lines += ["", "## Partial CCH updates", "",
-              "| Size | Sequence | From → to | f | Partial, s | Full, s | Partial / full | Distinguishable |",
-              "| --- | --- | --- | ---: | ---: | ---: | ---: | --- |"]
+    lines += [
+        "",
+        "## Partial CCH updates",
+        "",
+        "| Size | Sequence | From → to | f | Partial, s | Full, s | Partial / full | Distinguishable |",
+        "| --- | --- | --- | ---: | ---: | ---: | ---: | --- |",
+    ]
     for r in (x for x in rows if x["kind"] == "update"):
-        lines.append(f"| {r['size']} | {r['sequence']} | {r['from']} → {r['to']} | {100 * r['f']:.3g}% | "
-                     f"{r['partial_s']:.3g} | {r['full_s']:.3g} | {r['ratio']:.3g} | {'yes' if r['distinguishable'] else 'no'} |")
+        lines.append(
+            f"| {r['size']} | {r['sequence']} | {r['from']} → {r['to']} | {100 * r['f']:.3g}% | "
+            f"{r['partial_s']:.3g} | {r['full_s']:.3g} | {r['ratio']:.3g} | {'yes' if r['distinguishable'] else 'no'} |"
+        )
     lines += ["", "| Size | f* (partial = full) | f* per pass | Dataset transitions, f |", "| --- | ---: | --- | --- |"]
     for r in (x for x in rows if x["kind"] == "partial"):
         fs = lambda x: "never" if x is None else f"{100 * x:.3g}%"
-        lines.append(f"| {r['size']} | {fs(r['f_star'])} | {', '.join(fs(x) for x in r['f_star_pass'])} | "
-                     f"{100 * r['dataset_f'][0]:.3g}–{100 * r['dataset_f'][1]:.3g}% |")
+        lines.append(
+            f"| {r['size']} | {fs(r['f_star'])} | {', '.join(fs(x) for x in r['f_star_pass'])} | "
+            f"{100 * r['dataset_f'][0]:.3g}–{100 * r['dataset_f'][1]:.3g}% |"
+        )
     rk = [r for r in rows if r["kind"] == "routingkit"]
     if rk:
-        lines += ["", "## RoutingKit four-thread customization", "",
-                  "| Size | Wall seconds per update |", "| --- | ---: |"]
+        lines += [
+            "",
+            "## RoutingKit four-thread customization",
+            "",
+            "| Size | Wall seconds per update |",
+            "| --- | ---: |",
+        ]
         for r in rk:
             lines.append(f"| {r['size']} | {r['customize4_wall_s']:.3g} |")
     return "\n".join(lines) + "\n"

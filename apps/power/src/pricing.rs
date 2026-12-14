@@ -56,9 +56,7 @@ fn blocks(x: &Unit, u: &[f64]) -> Vec<(usize, usize, bool)> {
 }
 
 fn profit(x: &Unit, pi: &[f64], p: &[f64], (s, e, start): (usize, usize, bool)) -> f64 {
-    (s..=e).map(|k| (pi[k] - x.c) * p[k]).sum::<f64>()
-        - x.nl * (e - s + 1) as f64
-        - if start { x.su } else { 0. }
+    (s..=e).map(|k| (pi[k] - x.c) * p[k]).sum::<f64>() - x.nl * (e - s + 1) as f64 - if start { x.su } else { 0. }
 }
 
 /// Settle clearing s at prices pi. Total uplift is the best self-scheduled profit less
@@ -72,19 +70,11 @@ pub fn pay(m: &Market, s: &Clearing, pi: &[Vec<f64>]) -> Result<Pay, Error> {
     let (mut r, mut mw, mut up) = (vec![], vec![], vec![]);
     for (i, x) in m.g.iter().enumerate() {
         let pi = &pi[m.net.bus[i]];
-        let z: Vec<f64> = blocks(x, &s.u[i])
-            .into_iter()
-            .map(|b| profit(x, pi, &s.p[i], b))
-            .collect();
+        let z: Vec<f64> = blocks(x, &s.u[i]).into_iter().map(|b| profit(x, pi, &s.p[i], b)).collect();
         let best = -unit::oracle(x, t, pi, None).solve(true)?.lb;
         r.push(z.iter().sum::<f64>());
         up.push(best - r[i]);
-        mw.push(
-            z.iter()
-                .map(|z| (-z).max(0.))
-                .sum::<f64>()
-                .min(up[i].max(0.)),
-        );
+        mw.push(z.iter().map(|z| (-z).max(0.)).sum::<f64>().min(up[i].max(0.)));
     }
     let loc = up.iter().zip(&mw).map(|(a, b)| a - b).collect();
     Ok(Pay { r, mw, loc, up })
@@ -123,9 +113,7 @@ pub fn run(m: &Market) -> Result<Run, Error> {
     let chp = hc(m, None)?;
     let aic = hc(m, Some(&cap))?;
     for sol in [&*lmp, &chp, &aic] {
-        sol.price_selection
-            .ok_or("missing price selection")?
-            .require_payment()?;
+        sol.price_selection.ok_or("missing price selection")?.require_payment()?;
     }
     Ok(Run {
         pay_lmp: pay(m, &uc, &lmp.pi)?,
@@ -159,14 +147,7 @@ mod tests {
     #[test]
     fn forced_initial_loss_is_not_make_whole() {
         // On for two more periods whatever the price: losing 20 is the unit's best schedule.
-        let x = Unit {
-            nl: 20.,
-            u0: 1,
-            p0: 50.,
-            mu: 3,
-            e0: Some(1),
-            ..Unit::new(10., 50., 45.)
-        };
+        let x = Unit { nl: 20., u0: 1, p0: 50., mu: 3, e0: Some(1), ..Unit::new(10., 50., 45.) };
         let m = market(x, vec![12.4]);
         let s = uc(&m, None).unwrap();
         let q = pay(&m, &s, &lmp(&m, &s, None).unwrap().pi).unwrap();
@@ -176,18 +157,8 @@ mod tests {
 
     #[test]
     fn hull_is_certified_at_initial_on_and_down_states() {
-        let on = Unit {
-            u0: 1,
-            p0: 5.,
-            mu: 2,
-            e0: Some(1),
-            ..Unit::new(0., 10., 10.)
-        };
-        let down = Unit {
-            md: 2,
-            e0: Some(1),
-            ..Unit::new(0., 10., 20.)
-        };
+        let on = Unit { u0: 1, p0: 5., mu: 2, e0: Some(1), ..Unit::new(0., 10., 10.) };
+        let down = Unit { md: 2, e0: Some(1), ..Unit::new(0., 10., 20.) };
         for (x, d, z) in [(on, vec![5., 0.], 50.), (down, vec![0., 5.], 100.)] {
             let s = hc(&market(x, d), None).unwrap();
             assert!((s.z - z).abs() < 1e-7, "{} != {z}", s.z);

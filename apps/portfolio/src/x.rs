@@ -65,7 +65,7 @@ impl Xk {
 
     /// Write the columns [w, z] and the rows of X(K) into the empty program p.
     pub fn set(&self, p: &mut Lp) -> Cols {
-        assert!(p.c.is_empty(), "X(K) owns the first 2N columns");
+        assert!(p.0.c.is_empty(), "X(K) owns the first 2N columns");
         let n = self.n;
         let inf = f64::INFINITY;
         for _ in 0..n {
@@ -139,13 +139,13 @@ mod tests {
         let x = Xk::new(3, 2, 0.1, 0.8, Sn::Le).unwrap();
         let mut p = Lp::default();
         x.set(&mut p);
-        assert_eq!((p.c.len(), p.a.len()), (6, 8));
+        assert_eq!((p.0.n(), p.0.m()), (6, 8));
         let (w, z) = ([0.5, 0.5, 0.0], [1.0, 1.0, 0.0]);
         assert!(x.ok(&w, &z, 1e-9).is_empty());
         let xz: Vec<f64> = w.iter().chain(&z).copied().collect();
-        for (a, (lo, hi)) in p.a.iter().zip(p.lo.iter().zip(&p.hi)) {
+        for (a, lo, hi) in p.rows() {
             let v: f64 = a.iter().map(|&(j, c)| c * xz[j]).sum();
-            assert!(*lo - 1e-12 <= v && v <= *hi + 1e-12);
+            assert!(lo - 1e-12 <= v && v <= hi + 1e-12);
         }
         assert!(!x.ok(&[0.9, 0.1, 0.0], &z, 1e-9).is_empty());
         assert!(!x.ok(&[0.4, 0.3, 0.3], &[1.0; 3], 1e-9).is_empty());

@@ -10,7 +10,7 @@
 //! pf fetch
 //! ```
 //!
-//! `bench` without --run regenerates docs/results/README.md from admitted bundles. Every run
+//! `bench` without --run regenerates docs/results/factory/README.md from admitted bundles. Every run
 //! refuses to write bundles from a dirty tree or from a binary older than its sources. `oos` and
 //! `boot` need the licensed CRSP extract (docs/DATA.md); without one, P5 and P6 stay blocked.
 
@@ -111,7 +111,7 @@ fn bench(a: &Args, cmd: &[String]) -> Result<(), String> {
         let budget: f64 = todo.iter().map(|c| bench::cost(c.1) * tl).sum();
         if budget > 1800.0 && !a.has("allow-long") {
             return Err(format!(
-                "solve budget {:.1} min exceeds 30 minutes; obtain approval and use --allow-long or dispatch the bench workflow",
+                "solve budget {:.1} min exceeds 30 minutes; obtain approval and use --allow-long",
                 budget / 60.0
             ));
         }

@@ -97,13 +97,13 @@ pub fn f1(
     let mut lp = Lp::default();
     let cols = x.set(&mut lp);
     for i in 0..n {
-        lp.c[cols.w.start + i] = -(1.0 - lam) * sg * mu[i];
+        lp.0.c[cols.w.start + i] = -(1.0 - lam) * sg * mu[i];
     }
     if let Some((r, eq)) = rho {
         ret(&mut lp, &cols, mu, r, eq)?;
     }
     let v = lp.col(lam, 0.0, f64::INFINITY, false);
-    let t0 = lp.c.len();
+    let t0 = lp.0.n();
     if p {
         for _ in 0..n {
             lp.col(0.0, 0.0, f64::INFINITY, false);

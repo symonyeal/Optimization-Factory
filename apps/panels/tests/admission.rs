@@ -28,10 +28,7 @@ fn captured_dataset_does_not_follow_later_file_edits() {
 fn a_campaign_filename_cannot_be_overwritten_by_another_writer() {
     let path = root("campaign").join(format!(
         "{}.json",
-        std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .unwrap()
-            .as_nanos()
+        std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()
     ));
     contracts::write_once(&json!({"accepted":1}), &path).unwrap();
     let previous = std::fs::read(&path).unwrap();
@@ -40,27 +37,11 @@ fn a_campaign_filename_cannot_be_overwritten_by_another_writer() {
 }
 #[test]
 fn raw_panel_indices_and_duplicate_members_are_rejected() {
-    let I = Instance::new(
-        vec!["a".into()],
-        vec!["p".into()],
-        vec![vec!["a".into()]],
-        0,
-        vec![],
-    )
-    .unwrap();
+    let I = Instance::new(vec!["a".into()], vec!["p".into()], vec![vec!["a".into()]], 0, vec![]).unwrap();
     assert!(!certify::feasible(&I, &[0, 0]));
     assert!(!certify::feasible(&I, &[9]));
     assert!(I.index(&["a".into(), "a".into()]).is_none());
-    assert!(
-        Instance::new(
-            vec!["a".into()],
-            vec!["p".into()],
-            vec![vec!["a".into(), "a".into()]],
-            0,
-            vec![]
-        )
-        .is_err()
-    );
+    assert!(Instance::new(vec!["a".into()], vec!["p".into()], vec![vec!["a".into(), "a".into()]], 0, vec![]).is_err());
     assert!(Instance::new(vec![" ".into()], vec![], vec![], 0, vec![]).is_err());
     assert!(!certify::feasible(&I.with_k(usize::MAX), &[0]));
 }

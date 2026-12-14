@@ -19,10 +19,7 @@ pub fn scaled(g: Graph, scale: usize) -> Result<Graph, &'static str> {
     }
     Ok(Graph::new(
         g.n,
-        (0..g.n).flat_map(|u| {
-            g.arcs(u)
-                .map(move |(v, w)| (u as u32, v, (w * scale as f64).round().max(1.0)))
-        }),
+        (0..g.n).flat_map(|u| g.arcs(u).map(move |(v, w)| (u as u32, v, (w * scale as f64).round().max(1.0)))),
     ))
 }
 
@@ -52,15 +49,11 @@ pub fn metrics(
             if !keep(j) {
                 return Ok(None);
             }
-            let w =
-                |a: usize| f64::from_le_bytes(b[16 + 8 * (j * m + a)..][..8].try_into().unwrap());
+            let w = |a: usize| f64::from_le_bytes(b[16 + 8 * (j * m + a)..][..8].try_into().unwrap());
             if (0..m).any(|a| !w(a).is_finite() || w(a) < 0.0) {
                 return Err("invalid metric weight");
             }
-            let g = Graph::new(
-                n,
-                (0..m).map(|a| (node(at + 4 * a), node(at + 4 * m + 4 * a), w(a))),
-            );
+            let g = Graph::new(n, (0..m).map(|a| (node(at + 4 * a), node(at + 4 * m + 4 * a), w(a))));
             scaled(g, scale).map(Some)
         })
         .collect()
@@ -119,10 +112,7 @@ impl Road {
         }
         let n = usize::try_from(word(b, 0)).map_err(|_| "node count overflow")?;
         let m = usize::try_from(word(b, 8)).map_err(|_| "arc count overflow")?;
-        let size = n
-            .checked_add(m)
-            .and_then(|v| v.checked_mul(16))
-            .and_then(|v| v.checked_add(16));
+        let size = n.checked_add(m).and_then(|v| v.checked_mul(16)).and_then(|v| v.checked_add(16));
         if n == 0 || n > u32::MAX as usize || size != Some(b.len()) {
             return Err("invalid road dimensions or byte count");
         }
@@ -138,26 +128,15 @@ impl Road {
         let node = |i: usize| u32::from_le_bytes(b[i..i + 4].try_into().unwrap());
         let mut arcs = Vec::with_capacity(m);
         for a in 0..m {
-            let (u, v, w) = (
-                node(at + 4 * a),
-                node(at + 4 * m + 4 * a),
-                real(at + 8 * m + 8 * a),
-            );
+            let (u, v, w) = (node(at + 4 * a), node(at + 4 * m + 4 * a), real(at + 8 * m + 8 * a));
             if u as usize >= n || v as usize >= n || !w.is_finite() || w < 0.0 {
                 return Err("invalid road arc");
             }
             arcs.push((u, v, w));
         }
         let scale = (lat.iter().sum::<f64>() / n as f64).to_radians().cos();
-        let xy = lon
-            .into_iter()
-            .zip(lat)
-            .map(|(x, y)| (x * scale, y))
-            .collect();
-        Ok(Road {
-            g: Graph::new(n, arcs),
-            xy,
-        })
+        let xy = lon.into_iter().zip(lat).map(|(x, y)| (x * scale, y)).collect();
+        Ok(Road { g: Graph::new(n, arcs), xy })
     }
 }
 
@@ -166,10 +145,7 @@ mod tests {
     use super::*;
 
     fn road() -> Road {
-        Road {
-            g: Graph::new(4, [(0, 1, 0.0), (1, 2, 0.0006), (2, 3, 2.25)]),
-            xy: vec![(0.0, 0.0); 4],
-        }
+        Road { g: Graph::new(4, [(0, 1, 0.0), (1, 2, 0.0006), (2, 3, 2.25)]), xy: vec![(0.0, 0.0); 4] }
     }
 
     #[test]
@@ -189,35 +165,19 @@ mod tests {
         let mut road = Vec::new();
         road.extend(2u64.to_le_bytes());
         road.extend(2u64.to_le_bytes());
-        [0.0f64, 0.0, 0.0, 0.0]
-            .iter()
-            .for_each(|x| road.extend(x.to_le_bytes()));
-        [1u32, 0, 0, 1]
-            .iter()
-            .for_each(|x| road.extend(x.to_le_bytes()));
-        [5.0f64, 7.0]
-            .iter()
-            .for_each(|x| road.extend(x.to_le_bytes()));
+        [0.0f64, 0.0, 0.0, 0.0].iter().for_each(|x| road.extend(x.to_le_bytes()));
+        [1u32, 0, 0, 1].iter().for_each(|x| road.extend(x.to_le_bytes()));
+        [5.0f64, 7.0].iter().for_each(|x| road.extend(x.to_le_bytes()));
         let mut b = Vec::new();
         b.extend(2u64.to_le_bytes());
         b.extend(2u64.to_le_bytes());
-        [1.0f64, 2.0, 3.5, 4.0]
-            .iter()
-            .for_each(|x| b.extend(x.to_le_bytes()));
-        let g: Vec<Graph> = metrics(&road, &b, 0, |_| true)
-            .unwrap()
-            .into_iter()
-            .flatten()
-            .collect();
+        [1.0f64, 2.0, 3.5, 4.0].iter().for_each(|x| b.extend(x.to_le_bytes()));
+        let g: Vec<Graph> = metrics(&road, &b, 0, |_| true).unwrap().into_iter().flatten().collect();
         assert_eq!(g[0].arcs(0).collect::<Vec<_>>(), [(1, 2.0)]);
         assert_eq!(g[0].arcs(1).collect::<Vec<_>>(), [(0, 1.0)]);
         assert_eq!(g[1].arcs(0).collect::<Vec<_>>(), [(1, 4.0)]);
         assert_eq!(
-            metrics(&road, &b, 1000, |j| j == 1).unwrap()[1]
-                .as_ref()
-                .unwrap()
-                .arcs(1)
-                .next(),
+            metrics(&road, &b, 1000, |j| j == 1).unwrap()[1].as_ref().unwrap().arcs(1).next(),
             Some((0, 3500.0))
         );
         assert!(metrics(&road, &b[..b.len() - 8], 0, |_| true).is_err());

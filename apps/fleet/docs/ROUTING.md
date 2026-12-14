@@ -123,7 +123,7 @@ cost, load, charge on departure, and ng-memory. Extending along p in P_ij requir
 Q-omega_p for k >= 1 and y-e_ij for k=0, and the reduced cost grows by l_p-pi_j. Label L1 dominates L2 at the same node when c̄1
 <= c̄2, q1 <= q2, y1 >= y2 and M1 ⊆ M2. The worst case is exponential.
 
-*As implemented* (`crates/efo-kernels/src/price.rs`, called from `crates/efo/src/evrp/r2.rs`). Labels are kept in an arena with
+*As implemented* (`../../crates/net/src/price.rs`, called from `src/evrp/r2.rs`). Labels are kept in an arena with
 their parent arc, the ng-memory is a 128-bit mask, and labels are extended in order of load. A label at j with load q is
 discarded when c̄ + f(j, C − q) > 0. Here f(j, r) is the least reduced cost of a walk from j back to the depot carrying at most
 r, computed by a backward recursion over loads that ignores the battery and elementarity. It is therefore a lower bound on every
@@ -224,7 +224,7 @@ $$q^2/\tau\ \ge\ 2rq-r^2\tau, \tag{R3.4}$$
 valid for all tau >= 0. Outer approximation ([Algorithms](ALGORITHMS.md) §5) uses (R3.4) at the powers of each subproblem
 solution; the fixed-route problem is solved by the barrier method of [Algorithms](ALGORITHMS.md) §4.
 
-*As implemented* (`crates/efo/src/evrp/r3.rs`). The charge rows are equalities on used arcs, two big-M rows each. With partial
+*As implemented* (`src/evrp/r3.rs`). The charge rows are equalities on used arcs, two big-M rows each. With partial
 charging, y must be the true charge, or the capacity row y_i - e_if + q <= Q is under-stated; the replay caught exactly that, a
 battery filled past Q, while the rows were one-sided. Each used station holds the vehicle at least tau_min, so (R3.3) is smooth
 for the barrier method. The cuts (R3.4) remain valid down to tau = 0. With free, near-instantaneous charging, R3's optimum

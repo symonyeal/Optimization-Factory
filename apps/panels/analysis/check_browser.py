@@ -1,4 +1,5 @@
 """Exercise the public case controls and downloads in a real browser."""
+
 import argparse
 import json
 import os
@@ -25,9 +26,9 @@ def check(url, screenshots=None):
         page.goto(url)
         expect(page.locator("#hero-count")).to_have_text("1,284")
         expect(page.locator("#hero-title")).to_have_text(
-            "30 of 40 sampled baskets cannot survive one supplier failure.")
-        expect(page.locator("#lab-title")).to_have_text(
-            "Resilient options range from 1,284 panels to none.")
+            "30 of 40 sampled baskets cannot survive one supplier failure."
+        )
+        expect(page.locator("#lab-title")).to_have_text("Resilient options range from 1,284 panels to none.")
         expect(page.locator("#coverage-status")).to_have_text("Coverage retained")
         if screenshots:
             Path(screenshots).mkdir(parents=True, exist_ok=True)
@@ -67,7 +68,7 @@ def check(url, screenshots=None):
         assert len(family["panels"]) == 1284 and family["k"] == 1
         page.locator("#outcomes").scroll_into_view_if_needed()
         expect(page.locator("#outcome-count")).to_have_text("88 of 88 shown")
-        expect(page.locator("#outcome-chart .point")).to_have_count(55 + 1)   # feasible + ring
+        expect(page.locator("#outcome-chart .point")).to_have_count(55 + 1)  # feasible + ring
         if screenshots:
             page.screenshot(path=str(Path(screenshots) / "outcomes.png"))
         page.locator("#f-outcome").select_option("bound")
@@ -105,8 +106,7 @@ def check(url, screenshots=None):
             page.screenshot(path=str(Path(screenshots) / "mobile.png"))
         assert not errors, errors
         browser.close()
-        print("Browser checks passed: controls, failures, infeasibility, downloads, "
-              "keyboard, 390px.")
+        print("Browser checks passed: controls, failures, infeasibility, downloads, keyboard, 390px.")
 
 
 if __name__ == "__main__":

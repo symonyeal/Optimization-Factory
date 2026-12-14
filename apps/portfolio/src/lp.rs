@@ -4,41 +4,38 @@
 //! declared feasible programs infeasible in Electricity-Clearing-and-Pricing.
 
 use crate::crt::{C, Sense as Obj, St, TOL, gap, limits};
-use highs::{HighsModelStatus, HighsSolutionStatus, RowProblem, Sense};
+use highs::HighsModelStatus;
 use std::time::Instant;
 
 // Legend
-// c       : objective; lb, ub : column bounds; int : integrality of each column
-// a       : sparse rows (column, coefficient); lo, hi : row bounds (infinite when absent)
 // tl, gp  : time limit (s) and requested relative gap; ps : presolve on
 
 pub type Row = Vec<(usize, f64)>;
 
-#[derive(Clone, Debug, Default)]
-pub struct Lp {
-    pub c: Vec<f64>,
-    pub lb: Vec<f64>,
-    pub ub: Vec<f64>,
-    pub int: Vec<bool>,
-    pub a: Vec<Row>,
-    pub lo: Vec<f64>,
-    pub hi: Vec<f64>,
+#[derive(Clone, Debug)]
+pub struct Lp(pub lp::Model);
+
+impl Default for Lp {
+    fn default() -> Self {
+        Self(lp::Model::new(false))
+    }
 }
 
 impl Lp {
-    /// Append a column; returns its index.
     pub fn col(&mut self, c: f64, lb: f64, ub: f64, int: bool) -> usize {
-        self.c.push(c);
-        self.lb.push(lb);
-        self.ub.push(ub);
-        self.int.push(int);
-        self.c.len() - 1
+        if int { self.0.int(lb, ub, c) } else { self.0.var(lb, ub, c) }
     }
 
     pub fn row(&mut self, a: Row, lo: f64, hi: f64) {
-        self.a.push(a);
-        self.lo.push(lo);
-        self.hi.push(hi);
+        self.0.row(lo, a, hi);
+    }
+
+    pub(crate) fn rows(&self) -> impl Iterator<Item = (Row, f64, f64)> + '_ {
+        let p = &self.0;
+        (0..p.m()).map(move |i| {
+            let k = p.p[i] as usize..p.p[i + 1] as usize;
+            (k.map(|j| (p.j[j] as usize, p.a[j])).collect(), p.lo[i], p.hi[i])
+        })
     }
 
     /// Minimise c'x with HiGHS; returns the incumbent (if any) and the certificate.
@@ -47,13 +44,12 @@ impl Lp {
         if tl == Some(0.0) {
             return Ok((None, C::none(Obj::Min, "time limit before solve")));
         }
-        let n = self.c.len();
-        if !self.int.iter().any(|&b| b) {
+        let p = &self.0;
+        if !p.int.iter().any(|&b| b) {
             return Err("no integer column: the certificate needs HiGHS's MIP dual bound".into());
         }
-        if self.c.iter().any(|x| !x.is_finite())
-            || self.a.iter().flatten().any(|&(j, v)| j >= n || !v.is_finite())
-            || self.lb.iter().chain(&self.ub).chain(&self.lo).chain(&self.hi).any(|x| x.is_nan())
+        if p.c.iter().chain(&p.a).any(|x| !x.is_finite())
+            || p.l.iter().chain(&p.u).chain(&p.lo).chain(&p.hi).any(|x| x.is_nan())
         {
             return Err("objective and row coefficients must be finite; bounds must not be NaN".into());
         }
@@ -70,33 +66,22 @@ impl Lp {
     }
 
     fn run(&self, tl: Option<f64>, gp: f64, ps: bool) -> Result<(Option<Vec<f64>>, C), String> {
-        let mut p = RowProblem::new();
-        let cols: Vec<_> = (0..self.c.len())
-            .map(|j| p.add_column_with_integrality(self.c[j], self.lb[j]..=self.ub[j], self.int[j]))
-            .collect();
-        for (a, (&lo, &hi)) in self.a.iter().zip(self.lo.iter().zip(&self.hi)) {
-            p.add_row(lo..=hi, a.iter().filter(|t| t.1 != 0.0).map(|&(j, v)| (cols[j], v)));
-        }
-        let mut m = p.try_optimise(Sense::Minimise).map_err(|e| format!("HiGHS model: {e:?}"))?;
-        m.make_quiet();
-        m.set_option("mip_rel_gap", gp);
-        // HiGHS also stops at mip_abs_gap and floors its gap tolerance at mip_feasibility_tolerance;
-        // both defaults (1e-6) end solves at small objective scales with a gap of 10 % or more.
-        m.set_option("mip_abs_gap", 0.0);
-        m.set_option("mip_feasibility_tolerance", 1e-9);
-        m.set_option("presolve", if ps { "on" } else { "off" });
-        if let Some(l) = tl {
-            m.set_option("time_limit", l);
-        }
+        // At small objective scales the default absolute gap can leave a 10% relative gap.
+        let opts = lp::Options {
+            time: tl.unwrap_or(f64::INFINITY),
+            gap: gp,
+            absolute: Some(0.0),
+            presolve: Some(ps),
+            mip_tol: Some(1e-9),
+            ..Default::default()
+        };
         let t0 = Instant::now();
-        let s = m.try_solve().map_err(|e| format!("HiGHS solve: {e:?}"))?;
+        let run = self.0.highs(&opts);
         let t = t0.elapsed().as_secs_f64();
-        let ms = s.status();
-        let has = s.primal_solution_status() == HighsSolutionStatus::Feasible;
-        let x = has.then(|| s.get_solution().columns().to_vec());
-        let f = has.then(|| s.objective_value());
-        // HiGHS reports a missing bound as an infinite value.
-        let bd = s.double_info_value(c"mip_dual_bound").ok().filter(|b| b.abs() < 1e20);
+        let ms = HighsModelStatus::try_from(run.code).map_err(|e| format!("HiGHS model: {e:?}"))?;
+        let x = run.feasible.then_some(run.sol.x);
+        let f = run.feasible.then_some(run.sol.obj);
+        let bd = (run.sol.bound.abs() < 1e20).then_some(run.sol.bound);
         let st = match ms {
             // `Optimal` is trusted only when the read-back gap is within the request.
             HighsModelStatus::Optimal if f.zip(bd).is_some_and(|(f, b)| gap(f, b) > gp + TOL) => St::Limit,
@@ -111,12 +96,8 @@ impl Lp {
             _ => St::Numerical,
         };
         let mut c = C::new(st, Obj::Min, f, bd, t, TOL)?;
-        let mut nd = -1i64;
-        // SAFETY: the pointer is the live solved model; the key is NUL-terminated. The highs
-        // crate reads this int64 counter as a 32-bit value and fails, hence the raw call.
-        let ok = unsafe { highs_sys::Highs_getInt64InfoValue(s.as_ptr(), c"mip_node_count".as_ptr(), &mut nd) };
-        c.nd = (ok == 0 && nd >= 0).then_some(nd);
-        c.rg = Some(s.mip_gap()).filter(|g| g.is_finite());
+        c.nd = run.nodes;
+        c.rg = run.gap.is_finite().then_some(run.gap);
         c.ps = ps;
         c.bs = "mip_dual_bound";
         c.msg = format!("{ms:?}");

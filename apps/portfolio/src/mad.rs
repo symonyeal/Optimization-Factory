@@ -33,7 +33,7 @@ pub fn mad(r: &DMatrix<f64>, x: Xk, rho: Option<f64>, tl: Option<f64>, gp: f64) 
     if let Some(rho) = rho {
         ret(&mut p, &cols, &mu, rho, false)?;
     }
-    let d0 = p.c.len();
+    let d0 = p.0.n();
     for _ in 0..s {
         p.col(1.0 / s as f64, 0.0, f64::INFINITY, false);
     }

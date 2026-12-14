@@ -66,16 +66,8 @@ pub fn baskets(M: &Matrix, seed: u64) -> Vec<Basket> {
     let mut rng = Random::new(seed);
     let mut out = Vec::new();
     for c in CLASSES {
-        let prods: Vec<String> = M
-            .iter()
-            .filter(|(_, (cl, _))| cl == c)
-            .map(|(p, _)| p.clone())
-            .collect();
-        let starts: Vec<String> = prods
-            .iter()
-            .filter(|p| M[*p].1.len() >= 2)
-            .cloned()
-            .collect();
+        let prods: Vec<String> = M.iter().filter(|(_, (cl, _))| cl == c).map(|(p, _)| p.clone()).collect();
+        let starts: Vec<String> = prods.iter().filter(|p| M[*p].1.len() >= 2).cloned().collect();
         for s in SIZES {
             if prods.len() < s {
                 continue;
@@ -108,11 +100,7 @@ pub fn baskets(M: &Matrix, seed: u64) -> Vec<Basket> {
             P.sort();
             out.push((c, "overlap", s, P));
         }
-        let scarce: Vec<String> = prods
-            .iter()
-            .filter(|p| M[*p].1.len() <= 2)
-            .cloned()
-            .collect();
+        let scarce: Vec<String> = prods.iter().filter(|p| M[*p].1.len() <= 2).cloned().collect();
         if scarce.len() >= 3 {
             let mut P = rng.sample(&scarce, 3);
             P.sort();
@@ -159,17 +147,8 @@ pub fn route(
 ///         r ...... status complete | timeout | cap | memory | error; count = panels
 ///                  received, stored = panels kept. Berge emits only after it has finished,
 ///                  so it is never stopped at the cap: its count is exact, its storage capped.
-pub fn run(
-    method: &str,
-    I: &Instance,
-    timeout: f64,
-    cap: usize,
-    L: &Limits,
-) -> (Vec<Vec<usize>>, Value) {
-    assert!(
-        timeout.is_finite() && timeout > 0.0,
-        "timeout must be finite and positive"
-    );
+pub fn run(method: &str, I: &Instance, timeout: f64, cap: usize, L: &Limits) -> (Vec<Vec<usize>>, Value) {
+    assert!(timeout.is_finite() && timeout > 0.0, "timeout must be finite and positive");
     let (mut panels, mut times, mut n) = (Vec::new(), Vec::new(), 0usize);
     let clock = Clock::limit(timeout);
     let res = catch_unwind(AssertUnwindSafe(|| {
@@ -208,16 +187,12 @@ pub fn stats(I: &Instance) -> (Value, Vec<Vec<usize>>) {
     let edges = crate::with_width!(n, W => hypergraph::<W>(I).H.len());
     let mut sizes: Vec<usize> = I.E().iter().map(Vec::len).collect();
     sizes.sort_unstable();
-    let mut deg: Vec<usize> = (0..I.V().len())
-        .map(|v| I.E().iter().filter(|E| E.contains(&v)).count())
-        .collect();
+    let mut deg: Vec<usize> = (0..I.V().len()).map(|v| I.E().iter().filter(|E| E.contains(&v)).count()).collect();
     deg.sort_unstable();
     let sig = quotient::classes(I);
     let inc: usize = sizes.iter().sum();
     let before = I.E().iter().try_fold(0u128, |a, E| {
-        a.checked_add(
-            quotient::binom(E.len(), I.k().min(E.len()))?.checked_add(I.F().len() as u128)?,
-        )
+        a.checked_add(quotient::binom(E.len(), I.k().min(E.len()))?.checked_add(I.F().len() as u128)?)
     });
     (
         json!({"P": I.P().len(), "V": I.V().len(), "incidences": inc,
@@ -284,10 +259,7 @@ pub fn essential_json(I: &Instance) -> Value {
     match certify::essential(I) {
         None => Value::Null,
         Some(W) => {
-            let mut m: Vec<(String, Value)> = W
-                .iter()
-                .map(|(v, w)| (I.V()[*v].clone(), witness(I, w)))
-                .collect();
+            let mut m: Vec<(String, Value)> = W.iter().map(|(v, w)| (I.V()[*v].clone(), witness(I, w))).collect();
             m.sort_by(|a, b| a.0.cmp(&b.0));
             Value::Object(m.into_iter().collect())
         }
@@ -322,9 +294,12 @@ pub fn instance_record(I: &Instance, L: &Limits) -> Value {
         Minimum::Optimal(T) => Some(T.clone()),
         _ => None,
     };
-    rec.insert("min".into(), json!({"status": minimum_status(&m), "size": T.as_ref().map(Vec::len),
+    rec.insert(
+        "min".into(),
+        json!({"status": minimum_status(&m), "size": T.as_ref().map(Vec::len),
                                     "panel": T.as_ref().map(|T| lab(I, T)),
-                                    "certified_minimal": T.as_ref().is_some_and(|T| certify::minimal(I, T))}));
+                                    "certified_minimal": T.as_ref().is_some_and(|T| certify::minimal(I, T))}),
+    );
     let ess = certify::essential(I);
     rec.insert("essential".into(), essential_json(I));
     rec.insert("t_certify_min".into(), json!(t0.elapsed()));
@@ -353,18 +328,11 @@ pub fn instance_record(I: &Instance, L: &Limits) -> Value {
         }
         runs.push(r);
     }
-    let exact = runs
-        .iter()
-        .find(|r| r["status"] == "complete")
-        .map(|r| r["count"].clone());
+    let exact = runs.iter().find(|r| r["status"] == "complete").map(|r| r["count"].clone());
     rec.insert("count_exact".into(), exact.unwrap_or(Value::Null));
     rec.insert(
         "complete_routes_agree".into(),
-        if full.is_empty() {
-            Value::Null
-        } else {
-            json!(full.iter().all(|C| *C == full[0]))
-        },
+        if full.is_empty() { Value::Null } else { json!(full.iter().all(|C| *C == full[0])) },
     );
     let t0 = Clock::unlimited();
     let q = quotient::count(I, &Clock::limit(L.timeout_s));
@@ -400,29 +368,15 @@ pub fn instance_record(I: &Instance, L: &Limits) -> Value {
         let o = orbits(&C, &sig);
         rec.insert("orbits".into(), json!(o));
         if let Ok(c) = &q {
-            rec.insert(
-                "quotient_agrees".into(),
-                json!(c.panels == C.len() as u128 && c.orbits == o),
-            );
+            rec.insert("quotient_agrees".into(), json!(c.panels == C.len() as u128 && c.orbits == o));
         }
         rec.insert(
             "thesis".into(),
-            if !C.is_empty() && C.len() <= L.fka_max_family {
-                thesis_check(I, &C, L.fka_nodes)
-            } else {
-                Value::Null
-            },
+            if !C.is_empty() && C.len() <= L.fka_max_family { thesis_check(I, &C, L.fka_nodes) } else { Value::Null },
         );
         if let Some(e) = &ess {
-            let inter: BTreeSet<usize> = I
-                .support()
-                .into_iter()
-                .filter(|v| C.iter().all(|T| T.contains(v)))
-                .collect();
-            rec.insert(
-                "essential_matches_family".into(),
-                json!(inter == e.keys().copied().collect()),
-            );
+            let inter: BTreeSet<usize> = I.support().into_iter().filter(|v| C.iter().all(|T| T.contains(v))).collect();
+            rec.insert("essential_matches_family".into(), json!(inter == e.keys().copied().collect()));
         }
     }
     rec.insert("runs".into(), json!(runs));
@@ -456,14 +410,9 @@ pub fn suite(
     let M = audit::matrix(s, crate::catalog::Variant::Strict);
     let MM = audit::matrix(s, crate::catalog::Variant::Merged);
     let merged = crate::catalog::merged_of(&s.D);
-    let first: std::collections::HashMap<usize, &String> =
-        s.S.iter().map(|(sid, x)| (x.rows[0], sid)).collect();
-    let rep: std::collections::HashMap<&String, &String> = s
-        .issues
-        .iter()
-        .filter(|(_, k, _)| *k == "identity_candidate")
-        .map(|(r, _, d)| (first[r], d))
-        .collect();
+    let first: std::collections::HashMap<usize, &String> = s.S.iter().map(|(sid, x)| (x.rows[0], sid)).collect();
+    let rep: std::collections::HashMap<&String, &String> =
+        s.issues.iter().filter(|(_, k, _)| *k == "identity_candidate").map(|(r, _, d)| (first[r], d)).collect();
     let t_matrix = t0.elapsed();
     let t_start = Clock::unlimited();
     let mut instances = Vec::new();
@@ -478,21 +427,13 @@ pub fn suite(
                 let Ic = crate::entities::merge(&I, &rep);
                 let Pm: BTreeSet<String> = P.iter().map(|p| merged[p].clone()).collect();
                 let Im = audit::basket(&MM, &Pm.into_iter().collect::<Vec<_>>(), k);
-                rec["sensitivity"] =
-                    json!({"merged": sens(&Im, L), "identity_candidates_merged": sens(&Ic, L)});
+                rec["sensitivity"] = json!({"merged": sens(&Im, L), "identity_candidates_merged": sens(&Ic, L)});
             }
             let runs: Vec<String> = rec["runs"]
                 .as_array()
                 .unwrap()
                 .iter()
-                .map(|r| {
-                    format!(
-                        "{}:{}/{}",
-                        r["method"].as_str().unwrap(),
-                        r["status"].as_str().unwrap(),
-                        r["count"]
-                    )
-                })
+                .map(|r| format!("{}:{}/{}", r["method"].as_str().unwrap(), r["status"].as_str().unwrap(), r["count"]))
                 .collect();
             log(&format!(
                 "{c:11} {rule:7} s={size:2} k={k} V={:3} min={} {} quotient={}",

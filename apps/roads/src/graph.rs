@@ -39,29 +39,18 @@ impl Graph {
         let mut off = vec![0; n + 1];
         arcs.iter().for_each(|a| off[a.0 as usize + 1] += 1);
         (0..n).for_each(|u| off[u + 1] += off[u]);
-        Graph {
-            n,
-            off,
-            head: arcs.iter().map(|a| a.1).collect(),
-            w: arcs.iter().map(|a| a.2).collect(),
-        }
+        Graph { n, off, head: arcs.iter().map(|a| a.1).collect(), w: arcs.iter().map(|a| a.2).collect() }
     }
 
     /// The graph with every arc reversed.
     pub fn reverse(&self) -> Graph {
-        Graph::new(
-            self.n,
-            (0..self.n).flat_map(|u| self.arcs(u).map(move |(v, w)| (v, u as u32, w))),
-        )
+        Graph::new(self.n, (0..self.n).flat_map(|u| self.arcs(u).map(move |(v, w)| (v, u as u32, w))))
     }
 
     /// Arcs (head, weight) leaving u, by ascending head.
     pub fn arcs(&self, u: usize) -> impl Iterator<Item = (u32, f64)> + '_ {
         let r = self.off[u]..self.off[u + 1];
-        self.head[r.clone()]
-            .iter()
-            .copied()
-            .zip(self.w[r].iter().copied())
+        self.head[r.clone()].iter().copied().zip(self.w[r].iter().copied())
     }
 
     /// Arc weights in CSR order.
@@ -72,12 +61,7 @@ impl Graph {
     /// The same arcs with weights w, in CSR order.
     pub fn with_weights(&self, w: Vec<f64>) -> Graph {
         assert_eq!(w.len(), self.w.len());
-        Graph {
-            n: self.n,
-            off: self.off.clone(),
-            head: self.head.clone(),
-            w,
-        }
+        Graph { n: self.n, off: self.off.clone(), head: self.head.clone(), w }
     }
 
     /// CSR indices of the arcs of the tree path from the root of `t` to v, last arc first. Each step
@@ -90,9 +74,7 @@ impl Graph {
             let u = t.pi[x] as usize;
             let r = self.off[u]..self.off[u + 1];
             let a = r.start + self.head[r.clone()].partition_point(|&h| (h as usize) < x);
-            let a = (a..r.end)
-                .find(|&a| t.d[u] + self.w[a] == t.d[x])
-                .expect("tree arc is not tight");
+            let a = (a..r.end).find(|&a| t.d[u] + self.w[a] == t.d[x]).expect("tree arc is not tight");
             arcs.push(a);
             x = u;
         }
@@ -103,10 +85,7 @@ impl Graph {
 /// Dijkstra's algorithm from s with a binary heap, settling ties in d by node index. π(v) is the
 /// first settled node attaining d(v): a relaxation must strictly improve d. O(m log n).
 pub fn dijkstra(g: &Graph, s: usize) -> Tree {
-    let mut t = Tree {
-        d: vec![f64::INFINITY; g.n],
-        pi: (0..g.n as u32).collect(),
-    };
+    let mut t = Tree { d: vec![f64::INFINITY; g.n], pi: (0..g.n as u32).collect() };
     let mut done = vec![false; g.n];
     let mut heap = BinaryHeap::from([Reverse((Key(0.0), s as u32))]);
     t.d[s] = 0.0;
@@ -166,9 +145,7 @@ pub fn check(g: &Graph, s: usize, t: &Tree) -> bool {
         if t.d[v] == f64::INFINITY {
             return u == v;
         }
-        u < n
-            && g.arcs(u)
-                .any(|(h, w)| h as usize == v && t.d[u] + w == t.d[v])
+        u < n && g.arcs(u).any(|(h, w)| h as usize == v && t.d[u] + w == t.d[v])
     });
     // π traces every reached node back to s. State: 0 unknown, 1 on the current chain, 2 reaches s,
     // 3 does not. Reached parents are reached, since their arc is tight.
@@ -183,9 +160,7 @@ pub fn check(g: &Graph, s: usize, t: &Tree) -> bool {
                 x = t.pi[x] as usize;
             }
             let ok = state[x] == 2;
-            chain
-                .iter()
-                .for_each(|&y| state[y] = if ok { 2 } else { 3 });
+            chain.iter().for_each(|&y| state[y] = if ok { 2 } else { 3 });
             ok
         });
     feasible && rooted
@@ -213,13 +188,7 @@ impl Search {
     }
 
     /// d(s, t) when t is given, else the distances from s, over the allowed arcs.
-    pub fn run(
-        &mut self,
-        g: &Graph,
-        s: usize,
-        t: Option<usize>,
-        allowed: impl Fn(usize) -> bool,
-    ) -> f64 {
+    pub fn run(&mut self, g: &Graph, s: usize, t: Option<usize>, allowed: impl Fn(usize) -> bool) -> f64 {
         for &v in &self.touched {
             (self.d[v as usize], self.done[v as usize]) = (f64::INFINITY, false);
         }

@@ -30,7 +30,7 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import roads  # noqa: E402
+import roads
 
 REPO = Path(__file__).resolve().parents[1]
 SLOTS = ("am_peak", "am_shoulder", "midday", "afternoon", "pm_peak", "pm_shoulder", "offpeak", "night")
@@ -38,8 +38,15 @@ OBSERVED = {"am_peak", "midday", "pm_peak", "offpeak"}
 COLUMNS = ("default_speed_kmh",) + tuple(f"weekday_{s}_p50" for s in SLOTS)
 METRICS = ("free",) + SLOTS
 REGIONS = ("sejong", "seoul", "busan", "daegu", "incheon", "gwangju", "daejeon", "ulsan", "korea")
-ENGINES = ("dijkstra", "bidirectional", "overlay-1024", "overlay-4096", "fast_paths-CH",
-           "fast_paths-CH-fixed-order", "CCH")
+ENGINES = (
+    "dijkstra",
+    "bidirectional",
+    "overlay-1024",
+    "overlay-4096",
+    "fast_paths-CH",
+    "fast_paths-CH-fixed-order",
+    "CCH",
+)
 REQUESTS = (10**6, 10**7, 10**8)
 LICENCE = "CC BY-NC 4.0"
 
@@ -99,13 +106,20 @@ def validate(rows):
     if any(r["wrong"] for r in slots):
         raise ValueError("wrong answer")
     seen = {(r["method"], r["pass"], r["slot"]) for r in slots}
-    if seen != {(e, p, s) for e in ENGINES for p in range(repeats) for s in range(len(SLOTS))} or len(slots) != len(seen):
+    if seen != {(e, p, s) for e in ENGINES for p in range(repeats) for s in range(len(SLOTS))} or len(slots) != len(
+        seen
+    ):
         raise ValueError("incomplete timing population")
     for e in ENGINES:
         for p in range(repeats):
             if sum(r["queries"] for r in slots if r["method"] == e and r["pass"] == p) != q:
                 raise ValueError("a pass does not cover every query once")
-    if {r["method"] for r in rows if r["kind"] == "prepare"} != {"overlay-1024", "overlay-4096", "fast_paths-CH-fixed-order", "CCH"}:
+    if {r["method"] for r in rows if r["kind"] == "prepare"} != {
+        "overlay-1024",
+        "overlay-4096",
+        "fast_paths-CH-fixed-order",
+        "CCH",
+    }:
         raise ValueError("missing preparation rows")
 
 
@@ -151,8 +165,11 @@ def regret(rows):
     idx = [i for i, ((s, t), c) in enumerate(zip(g["pairs"], g["costs"])) if c is not None and s != t]
     c = np.array([g["costs"][i] for i in idx], float).reshape(-1, k, k)
     seen = [METRICS.index(m) for m in METRICS if m in OBSERVED]
-    moves = ([("free", 0, j) for j in range(1, k)] + [("consecutive", j, j % (k - 1) + 1) for j in range(1, k)]
-             + [("observed", a, b) for a, b in zip(seen, seen[1:] + seen[:1])])
+    moves = (
+        [("free", 0, j) for j in range(1, k)]
+        + [("consecutive", j, j % (k - 1) + 1) for j in range(1, k)]
+        + [("observed", a, b) for a, b in zip(seen, seen[1:] + seen[:1])]
+    )
     out = []
     for series, tau, sigma in moves:
         if not idx:
@@ -160,13 +177,22 @@ def regret(rows):
         opt = c[:, sigma, sigma]
         r = c[:, tau, sigma] / opt - 1
         eta = c[:, tau, tau] / opt - 1
-        out.append({
-            "series": series, "from": METRICS[tau], "to": METRICS[sigma], "group": "all", "pairs": len(idx),
-            "mean": float(r.mean()), "p95": float(np.quantile(r, 0.95, method="inverted_cdf")),
-            "share_ge5": float((r >= 0.05).mean()), "share_changed": float((r > 0).mean()),
-            "eta_mean": float(eta.mean()), "eta_abs_mean": float(np.abs(eta).mean()),
-            "eta_abs_p95": float(np.quantile(np.abs(eta), 0.95, method="inverted_cdf")),
-        })
+        out.append(
+            {
+                "series": series,
+                "from": METRICS[tau],
+                "to": METRICS[sigma],
+                "group": "all",
+                "pairs": len(idx),
+                "mean": float(r.mean()),
+                "p95": float(np.quantile(r, 0.95, method="inverted_cdf")),
+                "share_ge5": float((r >= 0.05).mean()),
+                "share_changed": float((r > 0).mean()),
+                "eta_mean": float(eta.mean()),
+                "eta_abs_mean": float(np.abs(eta).mean()),
+                "eta_abs_p95": float(np.quantile(np.abs(eta), 0.95, method="inverted_cdf")),
+            }
+        )
     return out
 
 
@@ -177,14 +203,26 @@ def summarize(path):
     validate(rows)
     g, region = rows[0], rows[0]["region"]
     prep = {r["method"]: r for r in rows if r["kind"] == "prepare"}
-    out = [{
-        "kind": "source", "region": region, "nodes": g["nodes"], "arcs": g["arcs"], "queries": g["queries"],
-        "repeats": g["repeats"], "reachable": g["reachable"], "identical_endpoints": g["identical_endpoints"],
-        "certified_trees": g["certified_trees"], "reference_s": g["reference_s"],
-        "peak_rss_bytes": g.get("peak_rss_bytes"),
-        "cch_edges": prep["CCH"]["edges"], "cch_tree_height": prep["CCH"]["tree_height"],
-        "raw_sha256": hashlib.sha256(raw).hexdigest(), "source": g["source"], "machine": g["machine"],
-    }]
+    out = [
+        {
+            "kind": "source",
+            "region": region,
+            "nodes": g["nodes"],
+            "arcs": g["arcs"],
+            "queries": g["queries"],
+            "repeats": g["repeats"],
+            "reachable": g["reachable"],
+            "identical_endpoints": g["identical_endpoints"],
+            "certified_trees": g["certified_trees"],
+            "reference_s": g["reference_s"],
+            "peak_rss_bytes": g.get("peak_rss_bytes"),
+            "cch_edges": prep["CCH"]["edges"],
+            "cch_tree_height": prep["CCH"]["tree_height"],
+            "raw_sha256": hashlib.sha256(raw).hexdigest(),
+            "source": g["source"],
+            "machine": g["machine"],
+        }
+    ]
     out += [{"kind": "regret", "region": region, **r} for r in regret(rows)]
     return out
 
@@ -196,32 +234,52 @@ def report(directory, results):
     if not found <= set(REGIONS) or not found:
         raise ValueError(f"unexpected regions {sorted(found)}")
     (results / "traffic.jsonl").write_text(
-        "".join(json.dumps(r, sort_keys=True, allow_nan=False) + "\n" for r in rows), encoding="utf-8", newline="\n")
+        "".join(json.dumps(r, sort_keys=True, allow_nan=False) + "\n" for r in rows), encoding="utf-8", newline="\n"
+    )
     (results / "traffic.md").write_text(markdown(rows), encoding="utf-8", newline="\n")
 
 
 def markdown(rows):
     regions = [r for r in REGIONS if any(x["region"] == r for x in rows)]
     src = {r["region"]: r for r in rows if r["kind"] == "source"}
-    lines = ["# Traffic study", "", "Generated by `scripts/traffic.py report` from per-region raw files; "
-               "Korea Road Network ETA, CC BY-NC 4.0 (non-commercial). Integer-millisecond travel times. "
-               "Stale-route travel-time regret; the engine cost comparison is separate. "
-               "Nationwide is a one-pass pilot with 100 requests.", "",
-               "| Region | Requests | Timing passes | Reachable | Identical endpoints |",
-               "| --- | ---: | ---: | ---: | ---: |",
-               *[f"| {g} | {src[g]['queries']} | {src[g]['repeats']} | {src[g]['reachable']} | "
-                 f"{src[g]['identical_endpoints']} |" for g in regions], "",
-             "Mean excess travel time over reachable pairs with distinct endpoints. Consecutive transitions "
-             "omit midday → afternoon (identical weights) and include night → morning. Observed transitions "
-             "use morning peak → midday → evening peak → off-peak → morning peak; other slots are derived.", "",
-             "| Region | Trips | Road-class free flow | Previous consecutive slot | Previous observed slot |",
-             "| --- | ---: | ---: | ---: | ---: |"]
+    lines = [
+        "# Traffic study",
+        "",
+        (
+            "Generated by `scripts/traffic.py report` from per-region raw files; "
+            "Korea Road Network ETA, CC BY-NC 4.0 (non-commercial). Integer-millisecond travel times. "
+            "Stale-route travel-time regret; the engine cost comparison is separate. "
+            "Nationwide is a one-pass pilot with 100 requests."
+        ),
+        "",
+        "| Region | Requests | Timing passes | Reachable | Identical endpoints |",
+        "| --- | ---: | ---: | ---: | ---: |",
+        *[
+            f"| {g} | {src[g]['queries']} | {src[g]['repeats']} | {src[g]['reachable']} | "
+            f"{src[g]['identical_endpoints']} |"
+            for g in regions
+        ],
+        "",
+        (
+            "Mean excess travel time over reachable pairs with distinct endpoints. Consecutive transitions "
+            "omit midday → afternoon (identical weights) and include night → morning. Observed transitions "
+            "use morning peak → midday → evening peak → off-peak → morning peak; other slots are derived."
+        ),
+        "",
+        "| Region | Trips | Road-class free flow | Previous consecutive slot | Previous observed slot |",
+        "| --- | ---: | ---: | ---: | ---: |",
+    ]
     for region in regions:
         cells = []
         for series in ("free", "consecutive", "observed"):
-            group = [r for r in rows if r["kind"] == "regret" and r["region"] == region
-                     and r["series"] == series and not (series == "consecutive"
-                                                       and r["from"] == "midday" and r["to"] == "afternoon")]
+            group = [
+                r
+                for r in rows
+                if r["kind"] == "regret"
+                and r["region"] == region
+                and r["series"] == series
+                and not (series == "consecutive" and r["from"] == "midday" and r["to"] == "afternoon")
+            ]
             cells.append(f"{100 * np.mean([r['mean'] for r in group]):.2f}%")
         lines.append(f"| {region} | {group[0]['pairs']} | {' | '.join(cells)} |")
     return "\n".join(lines) + "\n"

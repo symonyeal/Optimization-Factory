@@ -14,6 +14,7 @@ import html
 import json
 import math
 import pathlib
+import shutil
 import statistics
 
 from solvers import certified
@@ -405,6 +406,9 @@ def build(results, out):
     ]
     page = TEMPLATE.format(lead=lead, body="".join(body))
     out.parent.mkdir(parents=True, exist_ok=True)
+    for app in ("roads", "panels"):
+        src = pathlib.Path(__file__).parent / "apps" / app / "site"
+        shutil.copytree(src, out.parent / app, dirs_exist_ok=True)
     out.write_text(page, encoding="utf-8")
     print(f"wrote {out} ({len(page) // 1024} KiB)")
 
@@ -444,6 +448,15 @@ pre {{ background:var(--surface); padding:12px; border:1px solid var(--rule); ov
 input {{ font:inherit; padding:4px 8px; margin:8px 0; border:1px solid var(--rule); background:var(--surface); color:var(--text); }}
 </style></head>
 <body><main>
+<details open><summary>Optimization Factory · Applications</summary><ul>
+<li><a href="https://github.com/symonyeal/Optimization-Factory/tree/main/apps/metabolic">Metabolic interventions</a> · Elementary modes and minimal reaction cut sets</li>
+<li><a href="https://github.com/symonyeal/Optimization-Factory/tree/main/apps/power">Electricity pricing</a> · Unit commitment, prices and settlements</li>
+<li><a href="https://github.com/symonyeal/Optimization-Factory/tree/main/apps/portfolio">Portfolio selection</a> · Cardinality constraints and wealth creation</li>
+<li><a href="https://github.com/symonyeal/Optimization-Factory/tree/main/apps/fleet">Electric fleets</a> · Vehicle routing and charging</li>
+<li><a href="roads/index.html">Road networks</a> · Shortest paths with traffic updates</li>
+<li><a href="panels/index.html">Supplier panels</a> · Minimum panels and certified alternatives under supplier failure</li>
+<li><a href="https://github.com/symonyeal/Optimization-Factory/tree/main/apps/examples">Modeling examples</a> · 38 models with reference objective intervals</li>
+</ul></details>
 <h1>Certified 3D spin-glass ground states</h1>
 <p class="lead">{lead}</p>
 <nav><a href="#counts">Counts</a><a href="#allcore">All cores</a><a href="#time">Time</a><a href="#gaps">Gaps</a><a href="#finding">Finding vs proving</a>

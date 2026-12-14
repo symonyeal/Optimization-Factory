@@ -23,17 +23,9 @@ fn stack(m: &Market, blocks: impl IntoIterator<Item = Block>) -> System {
     }
     let balances = m.close(
         &mut p,
-        dispatch
-            .iter()
-            .enumerate()
-            .flat_map(|(i, r)| r.iter().enumerate().map(move |(k, &j)| (i, k, j, 1.))),
+        dispatch.iter().enumerate().flat_map(|(i, r)| r.iter().enumerate().map(move |(k, &j)| (i, k, j, 1.))),
     );
-    System {
-        p,
-        dispatch,
-        commitment,
-        balances,
-    }
+    System { p, dispatch, commitment, balances }
 }
 
 fn system(m: &Market, ceil: Option<&[Vec<f64>]>, integer: bool) -> Result<System, Error> {
@@ -49,13 +41,7 @@ fn system(m: &Market, ceil: Option<&[Vec<f64>]>, integer: bool) -> Result<System
 }
 
 fn take(x: &[f64], cols: &[Vec<usize>]) -> Vec<Vec<f64>> {
-    cols.iter()
-        .map(|r| {
-            r.iter()
-                .map(|&j| if x[j].abs() < 1e-9 { 0. } else { x[j] })
-                .collect()
-        })
-        .collect()
+    cols.iter().map(|r| r.iter().map(|&j| if x[j].abs() < 1e-9 { 0. } else { x[j] }).collect()).collect()
 }
 
 /// Minimise commitment and dispatch cost. Only this binary result can be settled or fixed.
@@ -117,13 +103,7 @@ pub fn lmp(m: &Market, s: &Clearing, ceil: Option<&[Vec<f64>]>) -> Result<Cleari
         let (p, f) = unit::trajectory(x, m.t(), &s.u[i], cap(ceil, i))
             .ok_or("the fixed commitment breaks a unit's own limits")?;
         fixed += f;
-        blocks.push(Block {
-            p,
-            dispatch: (0..m.t()).collect(),
-            commitment: vec![],
-            start: vec![],
-            stop: vec![],
-        });
+        blocks.push(Block { p, dispatch: (0..m.t()).collect(), commitment: vec![], start: vec![], stop: vec![] });
     }
     let q = stack(m, blocks);
     let (r, pi, selection) = m.price(&q.p, &q.balances)?;

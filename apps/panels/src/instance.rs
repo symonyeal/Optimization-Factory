@@ -70,12 +70,9 @@ impl Instance {
         if k < 0 {
             return Err("k must be a nonnegative integer".into());
         }
-        let idx: HashMap<&str, usize> =
-            V.iter().enumerate().map(|(i, v)| (v.as_str(), i)).collect();
+        let idx: HashMap<&str, usize> = V.iter().enumerate().map(|(i, v)| (v.as_str(), i)).collect();
         let mut seen = std::collections::HashSet::new();
-        if V.iter().chain(&P).any(|x| x.trim().is_empty())
-            || idx.len() != V.len()
-            || !P.iter().all(|p| seen.insert(p))
+        if V.iter().chain(&P).any(|x| x.trim().is_empty()) || idx.len() != V.len() || !P.iter().all(|p| seen.insert(p))
         {
             return Err("V and P must have distinct labels".into());
         }
@@ -96,13 +93,7 @@ impl Instance {
         };
         let E = E.iter().map(index).collect::<Result<_, _>>()?;
         let F = F.iter().map(index).collect::<Result<_, _>>()?;
-        Ok(Instance {
-            V,
-            P,
-            E,
-            k: k as usize,
-            F,
-        })
+        Ok(Instance { V, P, E, k: k as usize, F })
     }
 
     pub fn with_k(&self, k: usize) -> Self {
@@ -129,10 +120,7 @@ impl Instance {
 
     /// Indices of labels; None if some label is not in V.
     pub fn index(&self, S: &[String]) -> Option<Vec<usize>> {
-        let mut s: Vec<usize> = S
-            .iter()
-            .map(|x| self.V.iter().position(|v| v == x))
-            .collect::<Option<_>>()?;
+        let mut s: Vec<usize> = S.iter().map(|x| self.V.iter().position(|v| v == x)).collect::<Option<_>>()?;
         s.sort_unstable();
         if s.windows(2).any(|w| w[0] == w[1]) {
             return None;
@@ -146,19 +134,9 @@ impl Instance {
     pub fn scenarios(&self, p: usize) -> Vec<Vec<usize>> {
         let mut Ep = self.E[p].clone();
         Ep.sort_by(|a, b| self.V[*a].cmp(&self.V[*b]));
-        let mut out = if Ep.len() <= self.k {
-            vec![Ep.clone()]
-        } else {
-            combinations(&Ep, self.k)
-        };
+        let mut out = if Ep.len() <= self.k { vec![Ep.clone()] } else { combinations(&Ep, self.k) };
         for F in &self.F {
-            out.push(
-                self.E[p]
-                    .iter()
-                    .copied()
-                    .filter(|v| F.contains(v))
-                    .collect(),
-            );
+            out.push(self.E[p].iter().copied().filter(|v| F.contains(v)).collect());
         }
         out
     }
@@ -209,10 +187,7 @@ pub fn hypergraph<const W: usize>(I: &Instance) -> Scenarios<W> {
             prov.entry(e).or_default().push((p, F));
         }
     }
-    let H = Mbf {
-        n: labels.len(),
-        edges: minimal(prov.keys().copied().collect()),
-    };
+    let H = Mbf { n: labels.len(), edges: minimal(prov.keys().copied().collect()) };
     let prov = H.edges.iter().map(|e| prov[e].clone()).collect();
     Scenarios { H, labels, prov }
 }
@@ -226,10 +201,7 @@ pub fn decode<const W: usize>(labels: &[usize], t: &Bits<W>) -> Vec<usize> {
 
 /// Supplier indices -> bitset over support positions.
 pub fn encode<const W: usize>(labels: &[usize], S: &[usize]) -> Bits<W> {
-    Bits::of(
-        S.iter()
-            .map(|v| labels.iter().position(|x| x == v).expect("in the support")),
-    )
+    Bits::of(S.iter().map(|v| labels.iter().position(|x| x == v).expect("in the support")))
 }
 
 #[cfg(test)]
@@ -253,18 +225,12 @@ pub mod tests {
         let I = inst("abc", &["ab", "ab", "abc"], 0, &[]);
         let S = hypergraph::<1>(&I);
         assert_eq!(S.H.len(), 1);
-        assert_eq!(
-            S.prov[0].iter().map(|x| x.0).collect::<Vec<_>>(),
-            vec![0, 1]
-        );
+        assert_eq!(S.prov[0].iter().map(|x| x.0).collect::<Vec<_>>(), vec![0, 1]);
     }
 
     #[test]
     fn combinations_match_itertools() {
-        assert_eq!(
-            combinations(&[1, 2, 3], 2),
-            vec![vec![1, 2], vec![1, 3], vec![2, 3]]
-        );
+        assert_eq!(combinations(&[1, 2, 3], 2), vec![vec![1, 2], vec![1, 3], vec![2, 3]]);
         assert_eq!(combinations(&[1, 2], 0), vec![Vec::<i32>::new()]);
     }
 
@@ -272,14 +238,7 @@ pub mod tests {
     fn rejects_data_outside_the_model() {
         let s = |x: &str| x.chars().map(String::from).collect::<Vec<_>>();
         let ok = |V: &str, P: Vec<String>, E: &[&str], k, F: &[&str]| {
-            Instance::new(
-                s(V),
-                P,
-                E.iter().map(|e| s(e)).collect(),
-                k,
-                F.iter().map(|f| s(f)).collect(),
-            )
-            .is_ok()
+            Instance::new(s(V), P, E.iter().map(|e| s(e)).collect(), k, F.iter().map(|f| s(f)).collect()).is_ok()
         };
         let p = vec!["p".to_string()];
         assert!(ok("abc", p.clone(), &["abc"], 0, &[]));
@@ -287,13 +246,7 @@ pub mod tests {
         assert!(!ok("abc", p.clone(), &["d"], 0, &[]));
         assert!(!ok("abc", p.clone(), &["a"], 0, &["d"]));
         assert!(!ok("abc", vec![], &["a"], 0, &[]));
-        assert!(!ok(
-            "abc",
-            vec!["p".into(), "p".into()],
-            &["a", "b"],
-            0,
-            &[]
-        ));
+        assert!(!ok("abc", vec!["p".into(), "p".into()], &["a", "b"], 0, &[]));
         assert!(!ok("abc", p, &["a"], -1, &[]));
     }
 }

@@ -1,17 +1,12 @@
 [package]
 name = "route"
 version = "0.1.0"
-edition = "2024"
-rust-version = "1.87"
-description = "Exact road routing with certified answers: CCH, multilevel overlays and industry comparisons"
-license = "MIT"
-repository = "https://github.com/symonyeal/Exact-Routing"
+description = "Road routing with certified answers, traffic updates and industry comparisons"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
 
 [dependencies]
 fast_paths = "1.0"
-serde_json = "1"
-
-[profile.release]
-codegen-units = 1
-lto = "thin"
-panic = "abort"
+serde_json.workspace = true

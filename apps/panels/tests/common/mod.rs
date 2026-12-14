@@ -19,10 +19,7 @@ pub fn diff(path: &str, a: &Value, b: &Value, out: &mut Vec<String>) {
             for k in x.keys().chain(y.keys().filter(|k| !x.contains_key(*k))) {
                 match (x.get(k), y.get(k)) {
                     (Some(u), Some(v)) => diff(&format!("{path}.{k}"), u, v, out),
-                    (u, _) => out.push(format!(
-                        "{path}.{k}: only {}",
-                        if u.is_some() { "rust" } else { "python" }
-                    )),
+                    (u, _) => out.push(format!("{path}.{k}: only {}", if u.is_some() { "rust" } else { "python" })),
                 }
             }
         }
@@ -36,11 +33,7 @@ pub fn diff(path: &str, a: &Value, b: &Value, out: &mut Vec<String>) {
         _ => {
             let s = |v: &Value| {
                 let s = v.to_string();
-                if s.len() > 160 {
-                    format!("{}…", &s[..160])
-                } else {
-                    s
-                }
+                if s.len() > 160 { format!("{}…", &s[..160]) } else { s }
             };
             out.push(format!("{path}: rust {} python {}", s(a), s(b)));
         }
@@ -50,12 +43,7 @@ pub fn diff(path: &str, a: &Value, b: &Value, out: &mut Vec<String>) {
 pub fn check(name: &str, rust: &Value, python: &Value) {
     let mut d = Vec::new();
     diff(name, rust, python, &mut d);
-    assert!(
-        d.is_empty(),
-        "{} differences, first ones:\n{}",
-        d.len(),
-        d[..d.len().min(40)].join("\n")
-    );
+    assert!(d.is_empty(), "{} differences, first ones:\n{}", d.len(), d[..d.len().min(40)].join("\n"));
 }
 
 pub fn snapshot() -> (Vec<qbl::Row>, Snapshot) {
@@ -160,20 +148,7 @@ pub fn record(I: &Instance, deep: bool, fkb_cap: usize, rec: &Value) -> Value {
 }
 
 pub fn instance(r: &Value) -> Instance {
-    let s = |v: &Value| {
-        v.as_array()
-            .unwrap()
-            .iter()
-            .map(|x| x.as_str().unwrap().to_string())
-            .collect::<Vec<_>>()
-    };
+    let s = |v: &Value| v.as_array().unwrap().iter().map(|x| x.as_str().unwrap().to_string()).collect::<Vec<_>>();
     let ss = |v: &Value| v.as_array().unwrap().iter().map(s).collect::<Vec<_>>();
-    Instance::new(
-        s(&r["V"]),
-        s(&r["P"]),
-        ss(&r["E"]),
-        r["k"].as_i64().unwrap(),
-        ss(&r["F"]),
-    )
-    .unwrap()
+    Instance::new(s(&r["V"]), s(&r["P"]), ss(&r["E"]), r["k"].as_i64().unwrap(), ss(&r["F"])).unwrap()
 }

@@ -22,12 +22,7 @@ fn builtin_case_file_and_stdin_agree() {
         .stdout(Stdio::piped())
         .spawn()
         .unwrap();
-    process
-        .stdin
-        .take()
-        .unwrap()
-        .write_all(include_bytes!("../cases/1.json"))
-        .unwrap();
+    process.stdin.take().unwrap().write_all(include_bytes!("../cases/1.json")).unwrap();
     let from_json = process.wait_with_output().unwrap();
     assert!(from_json.status.success());
     let a: serde_json::Value = serde_json::from_slice(&named).unwrap();
@@ -39,10 +34,7 @@ fn builtin_case_file_and_stdin_agree() {
 #[test]
 fn invalid_input_is_an_error_without_a_result() {
     for args in [["case", "0", "uc"], ["case", "1", "unknown"]] {
-        let result = Command::new(env!("CARGO_BIN_EXE_ecp"))
-            .args(args)
-            .output()
-            .unwrap();
+        let result = Command::new(env!("CARGO_BIN_EXE_ecp")).args(args).output().unwrap();
         assert!(!result.status.success());
         assert!(result.stdout.is_empty());
         assert!(!result.stderr.is_empty());
@@ -59,32 +51,18 @@ fn invalid_input_is_an_error_without_a_result() {
     let result = process.wait_with_output().unwrap();
     assert!(!result.status.success());
     assert!(result.stdout.is_empty());
-    assert!(
-        String::from_utf8(result.stderr)
-            .unwrap()
-            .contains("unknown field")
-    );
+    assert!(String::from_utf8(result.stderr).unwrap().contains("unknown field"));
 }
 
 #[test]
 fn case_3_reproduces_the_published_prices_and_uplift() {
-    let out = Command::new(env!("CARGO_BIN_EXE_ecp"))
-        .args(["case", "3"])
-        .output()
-        .unwrap();
+    let out = Command::new(env!("CARGO_BIN_EXE_ecp")).args(["case", "3"]).output().unwrap();
     assert!(out.status.success());
     let r: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
     // Prices and payments hold to the solver tolerances of the parity comparator.
     let at = |v: &serde_json::Value| v.as_f64().unwrap();
     let close = |a: f64, b: f64| (a - b).abs() <= 1e-6 + 1e-7 * b.abs().max(1.);
-    let up = |rule: &str| {
-        r[format!("pay_{rule}")]["up"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .map(at)
-            .sum::<f64>()
-    };
+    let up = |rule: &str| r[format!("pay_{rule}")]["up"].as_array().unwrap().iter().map(at).sum::<f64>();
     assert!(close(at(&r["uc"]["z"]), 7_340.));
     for (rule, peak, uplift) in [("lmp", 90., 1_690.), ("chp", 276., 365.)] {
         assert!(close(at(&r[rule]["pi"][0][2]), peak), "{rule} peak");
@@ -108,18 +86,9 @@ fn above_24_balance_rows_are_priced_by_probe_without_warning() {
         .stderr(Stdio::piped())
         .spawn()
         .unwrap();
-    process
-        .stdin
-        .take()
-        .unwrap()
-        .write_all(market.to_string().as_bytes())
-        .unwrap();
+    process.stdin.take().unwrap().write_all(market.to_string().as_bytes()).unwrap();
     let out = process.wait_with_output().unwrap();
-    assert!(
-        out.status.success(),
-        "{}",
-        String::from_utf8_lossy(&out.stderr)
-    );
+    assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
     let r: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
     assert_eq!(r["price_selection"], "probe");
     assert!(out.stderr.is_empty());

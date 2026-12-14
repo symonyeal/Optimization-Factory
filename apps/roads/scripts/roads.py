@@ -13,7 +13,6 @@ import hashlib
 import io
 import ssl
 import urllib.request
-from pathlib import Path
 
 import numpy as np
 import pyarrow.parquet as pq
@@ -52,9 +51,10 @@ def encode(nodes, edges, slot):
     tail, head = np.concatenate([u, v[two]]), np.concatenate([v, u[two]])
     weights = seconds(edges, slot, two)
     parts = [np.array([n, len(tail)], "<u8").tobytes()]
-    parts.extend(np.asarray(x, dtype).tobytes() for x, dtype in (
-        (lat, "<f8"), (lon, "<f8"), (tail, "<u4"), (head, "<u4"), (weights, "<f8")
-    ))
+    parts.extend(
+        np.asarray(x, dtype).tobytes()
+        for x, dtype in ((lat, "<f8"), (lon, "<f8"), (tail, "<u4"), (head, "<u4"), (weights, "<f8"))
+    )
     return b"".join(parts), n, len(tail)
 
 

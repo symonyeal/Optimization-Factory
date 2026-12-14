@@ -27,9 +27,7 @@ impl Random {
         let (mut i, mut j) = (1usize, 0usize);
         for _ in 0..N.max(key.len()) {
             let x = r.mt[i - 1] ^ (r.mt[i - 1] >> 30);
-            r.mt[i] = (r.mt[i] ^ x.wrapping_mul(1664525))
-                .wrapping_add(key[j])
-                .wrapping_add(j as u32);
+            r.mt[i] = (r.mt[i] ^ x.wrapping_mul(1664525)).wrapping_add(key[j]).wrapping_add(j as u32);
             i += 1;
             j += 1;
             if i >= N {
@@ -81,11 +79,7 @@ impl Random {
 
     /// k ≤ 32 random bits.
     pub fn getrandbits(&mut self, k: u32) -> u32 {
-        if k == 0 {
-            0
-        } else {
-            self.genrand() >> (32 - k)
-        }
+        if k == 0 { 0 } else { self.genrand() >> (32 - k) }
     }
 
     /// Uniform on 0..n, n > 0, by rejection on n.bit_length() bits.

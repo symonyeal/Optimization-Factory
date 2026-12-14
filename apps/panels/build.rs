@@ -1,8 +1,8 @@
 //! Records the compiler version for result provenance.
 fn main() {
     println!("cargo:rerun-if-changed=build.rs");
-    println!("cargo:rerun-if-changed=.git/HEAD");
-    println!("cargo:rerun-if-changed=.git/refs/heads");
+    println!("cargo:rerun-if-changed=../../.git/HEAD");
+    println!("cargo:rerun-if-changed=../../.git/refs/heads");
     let rev = std::process::Command::new("git")
         .args(["rev-parse", "HEAD"])
         .output()

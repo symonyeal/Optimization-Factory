@@ -17,12 +17,18 @@ import traffic
 
 ROOT = Path(__file__).resolve().parents[1]
 LABELS = {
-    "dijkstra": "Dijkstra", "bidirectional": "Bidirectional Dijkstra",
-    "fast_paths-CH": "fast_paths CH, rebuilt", "fast_paths-CH-fixed-order": "fast_paths CH, fixed order",
-    "CCH": "Rust CCH", "CCH-4-threads": "Rust CCH, four update threads",
-    "CCH-partial": "Rust CCH, partial update", "CCH-perfect": "Rust CCH, perfect",
-    "overlay-1024-32768": "Overlay 1,024 / 32,768", "overlay-256-4096-65536": "Overlay 256 / 4,096 / 65,536",
-    "routingkit-cch": "RoutingKit CCH", "routingkit-ch": "RoutingKit CH",
+    "dijkstra": "Dijkstra",
+    "bidirectional": "Bidirectional Dijkstra",
+    "fast_paths-CH": "fast_paths CH, rebuilt",
+    "fast_paths-CH-fixed-order": "fast_paths CH, fixed order",
+    "CCH": "Rust CCH",
+    "CCH-4-threads": "Rust CCH, four update threads",
+    "CCH-partial": "Rust CCH, partial update",
+    "CCH-perfect": "Rust CCH, perfect",
+    "overlay-1024-32768": "Overlay 1,024 / 32,768",
+    "overlay-256-4096-65536": "Overlay 256 / 4,096 / 65,536",
+    "routingkit-cch": "RoutingKit CCH",
+    "routingkit-ch": "RoutingKit CH",
 }
 
 
@@ -51,17 +57,21 @@ def scale_payload(path):
             raise ValueError(f"{src['size']}: incomplete or unknown engine population")
         b = next(r for r in local if r["kind"] == "breakeven" and r["requests"] == 10**6)
         first, switches, k = scale.kstar(eng)
-        if (first != b["cheapest_static"] or not close(k, b["k_cch"])
-                or len(switches) != len(b["switches"])
-                or any(e != v["to"] or not close(x, v["k"]) for (x, e), v in zip(switches, b["switches"]))):
+        if (
+            first != b["cheapest_static"]
+            or not close(k, b["k_cch"])
+            or len(switches) != len(b["switches"])
+            or any(e != v["to"] or not close(x, v["k"]) for (x, e), v in zip(switches, b["switches"]))
+        ):
             raise ValueError(f"{src['size']}: cost boundaries do not recompute")
         ups = [r for r in local if r["kind"] == "update"]
         part = next(r for r in local if r["kind"] == "partial")
         if not close(part["f_star"], scale.crossing(*scale.curve(ups))):
             raise ValueError(f"{src['size']}: partial crossover does not recompute")
-        engines = {e: {key: v[key] for key in ("q", "u", "q_pass", "u_pass", "u_wall", "prepare_s",
-                                                "memory_bytes", "checked")}
-                   for e, v in eng.items()}
+        engines = {
+            e: {key: v[key] for key in ("q", "u", "q_pass", "u_pass", "u_wall", "prepare_s", "memory_bytes", "checked")}
+            for e, v in eng.items()
+        }
         for e, v in eng.items():
             if v.get("process_peak_rss_bytes") is not None:
                 engines[e]["process_peak_rss_bytes"] = v["process_peak_rss_bytes"]
@@ -73,24 +83,61 @@ def scale_payload(path):
                 raise ValueError(f"{src['size']}: invalid engine cost")
             if len(v["q_pass"]) != scale.PASSES or len(v["u_pass"]) != scale.PASSES:
                 raise ValueError(f"{src['size']}: incomplete pass population")
-        ties = [e for e, v in engines.items() if e != first
-                and traffic.overlaps(v["q_pass"], engines[first]["q_pass"])]
-        sizes.append({"id": src["size"], "label": src["label"], "nodes": src["nodes"], "arcs": src["arcs"],
-                      "queries": src["queries"], "reachable": src["reachable_time"],
-                      "identity": src["identical_endpoints"], "trees": src["certified_trees"],
-                      "raw_sha256": src["raw_sha256"], "machine": src["machine"], "source": src["source"],
-                      "machines": src.get("machines", {}),
-                      "answer_kind": src["answer_kind"], "timing_contract": src["timing_contract"],
-                      "engines": engines, "k": k, "k_pass": b["k_cch_pass"],
-                      "static": first, "static_overlaps": ties, "switches": b["switches"],
-                      "passes_agree": b["passes_agree"], "f_star": part["f_star"],
-                      "f_star_pass": part["f_star_pass"],
-                      "updates": [{key: u[key] for key in ("sequence", "from", "to", "target_f", "f", "changed",
-                                                            "partial_s", "full_s", "partial_pass", "full_pass",
-                                                            "ratio", "distinguishable")} for u in ups]})
-    return {"sha256": sha, "sizes": sizes, "missing": [s for s in scale.SIZES if s not in ids or s in rejected],
-            "rejected": rejected,
-            "growth": [r for r in rows if r["kind"] == "growth"]}
+        ties = [e for e, v in engines.items() if e != first and traffic.overlaps(v["q_pass"], engines[first]["q_pass"])]
+        sizes.append(
+            {
+                "id": src["size"],
+                "label": src["label"],
+                "nodes": src["nodes"],
+                "arcs": src["arcs"],
+                "queries": src["queries"],
+                "reachable": src["reachable_time"],
+                "identity": src["identical_endpoints"],
+                "trees": src["certified_trees"],
+                "raw_sha256": src["raw_sha256"],
+                "machine": src["machine"],
+                "source": src["source"],
+                "machines": src.get("machines", {}),
+                "answer_kind": src["answer_kind"],
+                "timing_contract": src["timing_contract"],
+                "engines": engines,
+                "k": k,
+                "k_pass": b["k_cch_pass"],
+                "static": first,
+                "static_overlaps": ties,
+                "switches": b["switches"],
+                "passes_agree": b["passes_agree"],
+                "f_star": part["f_star"],
+                "f_star_pass": part["f_star_pass"],
+                "updates": [
+                    {
+                        key: u[key]
+                        for key in (
+                            "sequence",
+                            "from",
+                            "to",
+                            "target_f",
+                            "f",
+                            "changed",
+                            "partial_s",
+                            "full_s",
+                            "partial_pass",
+                            "full_pass",
+                            "ratio",
+                            "distinguishable",
+                        )
+                    }
+                    for u in ups
+                ],
+            }
+        )
+    return {
+        "sha256": sha,
+        "sizes": sizes,
+        "missing": [s for s in scale.SIZES if s not in ids or s in rejected],
+        "rejected": rejected,
+        "growth": [r for r in rows if r["kind"] == "growth"],
+    }
 
 
 def traffic_payload(path):
@@ -100,17 +147,34 @@ def traffic_payload(path):
     for src in (r for r in rows if r["kind"] == "source"):
         series = {}
         for name in ("free", "consecutive", "observed"):
-            group = [r for r in rows if r["kind"] == "regret" and r["region"] == src["region"]
-                     and r["series"] == name and r["group"] == "all"
-                     and not (name == "consecutive" and r["from"] == "midday" and r["to"] == "afternoon")]
+            group = [
+                r
+                for r in rows
+                if r["kind"] == "regret"
+                and r["region"] == src["region"]
+                and r["series"] == name
+                and r["group"] == "all"
+                and not (name == "consecutive" and r["from"] == "midday" and r["to"] == "afternoon")
+            ]
             if not group or any(r["mean"] < 0 for r in group):
                 raise ValueError(f"{src['region']}: missing or invalid regret population")
-            series[name] = {"mean": statistics.fmean(r["mean"] for r in group),
-                            "pairs": group[0]["pairs"], "transitions": len(group)}
-        regions.append({"id": src["region"], "label": "Nationwide" if src["region"] == "korea" else src["region"].title(),
-                        "series": series, "timing_passes": src["repeats"], "queries": src["queries"],
-                        "raw_sha256": src["raw_sha256"],
-                        "machine": src["machine"], "source": src["source"]})
+            series[name] = {
+                "mean": statistics.fmean(r["mean"] for r in group),
+                "pairs": group[0]["pairs"],
+                "transitions": len(group),
+            }
+        regions.append(
+            {
+                "id": src["region"],
+                "label": "Nationwide" if src["region"] == "korea" else src["region"].title(),
+                "series": series,
+                "timing_passes": src["repeats"],
+                "queries": src["queries"],
+                "raw_sha256": src["raw_sha256"],
+                "machine": src["machine"],
+                "source": src["source"],
+            }
+        )
     if not regions:
         raise ValueError("no traffic regions")
     return {"sha256": sha, "regions": regions}
@@ -118,9 +182,13 @@ def traffic_payload(path):
 
 def build_payload(results_dir=ROOT / "results"):
     spath, tpath, ipath = (results_dir / f for f in ("scale.jsonl", "traffic.jsonl", "industry.json"))
-    return {"schema": 4, "labels": LABELS, "scale": scale_payload(spath) if spath.exists() else None,
-            "traffic": traffic_payload(tpath) if tpath.exists() else None,
-            "industry": json.loads(ipath.read_text(encoding="utf-8")) if ipath.exists() else None}
+    return {
+        "schema": 4,
+        "labels": LABELS,
+        "scale": scale_payload(spath) if spath.exists() else None,
+        "traffic": traffic_payload(tpath) if tpath.exists() else None,
+        "industry": json.loads(ipath.read_text(encoding="utf-8")) if ipath.exists() else None,
+    }
 
 
 def javascript(payload):

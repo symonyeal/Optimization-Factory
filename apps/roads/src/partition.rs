@@ -32,24 +32,14 @@ pub(crate) struct Partition {
 }
 
 /// The partition whose undirected edge e lies in cell owner[e] (NONE when cut), of `cells` cells.
-pub(crate) fn assemble(
-    n: usize,
-    edges: &[(u32, u32)],
-    edge: &[u32],
-    owner: &[u32],
-    cells: u32,
-) -> Partition {
+pub(crate) fn assemble(n: usize, edges: &[(u32, u32)], edge: &[u32], owner: &[u32], cells: u32) -> Partition {
     let cell: Vec<u32> = edge.iter().map(|&e| owner[e as usize]).collect();
     // A node is interior to one cell or a boundary node.
     let mut home = vec![NONE - 1; n]; // NONE - 1: no incident edge yet
     for (e, &(x, y)) in edges.iter().enumerate() {
         for v in [x, y] {
             let h = &mut home[v as usize];
-            *h = if *h == NONE - 1 || *h == owner[e] {
-                owner[e]
-            } else {
-                NONE
-            };
+            *h = if *h == NONE - 1 || *h == owner[e] { owner[e] } else { NONE };
         }
     }
     let on = |v: usize| home[v] == NONE;
@@ -66,11 +56,7 @@ pub(crate) fn assemble(
         b.sort_unstable();
         b.dedup();
     }
-    Partition {
-        cell,
-        home,
-        members,
-    }
+    Partition { cell, home, members }
 }
 
 /// The undirected edges {x, y}, x < y, of g, ascending, and for each arc in CSR order its edge.
@@ -92,10 +78,7 @@ pub(crate) fn undirected(g: &Graph) -> (Vec<(u32, u32)>, Vec<u32>) {
 
 /// Nodes incident to the edges of a piece, ascending.
 pub(crate) fn endpoints(edges: &[(u32, u32)], piece: &[u32]) -> Vec<u32> {
-    let mut v: Vec<u32> = piece
-        .iter()
-        .flat_map(|&e| [edges[e as usize].0, edges[e as usize].1])
-        .collect();
+    let mut v: Vec<u32> = piece.iter().flat_map(|&e| [edges[e as usize].0, edges[e as usize].1]).collect();
     v.sort_unstable();
     v.dedup();
     v
@@ -111,10 +94,8 @@ pub(crate) fn bisect(
     model: Model,
 ) -> (Vec<u32>, Vec<u32>) {
     let local = |v: u32| nodes.binary_search(&v).unwrap();
-    let ends: Vec<(usize, usize)> = piece
-        .iter()
-        .map(|&e| (local(edges[e as usize].0), local(edges[e as usize].1)))
-        .collect();
+    let ends: Vec<(usize, usize)> =
+        piece.iter().map(|&e| (local(edges[e as usize].0), local(edges[e as usize].1))).collect();
     let side = separate(nodes, &ends, xy, model);
     let (mut a, mut b) = (Vec::new(), Vec::new());
     for (&e, &(x, y)) in piece.iter().zip(&ends) {
@@ -131,25 +112,14 @@ pub(crate) fn bisect(
 /// project the nodes on a direction, take the first and last quarters as sources and sinks, and cut
 /// a minimum set of edges (graph model) or nodes (hypergraph model) between them. Side 0 is the
 /// source side, 1 the sink side, 2 a separator node (hypergraph model).
-pub(crate) fn separate(
-    nodes: &[u32],
-    ends: &[(usize, usize)],
-    xy: &[(f64, f64)],
-    model: Model,
-) -> Vec<u8> {
+pub(crate) fn separate(nodes: &[u32], ends: &[(usize, usize)], xy: &[(f64, f64)], model: Model) -> Vec<u8> {
     let k = nodes.len().div_ceil(4);
     let mut best: Option<(usize, Vec<u8>)> = None;
     for (p, q) in [(1.0, 0.0), (0.0, 1.0), (1.0, 1.0), (1.0, -1.0)] {
         let mut order: Vec<usize> = (0..nodes.len()).collect();
         let proj = |i: usize| p * xy[nodes[i] as usize].0 + q * xy[nodes[i] as usize].1;
         order.sort_by(|&i, &j| proj(i).total_cmp(&proj(j)));
-        let (size, side) = cut(
-            nodes.len(),
-            ends,
-            &order[..k],
-            &order[nodes.len() - k..],
-            model,
-        );
+        let (size, side) = cut(nodes.len(), ends, &order[..k], &order[nodes.len() - k..], model);
         if best.as_ref().is_none_or(|b| size < b.0) {
             best = Some((size, side));
         }
@@ -161,20 +131,11 @@ pub(crate) fn separate(
 /// unit capacities on edges (graph model) or nodes (hypergraph model, nodes split into in and out
 /// copies; where a source and a sink are adjacent no node cut exists and an edge cut is taken).
 /// Paths are augmented by their bottleneck. Returns the cut size and each node's side.
-fn cut(
-    n: usize,
-    ends: &[(usize, usize)],
-    s: &[usize],
-    t: &[usize],
-    model: Model,
-) -> (usize, Vec<u8>) {
+fn cut(n: usize, ends: &[(usize, usize)], s: &[usize], t: &[usize], model: Model) -> (usize, Vec<u8>) {
     const INF: i64 = i64::MAX / 4;
     let split = model == Model::Hypergraph;
     let io = |v: usize| if split { (2 * v, 2 * v + 1) } else { (v, v) }; // in and out copies
-    let (src, snk) = (
-        if split { 2 * n } else { n },
-        if split { 2 * n + 1 } else { n + 1 },
-    );
+    let (src, snk) = (if split { 2 * n } else { n }, if split { 2 * n + 1 } else { n + 1 });
     // Arcs in pairs: arc i and its reverse i ^ 1.
     let (mut to, mut cap, mut adj) = (Vec::new(), Vec::new(), vec![Vec::new(); snk + 1]);
     let mut arc = |x: usize, y: usize, c: i64, r: i64| {
@@ -234,8 +195,7 @@ fn cut(
                 // Adjacent terminal sets cannot be separated by nonterminal nodes.
                 return cut(n, ends, s, t, Model::Graph);
             }
-            path.iter()
-                .for_each(|&i| (cap[i], cap[i ^ 1]) = (cap[i] - b, cap[i ^ 1] + b));
+            path.iter().for_each(|&i| (cap[i], cap[i ^ 1]) = (cap[i] - b, cap[i ^ 1] + b));
             flow += b as usize;
         }
     }
@@ -294,21 +254,11 @@ mod tests {
     #[test]
     fn blocking_flow_cuts_match_exhaustive_separators() {
         for n in 2..=6 {
-            let edges: Vec<_> = (0..n)
-                .flat_map(|u| (u + 1..n).map(move |v| (u, v)))
-                .collect();
+            let edges: Vec<_> = (0..n).flat_map(|u| (u + 1..n).map(move |v| (u, v))).collect();
             for seed in 0..128usize {
-                let bits = if n <= 4 {
-                    seed
-                } else {
-                    seed.wrapping_mul(0x9e3779b9)
-                };
-                let ends: Vec<_> = edges
-                    .iter()
-                    .enumerate()
-                    .filter(|(i, _)| bits & (1 << i) != 0)
-                    .map(|(_, e)| *e)
-                    .collect();
+                let bits = if n <= 4 { seed } else { seed.wrapping_mul(0x9e3779b9) };
+                let ends: Vec<_> =
+                    edges.iter().enumerate().filter(|(i, _)| bits & (1 << i) != 0).map(|(_, e)| *e).collect();
                 let terminals: Vec<_> = if n >= 4 {
                     vec![(vec![0], vec![n - 1]), (vec![0, 1], vec![n - 2, n - 1])]
                 } else {
@@ -317,14 +267,9 @@ mod tests {
                 for (s, t) in terminals {
                     let edge_cut = (0..1usize << n)
                         .filter(|mask| {
-                            s.iter().all(|&v| mask & (1 << v) != 0)
-                                && t.iter().all(|&v| mask & (1 << v) == 0)
+                            s.iter().all(|&v| mask & (1 << v) != 0) && t.iter().all(|&v| mask & (1 << v) == 0)
                         })
-                        .map(|mask| {
-                            ends.iter()
-                                .filter(|&&(u, v)| (mask >> u) & 1 != (mask >> v) & 1)
-                                .count()
-                        })
+                        .map(|mask| ends.iter().filter(|&&(u, v)| (mask >> u) & 1 != (mask >> v) & 1).count())
                         .min()
                         .unwrap();
                     assert_eq!(cut(n, &ends, &s, &t, Model::Graph).0, edge_cut);

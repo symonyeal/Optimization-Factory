@@ -1,0 +1,10 @@
+/target
+__pycache__/
+data/fetched/
+results/scratch/
+dist/
+playwright-report/
+test-results/
+.releases/
+.srl-releases/
+*.writer.lock

@@ -1,0 +1,48 @@
+{
+  "QBL.xlsx": {
+    "url": "https://www.ams.usda.gov/sites/default/files/media/QBL.xlsx",
+    "page": "https://www.ams.usda.gov/selling-food/solicitations",
+    "retrieved_utc": "2026-10-15T07:16:47Z",
+    "sha256": "b7b8414a821ab02b3a272d3f1c6173c0bcbbf55ac8a4c7d458114e5218b28822",
+    "bytes": 113416,
+    "last_modified": "Fri, 02 Oct 2026 10:56:37 GMT",
+    "stated_date": null,
+    "release": "current snapshot; no historical releases linked",
+    "terms": "none stated in file or page; U.S. Government work (17 U.S.C. 105), presumed public domain"
+  },
+  "CPPNewVendorQualificationRequirements.pdf": {
+    "url": "https://www.ams.usda.gov/sites/default/files/media/CPPNewVendorQualificationRequirements.pdf",
+    "page": "https://www.ams.usda.gov/selling-food-to-usda/resources",
+    "retrieved_utc": "2026-10-15T07:16:47Z",
+    "sha256": "e42a883f24577777e84a4b0e09abc1a754b12098e419301b4a0f975e69ffa9fc",
+    "bytes": 2055687,
+    "last_modified": "Mon, 15 Sep 2025 04:48:57 GMT",
+    "stated_date": null,
+    "release": "current snapshot",
+    "terms": "none stated; U.S. Government work (17 U.S.C. 105), presumed public domain"
+  },
+  "QBL-2025-06-20.xlsx": {
+    "url": "https://web.archive.org/web/20250620030139id_/https://www.ams.usda.gov/sites/default/files/media/QBL.xlsx",
+    "page": "https://www.ams.usda.gov/sites/default/files/media/QBL.xlsx",
+    "retrieved_utc": "2026-10-25T19:35:30Z",
+    "captured_utc": "2025-06-20T03:01:39Z",
+    "sha256": "8ab793d0c6430aa1d93a36bd229da7953b49b2054aa9f5ad27621b383a7e433f",
+    "bytes": 93999,
+    "last_modified": "Fri, 06 Jun 2025 19:16:57 GMT",
+    "stated_date": null,
+    "release": "earlier QBL.xlsx: Internet Archive capture 20250620030139; archive SHA-1 (base32) DNGKANQH6WRSDHC5PWB7XLGRQRQJMANS matches the download",
+    "terms": "U.S. Government work (17 U.S.C. 105), presumed public domain; archived copy"
+  },
+  "QBL-2025-11-22.xlsx": {
+    "url": "https://web.archive.org/web/20251122035200id_/https://www.ams.usda.gov/sites/default/files/media/QBL.xlsx",
+    "page": "https://www.ams.usda.gov/sites/default/files/media/QBL.xlsx",
+    "retrieved_utc": "2026-10-25T19:35:30Z",
+    "captured_utc": "2025-11-22T03:52:00Z",
+    "sha256": "112b7960507ee81d4b28a1bf64091f4c79a6f692fe13709c2d6f34bf8f90676b",
+    "bytes": 109011,
+    "last_modified": "Wed, 12 Nov 2025 14:25:23 GMT",
+    "stated_date": null,
+    "release": "earlier QBL.xlsx: Internet Archive capture 20251122035200; archive SHA-1 (base32) SCDUSEDF427VOV46LTBTB6VC6TOUKYIG matches the download",
+    "terms": "U.S. Government work (17 U.S.C. 105), presumed public domain; archived copy"
+  }
+}

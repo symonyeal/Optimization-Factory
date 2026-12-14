@@ -1,0 +1,60 @@
+{
+  "agrees": true,
+  "better_dual": false,
+  "better_primal": false,
+  "bundle": {
+    "code": {
+      "commit": "cbf68bfdcc916a82362432102812768ebb8566ab",
+      "dirty": false,
+      "source": "43dd0fc8f04e4585e9aadeaeffe54ae298726f8d0dfec7d09c03bf0ff46ee331"
+    },
+    "command": [
+      "pf",
+      "bench",
+      "--run",
+      "--missing",
+      "--time",
+      "600",
+      "--jobs",
+      "4",
+      "--allow-long"
+    ],
+    "host": {
+      "arch": "x86_64",
+      "cpu": "AMD64 Family 25 Model 68 Stepping 1, AuthenticAMD",
+      "node": "DESKTOP-5OHCPE2",
+      "os": "windows",
+      "pf": "0.2.0",
+      "scip": 10.0
+    },
+    "inputs": {
+      "meanvar-orl400_05_e_7": "b9d382d84bd1416db7b89c3fc26a66a9681df55c9006d0fb497b5bae1b0e86ce"
+    },
+    "key": "ml-meanvar-orl400_05_e_7",
+    "pa": {
+      "name": "meanvar-orl400_05_e_7",
+      "tl": 600.0
+    },
+    "payload": "070ae1391beff3f3aa895fae47de725bf941bd48f701710abd4f128bf7a98259",
+    "schema": 3
+  },
+  "c": {
+    "bd": 97.97099591994221,
+    "bs": "SCIP getDualbound",
+    "f": 102.21237949308359,
+    "first": "TimeLimit",
+    "g": 0.041495791353026654,
+    "msg": "TimeLimit",
+    "nd": 150,
+    "ps": true,
+    "rg": 0.043292236986212304,
+    "rt": 95.05578570418004,
+    "sg": 1.0,
+    "sn": "min",
+    "st": "limit",
+    "t": 599.2163041
+  },
+  "db": 99.48264321,
+  "pb": 99.48264489,
+  "wall": 599.8885704
+}

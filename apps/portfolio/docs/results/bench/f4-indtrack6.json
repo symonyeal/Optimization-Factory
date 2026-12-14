@@ -1,0 +1,81 @@
+{
+  "N": 457,
+  "a_in": 1.0000000150861554e-9,
+  "a_out": 0.00416591349845596,
+  "b_in": 1.0,
+  "b_out": 0.9163226897512662,
+  "bundle": {
+    "code": {
+      "commit": "cbf68bfdcc916a82362432102812768ebb8566ab",
+      "dirty": false,
+      "source": "43dd0fc8f04e4585e9aadeaeffe54ae298726f8d0dfec7d09c03bf0ff46ee331"
+    },
+    "command": [
+      "pf",
+      "bench",
+      "--run",
+      "--missing",
+      "--time",
+      "600",
+      "--jobs",
+      "4",
+      "--allow-long"
+    ],
+    "host": {
+      "arch": "x86_64",
+      "cpu": "AMD64 Family 25 Model 68 Stepping 1, AuthenticAMD",
+      "node": "DESKTOP-5OHCPE2",
+      "os": "windows",
+      "pf": "0.2.0",
+      "scip": 10.0
+    },
+    "inputs": {
+      "indtrack6": "f80a06a0d4ed86c774745d242fd0e0a0eb0576bf901e7934a3324b359debaefc"
+    },
+    "key": "f4-indtrack6",
+    "pa": {
+      "K": 40,
+      "k": 6,
+      "tl": 600.0
+    },
+    "payload": "a036bf5654afdbfcc9572efe15189760399cb9b125dadd8f6b4f20787aa31207",
+    "schema": 3
+  },
+  "c1": {
+    "bd": 0.0,
+    "bs": "mip_dual_bound",
+    "f": 0.0,
+    "first": null,
+    "g": 0.0,
+    "msg": "Optimal",
+    "nd": 1,
+    "ps": true,
+    "rg": 0.0,
+    "rt": null,
+    "sg": 1.0,
+    "sn": "min",
+    "st": "opt",
+    "t": 0.0663331
+  },
+  "c2": {
+    "bd": 0.0,
+    "bs": "mip_dual_bound",
+    "f": 0.0,
+    "first": null,
+    "g": 0.0,
+    "msg": "Optimal",
+    "nd": 1,
+    "ps": true,
+    "rg": 0.0,
+    "rt": null,
+    "sg": 1.0,
+    "sn": "min",
+    "st": "opt",
+    "t": 0.2465026
+  },
+  "drop": 0,
+  "names": 40,
+  "te_in": 0.022575167212049285,
+  "te_out": 0.030820112725162628,
+  "wall": 0.334732
+}

@@ -45,9 +45,7 @@ def bits(vector):
 #: Inputs and recorded answers, from data/reference/. ``conflicting_assignment``
 #: is null where the reference returned ``[]`` (equivalent).
 _EQUIV = load_data("reference", "fkb-equivalency-vectors.json")["vectors"]
-EQUIVALENCY_VECTORS = [
-    (v["name"], v["cnf"], v["dnf"], v["conflicting_assignment"]) for v in _EQUIV
-]
+EQUIVALENCY_VECTORS = [(v["name"], v["cnf"], v["dnf"], v["conflicting_assignment"]) for v in _EQUIV]
 
 
 @pytest.mark.parametrize(
@@ -104,12 +102,8 @@ def test_reference_vectors_5_and_6_are_the_same_pair_transposed():
 #: genuine conflicting assignment; the file's last two carry a bare "% 1" that is
 #: not one in either direction, and are exercised without a reference witness.
 _COND = load_data("reference", "fkb-condition-vectors.json")
-CONDITION_VECTORS = [
-    (v["cnf"], v["dnf"], v["conflicting_assignment"]) for v in _COND["vectors"]
-]
-CONDITION_VECTORS_WITHOUT_A_USABLE_WITNESS = [
-    (v["cnf"], v["dnf"]) for v in _COND["vectors_without_a_usable_witness"]
-]
+CONDITION_VECTORS = [(v["cnf"], v["dnf"], v["conflicting_assignment"]) for v in _COND["vectors"]]
+CONDITION_VECTORS_WITHOUT_A_USABLE_WITNESS = [(v["cnf"], v["dnf"]) for v in _COND["vectors_without_a_usable_witness"]]
 
 
 @pytest.mark.parametrize("cnf,dnf,reference_ca", CONDITION_VECTORS)
@@ -127,9 +121,7 @@ def test_matches_the_reference_check_conditions_vectors(cnf, dnf, reference_ca):
     assert verdict.reason.startswith(("cond_", "constant"))
 
     S = bits([1 if (i + 1) in reference_ca else 0 for i in range(max(C.n, D.n))])
-    assert is_conflict(C, D, S), (
-        "the assignment the MATLAB recorded is not a conflict under this port"
-    )
+    assert is_conflict(C, D, S), "the assignment the MATLAB recorded is not a conflict under this port"
     assert is_conflict(C, D, verdict.CA)
     assert fk_b(C, D, validate=True).dual is False
 

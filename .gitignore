@@ -18,8 +18,7 @@ FK- B/FK-master/
 
 # Lean build output and the Mathlib cache (rebuilt by `lake exe cache get && lake build`).
 lean/.lake/
-experiments/readonce_dag/target/
-experiments/frequency_constant/target/
+target/
 
 # LaTeX build output; thesis/main.pdf is committed.
 thesis/*.aux

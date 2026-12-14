@@ -93,9 +93,7 @@ def test_epsilon_matches_the_thesis_values():
     for instance_id, want in expected.items():
         inst = load(instance_id)
         assert str(eps_exact(inst.cnf, inst.dnf)) == want, instance_id
-        assert eps(inst.cnf, inst.dnf) == pytest.approx(
-            float(eps_exact(inst.cnf, inst.dnf))
-        )
+        assert eps(inst.cnf, inst.dnf) == pytest.approx(float(eps_exact(inst.cnf, inst.dnf)))
 
 
 def test_modified_variant_never_grows_the_tree():
@@ -139,9 +137,7 @@ def test_max_nodes_guard():
 def test_agrees_with_oracle_on_library(instance_id, variant, split_rule):
     inst = load(instance_id)
     truth = is_dual_oracle(inst.cnf, inst.dnf)
-    tree = fk_a(
-        inst.cnf, inst.dnf, variant=variant, split_rule=split_rule, validate=True
-    )
+    tree = fk_a(inst.cnf, inst.dnf, variant=variant, split_rule=split_rule, validate=True)
     assert tree.dual == truth
 
 
@@ -169,10 +165,7 @@ def test_agrees_with_oracle_on_random_instances(rng):
         for variant in VARIANTS:
             for rule in SPLIT_RULES:
                 tree = fk_a(cnf, MBF, variant=variant, split_rule=rule, validate=True)
-                assert tree.dual == truth, (
-                    f"n={n} cnf={cnf.label()} MBF={MBF.label()} "
-                    f"variant={variant} rule={rule}"
-                )
+                assert tree.dual == truth, f"n={n} cnf={cnf.label()} MBF={MBF.label()} variant={variant} rule={rule}"
     assert checked_dual > 50, "not enough genuinely dual cases were exercised"
 
 
@@ -195,9 +188,7 @@ def test_certificates_certify_the_root_instance(rng):
         tree = fk_a(cnf, MBF, exact_ca=True)
         if tree.dual or tree.verdict is None or tree.verdict.CA is None:
             continue
-        assert verify_CA(cnf, MBF, tree.verdict.CA), (
-            f"bad certificate for cnf={cnf.label()} MBF={MBF.label()}"
-        )
+        assert verify_CA(cnf, MBF, tree.verdict.CA), f"bad certificate for cnf={cnf.label()} MBF={MBF.label()}"
         checked += 1
     assert checked > 40, "not enough certificates were produced to be meaningful"
 

@@ -156,10 +156,9 @@ module imports Sage at package load. `python -m fka env` reports availability.
 
 ### Checks
 
-The Sage job in `.github/workflows/tests.yml` runs the full Python suite and
-the two algorithm verifiers in the Sage 10.9 image pinned there. Check that
-job for the revision being used; a historical local run establishes no current
-Sage result. The Dockerfile uses the same image for browser notebooks.
+No automated job runs the Sage suite: `gate.py` runs without Sage. Run the
+commands below in the Sage 10.9 image that the Dockerfile pins (also used for
+browser notebooks); a historical local run establishes no current Sage result.
 
 With Sage's interpreter:
 

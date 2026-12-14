@@ -12,13 +12,14 @@ lp GATES  : partition LP and N1, N0 reduced by symmetry; GATES from the leaves u
             "|&|" is GK f_2 (a second), "|&|&" is TK S_2 (about three minutes).
 Usage: python experiments/subcube_norm.py check | lp "|&|"
 """
+
 import sys
 from math import log2
 
 import numpy as np
 
-NU = [-1, 1, 1, 0]                                                # OR(x0, x1): nu(OR = 1) = 2
-SIGMA = [-1, 1, 1, 0, 1, 0, -1, 0, 1, -1, -1, 0, 0, 0, 0, 1]      # S_1: sigma(S_1 = 1) = -2
+NU = [-1, 1, 1, 0]  # OR(x0, x1): nu(OR = 1) = 2
+SIGMA = [-1, 1, 1, 0, 1, 0, -1, 0, 1, -1, -1, 0, 0, 0, 0, 1]  # S_1: sigma(S_1 = 1) = -2
 
 
 def masses(mu, n):
@@ -35,19 +36,27 @@ def check():
     f2 = lambda x: S1(x) | S1(x >> 4)
     mu4 = [NU[x & 3] * NU[x >> 2] for x in range(16)]
     rho = [mu4[x & 15] * SIGMA[x >> 4] for x in range(256)]
-    for name, mu, n, F in (("nu, OR", NU, 2, OR), ("nu x nu, S_1", mu4, 4, S1),
-                           ("sigma, S_1", SIGMA, 4, S1), ("rho, f_2", rho, 8, f2)):
+    for name, mu, n, F in (
+        ("nu, OR", NU, 2, OR),
+        ("nu x nu, S_1", mu4, 4, S1),
+        ("sigma, S_1", SIGMA, 4, S1),
+        ("rho, f_2", rho, 8, f2),
+    ):
         g = masses(mu, n)
-        print(f"{name}: total {sum(mu)}, mu(F=1) = {sum(m for x, m in enumerate(mu) if F(x))}, "
-              f"max |mu(Q)| over {g.size} subcubes = {np.abs(g).max()}")
+        print(
+            f"{name}: total {sum(mu)}, mu(F=1) = {sum(m for x, m in enumerate(mu) if F(x))}, "
+            f"max |mu(Q)| over {g.size} subcubes = {np.abs(g).max()}"
+        )
     u, N1, N0 = 10, 10, 9
     for k in range(3, 9):
         v = 2 ** (2 * k - 1)
         u = u * u * (2 - u * u)
-        a1, a0 = N1 * N1, min(1 + N1 * N1, N0 + N1 * N0)        # AND(f_{k-1}, f_{k-1})
-        N1, N0 = min(1 + a0 * a0, a1 + a0 * a1), a0 * a0         # OR of two such
-        print(f"f_{k}: v={v:5d}  log2|u|/v = {log2(abs(u)) / v:.10f}  log2(|u| + |1-u|)/v = "
-              f"{log2(abs(u) + abs(1 - u)) / v:.10f}  log2 N1/v <= {log2(N1) / v:.10f}")
+        a1, a0 = N1 * N1, min(1 + N1 * N1, N0 + N1 * N0)  # AND(f_{k-1}, f_{k-1})
+        N1, N0 = min(1 + a0 * a0, a1 + a0 * a1), a0 * a0  # OR of two such
+        print(
+            f"f_{k}: v={v:5d}  log2|u|/v = {log2(abs(u)) / v:.10f}  log2(|u| + |1-u|)/v = "
+            f"{log2(abs(u) + abs(1 - u)) / v:.10f}  log2 N1/v <= {log2(N1) / v:.10f}"
+        )
 
 
 def build(gates):
@@ -55,7 +64,7 @@ def build(gates):
     if any(op not in "&|" for op in gates):
         raise ValueError("gates must use only '&' and '|'")
     val, size = np.array([0, 1]), np.array([1, 1])
-    n = np.array([[1, 0], [0, 1], [1, 1]])            # subcube types: 0, 1, free
+    n = np.array([[1, 0], [0, 1], [1, 1]])  # subcube types: 0, 1, free
     for op in gates:
         P, S = len(val), len(n)
         iu = np.triu_indices(P)
@@ -63,7 +72,7 @@ def build(gates):
         size = np.where(iu[0] == iu[1], 1, 2) * size[iu[0]] * size[iu[1]]
         rows = []
         for a in range(S):
-            M = np.einsum("i,bj->bij", n[a], n[a:])   # n[a, i] n[b, j] for b >= a
+            M = np.einsum("i,bj->bij", n[a], n[a:])  # n[a, i] n[b, j] for b >= a
             T = M + M.transpose(0, 2, 1)
             T[:, np.arange(P), np.arange(P)] = M[:, np.arange(P), np.arange(P)]
             rows.append(T[:, iu[0], iu[1]])
@@ -78,6 +87,7 @@ def lp(gates):
     has1, has0 = (n * val > 0).any(1), (n * (1 - val) > 0).any(1)
     mono = ~(has1 & has0)
     free = (None, None)
+
     def maximum(weights, constraints, bounds):
         result = linprog(-weights, A_ub=constraints, b_ub=bounds, bounds=free)
         if not result.success:
@@ -88,9 +98,11 @@ def lp(gates):
     A, b = np.vstack([n, -n]), np.ones(2 * len(n))
     N1 = maximum(size * val, A, b)
     N0 = maximum(size * (1 - val), A, b)
-    print(f"{gates}: {int(size.sum()).bit_length() - 1} variables, {len(val)} point types, "
-          f"{len(n)} subcube types ({mono.sum()} monochromatic)\n"
-          f"  partition LP = {part:.4f}  N1 = {N1:.4f}  N0 = {N0:.4f}")
+    print(
+        f"{gates}: {int(size.sum()).bit_length() - 1} variables, {len(val)} point types, "
+        f"{len(n)} subcube types ({mono.sum()} monochromatic)\n"
+        f"  partition LP = {part:.4f}  N1 = {N1:.4f}  N0 = {N0:.4f}"
+    )
 
 
 if __name__ == "__main__":

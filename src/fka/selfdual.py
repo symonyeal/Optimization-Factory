@@ -96,9 +96,7 @@ def automorphisms(MBF: Hypergraph, cap: Optional[int] = None):
     Returns ``(perms, capped)``; ``capped`` says the enumeration stopped early,
     so ``len(perms)`` is a lower bound on the order rather than the order.
     """
-    return term_set_automorphisms(
-        [MBF], cap=MAX_GROUP_ORDER if cap is None else cap, partial=True
-    )
+    return term_set_automorphisms([MBF], cap=MAX_GROUP_ORDER if cap is None else cap, partial=True)
 
 
 def pair_automorphisms(cnf: Hypergraph, dnf: Hypergraph, cap: Optional[int] = None):
@@ -107,9 +105,7 @@ def pair_automorphisms(cnf: Hypergraph, dnf: Hypergraph, cap: Optional[int] = No
     The right object mid-recursion, where the subproblems need not be a dual
     pair and ``Aut(C) = Aut(D)`` (Lemma 3.3.1) no longer applies.
     """
-    return term_set_automorphisms(
-        [cnf, dnf], cap=MAX_GROUP_ORDER if cap is None else cap, partial=True
-    )
+    return term_set_automorphisms([cnf, dnf], cap=MAX_GROUP_ORDER if cap is None else cap, partial=True)
 
 
 def is_transitive(perms: Sequence[Sequence[int]], n: int) -> bool:
@@ -141,8 +137,13 @@ def is_primitive(perms: Sequence[Sequence[int]], n: int) -> bool:
 #: Self-transversal, ``|Aut| = 168``, 2-transitive. The one definition;
 #: :mod:`fka.instances` builds its Fano families from these.
 FANO_LINES: tuple[tuple[int, ...], ...] = (
-    (1, 2, 4), (2, 3, 5), (3, 4, 6), (4, 5, 7),
-    (1, 5, 6), (2, 6, 7), (1, 3, 7),
+    (1, 2, 4),
+    (2, 3, 5),
+    (3, 4, 6),
+    (4, 5, 7),
+    (1, 5, 6),
+    (2, 6, 7),
+    (1, 3, 7),
 )
 
 

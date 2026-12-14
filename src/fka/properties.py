@@ -156,14 +156,10 @@ class Properties:
             "degrees": list(self.degrees),
             "irredundant": self.irredundant,
             "conformal": self.conformal,
-            "nonconformal_clique": (
-                None if self.nonconformal_clique is None else list(self.nonconformal_clique)
-            ),
+            "nonconformal_clique": (None if self.nonconformal_clique is None else list(self.nonconformal_clique)),
             "alpha_acyclic": self.alpha_acyclic,
             "read_once": self.read_once,
-            "graph_classes": (
-                None if self.graph_classes is None else self.graph_classes.to_json()
-            ),
+            "graph_classes": (None if self.graph_classes is None else self.graph_classes.to_json()),
             "isolated_vertices": [v + 1 for v in self.isolated_vertices],
             "labels": self.labels(),
         }

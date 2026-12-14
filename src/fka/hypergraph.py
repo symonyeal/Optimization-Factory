@@ -78,9 +78,7 @@ class Hypergraph:
         mask = (1 << self.n) - 1
         for t in self.edges:
             if t & ~mask:
-                raise ValueError(
-                    f"term {bin(t)} references a variable outside 0..{self.n - 1}"
-                )
+                raise ValueError(f"term {bin(t)} references a variable outside 0..{self.n - 1}")
         # Direct construction is public and useful for the degenerate ``{{}}``,
         # so the canonical invariant is enforced here too, not only in
         # from_bitsets.
@@ -116,8 +114,7 @@ class Hypergraph:
             for v in term:
                 if not 0 <= v - shift < n:
                     raise ValueError(
-                        f"variable {v} out of range for {n} variables "
-                        f"({'1' if one_indexed else '0'}-indexed input)"
+                        f"variable {v} out of range for {n} variables ({'1' if one_indexed else '0'}-indexed input)"
                     )
             packed.append(bits(v - shift for v in term))
         return cls.from_bitsets(n, packed)
@@ -139,9 +136,7 @@ class Hypergraph:
         for i, row in enumerate(rows):
             for j, val in enumerate(row):
                 if val not in (0, 1):
-                    raise ValueError(
-                        f"incidence matrix entry ({i},{j}) is {val!r}; expected 0 or 1"
-                    )
+                    raise ValueError(f"incidence matrix entry ({i},{j}) is {val!r}; expected 0 or 1")
             packed.append(bits(j for j, val in enumerate(row) if val == 1))
         return cls.from_bitsets(n, packed)
 
@@ -168,10 +163,7 @@ class Hypergraph:
             return "{}"
         return (
             "{"
-            + ",".join(
-                "{" + ",".join(str(v) for v in term) + "}"
-                for term in self.to_sets(one_indexed=one_indexed)
-            )
+            + ",".join("{" + ",".join(str(v) for v in term) + "}" for term in self.to_sets(one_indexed=one_indexed))
             + "}"
         )
 
@@ -233,9 +225,7 @@ class Hypergraph:
         keeping the two apart is what lets a node report what it discarded.
         """
         if self.n != other.n:
-            raise ValueError(
-                f"cannot combine functions on {self.n} and {other.n} variables"
-            )
+            raise ValueError(f"cannot combine functions on {self.n} and {other.n} variables")
         return Hypergraph.from_bitsets(self.n, self.edges + other.edges)
 
     def restricted_to(self, variables: Sequence[int]) -> tuple["Hypergraph", list[int]]:
@@ -245,9 +235,7 @@ class Hypergraph:
         otherwise treat isolated variables as real points and inflate the group.
         """
         remap = {old: new for new, old in enumerate(variables)}
-        packed = [
-            bits(remap[v] for v in verts(t) if v in remap) for t in self.edges
-        ]
+        packed = [bits(remap[v] for v in verts(t) if v in remap) for t in self.edges]
         return Hypergraph.from_bitsets(len(variables), packed), list(variables)
 
     def compact(self) -> tuple["Hypergraph", list[int]]:

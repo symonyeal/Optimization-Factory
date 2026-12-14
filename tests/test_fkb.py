@@ -53,9 +53,7 @@ def brute_conflict(cnf, dnf):
 @pytest.mark.parametrize("split_rule", SPLIT_RULES)
 def test_agrees_with_oracle_on_library(instance_id, variant, split_rule):
     inst = load(instance_id)
-    tree = fk_b(
-        inst.cnf, inst.dnf, variant=variant, split_rule=split_rule, validate=True
-    )
+    tree = fk_b(inst.cnf, inst.dnf, variant=variant, split_rule=split_rule, validate=True)
     assert tree.dual == is_dual_oracle(inst.cnf, inst.dnf)
 
 
@@ -85,10 +83,7 @@ def test_agrees_with_oracle_on_random_instances(rng):
         for variant in VARIANTS:
             for rule in SPLIT_RULES:
                 tree = fk_b(cnf, dnf, variant=variant, split_rule=rule, validate=True)
-                assert tree.dual == truth, (
-                    f"n={n} C={cnf.label()} D={dnf.label()} "
-                    f"variant={variant} rule={rule}"
-                )
+                assert tree.dual == truth, f"n={n} C={cnf.label()} D={dnf.label()} variant={variant} rule={rule}"
     assert seeded_dual > 50, "not enough genuinely equivalent cases were exercised"
 
 
@@ -442,9 +437,7 @@ def test_max_nodes_guard():
 def test_redundancy_check_switch_is_recorded_on_the_node():
     inst = load("f2g2")
     reduced = fk_b(inst.cnf, inst.dnf)
-    assert any(n.cut_C or n.cut_D for n in reduced), (
-        "no node needed reduction, so the switch below proves nothing"
-    )
+    assert any(n.cut_C or n.cut_D for n in reduced), "no node needed reduction, so the switch below proves nothing"
     assert all(not (n.cut_C or n.cut_D) for n in fk_b(inst.cnf, inst.dnf, redundancy_check=False))
 
 

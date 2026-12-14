@@ -1,6 +1,6 @@
 """Check Rust counts against the recorded computations and the hypergraph engine."""
+
 import json
-import os
 import subprocess
 import sys
 from pathlib import Path
@@ -18,16 +18,16 @@ sys.path.insert(0, str(ROOT / "experiments"))
 import readonce_formulas as formulas  # noqa: E402
 from iso_classes import classes  # noqa: E402
 
-EXE = ROOT / "experiments/readonce_dag/target/release/readonce_dag"
-EXE = EXE.with_suffix(".exe") if EXE.with_suffix(".exe").exists() else EXE
-pytestmark = pytest.mark.skipif(not EXE.exists() and not os.environ.get("CI"), reason="readonce_dag not built")
+EXE = formulas.EXE
+pytestmark = pytest.mark.skipif(not EXE.exists(), reason="readonce_dag not built: cargo build --release")
 FLAG = {"degree_sum": [], "leftmost": ["--leftmost"], "guarded": ["--guarded"]}
 CASES = [("gk", 1), ("gk", 2), ("gk", 3), ("tk", 1), ("tk", 2), ("tk", 3)]
 
 
 def rust(f, *args):
-    return subprocess.run([str(EXE), *args], input=f, capture_output=True, text=True,
-                          check=True, timeout=30).stdout.splitlines()
+    return subprocess.run(
+        [str(EXE), *args], input=f, capture_output=True, text=True, check=True, timeout=30
+    ).stdout.splitlines()
 
 
 @pytest.mark.parametrize("rule", FLAG)
@@ -59,11 +59,14 @@ def test_small_counts_match_hypergraph_engine(rule, family, k):
 
 
 @pytest.mark.parametrize("rule", FLAG)
-@pytest.mark.parametrize("f,n,edges", [
-    ("(| (& 0 1) (& 2 (| 3 4)))", 5, [(0, 1), (2, 3), (2, 4)]),
-    ("(& (| 0 1 2) (| 3 4))", 5, [(0, 3), (0, 4), (1, 3), (1, 4), (2, 3), (2, 4)]),
-    ("(| ( & 0 4 6) (& 1 7) (& 2 3))", 8, [(0, 4, 6), (1, 7), (2, 3)]),
-])
+@pytest.mark.parametrize(
+    "f,n,edges",
+    [
+        ("(| (& 0 1) (& 2 (| 3 4)))", 5, [(0, 1), (2, 3), (2, 4)]),
+        ("(& (| 0 1 2) (| 3 4))", 5, [(0, 3), (0, 4), (1, 3), (1, 4), (2, 3), (2, 4)]),
+        ("(| ( & 0 4 6) (& 1 7) (& 2 3))", 8, [(0, 4, 6), (1, 7), (2, 3)]),
+    ],
+)
 def test_shape_and_orbit_counts_match_incidence_graph(rule, f, n, edges):
     C = Hypergraph.from_sets(n, edges)
     D = transversal(C)
@@ -71,5 +74,11 @@ def test_shape_and_orbit_counts_match_incidence_graph(rule, f, n, edges):
     assert tree.dual
     pairs = {(node.cnf.edges, node.dnf.edges) for node in tree}
     actual = tuple(map(int, rust(f, "--classes", *FLAG[rule])[0].split()))
-    assert actual == (C.support().bit_count(), len(C) + len(D), len(pairs),
-                      classes(n, pairs), classes(n, pairs, C.edges), len(tree))
+    assert actual == (
+        C.support().bit_count(),
+        len(C) + len(D),
+        len(pairs),
+        classes(n, pairs),
+        classes(n, pairs, C.edges),
+        len(tree),
+    )

@@ -78,10 +78,7 @@ impl<const W: usize> M<W> {
         self.0.iter().map(|w| w.count_ones()).sum()
     }
     fn low(self) -> usize {
-        self.0
-            .iter()
-            .position(|&w| w != 0)
-            .map_or(usize::MAX, |i| 64 * i + self.0[i].trailing_zeros() as usize)
+        self.0.iter().position(|&w| w != 0).map_or(usize::MAX, |i| 64 * i + self.0[i].trailing_zeros() as usize)
     }
 }
 
@@ -160,28 +157,15 @@ fn prepare_spill(d: &std::path::Path) -> std::io::Result<SpillLease> {
     // Keep ownership across levels: their files disappear as the search consumes them.
     let path = d.join(".readonce.lock");
     let file = File::options().write(true).create_new(true).open(&path)?;
-    Ok(SpillLease {
-        path,
-        file: Some(file),
-    })
+    Ok(SpillLease { path, file: Some(file) })
 }
 
 fn tokens(s: &str) -> Vec<String> {
-    s.replace('(', " ( ")
-        .replace(')', " ) ")
-        .split_whitespace()
-        .map(String::from)
-        .collect()
+    s.replace('(', " ( ").replace(')', " ) ").split_whitespace().map(String::from).collect()
 }
 
 fn parse<const W: usize>(tok: &[String]) -> F<W> {
-    let mut f = F {
-        op: vec![],
-        kids: vec![],
-        par: vec![],
-        mask: vec![],
-        leaf: vec![usize::MAX; 64 * W],
-    };
+    let mut f = F { op: vec![], kids: vec![], par: vec![], mask: vec![], leaf: vec![usize::MAX; 64 * W] };
     fn go<const W: usize>(t: &[String], i: &mut usize, f: &mut F<W>) -> usize {
         let g;
         let token = t.get(*i).expect("incomplete formula");
@@ -207,16 +191,9 @@ fn parse<const W: usize>(tok: &[String]) -> F<W> {
             f.kids.push(ks);
             f.mask.push(m);
         } else {
-            let x: usize = token
-                .strip_prefix('x')
-                .unwrap_or(token)
-                .parse()
-                .expect("expected a variable id");
+            let x: usize = token.strip_prefix('x').unwrap_or(token).parse().expect("expected a variable id");
             assert!(x < 64 * W, "variable id must be below 512");
-            assert!(
-                f.leaf[x] == usize::MAX,
-                "formula must be read-once: repeated variable {x}"
-            );
+            assert!(f.leaf[x] == usize::MAX, "formula must be read-once: repeated variable {x}");
             *i += 1;
             g = f.op.len();
             f.op.push(Op::Var(x));
@@ -318,14 +295,11 @@ fn pick<const W: usize>(f: &F<W>, s: M<W>, rule: Rule) -> Option<Pick> {
         }
         match f.op[g] {
             Op::Var(x) => {
-                let k = mt[g]
-                    .checked_add(mtd[g])
-                    .expect("combined degree exceeds u128");
+                let k = mt[g].checked_add(mtd[g]).expect("combined degree exceeds u128");
                 if k > best.0 || (k == best.0 && x < best.1) {
                     best = (k, x);
                 }
-                if (lg.checked_mul(mt[g]).is_none_or(|v| c <= v)
-                    || lg.checked_mul(mtd[g]).is_none_or(|v| d <= v))
+                if (lg.checked_mul(mt[g]).is_none_or(|v| c <= v) || lg.checked_mul(mtd[g]).is_none_or(|v| d <= v))
                     && x < guard
                 {
                     guard = x;
@@ -337,19 +311,9 @@ fn pick<const W: usize>(f: &F<W>, s: M<W>, rule: Rule) -> Option<Pick> {
                         continue;
                     }
                     (mt[k], mtd[k]) = if op == Op::And {
-                        (
-                            mt[g]
-                                .checked_mul(t[g] / t[k])
-                                .expect("clause degree exceeds u128"),
-                            mtd[g],
-                        )
+                        (mt[g].checked_mul(t[g] / t[k]).expect("clause degree exceeds u128"), mtd[g])
                     } else {
-                        (
-                            mt[g],
-                            mtd[g]
-                                .checked_mul(td[g] / td[k])
-                                .expect("dual degree exceeds u128"),
-                        )
+                        (mt[g], mtd[g].checked_mul(td[g] / td[k]).expect("dual degree exceeds u128"))
                     };
                 }
             }
@@ -360,11 +324,7 @@ fn pick<const W: usize>(f: &F<W>, s: M<W>, rule: Rule) -> Option<Pick> {
         Rule::Guarded if guard != usize::MAX => guard,
         _ => best.1,
     };
-    Some(Pick {
-        x,
-        g: guard,
-        b: best.1,
-    })
+    Some(Pick { x, g: guard, b: best.1 })
 }
 
 fn children<const W: usize>(f: &F<W>, s: M<W>, x: usize) -> (K<W>, K<W>) {
@@ -372,10 +332,7 @@ fn children<const W: usize>(f: &F<W>, s: M<W>, x: usize) -> (K<W>, K<W>) {
         Err(v) => K::Const(v ^ b),
         Ok(s) => K::Live(s, b && s.ones() > 1),
     };
-    (
-        key(restrict(f, s, x, false), false),
-        key(restrict(f, s, x, true), true),
-    )
+    (key(restrict(f, s, x, false), false), key(restrict(f, s, x, true), true))
 }
 
 /// Children of a node with live set s, or None at a leaf of modified FK-A.
@@ -395,13 +352,7 @@ struct Tab {
 
 impl Tab {
     fn new() -> Tab {
-        Tab {
-            ix: Map::default(),
-            nx: vec![],
-            at: vec![0],
-            code: vec![],
-            dat: vec![],
-        }
+        Tab { ix: Map::default(), nx: vec![], at: vec![0], code: vec![], dat: vec![] }
     }
     fn kids(&self, i: u32) -> &[u32] {
         &self.dat[self.at[i as usize] as usize..self.at[i as usize + 1] as usize]
@@ -465,15 +416,7 @@ fn code(op: Op, t: bool) -> u8 {
 
 impl Cls {
     fn new<const W: usize>(f: &F<W>) -> Cls {
-        let mut c = Cls {
-            shp: Tab::new(),
-            orb: Tab::new(),
-            full: vec![],
-            live: vec![],
-            dead: vec![],
-            one: 0,
-            zero: 0,
-        };
+        let mut c = Cls { shp: Tab::new(), orb: Tab::new(), full: vec![], live: vec![], dead: vec![], one: 0, zero: 0 };
         let var = c.shp.get(0, &[]);
         c.one = c.shp.get(1, &[]);
         c.zero = c.shp.get(2, &[]);
@@ -493,10 +436,7 @@ impl Cls {
                 let mut b: Vec<u32> = f.kids[g].iter().map(|&k| c.dead[k]).collect();
                 a.sort_unstable();
                 b.sort_unstable();
-                (
-                    c.orb.get(code(f.op[g], false), &a),
-                    c.orb.get(code(f.op[g], false), &b),
-                )
+                (c.orb.get(code(f.op[g], false), &a), c.orb.get(code(f.op[g], false), &b))
             };
             c.live.push(lv);
             c.dead.push(dd);
@@ -526,11 +466,7 @@ impl Cls {
         if !f.mask[g].andnot(s).any() {
             return self.full[g][t as usize];
         }
-        let ks: Vec<usize> = f.kids[g]
-            .iter()
-            .filter(|&&k| f.mask[k].and(s).any())
-            .copied()
-            .collect();
+        let ks: Vec<usize> = f.kids[g].iter().filter(|&&k| f.mask[k].and(s).any()).copied().collect();
         let ks: Vec<u32> = ks.into_iter().map(|k| self.shp(f, k, s, t)).collect();
         self.comb(code(f.op[g], t), ks)
     }
@@ -544,11 +480,7 @@ impl Cls {
         if m == f.mask[g] {
             return self.live[g];
         }
-        let mut ks: Vec<u32> = f.kids[g]
-            .clone()
-            .into_iter()
-            .map(|k| self.orb(f, k, s))
-            .collect();
+        let mut ks: Vec<u32> = f.kids[g].clone().into_iter().map(|k| self.orb(f, k, s)).collect();
         ks.sort_unstable();
         self.orb.get(code(f.op[g], false), &ks)
     }
@@ -612,16 +544,8 @@ fn dfs<const W: usize>(f: &F<W>, rule: Rule, delta_only: bool) {
     }
     let (t, td) = counts(f, root);
     let m = f.op.len();
-    let total = t[m - 1]
-        .checked_add(td[m - 1])
-        .expect("total term count exceeds u128");
-    println!(
-        "{} {} {} {}",
-        root.ones(),
-        total,
-        tau.len(),
-        if delta_only { 0 } else { tau[&r] }
-    );
+    let total = t[m - 1].checked_add(td[m - 1]).expect("total term count exceeds u128");
+    println!("{} {} {} {}", root.ones(), total, tau.len(), if delta_only { 0 } else { tau[&r] });
 }
 
 fn iso<const W: usize>(f: &F<W>, rule: Rule) {
@@ -633,18 +557,16 @@ fn iso<const W: usize>(f: &F<W>, rule: Rule) {
         if !seen.insert(c.of_key(f, k)) {
             continue;
         }
-        if let K::Live(s, _) = k {
-            if let Some((a, b)) = split(f, s, rule) {
-                st.push(a);
-                st.push(b);
-            }
+        if let K::Live(s, _) = k
+            && let Some((a, b)) = split(f, s, rule)
+        {
+            st.push(a);
+            st.push(b);
         }
     }
     let (t, td) = counts(f, root);
     let m = f.op.len();
-    let total = t[m - 1]
-        .checked_add(td[m - 1])
-        .expect("total term count exceeds u128");
+    let total = t[m - 1].checked_add(td[m - 1]).expect("total term count exceeds u128");
     println!("{} {} {}", root.ones(), total, seen.len());
 }
 
@@ -671,12 +593,10 @@ impl<const W: usize> Lv<W> {
                             .write(true)
                             .create_new(true)
                             .open(d.join(format!("{l}.bin")))
-                            .unwrap_or_else(|e| {
-                                panic!("cannot create spill level {l} in {}: {e}", d.display())
-                            }),
+                            .unwrap_or_else(|e| panic!("cannot create spill level {l} in {}: {e}", d.display())),
                     )
                 });
-                for x in r.0 .0 {
+                for x in r.0.0 {
                     w.write_all(&x.to_le_bytes()).unwrap();
                 }
                 w.write_all(&[r.1 as u8]).unwrap();
@@ -736,21 +656,10 @@ fn classes<const W: usize>(f: &F<W>, rule: Rule, dir: Option<PathBuf>) {
     let root = f.mask[m - 1];
     let n = root.ones() as usize;
     let mut c = Cls::new(f);
-    let mut lv = Lv {
-        dir,
-        mem: vec![vec![]; n + 1],
-        out: (0..=n).map(|_| None).collect(),
-    };
-    let grand: Vec<usize> = f.kids[m - 1]
-        .iter()
-        .flat_map(|&k| f.kids[k].clone())
-        .collect();
+    let mut lv = Lv { dir, mem: vec![vec![]; n + 1], out: (0..=n).map(|_| None).collect() };
+    let grand: Vec<usize> = f.kids[m - 1].iter().flat_map(|&k| f.kids[k].clone()).collect();
     let mut bl: Vec<Set<M<W>>> = vec![Set::default(); grand.len() + f.kids[m - 1].len()];
-    let bm: Vec<M<W>> = grand
-        .iter()
-        .chain(&f.kids[m - 1])
-        .map(|&b| f.mask[b])
-        .collect();
+    let bm: Vec<M<W>> = grand.iter().chain(&f.kids[m - 1]).map(|&b| f.mask[b]).collect();
     let (mut shp, mut orb): (Set<u32>, Set<u64>) = (Set::default(), Set::default());
     let mut cst = [false; 2];
     let (mut delta, mut tau, mut tauf) = (0u64, 0u128, 0f64);
@@ -790,20 +699,8 @@ fn classes<const W: usize>(f: &F<W>, rule: Rule, dir: Option<PathBuf>) {
     }
     let k = cst.iter().filter(|&&x| x).count();
     let (t, td) = counts(f, root);
-    let tau = if tau == u128::MAX {
-        format!("~{tauf:e}")
-    } else {
-        tau.to_string()
-    };
-    println!(
-        "{} {} {} {} {} {}",
-        n,
-        t[m - 1] + td[m - 1],
-        delta + k as u64,
-        shp.len() + k,
-        orb.len() + k,
-        tau
-    );
+    let tau = if tau == u128::MAX { format!("~{tauf:e}") } else { tau.to_string() };
+    println!("{} {} {} {} {} {}", n, t[m - 1] + td[m - 1], delta + k as u64, shp.len() + k, orb.len() + k, tau);
     let b: Vec<String> = bl.iter().map(|x| x.len().to_string()).collect();
     println!("blocks {}", b.join(" "));
 }
@@ -816,56 +713,28 @@ fn main() {
     let mut i = 1;
     while i < args.len() {
         match args[i].as_str() {
-            "--delta-only" | "--classes" | "--iso" | "--leftmost" | "--guarded" | "--joint"
-            | "--guard-trace" => {}
+            "--delta-only" | "--classes" | "--iso" | "--leftmost" | "--guarded" | "--joint" | "--guard-trace" => {}
             "--spill" => {
                 i += 1;
-                assert!(
-                    args.get(i).is_some_and(|s| !s.starts_with("--")),
-                    "--spill requires a directory"
-                );
+                assert!(args.get(i).is_some_and(|s| !s.starts_with("--")), "--spill requires a directory");
             }
             a => panic!("unknown option {a}"),
         }
         i += 1;
     }
     let arg = |a: &str| args.iter().any(|x| x == a);
-    for flag in [
-        "--delta-only",
-        "--classes",
-        "--iso",
-        "--leftmost",
-        "--guarded",
-        "--joint",
-        "--guard-trace",
-        "--spill",
-    ] {
-        assert!(
-            args.iter().filter(|x| x.as_str() == flag).count() <= 1,
-            "duplicate option {flag}"
-        );
+    for flag in ["--delta-only", "--classes", "--iso", "--leftmost", "--guarded", "--joint", "--guard-trace", "--spill"]
+    {
+        assert!(args.iter().filter(|x| x.as_str() == flag).count() <= 1, "duplicate option {flag}");
     }
-    assert!(
-        !(arg("--leftmost") && arg("--guarded")),
-        "choose one split rule"
-    );
+    assert!(!(arg("--leftmost") && arg("--guarded")), "choose one split rule");
     let probe = arg("--joint") || arg("--guard-trace");
     assert!(
-        [arg("--delta-only"), arg("--classes"), arg("--iso"), probe]
-            .into_iter()
-            .filter(|b| *b)
-            .count()
-            <= 1,
+        [arg("--delta-only"), arg("--classes"), arg("--iso"), probe].into_iter().filter(|b| *b).count() <= 1,
         "choose one output mode"
     );
-    assert!(
-        !arg("--guard-trace") || arg("--guarded"),
-        "--guard-trace requires --guarded"
-    );
-    assert!(
-        !arg("--spill") || arg("--classes") || probe,
-        "--spill requires --classes or a probe"
-    );
+    assert!(!arg("--guard-trace") || arg("--guarded"), "--guard-trace requires --guarded");
+    assert!(!arg("--spill") || arg("--classes") || probe, "--spill requires --classes or a probe");
     let rule = if arg("--leftmost") {
         Rule::Leftmost
     } else if arg("--guarded") {
@@ -873,10 +742,7 @@ fn main() {
     } else {
         Rule::DegreeSum
     };
-    let dir = args
-        .iter()
-        .position(|x| x == "--spill")
-        .map(|i| PathBuf::from(&args[i + 1]));
+    let dir = args.iter().position(|x| x == "--spill").map(|i| PathBuf::from(&args[i + 1]));
     let n = tok
         .iter()
         .filter_map(|t| t.strip_prefix('x').unwrap_or(t).parse::<usize>().ok())
@@ -889,14 +755,10 @@ fn main() {
             let f = parse::<$w>(&tok);
             let root = *f.mask.last().unwrap();
             let (t, td) = counts(&f, root);
-            t[f.op.len() - 1]
-                .checked_add(td[f.op.len() - 1])
-                .expect("total term count exceeds u128");
+            t[f.op.len() - 1].checked_add(td[f.op.len() - 1]).expect("total term count exceeds u128");
             let _ = pick(&f, root, rule);
             let _lease = dir.as_ref().map(|d| {
-                prepare_spill(d).unwrap_or_else(|e| {
-                    panic!("cannot prepare spill directory {}: {e}", d.display())
-                })
+                prepare_spill(d).unwrap_or_else(|e| panic!("cannot prepare spill directory {}: {e}", d.display()))
             });
             if arg("--joint") || arg("--guard-trace") {
                 probe::run(&f, rule, dir, arg("--joint"), arg("--guard-trace"));
@@ -926,17 +788,8 @@ mod tests {
     fn spill_lease_owns_the_directory_between_levels() {
         let root: PathBuf = std::env::var_os("READONCE_TEST_ROOT")
             .map(Into::into)
-            .unwrap_or_else(|| {
-                std::env::current_exe()
-                    .unwrap()
-                    .parent()
-                    .unwrap()
-                    .to_path_buf()
-            });
-        let stamp = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .unwrap()
-            .as_nanos();
+            .unwrap_or_else(|| std::env::current_exe().unwrap().parent().unwrap().to_path_buf());
+        let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
         let dir = root.join(format!("readonce-lease-{}-{stamp}", std::process::id()));
         let lease = prepare_spill(&dir).unwrap();
         assert!(prepare_spill(&dir).is_err());

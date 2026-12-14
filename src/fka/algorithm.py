@@ -95,9 +95,7 @@ def eps_exact(cnf: Hypergraph, dnf: Hypergraph) -> Fraction:
     return best
 
 
-def choose_split_var(
-    cnf: Hypergraph, dnf: Hypergraph, rule: str = "degree_sum"
-) -> Optional[int]:
+def choose_split_var(cnf: Hypergraph, dnf: Hypergraph, rule: str = "degree_sum") -> Optional[int]:
     """The split variable, or ``None`` if every variable has degree 0.
 
     Ties go to the lowest index, which is what reproduces the published trees.
@@ -134,7 +132,7 @@ def split_vertex(nC: int, nD: int, dC: dict, dD: dict, rule: str = "degree_sum")
     if rule == "leftmost":
         return live[0]
     if rule == "guarded":
-        s = (nC + nD).bit_length() - 1                                  # ⌊log₂ N⌋
+        s = (nC + nD).bit_length() - 1  # ⌊log₂ N⌋
         for x in live:
             if nC <= s * dC.get(x, 0) or nD <= s * dD.get(x, 0):
                 return x
@@ -170,10 +168,7 @@ def check_conditions(cnf: Hypergraph, dnf: Hypergraph) -> Optional[Verdict]:
         return Verdict(
             dual=False,
             reason="cond_ii_size",
-            detail=(
-                f"condition (ii): C has a term of size {popcount(big)} "
-                f"but nD = {len(dnf)}"
-            ),
+            detail=(f"condition (ii): C has a term of size {popcount(big)} but nD = {len(dnf)}"),
             witness_edges=(big,),
         )
     if dnf.edges and len(cnf) < max(dnf.edge_sizes()):
@@ -181,10 +176,7 @@ def check_conditions(cnf: Hypergraph, dnf: Hypergraph) -> Optional[Verdict]:
         return Verdict(
             dual=False,
             reason="cond_ii_size",
-            detail=(
-                f"condition (ii): D has a term of size {popcount(big)} "
-                f"but nC = {len(cnf)}"
-            ),
+            detail=(f"condition (ii): D has a term of size {popcount(big)} but nC = {len(cnf)}"),
             witness_edges=(big,),
         )
 
@@ -270,9 +262,7 @@ def _is_singletons(MBF: Hypergraph, t: int) -> bool:
     return len(MBF) == len(want) and set(MBF.edges) == want
 
 
-def _trivial_case(
-    cnf: Hypergraph, dnf: Hypergraph, variant: str
-) -> Optional[Verdict]:
+def _trivial_case(cnf: Hypergraph, dnf: Hypergraph, variant: str) -> Optional[Verdict]:
     """Step 3, and under ``variant="modified"`` Step 3'.
 
     The degenerate cases follow the monotone-Boolean reading of FK96: no terms
@@ -341,18 +331,11 @@ def fk_a(
     if variant not in VARIANTS:
         raise ValueError(f"unknown variant {variant!r}; expected one of {VARIANTS}")
     if split_rule not in SPLIT_RULES:
-        raise ValueError(
-            f"unknown split rule {split_rule!r}; expected one of {SPLIT_RULES}"
-        )
+        raise ValueError(f"unknown split rule {split_rule!r}; expected one of {SPLIT_RULES}")
     if cnf.n != dnf.n:
-        raise ValueError(
-            f"C is on {cnf.n} variables but D is on {dnf.n}; "
-            "both sides must share a ground set"
-        )
+        raise ValueError(f"C is on {cnf.n} variables but D is on {dnf.n}; both sides must share a ground set")
 
-    tree = Tree(
-        instance=instance, algorithm="FK-A", variant=variant, split_rule=split_rule
-    )
+    tree = Tree(instance=instance, algorithm="FK-A", variant=variant, split_rule=split_rule)
     counter = {"next_id": 1}
 
     def recurse(
@@ -422,10 +405,7 @@ def fk_a(
         if x is None:
             # Unreachable for irredundant inputs past Step 2: every term is
             # non-empty there, so some variable has positive degree.
-            raise AssertionError(
-                f"node {node_id}: no variable of positive degree in "
-                f"{C.label()} / {D.label()}"
-            )
+            raise AssertionError(f"node {node_id}: no variable of positive degree in {C.label()} / {D.label()}")
         node.split_var = x
         node.split_var_frequency = eps_v(C, D, x)
 
@@ -464,9 +444,7 @@ def fk_a(
                 )
             )
 
-        return settle(
-            Verdict(dual=True, reason="dual", detail="both subproblems returned TRUE")
-        )
+        return settle(Verdict(dual=True, reason="dual", detail="both subproblems returned TRUE"))
 
     verdict = recurse(cnf, dnf, None, ())
     tree.dual = verdict.dual

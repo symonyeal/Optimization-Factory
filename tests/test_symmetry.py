@@ -172,9 +172,7 @@ def test_sage_group_names_are_isomorphic(instance_id, side, order):
 
     gens = [libgap.eval(g) for g in sg["generators"] if g != "()"]
     from_sage = libgap.Group(gens)
-    from_catalogue = libgap.Group(
-        [libgap.eval(g) for g in py.generators if g != "()"]
-    )
+    from_catalogue = libgap.Group([libgap.eval(g) for g in py.generators if g != "()"])
     assert libgap.IsomorphismGroups(from_sage, from_catalogue) != libgap.eval("fail")
 
 
@@ -333,11 +331,7 @@ def test_thesis_claim_that_aut_g_equals_aut_h_needs_a_transversal_pair():
 
     corrected = load("6a")
     assert is_dual_oracle(corrected.cnf, corrected.dnf) is True
-    assert (
-        automorphism_group(corrected.cnf).order
-        == automorphism_group(corrected.dnf).order
-        == 4
-    )
+    assert automorphism_group(corrected.cnf).order == automorphism_group(corrected.dnf).order == 4
 
 
 #: Instances no annotation pass can afford, whatever their tree size: 16

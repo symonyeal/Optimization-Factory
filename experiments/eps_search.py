@@ -17,6 +17,7 @@ on n points has eps < p/q (by CP-SAT; not a Lean certificate).
 Without arguments, runs the table n = 3..8 at the thesis' bounds. The verdicts are
 deterministic; with 8 workers a feasible witness can differ between runs.
 """
+
 import sys
 from fractions import Fraction
 from pathlib import Path
@@ -39,8 +40,8 @@ def edge_indicators(M, f, n):
     h = [M.new_bool_var(f"h{x}") for x in range(N)]
     for x in range(N):
         I = [i for i in range(n) if x >> i & 1]
-        lit_m = [f[x]] + [f[x ^ 1 << i].Not() for i in I]          # minterm of f
-        lit_h = [f[~x & N - 1].Not()] + [f[~x & N - 1 | 1 << i] for i in I]   # minterm of f^d
+        lit_m = [f[x]] + [f[x ^ 1 << i].Not() for i in I]  # minterm of f
+        lit_h = [f[~x & N - 1].Not()] + [f[~x & N - 1 | 1 << i] for i in I]  # minterm of f^d
         for y, L in ((m[x], lit_m), (h[x], lit_h)):
             M.add_bool_and(L).only_enforce_if(y)
             M.add_bool_or([l.Not() for l in L]).only_enforce_if(y.Not())
@@ -87,8 +88,11 @@ def solve(n, p, q):
 if __name__ == "__main__":
     if len(sys.argv) not in (1, 4):
         raise SystemExit("usage: eps_search.py [n p q]")
-    cases = [tuple(map(int, sys.argv[1:]))] if len(sys.argv) == 4 else \
-        [(3, 2, 3), (4, 1, 2), (5, 1, 2), (6, 1, 2), (7, 1, 2), (7, 3, 7), (8, 2, 5)]
+    cases = (
+        [tuple(map(int, sys.argv[1:]))]
+        if len(sys.argv) == 4
+        else [(3, 2, 3), (4, 1, 2), (5, 1, 2), (6, 1, 2), (7, 1, 2), (7, 3, 7), (8, 2, 5)]
+    )
     for n, p, q in cases:
         if min(n, p, q) <= 0:
             raise SystemExit("n, p and q must be positive integers")

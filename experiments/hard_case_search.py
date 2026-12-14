@@ -134,7 +134,7 @@ def orbits_on_subsets(gens: list[list[int]], n: int, k: int) -> list[frozenset[i
 # ----------------------------------------------------------------------
 def intersecting(edges) -> bool:
     es = list(edges)
-    return all(a & b for i, a in enumerate(es) for b in es[i + 1:])
+    return all(a & b for i, a in enumerate(es) for b in es[i + 1 :])
 
 
 def cross_intersecting(a, b) -> bool:
@@ -174,9 +174,7 @@ def is_self_transversal(MBF: Hypergraph) -> bool:
 # ----------------------------------------------------------------------
 def structure(MBF: Hypergraph) -> IncidenceStructure:
     target, _ = MBF.compact()
-    return IncidenceStructure(
-        list(range(target.n)), [list(verts(e)) for e in target.edges]
-    )
+    return IncidenceStructure(list(range(target.n)), [list(verts(e)) for e in target.edges])
 
 
 def canonical_key(MBF: Hypergraph):
@@ -238,7 +236,7 @@ def group_hits(gens: list[list[int]], n: int, pair_max: int):
     ``n <= pair_max``) the union of two intersecting orbits, of ``<gens>`` on subsets."""
     intersecting_orbits = []
     for k in range(2, (n + 3) // 2 + 1):
-        if n > k * k - 1:          # L3
+        if n > k * k - 1:  # L3
             continue
         for orbit in orbits_on_subsets(gens, n, k):
             if not intersecting(orbit):
@@ -256,7 +254,7 @@ def group_hits(gens: list[list[int]], n: int, pair_max: int):
             continue
         edges = list(a | b)
         if any(x != y and (x & y) == x for x in edges for y in edges):
-            continue               # a self-transversal family is Sperner
+            continue  # a self-transversal family is Sperner
         if not edges_are_minimal_transversals(edges):
             continue
         MBF = Hypergraph.from_bitsets(n, edges)
@@ -290,19 +288,22 @@ def main(argv: list[str]) -> int:
     n_to = int(argv[2]) if len(argv) > 2 else 13
     rows = search(n_from, n_to)
 
-    print(f"\n{len(rows)} vertex-transitive self-transversal hypergraphs, "
-          f"degrees {n_from}..{n_to}\n")
-    head = (f"{'n':>3}{'m':>6}{'sizes':>9}{'eps':>8}{'T':>7}{'FK-A':>7}{'FK-B':>7}"
-            f"{'A/2m':>7}{'B/2m':>7}{'prim':>6}{'|Aut|':>10}  Aut")
+    print(f"\n{len(rows)} vertex-transitive self-transversal hypergraphs, degrees {n_from}..{n_to}\n")
+    head = (
+        f"{'n':>3}{'m':>6}{'sizes':>9}{'eps':>8}{'T':>7}{'FK-A':>7}{'FK-B':>7}"
+        f"{'A/2m':>7}{'B/2m':>7}{'prim':>6}{'|Aut|':>10}  Aut"
+    )
     print(head)
     print("-" * len(head))
     for r in rows:
         a, b = r.get("fka_nodes"), r.get("fkb_nodes")
-        print(f"{r['n']:>3}{r['m']:>6}{str(r['edge_sizes']):>9}{r['epsilon']:>8.4f}"
-              f"{r['T']:>7.3f}{str(a or '-'):>7}{str(b or '-'):>7}"
-              f"{r.get('fka_per_edge', float('nan')):>7.2f}"
-              f"{r.get('fkb_per_edge', float('nan')):>7.2f}"
-              f"{str(r['primitive']):>6}{r['aut_order']:>10}  {r['aut_name'][:34]}")
+        print(
+            f"{r['n']:>3}{r['m']:>6}{str(r['edge_sizes']):>9}{r['epsilon']:>8.4f}"
+            f"{r['T']:>7.3f}{str(a or '-'):>7}{str(b or '-'):>7}"
+            f"{r.get('fka_per_edge', float('nan')):>7.2f}"
+            f"{r.get('fkb_per_edge', float('nan')):>7.2f}"
+            f"{str(r['primitive']):>6}{r['aut_order']:>10}  {r['aut_name'][:34]}"
+        )
 
     RESULTS.mkdir(parents=True, exist_ok=True)
     out = RESULTS / "hard-case-search.json"

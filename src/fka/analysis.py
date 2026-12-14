@@ -67,10 +67,7 @@ class NodeAnalysis:
         """
         if self.aut_C is None or self.aut_D is None:
             return None
-        return (
-            self.aut_C.order == self.aut_D.order
-            and self.aut_C.name == self.aut_D.name
-        )
+        return self.aut_C.order == self.aut_D.order and self.aut_C.name == self.aut_D.name
 
     def label(self) -> str:
         """The one-line group label used on tree nodes.
@@ -95,9 +92,7 @@ class NodeAnalysis:
         }
 
 
-def _group_for(
-    MBF: Hypergraph, opts: AnalysisOptions
-) -> Optional[AutomorphismResult]:
+def _group_for(MBF: Hypergraph, opts: AnalysisOptions) -> Optional[AutomorphismResult]:
     if len(MBF) > opts.skip_group_above:
         return None
     if not MBF.edges:
@@ -106,9 +101,7 @@ def _group_for(
         # answer and avoids the symmetric-group blow-up.
         return None
     try:
-        return automorphism_group(
-            MBF, include_isolated=opts.include_isolated, backend=opts.backend
-        )
+        return automorphism_group(MBF, include_isolated=opts.include_isolated, backend=opts.backend)
     except EnumerationLimit:
         # Group above the enumeration cap -- recorded as unknown rather than
         # aborting the whole pass.
@@ -118,9 +111,7 @@ def _group_for(
 def annotate_node(node: Node, opts: Optional[AnalysisOptions] = None) -> NodeAnalysis:
     """Compute and attach the analysis for a single node."""
     opts = opts or AnalysisOptions()
-    do_classes = (
-        opts.graph_classes and node.cnf.n <= opts.max_vertices_for_graph_classes
-    )
+    do_classes = opts.graph_classes and node.cnf.n <= opts.max_vertices_for_graph_classes
     result = NodeAnalysis(
         aut_C=_group_for(node.cnf, opts),
         aut_D=_group_for(node.dnf, opts),

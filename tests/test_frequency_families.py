@@ -1,4 +1,5 @@
 """Regression for the Witt template used in the composition search."""
+
 import sys
 from pathlib import Path
 

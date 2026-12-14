@@ -40,10 +40,10 @@ def test_witt_11_frequency_and_symmetry():
     W = witt_11()
     assert str(eps_exact(W, W)) == "5/11"
     aut = automorphism_group(W)
-    assert aut.order == 7920                     # M11
-    assert len(aut.orbits) == 1                  # vertex-transitive
+    assert aut.order == 7920  # M11
+    assert len(aut.orbits) == 1  # vertex-transitive
     props = analyse(W, graph_classes=False)
-    assert not props.conformal                   # as with the Fano plane
+    assert not props.conformal  # as with the Fano plane
     assert not props.read_once
 
 
@@ -104,10 +104,10 @@ def _witt_23() -> Hypergraph:
 def test_binary_golay_design_is_intersecting_but_not_self_transversal():
     W = _witt_23()
     assert len(W) == 253 and set(W.edge_sizes()) == {7} and set(W.degrees()) == {77}
-    for quad in combinations(range(9), 4):       # a sample: S(4,7,23) is a 4-design
+    for quad in combinations(range(9), 4):  # a sample: S(4,7,23) is a 4-design
         q = bits(quad)
         assert sum(1 for e in W.edges if e & q == q) == 1
-    assert all(a & b for i, a in enumerate(W.edges) for b in W.edges[i + 1:])
+    assert all(a & b for i, a in enumerate(W.edges) for b in W.edges[i + 1 :])
 
     S = bits(v - 1 for v in GOLAY2_CERTIFICATE)
     complement = ((1 << 23) - 1) & ~S

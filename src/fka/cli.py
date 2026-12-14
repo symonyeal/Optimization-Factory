@@ -65,14 +65,12 @@ def cmd_list(args: argparse.Namespace) -> int:
                 inst.provenance,
                 str(e.get("dual", "?")),
                 str(e.get("epsilon", "?")),
-                f"{e.get('nC','?')}/{e.get('nD','?')}",
+                f"{e.get('nC', '?')}/{e.get('nD', '?')}",
                 str((e.get("fka", {}).get("modified", {}) or {}).get("nodes", "?")),
                 str((e.get("fkb", {}).get("faithful", {}) or {}).get("nodes", "?")),
             )
         )
-    head = (
-        "id", "name", "provenance", "dual", "eps", "nC/nD", "fk-a nodes", "fk-b nodes"
-    )
+    head = ("id", "name", "provenance", "dual", "eps", "nC/nD", "fk-a nodes", "fk-b nodes")
     widths = [max(len(str(r[i])) for r in (*rows, head)) for i in range(len(head))]
     line = "  ".join(h.ljust(w) for h, w in zip(head, widths))
     print(line)
@@ -138,10 +136,7 @@ def _run_one(inst: Instance, args: argparse.Namespace, outdir: Path) -> bool:
     if expected_dual is not None and expected_dual != tree.dual:
         flag += f"  !! baseline says dual={expected_dual}"
 
-    print(
-        f"{inst.id:16} dual={str(tree.dual):5} nodes={summary['nodes']:4} "
-        f"depth={summary['depth']:2}{flag}"
-    )
+    print(f"{inst.id:16} dual={str(tree.dual):5} nodes={summary['nodes']:4} depth={summary['depth']:2}{flag}")
     for p in outputs:
         print(f"                 -> {p}")
     return not flag
@@ -209,16 +204,12 @@ def cmd_refresh(args: argparse.Namespace) -> int:
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(
         prog="fka",
-            description=(
-            "Fredman-Khachiyan algorithm A: recursion trees and symmetry."
-        ),
+        description=("Fredman-Khachiyan algorithm A: recursion trees and symmetry."),
     )
     p.add_argument("--version", action="version", version=f"fka {__version__}")
     sub = p.add_subparsers(dest="command", required=True)
 
-    sub.add_parser("env", help="report interpreter and backend capabilities").set_defaults(
-        func=cmd_env
-    )
+    sub.add_parser("env", help="report interpreter and backend capabilities").set_defaults(func=cmd_env)
     sub.add_parser("list", help="list the instance library").set_defaults(func=cmd_list)
 
     s = sub.add_parser("show", help="print one instance and its baseline")
@@ -243,9 +234,7 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--backend", choices=("python", "sage"), default=None)
     s.add_argument("--out", default=None, help="output directory (default: results/)")
     s.add_argument("--no-annotate", action="store_true", help="skip automorphism analysis")
-    s.add_argument(
-        "--no-graph-classes", action="store_true", help="skip primal graph classification"
-    )
+    s.add_argument("--no-graph-classes", action="store_true", help="skip primal graph classification")
     s.add_argument("--dot", action="store_true", help="also write Graphviz DOT")
     s.add_argument(
         "--dot-view",
@@ -256,12 +245,8 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--max-nodes", type=int, default=None, help="abort above this many nodes")
     s.set_defaults(func=cmd_run)
 
-    sub.add_parser(
-        "verify", help="cross-check FK-A against the brute-force oracle"
-    ).set_defaults(func=cmd_verify)
-    sub.add_parser(
-        "refresh", help="recompute the expected block of every instance file"
-    ).set_defaults(func=cmd_refresh)
+    sub.add_parser("verify", help="cross-check FK-A against the brute-force oracle").set_defaults(func=cmd_verify)
+    sub.add_parser("refresh", help="recompute the expected block of every instance file").set_defaults(func=cmd_refresh)
     return p
 
 

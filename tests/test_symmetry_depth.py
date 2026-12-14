@@ -3,6 +3,7 @@
 Legend: C,D are input sides; A,B are deleted/contracted bitmasks; b swaps
 the source sides; T is the FK-A tree; j is depth; p is a tree node.
 """
+
 import sys
 from pathlib import Path
 

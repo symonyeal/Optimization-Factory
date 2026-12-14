@@ -27,7 +27,9 @@ from fka.instances import (  # noqa: E402
 )
 from fka.selfdual import FANO_LINES  # noqa: E402
 
-THESIS = "Islam, 'Tracing the Effects of Symmetry in Hypergraphs On the Fredman-Khachiyan Algorithm', MSc thesis, SFU 2024"
+THESIS = (
+    "Islam, 'Tracing the Effects of Symmetry in Hypergraphs On the Fredman-Khachiyan Algorithm', MSc thesis, SFU 2024"
+)
 
 DEFINITIONS: list[dict] = [
     {
@@ -125,8 +127,14 @@ DEFINITIONS: list[dict] = [
         "provenance": "verbatim",
         "n_vertices": 6,
         "cnf": [
-            [1, 3, 5], [1, 2, 6], [1, 2, 3], [1, 5, 6],
-            [3, 4, 5], [2, 3, 4], [4, 5, 6], [2, 4, 6],
+            [1, 3, 5],
+            [1, 2, 6],
+            [1, 2, 3],
+            [1, 5, 6],
+            [3, 4, 5],
+            [2, 3, 4],
+            [4, 5, 6],
+            [2, 4, 6],
         ],
         "dnf": [[2, 5], [1, 4], [3, 6]],
         "notes": (
@@ -144,13 +152,18 @@ DEFINITIONS: list[dict] = [
         "provenance": "verbatim",
         "n_vertices": 6,
         "cnf": [
-            [3, 4], [1, 5], [2, 3], [4, 5],
-            [5, 6], [3, 6], [2, 5], [1, 3],
+            [3, 4],
+            [1, 5],
+            [2, 3],
+            [4, 5],
+            [5, 6],
+            [3, 6],
+            [2, 5],
+            [1, 3],
         ],
         "dnf": [[3, 5], [1, 2, 4, 6]],
         "notes": (
-            "C is 2-uniform, so it is literally a graph. Aut = C2 x S4 of order "
-            "48, matching thesis Figure 5.4c."
+            "C is 2-uniform, so it is literally a graph. Aut = C2 x S4 of order 48, matching thesis Figure 5.4c."
         ),
     },
     {
@@ -172,12 +185,26 @@ DEFINITIONS: list[dict] = [
         "provenance": "verbatim",
         "n_vertices": 7,
         "cnf": [
-            [1, 2, 6], [1, 5, 7], [3, 4, 7], [2, 5, 7], [1, 5, 6], [1, 3, 7],
-            [3, 4, 5], [2, 3, 4], [2, 4, 6], [1, 6, 7], [2, 5, 6],
+            [1, 2, 6],
+            [1, 5, 7],
+            [3, 4, 7],
+            [2, 5, 7],
+            [1, 5, 6],
+            [1, 3, 7],
+            [3, 4, 5],
+            [2, 3, 4],
+            [2, 4, 6],
+            [1, 6, 7],
+            [2, 5, 6],
         ],
         "dnf": [
-            [3, 6, 7], [3, 5, 6], [1, 2, 3], [2, 5, 7],
-            [4, 6, 7], [1, 4, 5], [1, 2, 4],
+            [3, 6, 7],
+            [3, 5, 6],
+            [1, 2, 3],
+            [2, 5, 7],
+            [4, 6, 7],
+            [1, 4, 5],
+            [1, 2, 4],
         ],
         "notes": (
             "epsilon = 5/11, suboptimal against the Fano plane's 3/7. The only "
@@ -193,9 +220,24 @@ DEFINITIONS: list[dict] = [
         "n_vertices": 8,
         "cnf": [[2, 6, 7, 8], [3, 7, 8], [1, 4, 5], [2, 5, 6], [1, 3, 4]],
         "dnf": [
-            [3, 4, 6], [2, 3, 5], [8, 1, 2], [8, 3, 5], [4, 5, 7], [2, 4, 7],
-            [1, 5, 7], [1, 2, 7], [3, 5, 7], [1, 3, 7], [8, 1, 6], [8, 4, 6],
-            [3, 5, 6], [8, 2, 4], [8, 1, 5], [2, 3, 4], [4, 6, 7], [1, 3, 6],
+            [3, 4, 6],
+            [2, 3, 5],
+            [8, 1, 2],
+            [8, 3, 5],
+            [4, 5, 7],
+            [2, 4, 7],
+            [1, 5, 7],
+            [1, 2, 7],
+            [3, 5, 7],
+            [1, 3, 7],
+            [8, 1, 6],
+            [8, 4, 6],
+            [3, 5, 6],
+            [8, 2, 4],
+            [8, 1, 5],
+            [2, 3, 4],
+            [4, 6, 7],
+            [1, 3, 6],
             [8, 4, 5],
         ],
         "notes": (
@@ -214,10 +256,26 @@ DEFINITIONS: list[dict] = [
         "n_vertices": 8,
         "cnf": [[2, 6, 7, 8], [3, 7, 8], [1, 4, 5], [2, 5, 6], [1, 3, 4]],
         "dnf": [
-            [1, 2, 3], [2, 3, 4], [2, 3, 5], [1, 3, 6], [3, 4, 6], [3, 5, 6],
-            [1, 2, 7], [2, 4, 7], [1, 5, 7], [3, 5, 7], [4, 5, 7], [1, 6, 7],
-            [4, 6, 7], [1, 2, 8], [2, 4, 8], [1, 5, 8], [3, 5, 8], [4, 5, 8],
-            [1, 6, 8], [4, 6, 8],
+            [1, 2, 3],
+            [2, 3, 4],
+            [2, 3, 5],
+            [1, 3, 6],
+            [3, 4, 6],
+            [3, 5, 6],
+            [1, 2, 7],
+            [2, 4, 7],
+            [1, 5, 7],
+            [3, 5, 7],
+            [4, 5, 7],
+            [1, 6, 7],
+            [4, 6, 7],
+            [1, 2, 8],
+            [2, 4, 8],
+            [1, 5, 8],
+            [3, 5, 8],
+            [4, 5, 8],
+            [1, 6, 8],
+            [4, 6, 8],
         ],
         "notes": (
             "D replaced by Tr(C), taking C as published. Evidence the repair is "
@@ -365,8 +423,10 @@ def _word_spec(w: str) -> dict:
     from fka.hypergraph import Hypergraph
     from fka.substitution import substitute
 
-    atoms = {"X": Hypergraph.from_sets(4, [[0, 1], [2, 3]]),
-             "Y": Hypergraph.from_sets(4, [[0, 2], [0, 3], [1, 2], [1, 3]])}
+    atoms = {
+        "X": Hypergraph.from_sets(4, [[0, 1], [2, 3]]),
+        "Y": Hypergraph.from_sets(4, [[0, 2], [0, 3], [1, 2], [1, 3]]),
+    }
 
     def build(word: str) -> Hypergraph:
         D = atoms[word[-1]]

@@ -1,5 +1,12 @@
-"""Read-once formula inputs for the Rust live-support engine."""
+"""Read-once formula inputs for the Rust live-support engine, and where that engine is built."""
+
 import argparse
+import os
+from pathlib import Path
+
+# The release binary of experiments/readonce_dag: $CARGO_TARGET_DIR, else the workspace's target/.
+_T = Path(os.environ.get("CARGO_TARGET_DIR", Path(__file__).resolve().parents[1] / "target"))
+EXE = _T / "release" / ("readonce_dag.exe" if os.name == "nt" else "readonce_dag")
 
 
 def gate(op, children):
@@ -11,8 +18,7 @@ def alternating(depth, arity, op, base=0):
         return str(base)
     width = arity ** (depth - 1)
     other = "&" if op == "|" else "|"
-    return gate(op, (alternating(depth - 1, arity, other, base + i * width)
-                     for i in range(arity)))
+    return gate(op, (alternating(depth - 1, arity, other, base + i * width) for i in range(arity)))
 
 
 def gk(k, base=0):

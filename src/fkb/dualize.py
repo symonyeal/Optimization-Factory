@@ -171,14 +171,10 @@ def dualise(
         if S is None or not (cnf_value(cnf, S) and not dnf_value(dnf, S)):
             # Only condition 1 yields the other polarity, and it cannot fire
             # here: every clause of C is a transversal of D by construction.
-            raise AssertionError(
-                f"dualisation expected a C-true/D-false assignment, got {S!r}"
-            )
+            raise AssertionError(f"dualisation expected a C-true/D-false assignment, got {S!r}")
         clause = dnf.support() & ~maximum_false_point(dnf, S)
         if cnf.contains_edge(clause):
-            raise AssertionError(
-                "dualisation repeated a clause; the maximal false point is not maximal"
-            )
+            raise AssertionError("dualisation repeated a clause; the maximal false point is not maximal")
         cnf = Hypergraph.from_bitsets(cnf.n, cnf.edges + (clause,))
         run.cnf = cnf
     return run

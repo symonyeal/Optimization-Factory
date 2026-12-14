@@ -16,6 +16,7 @@ With --lean, writes lean/HypergraphDualization/SteinerData.lean: the blocks of P
 S(4,7,23) and the colour classes found.
 Deterministic.
 """
+
 import sys
 from itertools import combinations
 from math import comb
@@ -60,8 +61,10 @@ def check_a4(name, H: Hypergraph):
     (r,), (d,) = r, d
     lhs, rhs = d * (r * r - t), r * (r - 1)
     linear = all(len(a & b) == 1 for a, b in combinations(bl, 2))
-    print(f"  {name}: t={t} r={r} d={d} b={len(bl)}  d(r^2-t)={lhs} >= r(r-1)={rhs}: {lhs >= rhs};"
-          f" equality {lhs == rhs}, pairwise meet 1: {linear}, consistent: {(lhs == rhs) == linear}")
+    print(
+        f"  {name}: t={t} r={r} d={d} b={len(bl)}  d(r^2-t)={lhs} >= r(r-1)={rhs}: {lhs >= rhs};"
+        f" equality {lhs == rhs}, pairwise meet 1: {linear}, consistent: {(lhs == rhs) == linear}"
+    )
 
 
 def maj(m):
@@ -162,6 +165,7 @@ def intersecting_parameters(vmax):
 
 def lean_text(systems, colour):
     """Contents of SteinerData.lean: blocks of PG(2,4) and S(4,7,23) and their 2-colour classes."""
+
     def fs(b):
         return "{" + ", ".join(map(str, sorted(b))) + "}"
 
@@ -219,8 +223,10 @@ def main():
         t = steiner_t(bl)
         b0 = bl[0]
         disjoint = sum(1 for b in bl if not (b & b0))
-        print(f"  {name}: v={v} k={k} b={len(bl)} Steiner t={t}  disjoint from a block: {disjoint},"
-              f" n0 formula: {n0(t, k, v)}")
+        print(
+            f"  {name}: v={v} k={k} b={len(bl)} Steiner t={t}  disjoint from a block: {disjoint},"
+            f" n0 formula: {n0(t, k, v)}"
+        )
         if disjoint == 0:
             A = two_colourable(bl, v)
             if A is None:

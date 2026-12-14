@@ -28,6 +28,7 @@ rank K    : least rank (k <= 3) and the depth-first tree's rank of GK f_k, k <= 
 Usage: python experiments/alternating_dt.py rates 6 | least 3 | classes 3 | random 1 400 | balanced
        | gates 18 12 | theta | rank 9
 """
+
 import random
 import sys
 from fractions import Fraction
@@ -69,14 +70,18 @@ def alternating(top_or, depth):
 
 
 def rates(K):
-    for name, top_or, depths in (("GK f_k", True, [2 * k - 1 for k in range(1, K + 1)]),
-                                 ("TK S_k", False, [2 * k for k in range(1, K + 1)])):
+    for name, top_or, depths in (
+        ("GK f_k", True, [2 * k - 1 for k in range(1, K + 1)]),
+        ("TK S_k", False, [2 * k for k in range(1, K + 1)]),
+    ):
         for depth in depths:
             u, L1, L0 = alternating(top_or, depth)
-            v, s, s1 = 2 ** depth, u.lg(), (ONE - u).lg()
+            v, s, s1 = 2**depth, u.lg(), (ONE - u).lg()
             both = max(s, s1) + log2(1 + 2 ** -abs(s - s1))
-            print(f"{name} v={v:5d}  log2|u|/v={s / v:.9f}  log2(|u|+|1-u|)/v={both / v:.9f}  "
-                  f"log2 L_df/v={log2(L1 + L0) / v:.6f}")
+            print(
+                f"{name} v={v:5d}  log2|u|/v={s / v:.9f}  log2(|u|+|1-u|)/v={both / v:.9f}  "
+                f"log2 L_df/v={log2(L1 + L0) / v:.6f}"
+            )
 
 
 def mk(op, kids):
@@ -131,12 +136,13 @@ def lhull(pts):
     """Vertices of the lower-left convex hull, L1 ascending, L0 strictly descending."""
     S = []
     for p in sorted(set(pts)):
-        while len(S) >= 2 and ((S[-1][0] - S[-2][0]) * (p[1] - S[-2][1])
-                               - (S[-1][1] - S[-2][1]) * (p[0] - S[-2][0])) <= 0:
+        while (
+            len(S) >= 2 and ((S[-1][0] - S[-2][0]) * (p[1] - S[-2][1]) - (S[-1][1] - S[-2][1]) * (p[0] - S[-2][0])) <= 0
+        ):
             S.pop()
         S.append(p)
     k = min(range(len(S)), key=lambda i: (S[i][1], S[i][0]))
-    return tuple(S[:k + 1])
+    return tuple(S[: k + 1])
 
 
 def msum(P, R):
@@ -144,9 +150,10 @@ def msum(P, R):
     i = j = 0
     out = [(P[0][0] + R[0][0], P[0][1] + R[0][1])]
     while i < len(P) - 1 or j < len(R) - 1:
-        if j == len(R) - 1 or (i < len(P) - 1 and
-                               (P[i + 1][1] - P[i][1]) * (R[j + 1][0] - R[j][0])
-                               <= (R[j + 1][1] - R[j][1]) * (P[i + 1][0] - P[i][0])):
+        if j == len(R) - 1 or (
+            i < len(P) - 1
+            and (P[i + 1][1] - P[i][1]) * (R[j + 1][0] - R[j][0]) <= (R[j + 1][1] - R[j][1]) * (P[i + 1][0] - P[i][0])
+        ):
             i += 1
         else:
             j += 1
@@ -193,7 +200,7 @@ def chain(kids, inner):
     pts = []
     for i, k in enumerate(kids):
         if i == 0 or kids[i - 1] != k:
-            pts += compose(inner(k), chain(kids[:i] + kids[i + 1:], inner))
+            pts += compose(inner(k), chain(kids[:i] + kids[i + 1 :], inner))
     return lhull(pts)
 
 
@@ -221,8 +228,9 @@ def tree(top_or, depth):
 
 
 def least(K):
-    for name, f in [(f"GK f_{k}", tree(True, 2 * k - 1)) for k in range(1, K + 1)] + \
-                   [(f"TK S_{k}", tree(False, 2 * k)) for k in range(1, K)]:
+    for name, f in [(f"GK f_{k}", tree(True, 2 * k - 1)) for k in range(1, K + 1)] + [
+        (f"TK S_{k}", tree(False, 2 * k)) for k in range(1, K)
+    ]:
         print(f"{name}: H = {H(f)}, depth-first D = {D(f)}, DT = {V(f, 1, 1)}")
 
 
@@ -243,8 +251,10 @@ def random_test(seed, T):
         exact, df = V(f, 1, 1), min(a + b for a, b in D(f))
         if exact != df:
             worse.append(df / exact)
-    print(f"{T} random read-once formulas: depth-first larger than DT on {len(worse)}, "
-          f"largest ratio {max(worse, default=1):.3f}")
+    print(
+        f"{T} random read-once formulas: depth-first larger than DT on {len(worse)}, "
+        f"largest ratio {max(worse, default=1):.3f}"
+    )
 
 
 def random_formula(rng, n, op):
@@ -278,8 +288,9 @@ def balanced():
 
 def least_ratio(A, B):
     """min over a, b > 0 of min_A / min_B, attained on an axis or at an edge normal of A or B."""
-    dirs = [(1, 0), (0, 1)] + [(P[i][1] - P[i + 1][1], P[i + 1][0] - P[i][0])
-                               for P in (A, B) for i in range(len(P) - 1)]
+    dirs = [(1, 0), (0, 1)] + [
+        (P[i][1] - P[i + 1][1], P[i + 1][0] - P[i][0]) for P in (A, B) for i in range(len(P) - 1)
+    ]
     val = lambda P, a, b: min(a * p1 + b * p0 for p1, p0 in P)
     return min(Fraction(val(A, a, b), val(B, a, b)) for a, b in dirs)
 
@@ -316,8 +327,10 @@ def gates(L, R):
         n, stats = departures(pairs, one)
         print(f"  {kind}: {n} restricted pairs")
         for name, (bad, r, w) in stats.items():
-            print(f"    not depth-first, {name} (a, b {'as units' if name == 'gate' else 'flattened into the gate'}): "
-                  f"{bad}, least ratio {r if bad else 1} = {float(r) if bad else 1:.4f} at {w}")
+            print(
+                f"    not depth-first, {name} (a, b {'as units' if name == 'gate' else 'flattened into the gate'}): "
+                f"{bad}, least ratio {r if bad else 1} = {float(r) if bad else 1:.4f} at {w}"
+            )
 
 
 def theta():
@@ -326,9 +339,13 @@ def theta():
     z3 = 2 * log2(L1) + log2(L0)
     bar = 0.4143394
     print(f"f_3: (L1, L0) = ({L1}, {L0}); depth-first rate log2(L1 + L0)/32 = {log2(L1 + L0) / 32:.6f}")
-    print(f"(a) V form:  gamma >= {z3 / 96:.7f} - log2(1/theta)/32; passes {bar} for theta > {2 ** (-32 * (z3 / 96 - bar)):.4f}")
-    print(f"(b) scalar:  gamma >= z3/96 - log2(1/theta)/48, z3/96 = {z3 / 96:.7f}; "
-          f"passes {bar} for theta > {2 ** (-48 * (z3 / 96 - bar)):.4f}")
+    print(
+        f"(a) V form:  gamma >= {z3 / 96:.7f} - log2(1/theta)/32; passes {bar} for theta > {2 ** (-32 * (z3 / 96 - bar)):.4f}"
+    )
+    print(
+        f"(b) scalar:  gamma >= z3/96 - log2(1/theta)/48, z3/96 = {z3 / 96:.7f}; "
+        f"passes {bar} for theta > {2 ** (-48 * (z3 / 96 - bar)):.4f}"
+    )
 
 
 def c(r, s):
@@ -359,8 +376,10 @@ def ranks(K):
     for k in range(1, K + 1):
         v, f = 2 ** (2 * k - 1), tree(True, 2 * k - 1)
         exact = rank(f) if k <= 3 else "-"
-        print(f"GK f_{k}: v = {v}, least rank {exact}, depth-first tree rank {rank_df(2 * k - 1, 0, 0)}, "
-              f"(v + 1)/3 = {(v + 1) // 3}")
+        print(
+            f"GK f_{k}: v = {v}, least rank {exact}, depth-first tree rank {rank_df(2 * k - 1, 0, 0)}, "
+            f"(v + 1)/3 = {(v + 1) // 3}"
+        )
 
 
 if __name__ == "__main__":

@@ -49,21 +49,12 @@ fn dual_pair(f: u64, n: u32) -> (Vec<u32>, Vec<u32>) {
 }
 
 fn eps(c: &[u32], d: &[u32], n: u32) -> f64 {
-    let freq = |sets: &[u32], i: u32| {
-        sets.iter().filter(|&&s| s >> i & 1 == 1).count() as f64 / sets.len() as f64
-    };
-    (0..n)
-        .map(|i| freq(c, i).max(freq(d, i)))
-        .fold(0.0, f64::max)
+    let freq = |sets: &[u32], i: u32| sets.iter().filter(|&&s| s >> i & 1 == 1).count() as f64 / sets.len() as f64;
+    (0..n).map(|i| freq(c, i).max(freq(d, i))).fold(0.0, f64::max)
 }
 
 fn show(sets: &[u32], n: u32) -> String {
-    let set = |s: u32| {
-        (0..n)
-            .filter(|i| s >> i & 1 == 1)
-            .map(|i| i.to_string())
-            .collect::<String>()
-    };
+    let set = |s: u32| (0..n).filter(|i| s >> i & 1 == 1).map(|i| i.to_string()).collect::<String>();
     sets.iter().map(|&s| set(s)).collect::<Vec<_>>().join(" ")
 }
 
@@ -99,10 +90,7 @@ fn main() {
         }
     }
     let (c, d) = dual_pair(least.1, n);
-    println!(
-        "n={n} dual pairs={pairs} defect-0 pairs={ties} least defect={:.6}",
-        least.0
-    );
+    println!("n={n} dual pairs={pairs} defect-0 pairs={ties} least defect={:.6}", least.0);
     println!("least-defect pair: C {} | D {}", show(&c, n), show(&d, n));
 }
 
@@ -114,13 +102,7 @@ mod tests {
     fn three_variable_enumeration() {
         let fs = monotone(3);
         assert_eq!(fs.len(), 20);
-        assert_eq!(
-            fs.iter()
-                .copied()
-                .collect::<std::collections::HashSet<_>>()
-                .len(),
-            20
-        );
+        assert_eq!(fs.iter().copied().collect::<std::collections::HashSet<_>>().len(), 20);
         assert_eq!(dual_pair(0b1110_1000, 3), (vec![3, 5, 6], vec![6, 5, 3]));
     }
 

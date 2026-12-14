@@ -19,6 +19,7 @@ compose K S: K random nested substitutions of prime templates (P4, K3, Fano, the
 Usage: python experiments/frequency_families.py closure 13
        python experiments/frequency_families.py compose 20000 1
 """
+
 import random
 import sys
 from fractions import Fraction
@@ -102,7 +103,11 @@ def random_pair(rng, T, depth):
         return (0.0, 0.0, 1.0, 1.0)
     name = rng.choice(list(T))
     m = T[name][0]
-    kids = [random_pair(rng, T, depth - 1)] * m if rng.random() < 0.7 else [random_pair(rng, T, depth - 1) for _ in range(m)]
+    kids = (
+        [random_pair(rng, T, depth - 1)] * m
+        if rng.random() < 0.7
+        else [random_pair(rng, T, depth - 1) for _ in range(m)]
+    )
     return substitute(T[name], kids)
 
 

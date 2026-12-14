@@ -133,9 +133,7 @@ def mu_frequent(x: int, A: Hypergraph, B: Hypergraph) -> bool:
     return A.degree(x) / len(A) <= 1.0 / mu(len(A) * len(B))
 
 
-def choose_split_var(
-    cnf: Hypergraph, dnf: Hypergraph, rule: str = "most_frequent"
-) -> Optional[int]:
+def choose_split_var(cnf: Hypergraph, dnf: Hypergraph, rule: str = "most_frequent") -> Optional[int]:
     """The split variable, or ``None`` when no variable has positive degree.
 
     Only the joint support is considered; ``phi_x_0`` leaves variables behind in
@@ -220,9 +218,7 @@ def _decide_constant(
     """Settle an instance in which at least one side is a constant function."""
     if c is not None and d is not None:
         if c == d:
-            return Verdict(
-                dual=True, reason="constant", detail=f"both sides are the constant {c}"
-            )
+            return Verdict(dual=True, reason="constant", detail=f"both sides are the constant {c}")
         # C = 1, D = 0 conflicts at the empty set; C = 0, D = 1 at all of V.
         S = 0 if c == 1 else V
     elif c == 1:
@@ -242,9 +238,7 @@ def _decide_constant(
     return _conflict("constant", "; ".join(sides), (S,), variant)
 
 
-def check_conditions(
-    cnf: Hypergraph, dnf: Hypergraph, *, variant: str = "faithful"
-) -> Optional[Verdict]:
+def check_conditions(cnf: Hypergraph, dnf: Hypergraph, *, variant: str = "faithful") -> Optional[Verdict]:
     """FK-B's three necessary conditions (Check_Conditions.m).
 
     1. every clause meets every monomial;
@@ -314,8 +308,7 @@ def check_conditions(
             S |= hit & -hit
         return _conflict(
             "cond_3_size",
-            f"condition 3: monomial {_label(m)} has {popcount(m)} variables "
-            f"but nC = {len(cnf)}",
+            f"condition 3: monomial {_label(m)} has {popcount(m)} variables but nC = {len(cnf)}",
             (S,),
             variant,
             witness_edges=(m,),
@@ -328,8 +321,7 @@ def check_conditions(
             T |= hit & -hit
         return _conflict(
             "cond_3_size",
-            f"condition 3: clause {_label(c)} has {popcount(c)} variables "
-            f"but nD = {len(dnf)}",
+            f"condition 3: clause {_label(c)} has {popcount(c)} variables but nD = {len(dnf)}",
             (V & ~T,),
             variant,
             witness_edges=(c,),
@@ -337,9 +329,7 @@ def check_conditions(
     return None
 
 
-def easy_case(
-    cnf: Hypergraph, dnf: Hypergraph, *, variant: str = "faithful"
-) -> Verdict:
+def easy_case(cnf: Hypergraph, dnf: Hypergraph, *, variant: str = "faithful") -> Verdict:
     """Decide ``min(nC, nD) <= 2`` outright (Easy_case.m).
 
     Reached only after :func:`check_conditions` passes, so ``D <= C`` pointwise
@@ -445,18 +435,11 @@ def fk_b(
     if variant not in VARIANTS:
         raise ValueError(f"unknown variant {variant!r}; expected one of {VARIANTS}")
     if split_rule not in SPLIT_RULES:
-        raise ValueError(
-            f"unknown split rule {split_rule!r}; expected one of {SPLIT_RULES}"
-        )
+        raise ValueError(f"unknown split rule {split_rule!r}; expected one of {SPLIT_RULES}")
     if cnf.n != dnf.n:
-        raise ValueError(
-            f"C is on {cnf.n} variables but D is on {dnf.n}; "
-            "both sides must share a ground set"
-        )
+        raise ValueError(f"C is on {cnf.n} variables but D is on {dnf.n}; both sides must share a ground set")
 
-    tree = Tree(
-        instance=instance, algorithm="FK-B", variant=variant, split_rule=split_rule
-    )
+    tree = Tree(instance=instance, algorithm="FK-B", variant=variant, split_rule=split_rule)
     counter = {"next_id": 1}
 
     def recurse(
@@ -500,8 +483,7 @@ def fk_b(
                 for S in seen:
                     if not is_conflict(C, D, S):
                         raise AssertionError(
-                            f"node {node_id}: {_label(S)} is not a conflicting "
-                            f"assignment for {C.label()} / {D.label()}"
+                            f"node {node_id}: {_label(S)} is not a conflicting assignment for {C.label()} / {D.label()}"
                         )
             node.verdict = verdict
             return verdict
@@ -517,10 +499,7 @@ def fk_b(
         if x is None:
             # Unreachable: condition 2 passed, so both supports are equal and
             # non-empty, and every variable in them has positive degree.
-            raise AssertionError(
-                f"node {node_id}: no variable of positive degree in "
-                f"{C.label()} / {D.label()}"
-            )
+            raise AssertionError(f"node {node_id}: no variable of positive degree in {C.label()} / {D.label()}")
         node.split_var = x
         node.split_var_frequency = eps_v(C, D, x)
         bit = 1 << x

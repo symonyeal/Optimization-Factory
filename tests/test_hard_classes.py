@@ -16,11 +16,17 @@ from pathlib import Path
 import pytest
 
 from fka.hypergraph import Hypergraph, phi_x_0
-from fka.instances import (TEMPLATE_X, TEMPLATE_Y, gk, template_word, tk,
-                           witt_11)
+from fka.instances import TEMPLATE_X, TEMPLATE_Y, gk, template_word, tk, witt_11
 from fka.properties import is_read_once
-from fka.selfdual import (automorphisms, fano, is_intersecting, is_primitive,
-                          is_self_dual, is_transitive, pair_automorphisms)
+from fka.selfdual import (
+    automorphisms,
+    fano,
+    is_intersecting,
+    is_primitive,
+    is_self_dual,
+    is_transitive,
+    pair_automorphisms,
+)
 from fka.substitution import disjoint_vee, disjoint_wedge, single, substitute
 from fka.algorithm import eps_exact
 from fka.bound import iterate, shortest_edge_ratio, threshold_ratio
@@ -42,8 +48,7 @@ def test_survey_does_not_infer_imprimitivity_from_a_capped_search(monkeypatch):
 
 def test_survey_skips_group_enumeration_for_read_once_pair(monkeypatch):
     C = Hypergraph.from_sets(3, [(0,), (1, 2)])
-    monkeypatch.setattr(survey, "pair_automorphisms",
-                        lambda *args, **kwargs: pytest.fail("unexpected group search"))
+    monkeypatch.setattr(survey, "pair_automorphisms", lambda *args, **kwargs: pytest.fail("unexpected group search"))
     assert survey.classify(C, transversal(C)) == (False, True)
 
 
@@ -56,11 +61,14 @@ def test_survey_cases_use_each_labelled_pair_once():
 # ----------------------------------------------------------------------
 # Berge's identities and the substitution law they are the extremes of (4.1)
 # ----------------------------------------------------------------------
-@pytest.mark.parametrize("A,B", [
-    (Hypergraph.from_sets(3, [[0], [1, 2]]), Hypergraph.from_sets(2, [[0, 1]])),
-    (Hypergraph.from_sets(4, [[0, 1], [2, 3]]), Hypergraph.from_sets(3, [[0], [1], [2]])),
-    (Hypergraph.from_sets(3, [[0, 1], [1, 2], [0, 2]]), Hypergraph.from_sets(2, [[0], [1]])),
-])
+@pytest.mark.parametrize(
+    "A,B",
+    [
+        (Hypergraph.from_sets(3, [[0], [1, 2]]), Hypergraph.from_sets(2, [[0, 1]])),
+        (Hypergraph.from_sets(4, [[0, 1], [2, 3]]), Hypergraph.from_sets(3, [[0], [1], [2]])),
+        (Hypergraph.from_sets(3, [[0, 1], [1, 2], [0, 2]]), Hypergraph.from_sets(2, [[0], [1]])),
+    ],
+)
 def test_berge_identities(A, B):
     assert transversal(disjoint_vee(A, B)) == disjoint_wedge(transversal(A), transversal(B))
     assert transversal(disjoint_wedge(A, B)) == disjoint_vee(transversal(A), transversal(B))
@@ -71,11 +79,12 @@ def test_berge_identities(A, B):
 def test_substitution_duality():
     """Tr(T[B_i]) = Tr(T)[Tr(B_i)] -- the one law 4.1's two identities collapse to."""
     T = Hypergraph.from_sets(3, [[0, 1], [1, 2]])
-    blocks = [Hypergraph.from_sets(2, [[0], [1]]),
-              Hypergraph.from_sets(2, [[0, 1]]),
-              Hypergraph.from_sets(3, [[0, 1], [2]])]
-    assert transversal(substitute(T, blocks)) == substitute(
-        transversal(T), [transversal(b) for b in blocks])
+    blocks = [
+        Hypergraph.from_sets(2, [[0], [1]]),
+        Hypergraph.from_sets(2, [[0, 1]]),
+        Hypergraph.from_sets(3, [[0, 1], [2]]),
+    ]
+    assert transversal(substitute(T, blocks)) == substitute(transversal(T), [transversal(b) for b in blocks])
 
 
 # ----------------------------------------------------------------------
@@ -85,8 +94,8 @@ def test_substitution_duality():
 def test_gk_family(k):
     f = gk(k)
     g = transversal(f)
-    assert len(f) == 2 ** (2 ** k - 1)
-    assert len(g) == 2 ** (2 ** k - 2)
+    assert len(f) == 2 ** (2**k - 1)
+    assert len(g) == 2 ** (2**k - 2)
     assert eps_exact(f, g) == Fraction(1, 2 ** (k - 1))
 
 
@@ -95,9 +104,9 @@ def test_tk_family(i):
     # S3 has 16,384 edges; the independent Berge computation belongs in the full suite.
     S = tk(i)
     r = transversal(S)
-    assert len(S) == 2 ** (2 * (2 ** i - 1))
-    assert len(r) == 2 ** (2 ** i - 1)
-    assert eps_exact(S, r) == Fraction(1, 2 ** i)
+    assert len(S) == 2 ** (2 * (2**i - 1))
+    assert len(r) == 2 ** (2**i - 1)
+    assert eps_exact(S, r) == Fraction(1, 2**i)
 
 
 def test_threshold_ratio_rises_to_two():
@@ -149,8 +158,7 @@ def test_word_families_beat_gk_and_tk():
         T = word(w)
         D = word(w.translate(str.maketrans("XY", "YX")))
         r = T.edge_sizes()[0]
-        assert math.isclose(max(math.log2(len(T)), math.log2(len(D))) / (r - 1),
-                            want, abs_tol=1e-9)
+        assert math.isclose(max(math.log2(len(T)), math.log2(len(D))) / (r - 1), want, abs_tol=1e-9)
     assert iterate(word("XY"), word("YX"), 6)[-1] < iterate(X, Y, 6)[-1]
 
 
@@ -213,11 +221,14 @@ def test_witt_automorphism_group_is_m11():
     assert is_primitive(perms, 11)
 
 
-@pytest.mark.parametrize("MBF,order", [
-    (gk(2), 128),
-    (tk(1), 8),
-    pytest.param(tk(2), 32768, marks=pytest.mark.slow),
-])
+@pytest.mark.parametrize(
+    "MBF,order",
+    [
+        (gk(2), 128),
+        (tk(1), 8),
+        pytest.param(tk(2), 32768, marks=pytest.mark.slow),
+    ],
+)
 def test_read_once_groups_are_iterated_wreath_products(MBF, order):
     """4.4.15: the cotree's group, hence imprimitive -- the contrapositive of
     the primitivity certificate."""

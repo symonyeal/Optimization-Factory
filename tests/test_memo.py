@@ -10,8 +10,7 @@ import sys
 import pytest
 
 from fka.algorithm import fk_a
-from fka.instances import (gk, list_ids, load, matching, template_word,
-                           threshold, tk)
+from fka.instances import gk, list_ids, load, matching, template_word, threshold, tk
 from fka.hypergraph import Hypergraph
 from fka.memo import dag_size, fk_a_memo
 from fka.transversal import is_dual_oracle, transversal
@@ -44,15 +43,15 @@ def test_memo_agrees_with_tree_and_oracle(instance_id):
 
 
 @pytest.mark.slow
-@pytest.mark.parametrize("variant,split_rule", [("faithful", "degree_sum"),
-    ("faithful", "frequency"), ("modified", "frequency")])
+@pytest.mark.parametrize(
+    "variant,split_rule", [("faithful", "degree_sum"), ("faithful", "frequency"), ("modified", "frequency")]
+)
 def test_memo_agrees_under_every_configuration(variant, split_rule):
     """The identity is not an artifact of one base case or one pivot rule."""
     for instance_id in LIBRARY:
         inst = load(instance_id)
         tree = fk_a(inst.cnf, inst.dnf, variant=variant, split_rule=split_rule)
-        run = fk_a_memo(inst.cnf, inst.dnf, variant=variant,
-                        split_rule=split_rule)
+        run = fk_a_memo(inst.cnf, inst.dnf, variant=variant, split_rule=split_rule)
         assert run.dual == tree.dual, instance_id
         assert run.nodes == dag_size(tree), instance_id
 
@@ -159,6 +158,7 @@ def test_uniform_matroid_delta():
     """``U(k, n)``: all degrees tie, every rule splits on the least live vertex, so a subproblem
     is fixed by its minor type ``U(k', n')`` and ``delta`` is quadratic in ``n``."""
     from itertools import combinations
+
     for n, k, delta in [(6, 1, 8), (8, 3, 16), (10, 4, 25), (12, 6, 36)]:
         C = Hypergraph.from_sets(n, [set(c) for c in combinations(range(n), k + 1)])
         for rule in ("degree_sum", "leftmost", "guarded"):
@@ -170,8 +170,23 @@ def test_ro12_exceeds_2N():
 
     ``g(0,6,4,8,2,9) | g(1,7,5,11,10,3)``, ``g = (a | b) & (c | (d & (e | f)))``.
     """
-    C = Hypergraph.from_sets(12, [{0, 2, 8}, {0, 4}, {0, 8, 9}, {1, 3, 11}, {1, 5}, {1, 10, 11},
-                                   {2, 6, 8}, {3, 7, 11}, {4, 6}, {5, 7}, {6, 8, 9}, {7, 10, 11}])
+    C = Hypergraph.from_sets(
+        12,
+        [
+            {0, 2, 8},
+            {0, 4},
+            {0, 8, 9},
+            {1, 3, 11},
+            {1, 5},
+            {1, 10, 11},
+            {2, 6, 8},
+            {3, 7, 11},
+            {4, 6},
+            {5, 7},
+            {6, 8, 9},
+            {7, 10, 11},
+        ],
+    )
     D = transversal(C)
     run = fk_a_memo(C, D)
     assert run.dual is True

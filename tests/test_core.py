@@ -146,20 +146,12 @@ def test_superset_removal_matches_the_definition(rng):
     """
 
     def pairwise(edges):
-        return tuple(
-            a for i, a in enumerate(edges)
-            if not any((b & a) == b for j, b in enumerate(edges) if i != j)
-        )
+        return tuple(a for i, a in enumerate(edges) if not any((b & a) == b for j, b in enumerate(edges) if i != j))
 
     for _ in range(300):
         n = rng.randint(1, 9)
         edges = tuple(
-            sorted(
-                {
-                    sum(1 << v for v in rng.sample(range(n), rng.randint(0, n)))
-                    for _ in range(rng.randint(1, 10))
-                }
-            )
+            sorted({sum(1 << v for v in rng.sample(range(n), rng.randint(0, n))) for _ in range(rng.randint(1, 10))})
         )
         result = irredundant(Hypergraph(n, edges))
         kept, dropped = result.reduced.edges, result.removed

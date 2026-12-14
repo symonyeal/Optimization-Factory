@@ -73,15 +73,13 @@ def iterate(T: Hypergraph, D: Hypergraph, levels: int = 8) -> list[float]:
     ``max(log2|E(T)|, log2|E(Tr T)|) / (r - 1)``.
     """
     m = md = 1
-    leps = lepsd = 0.0          # frequencies in log2, so 2^-hundreds is fine
+    leps = lepsd = 0.0  # frequencies in log2, so 2^-hundreds is fine
     out = []
     for _ in range(levels):
         m_new = sum(m ** len(verts(e)) for e in T.edges)
         md_new = sum(md ** len(verts(e)) for e in D.edges)
-        fac = max(sum(m ** (len(verts(e)) - 1) for e in T.edges if e >> i & 1)
-                  for i in range(T.n))
-        facd = max(sum(md ** (len(verts(e)) - 1) for e in D.edges if e >> i & 1)
-                   for i in range(D.n))
+        fac = max(sum(m ** (len(verts(e)) - 1) for e in T.edges if e >> i & 1) for i in range(T.n))
+        facd = max(sum(md ** (len(verts(e)) - 1) for e in D.edges if e >> i & 1) for i in range(D.n))
         leps += log2_int(m) + log2_int(fac) - log2_int(m_new)
         lepsd += log2_int(md) + log2_int(facd) - log2_int(md_new)
         m, md = m_new, md_new

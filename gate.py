@@ -1,4 +1,5 @@
 """Local gate, run by the pre-push hook in place of GitHub Actions. Exits non-zero at the first failing step."""
+
 import subprocess
 import sys
 
@@ -17,14 +18,16 @@ for p in sorted(Path('lean/HypergraphDualization').rglob('*')):
                 bad += 1
 sys.exit(1 if bad else 0)
 """
-CRATES = ["experiments/readonce_dag/Cargo.toml", "experiments/frequency_constant/Cargo.toml"]
+TC = "+1.99.1"
+CARGO = ["--workspace", "--locked", "--release"]
 STEPS = [
     ([PY, "-c", NO_SORRY], "."),
-    *[(s, ".") for m in CRATES for s in (
-        ["cargo", "fmt", "--manifest-path", m, "--check"],
-        ["cargo", "clippy", "--manifest-path", m, "--all-targets", "--locked", "--", "-D", "warnings"],
-        ["cargo", "test", "--manifest-path", m, "--release", "--locked"],
-    )],
+    (["cargo", TC, "fmt", "--all", "--check"], "."),
+    (["cargo", TC, "clippy", *CARGO, "--all-targets", "--", "-D", "warnings"], "."),
+    (["cargo", TC, "test", *CARGO], "."),
+    (["cargo", TC, "build", *CARGO], "."),
+    ([PY, "-m", "ruff", "format", "--check", "."], "."),
+    ([PY, "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/test_readonce_dag.py"], "."),
     (["lake", "build"], "lean"),
 ]
 

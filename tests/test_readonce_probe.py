@@ -1,4 +1,5 @@
 """Compare Rust projections and guard traces against retained bounded results."""
+
 import json
 
 import pytest
@@ -21,12 +22,15 @@ def test_joint_matches_retained_evidence(family, k):
     assert probe(getattr(formulas, family)(k), "--joint") == expected
 
 
-@pytest.mark.parametrize("family,k,expected", [
-    ("gk", 2, (1, 3, 3, 5, 1, 1, 1, 0)),
-    ("gk", 3, (7, 9, 9, 17, 7, 7, 7, 42)),
-    ("tk", 2, (3, 5, 5, 9, 3, 3, 3, 6)),
-    ("tk", 3, (15, 17, 17, 33, 15, 15, 15, 210)),
-])
+@pytest.mark.parametrize(
+    "family,k,expected",
+    [
+        ("gk", 2, (1, 3, 3, 5, 1, 1, 1, 0)),
+        ("gk", 3, (7, 9, 9, 17, 7, 7, 7, 42)),
+        ("tk", 2, (3, 5, 5, 9, 3, 3, 3, 6)),
+        ("tk", 3, (15, 17, 17, 33, 15, 15, 15, 210)),
+    ],
+)
 @pytest.mark.parametrize("rule", ["--leftmost", "--guarded"])
 def test_ordered_rules_match_projection_counts(family, k, expected, rule):
     rows = probe(getattr(formulas, family)(k), "--joint", rule)
@@ -34,12 +38,15 @@ def test_ordered_rules_match_projection_counts(family, k, expected, rule):
     assert tuple(joint[key] for key in JOINT_KEYS) == expected
 
 
-@pytest.mark.parametrize("family,k,expected,delta", [
-    ("gk", 3, (31, 30, 0, 0, 16), 32),
-    ("gk", 4, (262, 261, 83, 0, 231), 263),
-    ("tk", 3, (63, 62, 0, 0, 34), 64),
-    ("tk", 4, (1351, 1350, 598, 0, 998), 1352),
-])
+@pytest.mark.parametrize(
+    "family,k,expected,delta",
+    [
+        ("gk", 3, (31, 30, 0, 0, 16), 32),
+        ("gk", 4, (262, 261, 83, 0, 231), 263),
+        ("tk", 3, (63, 62, 0, 0, 34), 64),
+        ("tk", 4, (1351, 1350, 598, 0, 998), 1352),
+    ],
+)
 def test_guard_traces(family, k, expected, delta):
     rows = probe(getattr(formulas, family)(k), "--guard-trace", "--guarded")
     levels = [row for row in rows if row["kind"] == "level"]

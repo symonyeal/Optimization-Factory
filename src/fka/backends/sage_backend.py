@@ -32,8 +32,7 @@ def _require_sage():
         import sage.all as sage  # noqa: F401
     except ImportError as exc:  # pragma: no cover - only on non-Sage installs
         raise RuntimeError(
-            "the SageMath backend was called but sage.all is not importable; "
-            "run under `sage -python`"
+            "the SageMath backend was called but sage.all is not importable; run under `sage -python`"
         ) from exc
     return sage
 
@@ -55,9 +54,7 @@ def to_incidence_structure(MBF: Hypergraph, *, include_isolated: bool = False):
     _require_sage()
     from sage.combinat.designs.incidence_structures import IncidenceStructure
 
-    target, mapping = (
-        (MBF, list(range(MBF.n))) if include_isolated else MBF.compact()
-    )
+    target, mapping = (MBF, list(range(MBF.n))) if include_isolated else MBF.compact()
     points = list(range(target.n))
     blocks = [list(verts(e)) for e in target.edges]
     if not blocks:
@@ -79,14 +76,11 @@ def name_group(group: PermutationGroup) -> GroupIdentification:
     if group.order == 1:
         return GroupIdentification("C1", 1, True, "sage-trivial")
     try:
-        gens = [cycle_notation(g, one_indexed=True)
-                for g in (group.generators or group.minimal_generators())]
+        gens = [cycle_notation(g, one_indexed=True) for g in (group.generators or group.minimal_generators())]
         gens = [g for g in gens if g != "()"]
         if not gens:
             return GroupIdentification("C1", 1, True, "sage-trivial")
-        sage_group = sage.PermutationGroup(
-            [sage.PermutationGroupElement(g) for g in gens]
-        )
+        sage_group = sage.PermutationGroup([sage.PermutationGroupElement(g) for g in gens])
     except Exception:
         return identify(group)
 
@@ -100,9 +94,7 @@ def name_group(group: PermutationGroup) -> GroupIdentification:
         )
     try:
         name = str(sage_group.structure_description())
-        return GroupIdentification(
-            name, group.order, bool(sage_group.is_abelian()), "sage-gap"
-        )
+        return GroupIdentification(name, group.order, bool(sage_group.is_abelian()), "sage-gap")
     except Exception:
         return identify(group)
 
@@ -115,9 +107,7 @@ def _sage_permutation_label(perm, mapping: Sequence[int]) -> str:
     rotated every generator and mapped point 0 to the last variable.
     """
     cycles = [
-        "(" + ",".join(str(mapping[int(i)] + 1) for i in cyc) + ")"
-        for cyc in perm.cycle_tuples()
-        if len(cyc) > 1
+        "(" + ",".join(str(mapping[int(i)] + 1) for i in cyc) + ")" for cyc in perm.cycle_tuples() if len(cyc) > 1
     ]
     return "".join(cycles) or "()"
 
@@ -129,9 +119,7 @@ def sage_automorphism_group(MBF: Hypergraph, *, include_isolated: bool = False) 
     caller's 1-indexed variable numbering.
     """
     _require_sage()
-    structure, mapping = to_incidence_structure(
-        MBF, include_isolated=include_isolated
-    )
+    structure, mapping = to_incidence_structure(MBF, include_isolated=include_isolated)
     A = structure.automorphism_group()
     gens = [_sage_permutation_label(perm, mapping) for perm in A.gens()]
     return {

@@ -66,9 +66,7 @@ def walk(tree, cache):
         if key not in cache:
             cache[key] = classify(node.cnf, node.dnf)
         prim, ro = cache[key]
-        rec = by_depth.setdefault(
-            node.depth,
-            {"nodes": 0, "primitive": 0, "read_once": 0, "undetermined": 0})
+        rec = by_depth.setdefault(node.depth, {"nodes": 0, "primitive": 0, "read_once": 0, "undetermined": 0})
         rec["nodes"] += 1
         rec["primitive"] += int(prim is True)
         rec["read_once"] += int(ro)
@@ -103,35 +101,47 @@ def main():
         N = len(cnf) + len(dnf)
         top = ta.root
         root = cache[(top.cnf.edges, top.dnf.edges)]
-        rows.append({
-            "instance": name, "class": cls, "n_vertices": max(cnf.n, dnf.n), "N": N,
-            "eps": str(eps_exact(cnf, dnf)), "c": round(threshold_ratio(cnf, dnf), 4),
-            "s_over_log2N": round(shortest_edge_ratio(cnf, dnf), 4),
-            "fka_nodes": len(ta), "fka_depth": ta.depth,
-            "fkb_nodes": len(tb), "fkb_depth": tb.depth,
-            "ratio": round(len(ta) / len(tb), 3),
-            "exponent": round(math.log(len(ta)) / math.log(N), 3),
-            "fka_repeat_rate": round((len(ta) - dag_size(ta)) / len(ta), 4),
-            "distinct_pairs": len(cache),
-            "root_primitive": root[0], "root_read_once": root[1],
-            "last_primitive_depth": max(prim) if prim else -1,
-            "primitive_nodes_fka": sum(r["primitive"] for r in da.values()),
-            "primitive_nodes_fkb": sum(r["primitive"] for r in db.values()),
-            "read_once_nodes_fka": sum(r["read_once"] for r in da.values()),
-            "undetermined_nodes": (sum(r["undetermined"] for r in da.values())
-                                   + sum(r["undetermined"] for r in db.values())),
-            "fka_by_depth": {str(d): da[d] for d in sorted(da)},
-            "fkb_by_depth": {str(d): db[d] for d in sorted(db)},
-            "seconds": round(time.time() - t0, 1),
-        })
-        print(f"  {name:<16} c={rows[-1]['c']:>6.2f} FK-A={len(ta):>7} "
-              f"FK-B={len(tb):>6} {rows[-1]['ratio']:>7.2f}x  "
-              f"prim<=d{rows[-1]['last_primitive_depth']:<3} "
-              f"[{rows[-1]['seconds']:.0f}s]", flush=True)
+        rows.append(
+            {
+                "instance": name,
+                "class": cls,
+                "n_vertices": max(cnf.n, dnf.n),
+                "N": N,
+                "eps": str(eps_exact(cnf, dnf)),
+                "c": round(threshold_ratio(cnf, dnf), 4),
+                "s_over_log2N": round(shortest_edge_ratio(cnf, dnf), 4),
+                "fka_nodes": len(ta),
+                "fka_depth": ta.depth,
+                "fkb_nodes": len(tb),
+                "fkb_depth": tb.depth,
+                "ratio": round(len(ta) / len(tb), 3),
+                "exponent": round(math.log(len(ta)) / math.log(N), 3),
+                "fka_repeat_rate": round((len(ta) - dag_size(ta)) / len(ta), 4),
+                "distinct_pairs": len(cache),
+                "root_primitive": root[0],
+                "root_read_once": root[1],
+                "last_primitive_depth": max(prim) if prim else -1,
+                "primitive_nodes_fka": sum(r["primitive"] for r in da.values()),
+                "primitive_nodes_fkb": sum(r["primitive"] for r in db.values()),
+                "read_once_nodes_fka": sum(r["read_once"] for r in da.values()),
+                "undetermined_nodes": (
+                    sum(r["undetermined"] for r in da.values()) + sum(r["undetermined"] for r in db.values())
+                ),
+                "fka_by_depth": {str(d): da[d] for d in sorted(da)},
+                "fkb_by_depth": {str(d): db[d] for d in sorted(db)},
+                "seconds": round(time.time() - t0, 1),
+            }
+        )
+        print(
+            f"  {name:<16} c={rows[-1]['c']:>6.2f} FK-A={len(ta):>7} "
+            f"FK-B={len(tb):>6} {rows[-1]['ratio']:>7.2f}x  "
+            f"prim<=d{rows[-1]['last_primitive_depth']:<3} "
+            f"[{rows[-1]['seconds']:.0f}s]",
+            flush=True,
+        )
 
     RESULTS.mkdir(exist_ok=True)
-    (RESULTS / "hard-classes.json").write_text(
-        json.dumps(rows, indent=2) + "\n", encoding="utf-8")
+    (RESULTS / "hard-classes.json").write_text(json.dumps(rows, indent=2) + "\n", encoding="utf-8")
 
     lines = [
         "# Hard classes: placement and symmetry depth",
@@ -152,9 +162,10 @@ def main():
             f"{r['fkb_nodes']} | {r['ratio']:.2f}x | {r['exponent']:.2f} | "
             f"{r['fka_repeat_rate']:.1%} | {r['last_primitive_depth']} | "
             f"{'yes' if r['root_read_once'] else 'no'} | "
-            f"{r['undetermined_nodes']} |")
+            f"{r['undetermined_nodes']} |"
+        )
     (RESULTS / "hard-classes.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
-    print(f"\nwrote {RESULTS/'hard-classes.json'} and {RESULTS/'hard-classes.md'}")
+    print(f"\nwrote {RESULTS / 'hard-classes.json'} and {RESULTS / 'hard-classes.md'}")
 
 
 if __name__ == "__main__":

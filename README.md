@@ -4,9 +4,6 @@ Research companion to the MSc thesis *Tracing the Effects of Symmetry in Hypergr
 Fredman–Khachiyan Algorithm* (Saimon Y. Islam, Simon Fraser University, 2024; supervisor Tamon
 Stephen).
 
-[![Lean](https://github.com/symonyeal/Hypergraph-Dualization/actions/workflows/lean.yml/badge.svg)](https://github.com/symonyeal/Hypergraph-Dualization/actions/workflows/lean.yml)
-[![Tests](https://github.com/symonyeal/Hypergraph-Dualization/actions/workflows/tests.yml/badge.svg)](https://github.com/symonyeal/Hypergraph-Dualization/actions/workflows/tests.yml)
-
 ## Problem
 
 - A set `T ⊆ V` is a *transversal* of a hypergraph `H` on `V` if it meets every hyperedge, and a
@@ -65,7 +62,16 @@ Stephen).
 python -m pip install -e ".[dev]" && python -m pytest -m "not slow"
 python -m fka run fano                           # FK-A on the Fano plane, with its recursion tree
 python -m fkb compare --all                      # FK-A against FK-B on the instance library
+cargo build --release                            # the Rust engines in experiments/, one Cargo workspace
+python gate.py                                   # the full check, run before each push
 ```
+
+Rust 1.99.1, Python 3.10 or later, and the Lean release in [`lean/lean-toolchain`](lean/lean-toolchain).
+`gate.py` checks that no proof is left open, formats and lints the Rust workspace and runs its tests,
+checks Python formatting (ruff, 120 columns), compares the Rust engine with the Python oracle
+(`tests/test_readonce_dag.py`) and builds the Lean library. The Rust and Python setup matches
+[Optimization-Factory](https://github.com/symonyeal/Optimization-Factory), which holds the general solvers;
+this repository keeps the thesis, its proofs and the research programs.
 
 Build instructions are in [`lean/README.md`](lean/README.md) and
 [`thesis/README.md`](thesis/README.md). SageMath is an optional backend for group computations

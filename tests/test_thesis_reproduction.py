@@ -34,9 +34,7 @@ def test_node_count_matches_thesis_figure(instance_id):
     reference = PUBLISHED_TREES[instance_id]["reference"]
     inst = load(instance_id)
     tree = fk_a(inst.cnf, inst.dnf, variant="modified", split_rule="degree_sum")
-    assert len(tree) == nodes, (
-        f"{instance_id}: thesis {reference} numbers nodes 1..{nodes}, got {len(tree)}"
-    )
+    assert len(tree) == nodes, f"{instance_id}: thesis {reference} numbers nodes 1..{nodes}, got {len(tree)}"
     assert tree.dual is True
     splits = PUBLISHED_TREES[instance_id]["splits"]
     if splits is not None:
@@ -97,9 +95,7 @@ def test_archived_verbatim_instances_are_not_transversal_pairs():
     ):
         verbatim = load_archived(verbatim_id)
         corrected = load(corrected_id)
-        assert (verbatim.path.parent / "README.md").exists(), (
-            "an archive must state what was withdrawn and why"
-        )
+        assert (verbatim.path.parent / "README.md").exists(), "an archive must state what was withdrawn and why"
 
         # Re-derived, not read from the stored baseline.
         assert is_dual_oracle(verbatim.cnf, verbatim.dnf) is False, verbatim_id
@@ -147,7 +143,5 @@ def test_committed_baselines_still_hold():
         committed = dict(inst.expected)
         recomputed = refresh_expected(inst)
         assert committed == recomputed, (
-            f"{inst.id}: baseline drift.\n"
-            f"  committed  {committed}\n"
-            f"  recomputed {recomputed}"
+            f"{inst.id}: baseline drift.\n  committed  {committed}\n  recomputed {recomputed}"
         )

@@ -60,6 +60,7 @@ ANNOTATE_BELOW = 1000
 
 RESULTS = Path(__file__).resolve().parents[1] / "results"
 
+
 def profile(tree: Tree, annotated: bool) -> dict:
     """Reduce a tree to the numbers being compared.
 
@@ -111,8 +112,14 @@ def profile(tree: Tree, annotated: bool) -> dict:
 
 def run(instance_id: str, cnf, dnf) -> dict:
     truth = is_dual_oracle(cnf, dnf)
-    row: dict = {"instance": instance_id, "n": cnf.n, "nC": len(cnf), "nD": len(dnf),
-                 "oracle_dual": truth, "algorithms": {}}
+    row: dict = {
+        "instance": instance_id,
+        "n": cnf.n,
+        "nC": len(cnf),
+        "nD": len(dnf),
+        "oracle_dual": truth,
+        "algorithms": {},
+    }
     for label, build in (
         ("FK-A", lambda: fk_a(cnf, dnf, variant="modified", instance=instance_id)),
         ("FK-B", lambda: fk_b(cnf, dnf, variant="faithful", instance=instance_id)),
@@ -122,10 +129,7 @@ def run(instance_id: str, cnf, dnf) -> dict:
         tree = build()
         elapsed = time.perf_counter() - t0
         if tree.dual != truth:
-            raise SystemExit(
-                f"{label} disagrees with the oracle on {instance_id}: "
-                f"{tree.dual} vs {truth}"
-            )
+            raise SystemExit(f"{label} disagrees with the oracle on {instance_id}: {tree.dual} vs {truth}")
 
         # Keep the measured SDFP(2) group distribution. The two mixed words
         # exhaust the group search budget on most nodes.
@@ -135,16 +139,13 @@ def run(instance_id: str, cnf, dnf) -> dict:
         if annotated:
             annotate(tree, OPTIONS)
 
-        row["algorithms"][label] = profile(tree, annotated) | {
-            "seconds": round(elapsed, 4)
-        }
+        row["algorithms"][label] = profile(tree, annotated) | {"seconds": round(elapsed, 4)}
     a, b = row["algorithms"]["FK-A"], row["algorithms"]["FK-B"]
     row["node_ratio"] = round(a["nodes"] / b["nodes"], 3)
     print(
         f"{instance_id:16} n={cnf.n:3} nC={len(cnf):4} nD={len(dnf):4} "
         f"fk-a={a['nodes']:6} fk-b={b['nodes']:5} ratio={row['node_ratio']:6.2f}x "
-        f"root={a['root_group'] or '-'}"
-        + ("" if a["annotated"] and b["annotated"] else "  (shape only)")
+        f"root={a['root_group'] or '-'}" + ("" if a["annotated"] and b["annotated"] else "  (shape only)")
     )
     return row
 
@@ -163,9 +164,7 @@ def main() -> int:
 
     out = RESULTS
     out.mkdir(parents=True, exist_ok=True)
-    (out / "fk-a-vs-fk-b.json").write_text(
-        json.dumps({"instances": rows}, indent=2), encoding="utf-8"
-    )
+    (out / "fk-a-vs-fk-b.json").write_text(json.dumps({"instances": rows}, indent=2), encoding="utf-8")
     (out / "fk-a-vs-fk-b.md").write_text(render(rows), encoding="utf-8")
     print(f"\nwrote {out / 'fk-a-vs-fk-b.json'}")
     print(f"wrote {out / 'fk-a-vs-fk-b.md'}")
@@ -197,10 +196,16 @@ def render(rows: list[dict]) -> str:
         )
     lines += ["", "‡ Shape only. The group search for these inputs exceeds the annotation budget."]
 
-    lines += ["", "## Automorphism groups seen inside each tree", "",
-              "Group of the `C` side, counted over every node whose group was",
-              "computed. A node above `skip_group_above` edges is not counted.", "",
-              "| instance | FK-A groups | FK-B groups |", "| --- | --- | --- |"]
+    lines += [
+        "",
+        "## Automorphism groups seen inside each tree",
+        "",
+        "Group of the `C` side, counted over every node whose group was",
+        "computed. A node above `skip_group_above` edges is not counted.",
+        "",
+        "| instance | FK-A groups | FK-B groups |",
+        "| --- | --- | --- |",
+    ]
     for r in rows:
         a, b = r["algorithms"]["FK-A"], r["algorithms"]["FK-B"]
 
@@ -212,11 +217,17 @@ def render(rows: list[dict]) -> str:
 
         lines.append(f"| `{r['instance']}` | {fmt(a)} | {fmt(b)} |")
 
-    lines += ["", "## FK-B split branches", "",
-              "`mu_D` and `mu_C` are the per-clause and per-monomial branches, taken",
-              "when the split variable is at most mu-frequent on one side. `split` is",
-              "the plain two-way split, which is FK-A's step.", "",
-              "| instance | branches |", "| --- | --- |"]
+    lines += [
+        "",
+        "## FK-B split branches",
+        "",
+        "`mu_D` and `mu_C` are the per-clause and per-monomial branches, taken",
+        "when the split variable is at most mu-frequent on one side. `split` is",
+        "the plain two-way split, which is FK-A's step.",
+        "",
+        "| instance | branches |",
+        "| --- | --- |",
+    ]
     for r in rows:
         b = r["algorithms"]["FK-B"]
         got = b.get("branches") or {}

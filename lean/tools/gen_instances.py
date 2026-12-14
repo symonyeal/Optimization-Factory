@@ -6,6 +6,7 @@ Vertices are shifted to 0-indexed `Fin n`. The as-printed forms of 6-A and 8-Ver
 from `_archive/20260804-verbatim-nontransversal/`; everything else from `data/instances/`.
 Generated, never edited by hand.
 """
+
 import json
 from pathlib import Path
 

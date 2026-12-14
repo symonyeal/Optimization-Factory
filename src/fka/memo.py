@@ -83,10 +83,7 @@ def fk_a_memo(
     if split_rule not in SPLIT_RULES:
         raise ValueError(f"unknown split rule {split_rule!r}; expected one of {SPLIT_RULES}")
     if cnf.n != dnf.n:
-        raise ValueError(
-            f"C is on {cnf.n} variables but D is on {dnf.n}; "
-            "both sides must share a ground set"
-        )
+        raise ValueError(f"C is on {cnf.n} variables but D is on {dnf.n}; both sides must share a ground set")
 
     memo: dict[tuple, bool | None] = {}
     deepest = 0
@@ -118,15 +115,11 @@ def fk_a_memo(
 
         x = choose_split_var(C, D, split_rule)
         if x is None:
-            raise AssertionError(
-                f"no variable of positive degree in {C.label()} / {D.label()}"
-            )
+            raise AssertionError(f"no variable of positive degree in {C.label()} / {D.label()}")
         C_x_0, C_x_1 = phi_x_0(C, x), phi_x_1(C, x)
         D_x_0, D_x_1 = phi_x_0(D, x), phi_x_1(D, x)
 
-        out = recurse(C_x_1, D_x_0.vee(D_x_1), depth + 1) and recurse(
-            D_x_1, C_x_0.vee(C_x_1), depth + 1
-        )
+        out = recurse(C_x_1, D_x_0.vee(D_x_1), depth + 1) and recurse(D_x_1, C_x_0.vee(C_x_1), depth + 1)
         memo[key] = out
         return out
 

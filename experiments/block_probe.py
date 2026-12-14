@@ -5,6 +5,7 @@ exe compiled Rust executable; src Rust source hashes; dt elapsed seconds;
 r evidence record; lv level records; out persistent JSON artifact.
 Computation is in Rust. readonce_formulas supplies the input formula.
 """
+
 import argparse
 import hashlib
 import json
@@ -42,29 +43,38 @@ def arguments():
 
 def evidence(a):
     """Run the Rust probe for the parsed arguments a; return the evidence record r and the output rows."""
-    exe = ROOT / "experiments/readonce_dag/target/release/readonce_dag"
-    if exe.with_suffix(".exe").exists():
-        exe = exe.with_suffix(".exe")
+    exe = formulas.EXE
     f = getattr(formulas, a.family)(a.k)
     flags = ["--joint"] if a.mode == "joint" else ["--guard-trace", "--guarded"]
     if a.spill:
         flags.extend(["--spill", str(a.spill)])
-    src = {s.name: hashlib.sha256(s.read_bytes()).hexdigest()
-           for s in (ROOT / "experiments/readonce_dag/src").glob("*.rs")}
+    src = {
+        s.name: hashlib.sha256(s.read_bytes()).hexdigest() for s in (ROOT / "experiments/readonce_dag/src").glob("*.rs")
+    }
     executable_sha256 = hashlib.sha256(exe.read_bytes()).hexdigest() if exe.is_file() else None
     dt = time.perf_counter()
     with open(a.log, "x", encoding="utf-8") if a.log else nullcontext(subprocess.PIPE) as e:
-        q = subprocess.run([str(exe), *flags], input=f, stdout=subprocess.PIPE,
-                           stderr=e, text=True, timeout=a.seconds, check=True)
+        q = subprocess.run(
+            [str(exe), *flags], input=f, stdout=subprocess.PIPE, stderr=e, text=True, timeout=a.seconds, check=True
+        )
     dt = time.perf_counter() - dt
     rows = [json.loads(s) for s in q.stdout.splitlines()]
     assert rows and rows[-1]["kind"] == "summary"
-    r = dict(family=a.family, k=a.k, mode=a.mode, seconds=dt, source_sha256=src,
-             executable_sha256=executable_sha256, formula=f, records=rows)
+    r = dict(
+        family=a.family,
+        k=a.k,
+        mode=a.mode,
+        seconds=dt,
+        source_sha256=src,
+        executable_sha256=executable_sha256,
+        formula=f,
+        records=rows,
+    )
     lv = [q for q in rows if q["kind"] == "level"]
     if lv:
-        r["totals"] = {s: sum(q[s] for q in lv) for s in
-                       ("nodes", "splits", "leftmost_ineligible", "fallbacks", "diff_degree_sum")}
+        r["totals"] = {
+            s: sum(q[s] for q in lv) for s in ("nodes", "splits", "leftmost_ineligible", "fallbacks", "diff_degree_sum")
+        }
     return r, rows
 
 
@@ -74,7 +84,11 @@ def main():
     a.out.parent.mkdir(parents=True, exist_ok=True)
     with a.out.open("x", encoding="utf-8", newline="\n") as out:
         out.write(json.dumps(r, indent=2) + "\n")
-    print(json.dumps({s: v for s, v in r.items() if s not in ("records", "formula", "source_sha256", "executable_sha256")}))
+    print(
+        json.dumps(
+            {s: v for s, v in r.items() if s not in ("records", "formula", "source_sha256", "executable_sha256")}
+        )
+    )
     for q in rows:
         if q["kind"] not in ("level", "first_departure"):
             print(json.dumps(q))

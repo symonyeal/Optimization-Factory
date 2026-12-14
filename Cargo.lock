@@ -3,5 +3,9 @@
 version = 4
 
 [[package]]
+name = "frequency_constant"
+version = "0.1.0"
+
+[[package]]
 name = "readonce_dag"
 version = "0.1.0"

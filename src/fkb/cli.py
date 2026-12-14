@@ -170,8 +170,11 @@ def cmd_compare(args: argparse.Namespace) -> int:
     for inst in targets:
         truth = is_dual_oracle(inst.cnf, inst.dnf)
         a = fk_a(
-            inst.cnf, inst.dnf, variant=args.fka_variant,
-            instance=inst.id, validate=True,
+            inst.cnf,
+            inst.dnf,
+            variant=args.fka_variant,
+            instance=inst.id,
+            validate=True,
         )
         b = fk_b(
             inst.cnf,
@@ -207,8 +210,7 @@ def cmd_compare(args: argparse.Namespace) -> int:
         print("  ".join(c.ljust(w) for c, w in zip(r, widths)))
     print(
         f"\n{len(rows)} instances; "
-        + ("FK-A, FK-B and the oracle agree on all of them" if not failures
-           else f"{failures} DISAGREEMENTS")
+        + ("FK-A, FK-B and the oracle agree on all of them" if not failures else f"{failures} DISAGREEMENTS")
     )
     return 1 if failures else 0
 
@@ -232,8 +234,7 @@ def cmd_benchmark(args: argparse.Namespace) -> int:
     algorithms are being asked to do the whole job.
     """
     names = args.family or list(FAMILIES)
-    head = ("family", "k/v", "n", "nC", "nD", "fk-a nodes", "sec",
-            "fk-b nodes", "sec", "ratio")
+    head = ("family", "k/v", "n", "nC", "nD", "fk-a nodes", "sec", "fk-b nodes", "sec", "ratio")
     rows = []
 
     def run(algorithm, cnf, dnf):
@@ -252,24 +253,31 @@ def cmd_benchmark(args: argparse.Namespace) -> int:
             # families are DNFs and pair with their computed dual.
             cnf, dnf = (E, E) if name == "sdfp" else (transversal(E), E)
 
-            a, a_s = run(
-                lambda c, d: fk_a(c, d, variant=args.fka_variant,
-                                  max_nodes=args.max_nodes), cnf, dnf)
+            a, a_s = run(lambda c, d: fk_a(c, d, variant=args.fka_variant, max_nodes=args.max_nodes), cnf, dnf)
             b, b_s = run(
-                lambda c, d: fk_b(c, d, variant=args.variant,
-                                  split_rule=args.split_rule,
-                                  max_nodes=args.max_nodes), cnf, dnf)
+                lambda c, d: fk_b(c, d, variant=args.variant, split_rule=args.split_rule, max_nodes=args.max_nodes),
+                cnf,
+                dnf,
+            )
             if (a is not None and not a.dual) or (b is not None and not b.dual):
                 print(f"!! {name}({size}) is not a transversal pair; aborting")
                 return 1
 
             cap = f">{args.max_nodes}"
-            rows.append((
-                name, str(size), str(cnf.n), str(len(cnf)), str(len(dnf)),
-                cap if a is None else str(len(a)), f"{a_s:.2f}",
-                cap if b is None else str(len(b)), f"{b_s:.2f}",
-                "-" if a is None or b is None else f"{len(a) / len(b):.1f}x",
-            ))
+            rows.append(
+                (
+                    name,
+                    str(size),
+                    str(cnf.n),
+                    str(len(cnf)),
+                    str(len(dnf)),
+                    cap if a is None else str(len(a)),
+                    f"{a_s:.2f}",
+                    cap if b is None else str(len(b)),
+                    f"{b_s:.2f}",
+                    "-" if a is None or b is None else f"{len(a) / len(b):.1f}x",
+                )
+            )
 
     widths = [max(len(r[i]) for r in (*rows, head)) for i in range(len(head))]
     line = "  ".join(h.ljust(w) for h, w in zip(head, widths))
@@ -293,8 +301,7 @@ def cmd_dualize(args: argparse.Namespace) -> int:
     for inst in targets:
         side = inst.dnf if args.side == "D" else inst.cnf
         t0 = time.perf_counter()
-        run = dualise(side, variant=args.variant, split_rule=args.split_rule,
-                      max_passes=args.max_passes)
+        run = dualise(side, variant=args.variant, split_rule=args.split_rule, max_passes=args.max_passes)
         elapsed = time.perf_counter() - t0
         truth = transversal(side)
         ok = run.complete and run.cnf.edges == truth.edges
@@ -333,24 +340,18 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--backend", choices=("python", "sage"), default=None)
     s.add_argument("--out", default=None, help="output directory (default: results/)")
     s.add_argument("--no-annotate", action="store_true", help="skip automorphism analysis")
-    s.add_argument(
-        "--no-graph-classes", action="store_true", help="skip primal graph classification"
-    )
+    s.add_argument("--no-graph-classes", action="store_true", help="skip primal graph classification")
     s.add_argument("--dot", action="store_true", help="also write Graphviz DOT")
     s.add_argument(
         "--dot-view",
         choices=("structure", "automorphism", "properties"),
         default="structure",
     )
-    s.add_argument(
-        "--validate", action="store_true", help="verify assignments as they are built"
-    )
+    s.add_argument("--validate", action="store_true", help="verify assignments as they are built")
     s.add_argument("--max-nodes", type=int, default=None, help="abort above this many nodes")
     s.set_defaults(func=cmd_run)
 
-    sub.add_parser(
-        "verify", help="cross-check FK-B against the brute-force oracle"
-    ).set_defaults(func=cmd_verify)
+    sub.add_parser("verify", help="cross-check FK-B against the brute-force oracle").set_defaults(func=cmd_verify)
 
     s = sub.add_parser("compare", help="run FK-A, FK-B and the oracle side by side")
     add_algorithm_options(s)

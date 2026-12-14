@@ -1,4 +1,5 @@
 """Sperner reduction shared by both algorithms and Berge's transversal construction."""
+
 from __future__ import annotations
 
 from dataclasses import dataclass

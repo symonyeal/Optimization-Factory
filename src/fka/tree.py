@@ -52,9 +52,7 @@ class Verdict:
             "reason": self.reason,
             "detail": self.detail,
             "CA": None if self.CA is None else [v + 1 for v in verts(self.CA)],
-            "witness_edges": [
-                [v + 1 for v in verts(t)] for t in self.witness_edges
-            ],
+            "witness_edges": [[v + 1 for v in verts(t)] for t in self.witness_edges],
         }
         if self.CAs:
             out["CAs"] = [[v + 1 for v in verts(s)] for s in self.CAs]
@@ -64,7 +62,9 @@ class Verdict:
     def from_json(cls, d: dict[str, Any]) -> "Verdict":
         """Restore a verdict, including empty-set and multiple conflicting assignments."""
         return cls(
-            dual=d["dual"], reason=d["reason"], detail=d.get("detail", ""),
+            dual=d["dual"],
+            reason=d["reason"],
+            detail=d.get("detail", ""),
             CA=None if d.get("CA") is None else bits(x - 1 for x in d["CA"]),
             witness_edges=tuple(bits(x - 1 for x in t) for t in d.get("witness_edges", [])),
             CAs=tuple(bits(x - 1 for x in s) for s in d.get("CAs", [])),
@@ -167,9 +167,7 @@ class Node:
             return Hypergraph.from_sets(n, d[key], one_indexed=True)
 
         def terms(key: str) -> tuple[int, ...]:
-            return tuple(
-                sum(1 << (v - 1) for v in term) for term in d[key]
-            )
+            return tuple(sum(1 << (v - 1) for v in term) for term in d[key])
 
         verdict = None if d.get("verdict") is None else Verdict.from_json(d["verdict"])
         return cls(

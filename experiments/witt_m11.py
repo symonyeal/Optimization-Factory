@@ -10,6 +10,7 @@ along the base (0, 1, 2, 3), i.e. lists U1..U4 with every automorphism uniquely
 u1*u2*u3*u4, u_k fixing 0..k-2 and the U_k images of point k-1 all distinct.
 Deterministic; vertices 0-indexed.
 """
+
 import sys
 from collections import Counter
 from itertools import combinations
@@ -24,6 +25,7 @@ from fka.instances import load  # noqa: E402
 from fka.selfdual import is_primitive, is_transitive  # noqa: E402
 from fka.irredundant import minimal_elements  # noqa: E402
 from fka.transversal import transversal  # noqa: E402
+
 
 def schreier(aut, depth):
     """Schreier transversal of `aut` (permutation tuples) along the base 0..depth-1: level k lists one
@@ -40,6 +42,7 @@ def schreier(aut, depth):
 
 def lean_text(blocks, U):
     """Contents of WittData.lean: the blocks and the transversal levels U as Lean permutations."""
+
     def vec(p):
         return "#[" + ", ".join(str(i) for i in p) + "]"
 
@@ -72,9 +75,9 @@ def lean_text(blocks, U):
         "",
         "/-- The blocks of the Witt design `S(4,5,11)` as a list: `native_decide` iterates a list",
         "literal cheaply, while the `insert` chain of a `Finset` literal is rebuilt on each use. -/",
-        "def w11L : List (Finset (Fin 11)) := [" + ", ".join(
-            "{" + ", ".join(str(v) for v in sorted(b)) + "}" for b in sorted(sorted(b) for b in blocks)
-        ) + "]",
+        "def w11L : List (Finset (Fin 11)) := ["
+        + ", ".join("{" + ", ".join(str(v) for v in sorted(b)) + "}" for b in sorted(sorted(b) for b in blocks))
+        + "]",
         "",
         "/-- The Witt design `S(4,5,11)`. -/",
         "def w11 : HG 11 := w11L.toFinset",
@@ -111,15 +114,16 @@ def main():
     tuples = {tuple(p[i] for i in range(4)) for p in aut}
     print("images of (0,1,2,3):", len(tuples), "= 11*10*9*8 =", 11 * 10 * 9 * 8)
 
-
     x = 0
     dele = Hypergraph(n, tuple(e for e in H.edges if not e >> x & 1))
     con = Hypergraph(n, minimal_elements(e & ~(1 << x) for e in H.edges))
     for name, G in (("deletion", dele), ("contraction", con)):
         Gc, _ = G.compact()
         g = hypergraph_automorphisms(Gc, cap=10**6)
-        print(f"{name} child at v{x}: {len(G)} edges, sizes {Counter(len(verts(e)) for e in G.edges)},"
-              f" |Aut| {len(g)}, transitive {is_transitive(g, Gc.n)}, primitive {is_primitive(g, Gc.n)}")
+        print(
+            f"{name} child at v{x}: {len(G)} edges, sizes {Counter(len(verts(e)) for e in G.edges)},"
+            f" |Aut| {len(g)}, transitive {is_transitive(g, Gc.n)}, primitive {is_primitive(g, Gc.n)}"
+        )
 
     U = schreier(aut, 4)
     print("transversal sizes", [len(u) for u in U])

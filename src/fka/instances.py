@@ -162,13 +162,8 @@ def load_archived(instance_id: str) -> Instance:
     """
     matches = sorted(archive_root().glob(f"*/{instance_id}.json"))
     if not matches:
-        available = ", ".join(
-            sorted(p.stem for p in archive_root().glob("*/*.json"))
-        ) or "(none)"
-        raise FileNotFoundError(
-            f"no archived instance {instance_id!r} under {archive_root()}. "
-            f"Available: {available}"
-        )
+        available = ", ".join(sorted(p.stem for p in archive_root().glob("*/*.json"))) or "(none)"
+        raise FileNotFoundError(f"no archived instance {instance_id!r} under {archive_root()}. Available: {available}")
     path = matches[0]
     return Instance.from_json(json.loads(path.read_text(encoding="utf-8")), path)
 
@@ -181,9 +176,7 @@ def load(instance_id: str) -> Instance:
     path = instance_dir() / f"{instance_id}.json"
     if not path.exists():
         available = ", ".join(list_ids()) or "(none)"
-        raise FileNotFoundError(
-            f"no instance {instance_id!r} in {instance_dir()}. Available: {available}"
-        )
+        raise FileNotFoundError(f"no instance {instance_id!r} in {instance_dir()}. Available: {available}")
     return Instance.from_json(json.loads(path.read_text(encoding="utf-8")), path)
 
 
@@ -204,9 +197,7 @@ def sdfp(k: int = 1) -> Hypergraph:
     if k < 1:
         raise ValueError(f"k must be at least 1, got {k}")
     n = 7 * k
-    edges = [
-        [v + 7 * copy for v in line] for copy in range(k) for line in FANO_LINES
-    ]
+    edges = [[v + 7 * copy for v in line] for copy in range(k) for line in FANO_LINES]
     return Hypergraph.from_sets(n, edges, one_indexed=True)
 
 
@@ -311,9 +302,7 @@ def matching(v: int) -> Hypergraph:
     """
     if v < 2 or v % 2:
         raise ValueError(f"v must be even and at least 2, got {v}")
-    return Hypergraph.from_sets(
-        v, [[i, i + 1] for i in range(1, v, 2)], one_indexed=True
-    )
+    return Hypergraph.from_sets(v, [[i, i + 1] for i in range(1, v, 2)], one_indexed=True)
 
 
 def threshold(v: int) -> Hypergraph:

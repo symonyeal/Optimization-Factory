@@ -6,6 +6,7 @@ Vertex labels are discarded, side colours are preserved, and isolated ground
 vertices are retained. Counts use exact graph isomorphism, without hashing.
 Run: python experiments/symmetry_depth.py [--write]
 """
+
 from itertools import combinations
 from pathlib import Path
 import sys
@@ -44,12 +45,17 @@ def main():
     for name, k in (("fano", 2), ("w11", 4)):
         I = load(name)
         cases.append((name, I.cnf, I.dnf, k))
-    out = ["# Ordered isomorphism classes by FK-A depth", "",
-           "Regenerate with `python experiments/symmetry_depth.py --write`.", "",
-           "Exact three-colour incidence-graph isomorphism; both side colours and all",
-           "ambient vertices are retained. Each row comes from the actual FK-A tree.", "",
-           "| pair | rule | variant | classes by depth | classes through cap |",
-           "| --- | --- | --- | --- | ---: |"]
+    out = [
+        "# Ordered isomorphism classes by FK-A depth",
+        "",
+        "Regenerate with `python experiments/symmetry_depth.py --write`.",
+        "",
+        "Exact three-colour incidence-graph isomorphism; both side colours and all",
+        "ambient vertices are retained. Each row comes from the actual FK-A tree.",
+        "",
+        "| pair | rule | variant | classes by depth | classes through cap |",
+        "| --- | --- | --- | --- | ---: |",
+    ]
     for name, C, D, k in cases:
         for rule in ("degree_sum", "leftmost", "guarded"):
             for variant in ("modified", "faithful"):

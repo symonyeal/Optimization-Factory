@@ -73,10 +73,7 @@ def _colours(families: Sequence[Hypergraph], n: int) -> list[tuple]:
     for _ in range(REFINEMENT_ROUNDS):
         fresh = []
         for v in range(n):
-            sig = sorted(
-                (f, tuple(sorted(current[u] for u in verts(t) if u != v)))
-                for f, t in incident[v]
-            )
+            sig = sorted((f, tuple(sorted(current[u] for u in verts(t) if u != v))) for f, t in incident[v])
             fresh.append((current[v], tuple(sig)))
         # Compress to small integers keyed by first appearance, so the tuples do
         # not grow without bound across rounds.
@@ -114,9 +111,7 @@ def term_set_automorphisms(
         raise ValueError("need at least one term set")
     n = families[0].n
     if any(f.n != n for f in families):
-        raise ValueError(
-            f"families are on {[f.n for f in families]} variables; they must share one"
-        )
+        raise ValueError(f"families are on {[f.n for f in families]} variables; they must share one")
     if n == 0:
         return [()], False
 
@@ -129,8 +124,7 @@ def term_set_automorphisms(
                 found = [tuple(p) for _, p in zip(range(cap), permutations(range(n)))]
                 return found, True
             raise EnumerationLimit(
-                f"no terms, so Aut is the full symmetric group S{n} of order "
-                f"{factorial(n)}, above the cap of {cap}"
+                f"no terms, so Aut is the full symmetric group S{n} of order {factorial(n)}, above the cap of {cap}"
             )
         return [tuple(p) for p in permutations(range(n))], False
 
@@ -154,9 +148,7 @@ def term_set_automorphisms(
 
     # Assign the most constrained variables first: smallest colour class, then
     # highest degree.
-    order = sorted(
-        range(n), key=lambda v: (len(classes[colours[v]]), -len(incident[v]), v)
-    )
+    order = sorted(range(n), key=lambda v: (len(classes[colours[v]]), -len(incident[v]), v))
 
     img = [-1] * n
     used = 0
@@ -189,8 +181,7 @@ def term_set_automorphisms(
         if len(found) >= cap:
             if not partial:
                 raise EnumerationLimit(
-                    f"automorphism group exceeded {cap} elements; "
-                    "compact the input or raise the cap"
+                    f"automorphism group exceeded {cap} elements; compact the input or raise the cap"
                 )
             capped = True
             return
@@ -214,9 +205,7 @@ def term_set_automorphisms(
     return sorted(found), capped
 
 
-def hypergraph_automorphisms(
-    MBF: Hypergraph, *, cap: int = MAX_GROUP_ORDER
-) -> list[Perm]:
+def hypergraph_automorphisms(MBF: Hypergraph, *, cap: int = MAX_GROUP_ORDER) -> list[Perm]:
     """``Aut(MBF)`` as permutations of ``0 .. MBF.n-1``. Raises above ``cap``."""
     return term_set_automorphisms([MBF], cap=cap)[0]
 
@@ -289,9 +278,7 @@ def automorphism_group(
 
     isolated = MBF.isolated_vertices()
 
-    group = PermutationGroup(
-        degree=target.n, elements=hypergraph_automorphisms(target, cap=cap)
-    )
+    group = PermutationGroup(degree=target.n, elements=hypergraph_automorphisms(target, cap=cap))
     group.generators = group.minimal_generators()
 
     if chosen == "sage":
@@ -312,9 +299,7 @@ def automorphism_group(
         order=group.order,
         name=naming.name,
         generators=tuple(cycle_notation(to_original(g)) for g in group.generators),
-        orbits=tuple(
-            tuple(sorted(mapping[i] + 1 for i in orb)) for orb in group.orbits()
-        ),
+        orbits=tuple(tuple(sorted(mapping[i] + 1 for i in orb)) for orb in group.orbits()),
         active_vertices=tuple(mapping),
         isolated_vertices=isolated,
         abelian=naming.abelian,

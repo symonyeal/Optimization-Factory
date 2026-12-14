@@ -46,7 +46,7 @@ ALGORITHM_STYLE: dict[str, dict[str, str]] = {
             "FK-B's per-clause and per-monomial subproblems, taken only when the "
             "split variable is at most μ-frequent on one side; a node with many "
             "children is in one of those branches. <b>CA</b> is a conflicting "
-            "assignment: an <span class=\"mono\">S</span> with "
+            'assignment: an <span class="mono">S</span> with '
             '<span class="mono">C(S) &ne; D(S)</span>.'
         ),
     },
@@ -97,9 +97,7 @@ def _edges_text(edges: tuple[int, ...], limit: int = 24) -> str:
     """Render a term list, truncating very long ones."""
     if not edges:
         return "(empty)"
-    parts = [
-        "{" + ",".join(str(v + 1) for v in verts(e)) + "}" for e in edges
-    ]
+    parts = ["{" + ",".join(str(v + 1) for v in verts(e)) + "}" for e in edges]
     if len(parts) > limit:
         return " ".join(parts[:limit]) + f" ... (+{len(parts) - limit} more)"
     return " ".join(parts)
@@ -124,8 +122,7 @@ def _node_payload(tree: Tree, positions: dict[int, tuple[float, float]]) -> list
             "nD": len(node.dnf),
             "split_var": node.split_var_label(),
             "branch": node.branch,
-            "eps": (None if node.split_var_frequency is None
-                    else round(node.split_var_frequency, 4)),
+            "eps": (None if node.split_var_frequency is None else round(node.split_var_frequency, 4)),
             "dual": None if verdict is None else verdict.dual,
             "reason": "" if verdict is None else verdict.reason,
             "detail": "" if verdict is None else verdict.detail,
@@ -515,9 +512,7 @@ def render_html(
     algorithm = tree.algorithm or "FK-A"
     style = ALGORITHM_STYLE.get(algorithm, ALGORITHM_STYLE["FK-A"])
 
-    name = title or (
-        instance.name if instance else tree.instance or f"{algorithm} recursion tree"
-    )
+    name = title or (instance.name if instance else tree.instance or f"{algorithm} recursion tree")
     subtitle = instance.source if instance and instance.source else style["subtitle"]
 
     chips = [
@@ -569,8 +564,8 @@ def write_report(
     algorithm = tree.algorithm or "FK-A"
     tab = f"{title or tree.instance or 'recursion tree'} — {algorithm}"
     page = (
-        "<!doctype html>\n<html lang=\"en\"><head><meta charset=\"utf-8\">"
-        "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">"
+        '<!doctype html>\n<html lang="en"><head><meta charset="utf-8">'
+        '<meta name="viewport" content="width=device-width,initial-scale=1">'
         f"<title>{html.escape(tab)}</title>"
         "</head><body>" + body + "</body></html>\n"
     )

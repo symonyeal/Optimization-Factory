@@ -13,6 +13,7 @@ split      : Theorem 8's split inequality (b) for Psi on a log grid in (0.001, 1
 closure N  : Theorem 8 on every read-once formula with at most N leaves.
 Usage: python experiments/frequency_readonce.py check | templates 6 400 | split | closure 13
 """
+
 import sys
 from fractions import Fraction
 from itertools import product
@@ -41,16 +42,21 @@ def G(s, t):
 
 def check():
     var = {key: n for n, key in enumerate(product(range(2), range(3), range(3), range(2)))}
-    terms = [{var[(0, j0, i, l[i])] for i in range(3)} | {var[(1, j1, i, l[3 + i])] for i in range(3)}
-             for j0, j1 in product(range(3), repeat=2) for l in product(range(2), repeat=6)]
+    terms = [
+        {var[(0, j0, i, l[i])] for i in range(3)} | {var[(1, j1, i, l[3 + i])] for i in range(3)}
+        for j0, j1 in product(range(3), repeat=2)
+        for l in product(range(2), repeat=6)
+    ]
     C = Hypergraph.from_sets(36, terms)
     D = transversal(C)
     A, B = len(C), len(D)
     freqs = {Fraction(C.degree(v), A) for v in range(36)} | {Fraction(D.degree(v), B) for v in range(36)}
     eps = max(freqs)
     print(f"|C|={A} |D|={B} frequencies={sorted(freqs)} edge sizes={sorted(set(C.edge_sizes()) | set(D.edge_sizes()))}")
-    print(f"|C||D|={A * B} < 8^(1/eps-1)={8 ** int(1 / eps - 1)}: {A * B < 8 ** int(1 / eps - 1)}; "
-          f"defect={log2(A * B) + 3 - 3 / eps:.6f}; FK-A dual: {is_dual(D, C)}")
+    print(
+        f"|C||D|={A * B} < 8^(1/eps-1)={8 ** int(1 / eps - 1)}: {A * B < 8 ** int(1 / eps - 1)}; "
+        f"defect={log2(A * B) + 3 - 3 / eps:.6f}; FK-A dual: {is_dual(D, C)}"
+    )
 
 
 def templates(M, R):
@@ -87,8 +93,11 @@ def split():
 
 
 def closure(N):
-    worst = min((log2(A) / float(t) + log2(B) / float(s) - G(float(s), float(t)), form)
-                for layer in layers(N).values() for (A, B, s, t), form in layer.items())
+    worst = min(
+        (log2(A) / float(t) + log2(B) / float(s) - G(float(s), float(t)), form)
+        for layer in layers(N).values()
+        for (A, B, s, t), form in layer.items()
+    )
     print(f"read-once formulas with <= {N} leaves: least slack of Theorem 8 {worst[0]:.6f} at {worst[1]}")
 
 

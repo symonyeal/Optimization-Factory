@@ -47,12 +47,7 @@ class Graph:
         return cls(n, tuple(adj))
 
     def edges(self) -> list[tuple[int, int]]:
-        return [
-            (u, v)
-            for u in range(self.n)
-            for v in verts(self.adj[u])
-            if u < v
-        ]
+        return [(u, v) for u in range(self.n) for v in verts(self.adj[u]) if u < v]
 
     @property
     def size(self) -> int:
@@ -131,9 +126,7 @@ def _check_size(g: Graph, what: str, limit: int = MAX_ENUMERATION_VERTICES) -> N
         )
 
 
-def find_induced_p4(
-    g: Graph, *, max_vertices: Optional[int] = MAX_ENUMERATION_VERTICES
-) -> Optional[tuple[int, ...]]:
+def find_induced_p4(g: Graph, *, max_vertices: Optional[int] = MAX_ENUMERATION_VERTICES) -> Optional[tuple[int, ...]]:
     """Return the vertices of an induced ``P4``, or ``None``.
 
     ``P4`` is the path on 4 vertices; a graph is a cograph exactly when it has
@@ -222,10 +215,7 @@ def is_chordal_bipartite(g: Graph) -> bool:
 
 
 def is_triangle_free(g: Graph) -> bool:
-    return all(
-        not (g.adj[u] & g.adj[v])
-        for u, v in g.edges()
-    )
+    return all(not (g.adj[u] & g.adj[v]) for u, v in g.edges())
 
 
 @dataclass(frozen=True, slots=True)

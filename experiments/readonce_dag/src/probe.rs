@@ -31,13 +31,7 @@ fn norm<const W: usize>(s: M<W>, xs: &[usize]) -> M<W> {
         }
         return m;
     }
-    xs.iter().enumerate().fold(M::zero(), |m, (i, &x)| {
-        if s.and(M::bit(x)).any() {
-            m.or(M::bit(i))
-        } else {
-            m
-        }
-    })
+    xs.iter().enumerate().fold(M::zero(), |m, (i, &x)| if s.and(M::bit(x)).any() { m.or(M::bit(i)) } else { m })
 }
 
 fn labels<const W: usize>(s: M<W>) -> Vec<usize> {
@@ -50,11 +44,7 @@ fn expr<const W: usize>(f: &F<W>, b: usize, xs: &[usize]) -> String {
         op => format!(
             "({} {})",
             if op == Op::And { "&" } else { "|" },
-            f.kids[b]
-                .iter()
-                .map(|&k| expr(f, k, xs))
-                .collect::<Vec<_>>()
-                .join(" ")
+            f.kids[b].iter().map(|&k| expr(f, k, xs)).collect::<Vec<_>>().join(" ")
         ),
     }
 }
@@ -90,10 +80,7 @@ impl<const W: usize> Joint<W> {
         let top = f.op.len() - 1;
         assert!(f.kids[top].len() == 2, "joint needs two root children");
         let (a, c) = (f.kids[top][0], f.kids[top][1]);
-        assert!(
-            f.kids[a].len() == 2 && f.kids[c].len() == 2,
-            "joint needs four grandchildren"
-        );
+        assert!(f.kids[a].len() == 2 && f.kids[c].len() == 2, "joint needs four grandchildren");
         let (a, c) = (f.kids[a][0], f.kids[c][0]);
         let xs = [labels(f.mask[a]), labels(f.mask[c])];
         let ea = expr(f, a, &xs[0]);
@@ -101,12 +88,7 @@ impl<const W: usize> Joint<W> {
         let h = parse::<W>(&tokens(&ea));
         let mut r: Vec<_> = reached(&h, rule).into_iter().collect();
         r.sort_unstable();
-        Self {
-            xs,
-            r,
-            ix: [Map::default(), Map::default()],
-            rows: vec![],
-        }
+        Self { xs, r, ix: [Map::default(), Map::default()], rows: vec![] }
     }
 
     fn add(&mut self, s: M<W>) {
@@ -126,9 +108,7 @@ impl<const W: usize> Joint<W> {
 
     fn has(&self, a: M<W>, c: M<W>) -> bool {
         match (self.ix[0].get(&a), self.ix[1].get(&c)) {
-            (Some(&i), Some(&j)) => self.rows[i]
-                .get(j / 64)
-                .is_some_and(|&w| w & (1 << (j % 64)) != 0),
+            (Some(&i), Some(&j)) => self.rows[i].get(j / 64).is_some_and(|&w| w & (1 << (j % 64)) != 0),
             _ => false,
         }
     }
@@ -145,26 +125,21 @@ impl<const W: usize> Joint<W> {
                 }
             }
         }
-        let marg: Vec<_> = self
-            .ix
-            .iter()
-            .map(|ix| self.r.iter().filter(|s| ix.contains_key(s)).count())
-            .collect();
-        let pairs: u64 = self
-            .rows
-            .iter()
-            .flatten()
-            .map(|w| w.count_ones() as u64)
-            .sum();
-        println!("{{\"kind\":\"joint\",\"targets\":{},\"a_states\":{},\"c_states\":{},\"pairs\":{},\"a_hits\":{},\"c_hits\":{},\"pair_hits\":{},\"pair_missing\":{}}}",
-                 self.r.len(), self.ix[0].len(), self.ix[1].len(), pairs, marg[0], marg[1], hit,
-                 self.r.len() * self.r.len() - hit);
+        let marg: Vec<_> = self.ix.iter().map(|ix| self.r.iter().filter(|s| ix.contains_key(s)).count()).collect();
+        let pairs: u64 = self.rows.iter().flatten().map(|w| w.count_ones() as u64).sum();
+        println!(
+            "{{\"kind\":\"joint\",\"targets\":{},\"a_states\":{},\"c_states\":{},\"pairs\":{},\"a_hits\":{},\"c_hits\":{},\"pair_hits\":{},\"pair_missing\":{}}}",
+            self.r.len(),
+            self.ix[0].len(),
+            self.ix[1].len(),
+            pairs,
+            marg[0],
+            marg[1],
+            hit,
+            self.r.len() * self.r.len() - hit
+        );
         if let Some((a, c)) = first {
-            println!(
-                "{{\"kind\":\"missing\",\"a\":{:?},\"c\":{:?}}}",
-                labels(a),
-                labels(c)
-            );
+            println!("{{\"kind\":\"missing\",\"a\":{:?},\"c\":{:?}}}", labels(a), labels(c));
         }
         // Observation 4.39 recounts target pairs of equal support size.
         let mut eq: std::collections::BTreeMap<u32, (u64, u64, u64)> = Default::default();
@@ -188,33 +163,16 @@ impl<const W: usize> Joint<W> {
             println!("{{\"kind\":\"equal_size\",\"size\":{l},\"targets\":{m},\"pairs\":{p},\"hits\":{h}}}");
         }
         if let Some((a, c)) = miss {
-            println!(
-                "{{\"kind\":\"equal_size_missing\",\"a\":{:?},\"c\":{:?}}}",
-                labels(a),
-                labels(c)
-            );
+            println!("{{\"kind\":\"equal_size_missing\",\"a\":{:?},\"c\":{:?}}}", labels(a), labels(c));
         }
     }
 }
 
-pub(super) fn run<const W: usize>(
-    f: &F<W>,
-    rule: Rule,
-    dir: Option<PathBuf>,
-    joint: bool,
-    trace: bool,
-) {
-    assert!(
-        !trace || rule == Rule::Guarded,
-        "--guard-trace requires --guarded"
-    );
+pub(super) fn run<const W: usize>(f: &F<W>, rule: Rule, dir: Option<PathBuf>, joint: bool, trace: bool) {
+    assert!(!trace || rule == Rule::Guarded, "--guard-trace requires --guarded");
     let root = *f.mask.last().unwrap();
     let n = root.ones() as usize;
-    let mut lv = Lv {
-        dir,
-        mem: vec![vec![]; n + 1],
-        out: (0..=n).map(|_| None).collect(),
-    };
+    let mut lv = Lv { dir, mem: vec![vec![]; n + 1], out: (0..=n).map(|_| None).collect() };
     let mut j = joint.then(|| Joint::new(f, rule));
     let (mut delta, mut cst, mut first) = (0u64, [false; 2], false);
     lv.push((root, false, 1, 1.0));
@@ -233,8 +191,13 @@ pub(super) fn run<const W: usize>(
                 nd += (p.x != p.b) as u64;
                 if trace && !first && p.g != s.low() {
                     first = true;
-                    println!("{{\"kind\":\"first_departure\",\"level\":{l},\"support\":{:?},\"tag\":{t},\"leftmost\":{},\"chosen\":{},\"degree_sum\":{}}}",
-                             labels(s), s.low(), p.x, p.b);
+                    println!(
+                        "{{\"kind\":\"first_departure\",\"level\":{l},\"support\":{:?},\"tag\":{t},\"leftmost\":{},\"chosen\":{},\"degree_sum\":{}}}",
+                        labels(s),
+                        s.low(),
+                        p.x,
+                        p.b
+                    );
                 }
                 let (a, b) = children(f, s, p.x);
                 for k in [a, b] {
@@ -248,15 +211,15 @@ pub(super) fn run<const W: usize>(
         if !v.is_empty() {
             eprintln!("probe level {l}: {} nodes, delta {delta}", v.len());
             if trace {
-                println!("{{\"kind\":\"level\",\"level\":{l},\"nodes\":{},\"splits\":{nt},\"leftmost_ineligible\":{nl},\"fallbacks\":{nf},\"diff_degree_sum\":{nd}}}", v.len());
+                println!(
+                    "{{\"kind\":\"level\",\"level\":{l},\"nodes\":{},\"splits\":{nt},\"leftmost_ineligible\":{nl},\"fallbacks\":{nf},\"diff_degree_sum\":{nd}}}",
+                    v.len()
+                );
             }
         }
     }
     if let Some(j) = j {
         j.report();
     }
-    println!(
-        "{{\"kind\":\"summary\",\"n\":{n},\"delta\":{}}}",
-        delta + cst.iter().filter(|&&b| b).count() as u64
-    );
+    println!("{{\"kind\":\"summary\",\"n\":{n},\"delta\":{}}}", delta + cst.iter().filter(|&&b| b).count() as u64);
 }

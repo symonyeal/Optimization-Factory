@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Exact Routing: road engine costs</title>
+<meta name="description" content="Rust and RoutingKit road engines: requests, traffic updates, preparation and memory on Korean networks.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23143a5a'/%3E%3Cpath d='M7 24V8h6l6 8 6-8' fill='none' stroke='white' stroke-width='3'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+<script defer src="data.js"></script><script defer src="app.js"></script>
+</head>
+<body>
+<a class="skip" href="#comparison">Skip to comparison</a>
+<header class="wrap mast"><a href="./">Exact Routing</a><span>Road engine costs</span><a href="https://github.com/symonyeal/Exact-Routing">Source and measurements</a></header>
+<main class="wrap">
+<section class="lead">
+  <h1 id="answer">The city-to-nation ranking awaits complete measurements</h1>
+  <p>Which engine uses the least compute to answer route requests and keep traffic current? The same Korean road networks, integer-millisecond weights and frozen request pairs are used for Rust engines and RoutingKit.</p>
+  <p id="coverage" class="status"></p>
+</section>
+<section id="comparison">
+  <div class="controls"><label for="size">Network</label><select id="size" disabled><option>Measurements pending</option></select></div>
+  <div class="pair">
+    <section><h2 id="q-title">Request costs depend on the engine and network</h2><p class="unit">q · core-hours per billion requests · logarithmic axis</p><div id="q-chart" class="chart"></div></section>
+    <section><h2 id="u-title">Traffic updates trade query work for index work</h2><p class="unit">u · core-seconds per update · logarithmic axis</p><div id="u-chart" class="chart"></div></section>
+  </div>
+  <p class="note">One query thread; the four-thread CCH update is labelled separately. Whiskers show the range over passes. Overlapping ranges are not distinguishable. CCH, four-thread CCH and partial CCH share a pooled q because they use the same query routine on identical weights.</p>
+</section>
+<section>
+  <h2 id="nation-title">The winner depends on requests and updates</h2>
+  <p class="unit">Daily core-hours C = R q / 10⁹ + K u / 3,600. One-time preparation is separate.</p>
+  <div id="nation-chart" class="chart"></div><div id="nation-boundaries"></div>
+</section>
+<section>
+  <h2 id="k-title">CCH's cost boundary awaits comparison measurements</h2>
+  <p class="unit">K* · updates per day per million daily requests · logarithmic axes</p>
+  <div id="k-chart" class="chart"></div><div id="k-table" class="scroll"></div>
+  <p class="note">K* is entry into CCH among the base engines: Dijkstra, bidirectional Dijkstra, both fast_paths CH variants, Rust CCH and both overlays. The all-engine envelope above includes every measured engine, including RoutingKit and CCH variants. CCH can leave the envelope again at very high update rates.</p>
+</section>
+<section>
+  <h2 id="partial-title">Partial updates help only when few arc weights change</h2>
+  <p class="unit">u(f) / full customization · changed-arc fraction f · logarithmic axes. Filled markers: synthetic changes; open markers: dataset transitions.</p>
+  <div id="partial-chart" class="chart"></div><div id="partial-table" class="scroll"></div>
+  <p class="note">Synthetic changes sample arcs from observed-slot transitions. f* is the first crossing of partial/full = 1, interpolated in log f. Observed and consecutive transitions are reported separately; unchanged transitions remain in the table and cannot appear on a logarithmic axis.</p>
+</section>
+<section><h2>Preparation and memory complete the cost comparison</h2><div id="engine-tables"></div></section>
+<section><h2>Stale traffic adds travel time even when routing is fast</h2><div id="regret-table" class="scroll"></div>
+  <p class="note">Mean excess travel time of a stale route re-priced on the actual slot, relative to its optimum, over reachable requests with distinct endpoints. Consecutive transitions omit midday → afternoon, which has identical weights, and include the wrap to the next morning. Observed transitions use morning peak → midday → evening peak → off-peak → morning peak. The other slots are derived by the dataset. These figures use the separate retained traffic study.</p>
+</section>
+<section><h2>OSRM and GraphHopper are excluded after failed integration attempts</h2><div id="exclusions"></div></section>
+<section class="method"><h2>Scope and reproduction</h2>
+  <p>Weights are positive integer milliseconds. “Free flow” is the dataset's <code>default_speed_kmh</code> road-class table, not measured free flow. The workload mixes uniform endpoint pairs and short random walks, includes identical endpoints and unreachable requests, and does not represent observed demand. Query costs include path recovery in the new comparison runs; rows from earlier distance-only runs must not be treated as path timings.</p>
+  <p>Measurements run on GitHub-hosted Linux runners. Compare engines within a network; processor variation across shards limits growth comparisons. Request and update costs are means over three passes; preparation is averaged over its recorded runs. Preparation is outside the daily cost formula. Rust memory is absolute peak RSS during preparation and up to 20 checked morning-peak requests, after reference construction; it includes loaded input and retained checking state. RoutingKit reports the maximum child-process peak; CH also includes its input exporter when needed. These are process footprints, not index-only sizes. Missing measurements are labelled. RoutingKit four-thread customization wall time is separate from single-thread cost.</p>
+  <p>Korea Road Network ETA is <strong>CC BY-NC 4.0: non-commercial use</strong>. Data: <a href="https://huggingface.co/datasets/CAMUS-LAB/data-road_network_eta">CAMUS-LAB</a>. The page is generated by <code>python scripts/page.py</code> from retained comparison and traffic rows. Raw hashes and producer metadata are in <a href="data.js">the page data</a>; detailed rows and commands are in the repository.</p>
+</section>
+</main>
+<footer class="wrap">Exact Routing · <a href="https://github.com/symonyeal/Exact-Routing/tree/main/results">Retained evidence</a></footer>
+</body>
+</html>

@@ -1,0 +1,54 @@
+[
+  {
+    "dead": 0.8100764344924104,
+    "ex": 0.37637348835540246,
+    "ex_dead_nodes": 86182,
+    "instance": "ecc-ethanol",
+    "nodes": 278670,
+    "ord": "idx",
+    "search_s": 82.3755869,
+    "solutions": "34389",
+    "status": "complete",
+    "twins": false,
+    "wl": 0.5323500915060825
+  },
+  {
+    "dead": 0.8049604243504206,
+    "ex": 0.42333512908706644,
+    "ex_dead_nodes": 17107,
+    "instance": "ecc-ethanol",
+    "nodes": 48262,
+    "ord": "idx",
+    "search_s": 18.3473816,
+    "solutions": "34389",
+    "status": "complete",
+    "twins": true,
+    "wl": 0.4869669719448013
+  },
+  {
+    "dead": 0.7535984398040242,
+    "ex": 0.3129191837511297,
+    "ex_dead_nodes": 54015,
+    "instance": "ecc-ethanol",
+    "nodes": 210230,
+    "ord": "unhit",
+    "search_s": 70.3843012,
+    "solutions": "34389",
+    "status": "complete",
+    "twins": false,
+    "wl": 0.482276554250107
+  },
+  {
+    "dead": 0.777700963097168,
+    "ex": 0.359039763516735,
+    "ex_dead_nodes": 13171,
+    "instance": "ecc-ethanol",
+    "nodes": 41948,
+    "ord": "unhit",
+    "search_s": 18.8535909,
+    "solutions": "34389",
+    "status": "complete",
+    "twins": true,
+    "wl": 0.4266711166205779
+  }
+]

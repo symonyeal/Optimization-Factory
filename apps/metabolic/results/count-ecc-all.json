@@ -1,0 +1,45 @@
+{
+  "census": null,
+  "counts": {
+    "expanded_solutions": "3545843",
+    "nodes": 648047,
+    "representative_solutions": 18166
+  },
+  "elapsed_s": {
+    "first_solution": 0.007196,
+    "load_normalize": 12.4408159,
+    "search": 19.4400408,
+    "total": 32.0976813
+  },
+  "input": {
+    "dup_ids_in_edges": 0,
+    "duplicate_rows_merged": 0,
+    "empty_edge": false,
+    "format": "mcs-hg/1",
+    "normalized_edges": 100274,
+    "path": "data/b/ecc-all.json",
+    "raw_edges": 100274,
+    "sha256_bytes": "91663cb3147fcc6cf9f148b40bb3d80a89709e9f6ad067bee264b9e4216c1043",
+    "sha256_normalized": "bd8e7f538ef383584d16062da8dc5072cca913bde8bfb7b19863b85aacb59706",
+    "superset_rows_dropped": 0,
+    "vertices": 87
+  },
+  "method": {
+    "census": false,
+    "check": false,
+    "count_only": true,
+    "k": null,
+    "ord": "unhit",
+    "time_limit_s": 120.0,
+    "twins": true
+  },
+  "reduction": {
+    "classes": 55,
+    "nontrivial_classes": 22
+  },
+  "search_status": "complete",
+  "tool": "mcs",
+  "verification": null,
+  "verification_status": "not_run",
+  "version": "0.2.0"
+}

@@ -1,0 +1,45 @@
+{
+  "census": null,
+  "counts": {
+    "expanded_solutions": "34389",
+    "nodes": 41948,
+    "representative_solutions": 5105
+  },
+  "elapsed_s": {
+    "first_solution": 0.0005724,
+    "load_normalize": 1.1368672,
+    "search": 0.1629939,
+    "total": 1.3295375
+  },
+  "input": {
+    "dup_ids_in_edges": 0,
+    "duplicate_rows_merged": 0,
+    "empty_edge": false,
+    "format": "mcs-hg/1",
+    "normalized_edges": 11600,
+    "path": "data/b/ecc-ethanol.json",
+    "raw_edges": 48770,
+    "sha256_bytes": "09ed13161151d982dbfcc3781089df781880b02a4000445a985351d806d964d2",
+    "sha256_normalized": "867c98d857a551e6e0c30ce7b87715ec0bc34b9f9591f0457cbb531b2860390f",
+    "superset_rows_dropped": 37170,
+    "vertices": 87
+  },
+  "method": {
+    "census": false,
+    "check": false,
+    "count_only": true,
+    "k": null,
+    "ord": "unhit",
+    "time_limit_s": 120.0,
+    "twins": true
+  },
+  "reduction": {
+    "classes": 46,
+    "nontrivial_classes": 11
+  },
+  "search_status": "complete",
+  "tool": "mcs",
+  "verification": null,
+  "verification_status": "not_run",
+  "version": "0.2.0"
+}

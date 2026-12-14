@@ -1,12 +1,13 @@
-//! Longest simple sâ€“t path with integer arc weights of any sign.
+//! Longest simple s–t path with integer arc weights of any sign.
 //!
-//! Preprocessing keeps only arcs on some sâ€“t walk (tail reachable from s, head
+//! Preprocessing keeps only arcs on some s–t walk (tail reachable from s, head
 //! reaching t), found by the shared [`crate::graph`] search. If what remains is
 //! acyclic the problem is a dynamic programme over a topological order, exact in
 //! O(n + m). Otherwise it is NP-hard and [`solve`] uses a MILP: binary arc variables,
-//! unit sâ€“t flow, in-degree at most one, and cycle-elimination rows
-//! Î£_{a âŠ† S} x_a â‰¤ |S| âˆ’ 1 added lazily for each cycle the incumbent contains
+//! unit s–t flow, in-degree at most one, and cycle-elimination rows
+//! Σ_{a ⊆ S} x_a ≤ |S| − 1 added lazily for each cycle the incumbent contains
 //! (Dantzig, Fulkerson and Johnson 1954), solved by HiGHS until none remains.
+//! HiGHS computes in f64, so the MILP requires Σ |w_a| < 2⁵³ over the kept arcs.
 
 use crate::graph::{Digraph, Dir, NONE, dijkstra};
 
@@ -17,7 +18,7 @@ pub struct Path {
     pub rounds: usize,
 }
 
-/// Arcs on some sâ€“t walk.
+/// Arcs on some s–t walk.
 fn useful(g: &Digraph, s: usize, t: usize) -> Vec<bool> {
     let reach = |v, dir| dijkstra(g, dir, [(v, 0u128)], |_| 0, |_| 0, |_| false).0.d;
     let (from_s, to_t) = (reach(s, Dir::Forward), reach(t, Dir::Backward));
@@ -48,7 +49,7 @@ fn topological(g: &Digraph, keep: &[bool]) -> Option<Vec<usize>> {
     (order.len() == g.n).then_some(order)
 }
 
-/// Longest sâ€“t path, or `None` if t is unreachable from s.
+/// Longest s–t path, or `None` if t is unreachable from s.
 pub fn solve(g: &Digraph, w: &[i64], s: usize, t: usize) -> Option<Path> {
     if s == t {
         return Some(Path {
@@ -100,6 +101,8 @@ fn milp(_: &Digraph, _: &[i64], _: usize, _: usize, _: &[bool]) -> Option<Path> 
 fn milp(g: &Digraph, w: &[i64], s: usize, t: usize, keep: &[bool]) -> Option<Path> {
     use highs::{HighsModelStatus, RowProblem, Sense};
     let arcs: Vec<usize> = (0..g.m()).filter(|&a| keep[a]).collect();
+    let total: u128 = arcs.iter().map(|&a| u128::from(w[a].unsigned_abs())).sum();
+    assert!(total < 1 << 53, "weights too large for an exact f64 MILP");
     let mut cuts: Vec<Vec<usize>> = vec![];
     for rounds in 0.. {
         let mut lp = RowProblem::default();
@@ -144,6 +147,9 @@ fn milp(g: &Digraph, w: &[i64], s: usize, t: usize, keep: &[bool]) -> Option<Pat
         let mut model = lp.optimise(Sense::Maximise);
         model.make_quiet();
         model.set_option("threads", 1);
+        // Integer weights: an absolute gap below 1 proves optimality.
+        model.set_option("mip_rel_gap", 0.0);
+        model.set_option("mip_abs_gap", 0.5);
         let solved = model.solve();
         if solved.status() != HighsModelStatus::Optimal {
             return None;
@@ -154,7 +160,7 @@ fn milp(g: &Digraph, w: &[i64], s: usize, t: usize, keep: &[bool]) -> Option<Pat
             .filter(|(_, v)| **v > 0.5)
             .map(|(&a, _)| a)
             .collect();
-        // Follow the sâ€“t path; every other chosen arc lies on a cycle.
+        // Follow the s–t path; every other chosen arc lies on a cycle.
         let mut next = vec![NONE; g.n];
         for &a in &chosen {
             next[g.tail[a]] = a;

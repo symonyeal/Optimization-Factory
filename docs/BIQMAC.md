@@ -6,9 +6,9 @@ How does the factory's branch-and-cut compare with the open-source exact solvers
 
 ## Data and formulation
 
-The [Biq Mac library](SOURCES.md#biq-mac-library), 343 instances, pinned by SHA-256. A QUBO `min yáµ€Qy` becomes Max-Cut on n + 1 vertices with `w_ij = Q_ij` and `w_0i = âˆ’Î£_j Q_ij`, so `min yáµ€Qy = âˆ’(maximum cut)` (`biqmac.py`; checked by enumeration on 120 random matrices in `tests/test_biqmac.py`). Every solver receives the same integer graph. `biqmac.py check` maps each witness back to the original file and compares certified values with the library's table.
+The [Biq Mac library](SOURCES.md#biq-mac-library), 343 instances, pinned by SHA-256. A QUBO `min yᵀQy` becomes Max-Cut on n + 1 vertices with `w_ij = Q_ij` and `w_0i = −Σ_j Q_ij`, so `min yᵀQy = −(maximum cut)` (`biqmac.py`; checked by enumeration on 120 random matrices in `tests/test_biqmac.py`). Every solver receives the same integer graph. `biqmac.py check` maps each witness back to the original file and compares certified values with the library's table.
 
-**Classes.** *Sparse*: average degree `2m/n â‰¤ 12` in the graph the solvers receive (2D/3D tori, pm1s, w01, pw01, bqp50, bqp100 and the sparse GKA instances). *Dense*: the rest, including the one-dimensional Ising chains, which are complete graphs. The class is computed from the file, not from the family name.
+**Classes.** *Sparse*: average degree `2m/n ≤ 12` in the graph the solvers receive (2D/3D tori, pm1s, w01, pw01, bqp50, bqp100 and the sparse GKA instances). *Dense*: the rest, including the one-dimensional Ising chains, which are complete graphs. The class is computed from the file, not from the family name.
 
 **Open instances.** The table gives bounds, not optima, for bqp500-1 to -10 and gka1f to gka5f.
 
@@ -26,11 +26,11 @@ The five-instance trial of 2026-12-10 (t3g7_5555, t2g20_5555, ising2.5-300_5555,
 | General-purpose exact | SCIP 10 (PySCIPOpt 6.3.0) | Edge formulation, `y_0 = 0` |
 | General-purpose exact | HiGHS 1.15.1 (highspy) | Same model |
 
-The specialist exact codes (BiqBin, MADAM, ScientificMaxcutSolver, Rehfeldtâ€“Kochâ€“Shinano) do not build natively on this Windows machine or have no public code ([Sources](SOURCES.md#max-cut-competitors)). They are compared only through their published results on the same named instances, labelled as different hardware and different papers.
+The specialist exact codes (BiqBin, MADAM, ScientificMaxcutSolver, Rehfeldt–Koch–Shinano) do not build natively on this Windows machine or have no public code ([Sources](SOURCES.md#max-cut-competitors)). They are compared only through their published results on the same named instances, labelled as different hardware and different papers.
 
 **Budget and host.** 60 s wall-clock per instance, relative gap 0, absolute gap below one unit. One-core comparison: every solver single-threaded, six instances at once (`--jobs 6`) on the laptop (Intel Family 6 Model 186, 12 logical CPUs, Windows 11), the same for every solver. All-core comparison: one instance at a time with all threads, on the held-out instances that no one-core run certified and on the 15 open instances.
 
-**Metrics.** Certified count per class; shifted geometric mean of time to certificate (shift 1 s, uncertified runs counted at the budget); final gap `(upper âˆ’ lower)/|lower|` when uncertified.
+**Metrics.** Certified count per class; shifted geometric mean of time to certificate (shift 1 s, uncertified runs counted at the budget); final gap `(upper − lower)/|lower|` when uncertified.
 
 **Hypotheses.**
 

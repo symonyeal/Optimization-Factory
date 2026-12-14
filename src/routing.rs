@@ -61,7 +61,7 @@ impl Network {
         Landmarks { net: self, tables }
     }
 
-    /// Farthest landmark selection (Goldberg and Harrelson 2005, section 5): each
+    /// Farthest landmark selection (Goldberg and Harrelson 2005): each
     /// new landmark maximizes the forward distance to the nearest chosen one,
     /// counting only reachable vertices. Begins from the vertex farthest from `seed`.
     pub fn farthest(&self, k: usize, seed: usize) -> Vec<usize> {

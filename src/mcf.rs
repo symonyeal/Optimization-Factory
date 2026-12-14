@@ -1,6 +1,5 @@
 //! Linear multicommodity minimum-cost flow by path column generation
-//! (Ford and Fulkerson 1958; Dantzig–Wolfe; Wagner, Integer Optimization for
-//! Quantum Computing, ch. 3). Commodity k sends `d_k` units from `s_k` to `t_k`;
+//! (Ford and Fulkerson 1958; Dantzig–Wolfe; Ahuja, Magnanti and Orlin 1993, ch. 17). Commodity k sends `d_k` units from `s_k` to `t_k`;
 //! arcs share capacities `u_a` and charge `c_a` per unit of any commodity.
 //!
 //! Master LP: min Σ c(p) f_p  s.t.  Σ_{p ∋ a} f_p ≤ u_a (dual y_a ≤ 0),
@@ -13,8 +12,10 @@ use crate::flow::INF;
 use crate::graph::{Digraph, Dir, dijkstra};
 use highs::{Col, ColProblem, HighsModelStatus, Model, Row, Sense};
 
-/// Reduced-cost tolerance for entering columns.
-const EPS: f64 = 1e-9;
+/// Reduced-cost tolerance for entering columns and the phase-1 exit, above HiGHS's
+/// default primal and dual feasibility tolerances (1e-7), so a column the LP already
+/// prices at zero within its tolerance does not re-enter.
+const EPS: f64 = 1e-6;
 
 pub struct Problem {
     pub g: Digraph,
@@ -179,12 +180,19 @@ impl Problem {
                     model.change_column_cost(*col, cost);
                 }
             }
+            let demand: f64 = self.k.iter().map(|q| q.2 as f64).sum();
             loop {
                 let (obj, _, y, sigma) = self.solve_master(&mut m);
-                if phase1 && obj <= EPS {
+                if phase1 && obj <= EPS * demand.max(1.0) {
                     break;
                 }
-                let new = self.price(&y, &sigma, phase1);
+                // A path already in the master cannot price out; seeing one again
+                // means the duals are at tolerance, so it does not count as new.
+                let new: Vec<_> = self
+                    .price(&y, &sigma, phase1)
+                    .into_iter()
+                    .filter(|(k, arcs)| !m.paths.iter().any(|p| p.0 == *k && p.1 == *arcs))
+                    .collect();
                 if new.is_empty() {
                     if phase1 {
                         return Outcome::Infeasible;

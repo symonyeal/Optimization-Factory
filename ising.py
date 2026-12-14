@@ -1,10 +1,10 @@
 """Large sparse spin glasses from the SecureFinAI Lab Ising collection on Hugging Face
 (SecureFinAI-Lab/Ising_Model_Instances, OpenMDW-1.0), pinned to one revision.
 
-Legend. A file lists n, m and couplings (i, j, J_ij), J real. Energy E(s) = âˆ’Î£ J_ij s_i s_j
-over s âˆˆ {Â±1}â¿ (the Edwardsâ€“Anderson sign). Since s_i s_j = 1 âˆ’ 2[s_i â‰  s_j],
-E(s) = âˆ’Î£J âˆ’ 2Â·cut(s; w) with w = âˆ’J, so a ground state is a maximum cut of w. The solvers
-receive the integer weights w_ij = round(âˆ’SÂ·J_ij), S = 10âµ; a cut's integer value differs
+Legend. A file lists n, m and couplings (i, j, J_ij), J real. Energy E(s) = −Σ J_ij s_i s_j
+over s ∈ {±1}â¿ (the Edwards–Anderson sign). Since s_i s_j = 1 − 2[s_i ≠ s_j],
+E(s) = −ΣJ − 2·cut(s; w) with w = −J, so a ground state is a maximum cut of w. The solvers
+receive the integer weights w_ij = round(−S·J_ij), S = 10âµ; a cut's integer value differs
 from S times its real value by at most m/2, so an integer certificate pins the real ground
 energy to within m/S. No ground energies ship with the data: comparisons are between the
 solvers' own witnesses and proven bounds (docs/ISING.md).
@@ -35,7 +35,7 @@ S = 10**5
 SOURCES = pathlib.Path(__file__).with_name("benchmarks") / "ising_sources.json"
 DWAVE = {3558: 263, 3920: 678, 4101: 958, 4312: 1312, 4644: 2084, 5730: 5627}
 
-# group â†’ files under data/, as registered in docs/ISING.md: the first ten of each size.
+# group → files under data/, as registered in docs/ISING.md: the first ten of each size.
 GROUPS = {
     "2d-ea40": [
         f"2D/Spin_Glass/VNA/EA/1600/40x40_uniform_seed{k}.txt" for k in range(1, 11)
@@ -75,12 +75,12 @@ def couplings(text):
 
 
 def energy(J, s):
-    """E(s) = âˆ’Î£ J_ab s_a s_b for a 0/1 side string s."""
+    """E(s) = −Σ J_ab s_a s_b for a 0/1 side string s."""
     return -sum(c * (1 if s[a] == s[b] else -1) for (a, b), c in J.items())
 
 
 def rudy(n, J):
-    """The integer Max-Cut instance w = round(âˆ’SÂ·J), as rudy text."""
+    """The integer Max-Cut instance w = round(−S·J), as rudy text."""
     w = {k: round(-S * c) for k, c in J.items()}
     w = {k: c for k, c in w.items() if c}
     return (
@@ -141,7 +141,7 @@ def run(data, solver, seconds, engine, only=None, jobs=1):
 
 def check(data):
     """Each witness's integer cut equals its reported lower bound, its real energy is
-    within m/S of âˆ’Î£J âˆ’ 2Â·cut/S (legend), and it does not exceed any solver's proven
+    within m/S of −ΣJ − 2·cut/S (legend), and it does not exceed any solver's proven
     upper bound on the same instance."""
     rs = rows(data)
     bad, upper = [], {}
@@ -173,8 +173,8 @@ def check(data):
 
 
 def summary(data):
-    """Per group and solver: certified count, median relative gap (upper âˆ’ lower)/|lower|
-    with a missing bound counted as âˆž, and how often the solver's witness is the best."""
+    """Per group and solver: certified count, median relative gap (upper − lower)/|lower|
+    with a missing bound counted as ∞, and how often the solver's witness is the best."""
     rs = rows(data)
     best = {}
     for r in rs:

@@ -1,4 +1,4 @@
-﻿//! Time Dijkstra, bidirectional Dijkstra, ALT and CCH on one graph file over random pairs.
+//! Time Dijkstra, bidirectional Dijkstra, ALT and CCH on one graph file over random pairs.
 //! File: a line `n m`, then `m` lines `u v cost`. Usage: route_bench <file> [pairs] [landmarks]
 //! Every method must return the same cost for every pair, or the run panics.
 

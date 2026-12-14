@@ -1,5 +1,6 @@
 use quantum_optimization_factory::maxcut::Graph;
 use quantum_optimization_factory::reduce::reduce;
+use quantum_optimization_factory::rng::Rng;
 
 /// Maximum cut by enumeration.
 fn best(g: &Graph) -> i64 {
@@ -17,13 +18,8 @@ fn best(g: &Graph) -> i64 {
 /// and every reduced cut lifts to a cut of exactly `c` more.
 #[test]
 fn reductions_are_exact() {
-    let mut r = 0x9E37_79B9_7F4A_7C15u64;
-    let mut next = |k: u64| {
-        r ^= r << 13;
-        r ^= r >> 7;
-        r ^= r << 17;
-        r % k
-    };
+    let mut rng = Rng::new(13);
+    let mut next = |k: u64| rng.below(k);
     let mut removed = 0;
     for case in 0..3000 {
         let n = 1 + next(9) as usize;

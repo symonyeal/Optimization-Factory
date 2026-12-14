@@ -1,4 +1,4 @@
-﻿use quantum_optimization_factory::flow::{INF, Outcome, Problem};
+use quantum_optimization_factory::flow::{INF, Outcome, Problem};
 
 use quantum_optimization_factory::rng::Rng;
 

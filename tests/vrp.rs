@@ -1,4 +1,4 @@
-﻿use quantum_optimization_factory::routing::Network;
+use quantum_optimization_factory::routing::Network;
 use quantum_optimization_factory::vrp::{Instance, Request, Route};
 
 use quantum_optimization_factory::rng::Rng;
@@ -73,7 +73,31 @@ fn alns_matches_enumeration_on_small_instances() {
         assert!(sol.profit <= best, "trial {trial}");
         miss += usize::from(sol.profit < best);
     }
+    eprintln!("metric: {miss} of 200 below the optimum");
     assert!(miss <= 2, "{miss} of 200 below the optimum");
+}
+
+/// Arbitrary asymmetric lengths, so removing a stop can lengthen a route: ALNS
+/// still returns feasible routes and never beats the one-vehicle optimum.
+#[test]
+fn alns_handles_lengths_without_triangle_inequality() {
+    let mut rng = Rng::new(17);
+    let mut miss = 0;
+    for trial in 0..300 {
+        let mut inst = random(&mut rng, 3 + trial % 4, 1 + trial % 2);
+        let np = inst.d.len();
+        inst.d = (0..np)
+            .map(|_| (0..np).map(|_| 1 + rng.below(40)).collect())
+            .collect();
+        let sol = inst.alns(300, trial as u64);
+        assert_eq!(inst.profit(&sol.routes), Some(sol.profit), "trial {trial}");
+        if inst.vehicles == 1 && inst.req.len() <= 4 {
+            let best = brute(&inst);
+            assert!(sol.profit <= best, "trial {trial}");
+            miss += usize::from(sol.profit < best);
+        }
+    }
+    eprintln!("non-metric: {miss} one-vehicle instances below the optimum");
 }
 
 /// More vehicles never lose profit; each request is served at most once.

@@ -12,6 +12,7 @@
 //! Barahona, Grötschel, Jünger & Reinelt (1988) for spanning-tree rounding;
 //! Wagner (2024, §4.2) for shrinking by relaxation correlations.
 
+use crate::graph::{Digraph, Dir, Search};
 use crate::qubo::Qubo;
 use crate::rng::uniform;
 use rayon::prelude::*;
@@ -472,10 +473,11 @@ impl Graph {
             .collect();
         if found.len() < cap {
             let x: Vec<f64> = x.iter().map(|v| v.clamp(0.0, 1.0)).collect();
+            let lift = self.doubled();
             found.par_extend(
                 (0..self.n)
                     .into_par_iter()
-                    .flat_map_iter(|s| self.odd_walks(&x, s, eps))
+                    .flat_map_iter(|s| self.odd_walks(&lift, &x, s, eps))
                     .map(|(cut, cost)| (cut, 1.0 - cost)),
             );
         }
@@ -489,6 +491,26 @@ impl Graph {
         found.into_iter().take(cap).map(|(c, _)| c).collect()
     }
 
+    /// Node `2v + p` has, for each edge k = {v, t}, an arc to `(t, p)` outside `Q` and
+    /// to `(t, 1 − p)` inside `Q`, in the order of `adj`.
+    fn doubled(&self) -> Lift {
+        let (mut arcs, mut edge, mut inq) = (vec![], vec![], vec![]);
+        for a in 0..2 * self.n {
+            for &(t, k) in &self.adj[a / 2] {
+                for q in [false, true] {
+                    arcs.push((a, 2 * t + ((a & 1) ^ usize::from(q))));
+                    edge.push(k);
+                    inq.push(q);
+                }
+            }
+        }
+        (
+            Digraph::new(2 * self.n, arcs).expect("endpoints in range"),
+            edge,
+            inq,
+        )
+    }
+
     /// Odd closed walks at `s` of cost below `1 − eps` in the doubled graph (vertex
     /// `(v, p)` is node `2v + p`; an edge costs `x` outside `Q`, `1 − x` inside and flips
     /// `p` inside): the shortest one to `(s, 1)`, and for each twin pair `(v, 0), (v, 1)`
@@ -498,46 +520,34 @@ impl Graph {
     /// Dijkstra stops at distance `1 − eps`, skips edges of that cost, and does not
     /// expand a node whose twin is scanned with `d + d_twin ≥ 1 − eps`: by the mirror
     /// symmetry every odd walk through it then costs at least that (Jünger & Mallach).
-    fn odd_walks(&self, x: &[f64], s: usize, eps: f64) -> Vec<(Cut, f64)> {
+    fn odd_walks(&self, lift: &Lift, x: &[f64], s: usize, eps: f64) -> Vec<(Cut, f64)> {
         let top = 1.0 - eps;
-        let mut d = vec![f64::INFINITY; 2 * self.n];
+        let (g, edge, inq) = lift;
+        let w = |a: usize| {
+            let cost = if inq[a] { 1.0 - x[edge[a]] } else { x[edge[a]] };
+            if cost < top { cost } else { f64::INFINITY }
+        };
         let mut done = vec![false; 2 * self.n];
-        let mut pred = vec![(usize::MAX, usize::MAX); 2 * self.n];
-        let mut heap = BinaryHeap::new();
-        d[2 * s] = 0.0;
-        heap.push(Key(0.0, 2 * s));
-        while let Some(Key(dist, a)) = heap.pop() {
+        let mut search = Search::new(2 * self.n, Dir::Forward, [(2 * s, 0.0)]);
+        while let Some(a) = search.pop() {
+            let dist = search.d[a];
             if dist >= top {
                 break;
             }
-            if done[a] {
-                continue;
-            }
             done[a] = true;
-            if done[a ^ 1] && dist + d[a ^ 1] >= top {
+            if done[a ^ 1] && dist + search.d[a ^ 1] >= top {
                 continue;
             }
-            for &(t, k) in &self.adj[a / 2] {
-                for (q, cost) in [(false, x[k]), (true, 1.0 - x[k])] {
-                    let b = 2 * t + ((a & 1) ^ usize::from(q));
-                    if cost < top && dist + cost < d[b] {
-                        d[b] = dist + cost;
-                        pred[b] = (a, k);
-                        heap.push(Key(d[b], b));
-                    }
-                }
-            }
+            search.scan(g, a, w, |_| 0.0);
         }
+        let d = &search.d;
         // Path s → node as (edge, in Q, vertex reached).
-        let path = |mut a: usize| {
-            let mut steps = Vec::new();
-            while a != 2 * s {
-                let (b, k) = pred[a];
-                steps.push((k, (a ^ b) & 1 == 1, a / 2));
-                a = b;
-            }
-            steps.reverse();
-            steps
+        let path = |a: usize| {
+            search
+                .arcs_to(g, a)
+                .into_iter()
+                .map(|b| (edge[b], inq[b], g.head[b] / 2))
+                .collect::<Vec<_>>()
         };
         let mut walks = Vec::new();
         if d[2 * s + 1] < top {
@@ -678,20 +688,9 @@ fn best_parity(c: &[usize], x: &[f64]) -> (Cut, f64) {
     (Cut { e, q }, cost)
 }
 
-/// Min-heap entry on a finite distance.
-#[derive(PartialEq)]
-struct Key(f64, usize);
-impl Eq for Key {}
-impl PartialOrd for Key {
-    fn partial_cmp(&self, o: &Self) -> Option<std::cmp::Ordering> {
-        Some(self.cmp(o))
-    }
-}
-impl Ord for Key {
-    fn cmp(&self, o: &Self) -> std::cmp::Ordering {
-        o.0.total_cmp(&self.0).then_with(|| o.1.cmp(&self.1))
-    }
-}
+/// The doubled graph of odd-cycle separation and, per arc, its edge and whether
+/// it crosses `Q`.
+type Lift = (Digraph, Vec<usize>, Vec<bool>);
 
 /// Weak-duality bound for `max wᵀx` s.t. the `cuts`, `l ≤ x ≤ u`: for any `y ≥ 0`,
 /// `wᵀx ≤ Σ_r b_r y_r + Σ_k max(d_k l_k, d_k u_k)` with `d = w − Aᵀy` ([`SafeBound.lean`]).

@@ -1,4 +1,4 @@
-﻿//! Customizable contraction hierarchies (Dibbelt, Strasser and Wagner 2016).
+//! Customizable contraction hierarchies (Dibbelt, Strasser and Wagner 2016).
 //!
 //! [`Cch::new`] orders the vertices by minimum degree on the undirected skeleton
 //! and records the chordal completion of that order; the upper neighbours of `v`
@@ -10,7 +10,7 @@
 //! elimination-tree query and unpacks shortcuts to original arcs.
 //!
 //! Legend: `rank[v]` elimination position; CCH edge `e` joins `lo[e]` to its upper
-//! neighbour `nb[e]`; `w[UP][e]` is the length lo Ã¢â€ â€™ nb, `w[DOWN][e]` nb Ã¢â€ â€™ lo.
+//! neighbour `nb[e]`; `w[UP][e]` is the length lo â†’ nb, `w[DOWN][e]` nb â†’ lo.
 
 use crate::graph::{Digraph, NONE, Weight};
 use crate::routing::{Route, vertices};
@@ -109,7 +109,7 @@ impl<'g> Cch<'g> {
         self.nb.len()
     }
 
-    /// Edge joining `x` and `y`, and the direction x Ã¢â€ â€™ y.
+    /// Edge joining `x` and `y`, and the direction x â†’ y.
     fn edge(&self, x: usize, y: usize) -> (usize, usize) {
         let (l, h, dir) = if self.rank[x] < self.rank[y] {
             (x, y, UP)
@@ -140,7 +140,7 @@ impl<'g> Cch<'g> {
             }
         }
         // Lower triangles v < x < y in rank, v processed in rank order, so the
-        // edges vÃ¢â‚¬â€œx and vÃ¢â‚¬â€œy are final when used.
+        // edges vâ€“x and vâ€“y are final when used.
         let mut by_rank = vec![0; n];
         for v in 0..n {
             by_rank[self.rank[v]] = v;
@@ -196,7 +196,7 @@ impl Metric<'_, '_> {
         path
     }
 
-    /// Original arcs realizing the length of travelling `x Ã¢â€ â€™ y` over one CCH edge.
+    /// Original arcs realizing the length of travelling `x â†’ y` over one CCH edge.
     fn unpack(&self, x: usize, y: usize, out: &mut Vec<usize>) {
         let (e, d) = self.cch.edge(x, y);
         match self.via[d][e] {

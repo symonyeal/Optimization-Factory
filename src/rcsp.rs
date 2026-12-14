@@ -1,12 +1,13 @@
 //! Resource-constrained shortest path: the cheapest s–t path whose consumption of
 //! every resource k stays within `limit[k]`. Costs and consumptions are
-//! nonnegative, so an optimal path can be taken simple.
+//! nonnegative, so cutting the cycles out of an optimal walk leaves a simple path
+//! that costs no more and uses no more; [`Problem::solve`] returns that path.
 //!
 //! Bidirectional labelling with a halfway point on resource 0 (Righini and Salani
 //! 2006): forward labels from s and backward labels from t are extended only while
 //! their resource-0 use is at most `H = limit[0] / 2`, then joined across one arc.
 //! A path splits after its longest prefix with use ≤ H; the remaining suffix uses
-//! less than `limit[0] − H` ≤ H, so every feasible path is found. Labels are pruned
+//! at most `limit[0] − H − 1` ≤ H (integer uses), so every feasible path is found. Labels are pruned
 //! by Pareto dominance and by resource completion bounds from the shared
 //! [`crate::graph`] Dijkstra, one per resource.
 //!
@@ -169,10 +170,35 @@ impl Problem {
             }
         }
         best.map(|(cost, i, a, j)| {
-            let mut arcs = fw.arcs(i);
-            arcs.push(a);
-            arcs.extend(bw.arcs(j).into_iter().rev());
-            (cost, arcs)
+            let mut walk = fw.arcs(i);
+            walk.push(a);
+            walk.extend(bw.arcs(j).into_iter().rev());
+            // Labels on the two sides may share vertices, so the join can be a walk.
+            let path = self.simple(s, walk);
+            let c: u128 = path.iter().map(|&a| u128::from(self.c[a])).sum();
+            debug_assert_eq!(c, cost, "an optimal walk's cycles cost 0");
+            (c, path)
         })
+    }
+
+    /// The s–t walk with every cycle cut out.
+    fn simple(&self, s: usize, walk: Vec<usize>) -> Vec<usize> {
+        // reached[v]: number of path arcs before v, or NONE.
+        let mut reached = vec![NONE; self.g.n];
+        reached[s] = 0;
+        let mut path: Vec<usize> = vec![];
+        for a in walk {
+            let v = self.g.head[a];
+            if reached[v] == NONE {
+                path.push(a);
+                reached[v] = path.len();
+            } else {
+                for &b in &path[reached[v]..] {
+                    reached[self.g.head[b]] = NONE;
+                }
+                path.truncate(reached[v]);
+            }
+        }
+        path
     }
 }

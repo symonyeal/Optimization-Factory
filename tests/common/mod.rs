@@ -1,9 +1,9 @@
-﻿//! Helpers shared by the Max-Cut and semidefinite test files.
+//! Helpers shared by the Max-Cut and semidefinite test files.
 
 use quantum_optimization_factory::maxcut::Graph;
 use quantum_optimization_factory::rng::Rng;
 
-/// Random simple graph on `n` vertices with weights in âˆ’5..=5.
+/// Random simple graph on `n` vertices with weights in −5..=5.
 pub fn graph(r: &mut Rng, n: usize, p: u64) -> Graph {
     let mut e = Vec::new();
     for v in 0..n {

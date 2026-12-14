@@ -2,14 +2,17 @@
 //! (Ropke and Pisinger 2006). Up to `vehicles` routes leave and return to point 0;
 //! request i is optional, earns `prize`, and must be picked up at `p` before it is
 //! delivered at `q` on the same route; the load never exceeds `cap` and each route
-//! is at most `budget` long. Maximize Î£ prize served âˆ’ `rate` Â· Î£ route length.
+//! is at most `budget` long. Maximize Σ prize served − `rate` · Σ route length.
 //! Capacitated vehicle routing is the case `p = 0` for every request.
 //!
 //! Each iteration removes some requests (random, worst or related removal) and
 //! reinserts by greedy or regret-2 insertion; operator weights adapt to their
 //! scores per segment of 100 iterations, and a simulated-annealing test accepts.
+//! `d` need not satisfy the triangle inequality: a removal that makes a route
+//! longer than `budget` is rejected like any other infeasible move.
 //!
-//! Legend: `d[x][y]` length between points; a route is a list of stops `(i, pick)`.
+//! Legend: `d[x][y]` length between points; a route is a list of stops `(i, pick)`;
+//! an empty route is an unused vehicle and has length 0.
 
 use crate::graph::Dir;
 use crate::rng::Rng;
@@ -61,6 +64,9 @@ impl Instance {
 
     /// Route length, or `None` if precedence, load or budget fails.
     pub fn length(&self, route: &Route) -> Option<u64> {
+        if route.is_empty() {
+            return Some(0);
+        }
         let (mut at, mut len, mut load) = (0, 0u64, 0u64);
         let mut picked = vec![false; self.req.len()];
         for &(i, pick) in route {
@@ -98,15 +104,13 @@ impl Instance {
         Some(total)
     }
 
-    /// Best and second-best insertion of request i: (gain, route, pickup slot, delivery slot).
+    /// Best insertion of request i, and the best in any other route (the second
+    /// term of regret-2): (gain, route, pickup slot, delivery slot).
     fn insertions(&self, routes: &[Route], i: usize) -> [Option<Slot>; 2] {
         let mut best: [Option<Slot>; 2] = [None, None];
         for (k, r) in routes.iter().enumerate() {
-            let base = if r.is_empty() {
-                0
-            } else {
-                self.length(r).expect("feasible route")
-            };
+            let base = self.length(r).expect("routes stay feasible");
+            let mut here: Option<Slot> = None;
             let mut trial = r.clone();
             for a in 0..=r.len() {
                 trial.insert(a, (i, true));
@@ -115,24 +119,29 @@ impl Instance {
                     if let Some(len) = self.length(&trial) {
                         let gain = i128::from(self.req[i].prize)
                             - i128::from(self.rate) * (i128::from(len) - i128::from(base));
-                        let cand = Some((gain, k, a, b));
-                        if best[0].is_none_or(|x| gain > x.0) {
-                            best = [cand, best[0]];
-                        } else if best[1].is_none_or(|x| gain > x.0) {
-                            best[1] = cand;
+                        if here.is_none_or(|x| gain > x.0) {
+                            here = Some((gain, k, a, b));
                         }
                     }
                     trial.remove(b);
                 }
                 trial.remove(a);
             }
+            if let Some(h) = here {
+                if best[0].is_none_or(|x| h.0 > x.0) {
+                    best = [here, best[0]];
+                } else if best[1].is_none_or(|x| h.0 > x.0) {
+                    best[1] = here;
+                }
+            }
         }
         best
     }
 
     /// Insert unserved requests while some insertion has positive gain. With
-    /// `noise > 0` each gain is perturbed by up to Â±noise, so requests that only pay
-    /// together can enter (Ropke and Pisinger 2006, section 5.2.3).
+    /// `noise > 0` each request's best gain is perturbed by a uniform integer in
+    /// [−noise, noise] before the positive-gain test and the ranking, so requests
+    /// that only pay together can enter (Ropke and Pisinger 2006).
     fn repair(
         &self,
         routes: &mut [Route],
@@ -153,11 +162,14 @@ impl Instance {
                 let Some(f) = first.filter(|f| f.0 + jitter > 0) else {
                     continue;
                 };
-                let key = if regret {
-                    f.0 - second.map_or(-f.0.abs() - 1, |s| s.0)
-                } else {
-                    f.0
-                };
+                // With no second route the regret is taken as larger than any
+                // finite one, so requests with one option go first.
+                let key = jitter
+                    + if regret {
+                        f.0 - second.map_or(-f.0.abs() - 1, |s| s.0)
+                    } else {
+                        f.0
+                    };
                 if pick.is_none_or(|p| key > p.0) {
                     pick = Some((key, slot, f));
                 }
@@ -217,19 +229,26 @@ impl Instance {
                 }
                 pool.push(i);
             }
-            let noisy = if rk >= 5 { noise } else { 0 };
-            self.repair(&mut next, &mut pool, rk % 2 == 0, noisy, &mut rng);
-            let val = score(&next);
-            let accept = val >= cur.1 || rng.unit() < (((val - cur.1) as f64) / temp).exp();
+            // Without the triangle inequality a removal can lengthen a route past
+            // the budget; such a neighbour is rejected.
+            let val = if next.iter().all(|r| self.length(r).is_some()) {
+                let noisy = if rk >= 5 { noise } else { 0 };
+                self.repair(&mut next, &mut pool, rk % 2 == 0, noisy, &mut rng);
+                score(&next)
+            } else {
+                i128::MIN
+            };
+            let accept = val != i128::MIN
+                && (val >= cur.1 || rng.unit() < (((val - cur.1) as f64) / temp).exp());
             // Scores: new best 33, better than current 9, accepted otherwise 13.
-            let gain = if val > best.1 {
+            let gain = if !accept {
+                0.0
+            } else if val > best.1 {
                 33.0
             } else if val > cur.1 {
                 9.0
-            } else if accept {
-                13.0
             } else {
-                0.0
+                13.0
             };
             if accept {
                 cur = (next, val);
@@ -277,7 +296,7 @@ impl Instance {
         while out.len() < q && !left.is_empty() {
             let k = match op {
                 1 => {
-                    // Least profit contribution: prize âˆ’ rate Â· added length.
+                    // Least profit contribution: prize − rate · added length.
                     let worth = |i: usize| {
                         let r = routes
                             .iter()

@@ -45,11 +45,13 @@ fn brute(p: &Problem, s: usize, t: usize) -> Option<u128> {
     best
 }
 
-#[test]
-fn labelling_matches_enumeration() {
-    let mut rng = Rng::new(21);
+/// `trials` random instances with costs below `cmax` and uses below `rmax`: the
+/// labelling cost equals enumeration and the returned arcs form a simple feasible
+/// s–t path of that cost. Returns (found, none).
+fn check(seed: u64, trials: usize, cmax: u64, rmax: u64) -> (usize, usize) {
+    let mut rng = Rng::new(seed);
     let (mut found, mut none) = (0, 0);
-    for trial in 0..400 {
+    for trial in 0..trials {
         let n = 2 + (trial % 7);
         let m = n + rng.below(3 * n as u64) as usize;
         let ends: Vec<_> = (0..m)
@@ -58,9 +60,9 @@ fn labelling_matches_enumeration() {
         let nr = trial % 3;
         let p = Problem {
             g: Digraph::new(n, ends).unwrap(),
-            c: (0..m).map(|_| rng.below(10)).collect(),
+            c: (0..m).map(|_| rng.below(cmax)).collect(),
             r: (0..nr)
-                .map(|_| (0..m).map(|_| rng.below(6)).collect())
+                .map(|_| (0..m).map(|_| rng.below(rmax)).collect())
                 .collect(),
             limit: (0..nr).map(|_| 2 + rng.below(10)).collect(),
         };
@@ -69,9 +71,13 @@ fn labelling_matches_enumeration() {
         assert_eq!(got.as_ref().map(|x| x.0), brute(&p, s, t), "trial {trial}");
         if let Some((cost, arcs)) = got {
             let mut v = s;
+            let mut seen = vec![false; n];
+            seen[s] = true;
             for &a in &arcs {
                 assert_eq!(p.g.tail[a], v);
                 v = p.g.head[a];
+                assert!(!seen[v], "trial {trial}: vertex {v} repeats");
+                seen[v] = true;
             }
             assert_eq!(v, t);
             assert_eq!(arcs.iter().map(|&a| u128::from(p.c[a])).sum::<u128>(), cost);
@@ -83,5 +89,18 @@ fn labelling_matches_enumeration() {
             none += 1;
         }
     }
+    (found, none)
+}
+
+#[test]
+fn labelling_matches_enumeration() {
+    let (found, none) = check(21, 400, 10, 6);
     assert!(found > 50 && none > 50, "{found} found, {none} none");
+}
+
+/// Zero costs and uses make ties, where the two label sides can share vertices.
+#[test]
+fn labelling_returns_simple_paths_under_ties() {
+    let (found, _) = check(5, 3000, 2, 2);
+    assert!(found > 1000, "{found} found");
 }

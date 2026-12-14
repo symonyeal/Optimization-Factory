@@ -1,4 +1,4 @@
-//! Exact discrete optimization kernels: QUBO search, maximum independent set and
+﻿//! Exact discrete optimization kernels: QUBO search, maximum independent set and
 //! weighted Max-Cut. Definitions are in `docs/METHOD.md` and `docs/SPINGLASS.md`.
 
 // Unsafe calls are confined to the HiGHS wrappers in branch.
@@ -6,7 +6,11 @@
 
 #[cfg(feature = "lp")]
 pub mod branch;
+pub mod flow;
+pub mod graph;
 pub mod maxcut;
+#[cfg(feature = "lp")]
+pub mod mcf;
 pub mod mis;
 pub mod qubo;
 pub mod reduce;

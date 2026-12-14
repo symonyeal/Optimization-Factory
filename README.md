@@ -26,6 +26,7 @@ Every algorithm below is written in this repository. The exact ones are tested a
 | Minimal transversals (hitting sets) | MMCS enumeration with twin reduction and a size bound (Murakami and Uno 2014); Berge's algorithm; FK-A and FK-B duality tests and dualization (Fredman and Khachiyan 1996) | `transversal` |
 | Hypergraph ranking | Zhou's normalized operator and ranking (Zhou, Huang and Schölkopf 2006) | `hyper` |
 | General LP, MILP, QP | Models are built here and solved by HiGHS (linear, convex QP) or SCIP (nonconvex, MIQP); lexicographic objectives; an independent solution check | `lp` |
+| Elementary flux modes | Double description in exact integer arithmetic with a combinatorial adjacency test (Fukuda and Prodon 1996) | `apps/metabolic` `dd` |
 | Random numbers for the heuristics and tests | xorshift64* (Vigna 2016) | `rng` |
 
 ## Written here and taken from libraries
@@ -46,6 +47,7 @@ Every algorithm below is written in this repository. The exact ones are tested a
 | `crates/lp` | The model type `Model`, `solve` (HiGHS or SCIP), lexicographic objectives and the solution check `viol` |
 | `crates/hyper` | Weighted hypergraphs: Zhou's ranking operator, hMETIS export |
 | `crates/transversal` | Minimal transversals (hitting sets): MMCS (Murakami and Uno 2014) with twin reduction, a checker and a search census; Berge, the FK-A and FK-B duality tests (Fredman and Khachiyan 1996) and dualization on fixed-width bitsets |
+| `apps/metabolic` | Minimal cut sets of metabolic networks: elementary modes by exact double description, MMCS on `transversal`, the `mcs` program, census report and frozen results ([README](apps/metabolic/README.md)) |
 | `apps/examples` | 38 cases from Gurobi's modeling-examples on `lp` and `hyper`, the `mmi` program and their data (Apache-2.0; [README](apps/examples/README.md)) |
 | `crates/cli` | The `factory` program: argument handling (`main.rs`), the network commands (`network.rs`) and the text-file reader (`text.rs`) |
 | `crates/*/tests/` | Rust tests against exact oracles (`crates/discrete/tests/common` holds shared helpers) |

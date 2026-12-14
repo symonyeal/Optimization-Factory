@@ -35,10 +35,13 @@ Results: [REPORT.md](REPORT.md) (census), [EVIDENCE.md](EVIDENCE.md) (independen
 ## Execution
 
 ```text
-cargo build --release
-cargo test --release
-target/release/mcs prepare data     # download (curl, pinned SHA-256) and build every input
+cargo build --release -p mcs            # from the repository root (Optimization-Factory workspace)
+cargo test --release -p mcs
+cd apps/metabolic
+../../target/release/mcs prepare data   # download (curl, pinned SHA-256) and build every input
 ```
+
+The commands below run from `apps/metabolic`.
 
 ```text
 mcs enumerate FILE [--ord idx|unhit] [--twins] [--k K] [--count] [--census] [--check]
@@ -85,7 +88,7 @@ Solutions and summary files are write-once: choose new filenames for a rerun. Bo
 
 | Check | Command |
 |---|---|
-| Tests | `cargo test --release` |
+| Tests | `cargo test --release -p mcs` |
 | Inputs, lineage B modes | `mcs prepare data` |
 | Counts | `mcs enumerate data/b/ecc-ethanol.json --count --ord unhit --twins` |
 | Ethanol cut sets, all checked | `mcs enumerate data/b/ecc-ethanol.json --ord unhit --twins --check --count` |
@@ -99,7 +102,7 @@ The SHD comparison, the LP cut oracle and the floating-point mode check were ext
 
 | Path | Holds |
 |---|---|
-| `transversal` crate of [Optimization-Kernels](https://github.com/symonyeal/Optimization-Kernels), pinned in `Cargo.toml` | Bitsets (`bits`), normalization and twins (`hg`), MMCS (`srch`), census (`cen`), independent checker (`chk`), with its brute-force MMCS oracle; re-exported under the same paths |
+| [`crates/transversal`](../../crates/transversal) (workspace) | Bitsets (`bits`), normalization and twins (`hg`), MMCS (`srch`), census (`cen`), independent checker (`chk`), with its brute-force MMCS oracle; re-exported under the same paths |
 | `src/dd.rs` | Extreme rays of an integer cone by double description |
 | `src/net.rs` | Metabolic network to flux cone, modes and cut-set scenarios |
 | `src/bin/mcs/` | Command line: input formats, downloads, census tables |
@@ -108,4 +111,4 @@ The SHD comparison, the LP cut oracle and the floating-point mode check were ext
 
 ## Licence and data
 
-MIT for the code in this repository. Input data are downloaded from their sources by `mcs prepare` and not redistributed: the METATOOL mode files from `VeraLiconaResearchGroup/MHSGenerationAlgorithms` and the model from BiGG. Cite the original authors when using them.
+MIT, as the rest of the repository. Input data are downloaded from their sources by `mcs prepare` and not redistributed: the METATOOL mode files from `VeraLiconaResearchGroup/MHSGenerationAlgorithms` and the model from BiGG. Cite the original authors when using them.

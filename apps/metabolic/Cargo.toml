@@ -1,13 +1,16 @@
 [package]
 name = "mcs"
 version = "0.2.0"
-edition = "2024"
+edition.workspace = true
+rust-version.workspace = true
 description = "Minimal cut sets of metabolic networks: elementary modes, MMCS enumeration, an independent checker and a search-effort census"
-license = "MIT"
-repository = "https://github.com/symonyeal/Minimal-Metabolic-Interventions"
-publish = false
+license.workspace = true
+publish.workspace = true
 
 [dependencies]
-serde_json = "1.0.154"
+serde_json.workspace = true
 sha2 = "0.11.1"
-transversal = { git = "https://github.com/symonyeal/Optimization-Kernels", rev = "f13da2c726a908ec1d1d8ef5b1af0abea246984d" }
+transversal.workspace = true
+
+[lints]
+workspace = true

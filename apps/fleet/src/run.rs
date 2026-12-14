@@ -139,7 +139,7 @@ pub fn run(root: &Path, case: &Case) -> Result<(Record, Files), String> {
     Ok((r, files))
 }
 
-fn charges(value: serde_json::Value) -> Result<BTreeMap<(usize, usize), (f64, f64)>, String> {
+fn charges(value: serde_json::Value) -> Result<crate::evrp::Charges, String> {
     let ch: BTreeMap<String, (f64, f64)> = serde_json::from_value(value).map_err(|e| e.to_string())?;
     let ch: BTreeMap<(usize, usize), _> = ch
         .into_iter()

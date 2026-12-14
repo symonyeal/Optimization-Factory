@@ -101,7 +101,7 @@ pub fn enumerate(p: &Instance) -> (f64, Vec<Vec<usize>>) {
     let mut f: Vec<(f64, Vec<usize>)> = vec![(f64::INFINITY, Vec::new()); full + 1];
     f[0].0 = 0.0;
     for mask in 1..=full {
-        let low = mask & mask.wrapping_neg();
+        let low = mask.isolate_lowest_one();
         let mut s = mask;
         while s > 0 {
             if s & low != 0 && cost[s].0 + f[mask ^ s].0 < f[mask].0 {

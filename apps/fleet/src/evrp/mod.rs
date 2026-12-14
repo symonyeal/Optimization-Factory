@@ -21,6 +21,9 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::Path;
 
+/// Charging decisions keyed by (route, position in route).
+pub type Charges = BTreeMap<(usize, usize), (f64, f64)>;
+
 #[derive(Clone, Debug)]
 pub struct Instance {
     pub name: String,

@@ -99,12 +99,7 @@ pub struct ChargeReplay {
 
 /// INPUT charges: (route index, zero-based station position) -> (q, tau), energy and hours.
 /// Every key must name a station in these routes; each q and tau must be finite and nonnegative.
-pub fn replay_charge(
-    p: &Instance,
-    sc: &Recharge,
-    routes: &[Vec<usize>],
-    charges: &BTreeMap<(usize, usize), (f64, f64)>,
-) -> ChargeReplay {
+pub fn replay_charge(p: &Instance, sc: &Recharge, routes: &[Vec<usize>], charges: &super::Charges) -> ChargeReplay {
     let base = replay(p, routes, false);
     let mut defects = base.defects.clone();
     let tol = 1e-6;

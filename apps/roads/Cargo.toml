@@ -10,3 +10,6 @@ publish.workspace = true
 [dependencies]
 fast_paths = "1.0"
 serde_json.workspace = true
+
+[lints]
+workspace = true

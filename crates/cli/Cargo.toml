@@ -16,3 +16,6 @@ base.workspace = true
 net = { workspace = true, default-features = false }
 discrete = { workspace = true, default-features = false }
 rayon.workspace = true
+
+[lints]
+workspace = true

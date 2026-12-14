@@ -299,7 +299,7 @@ impl Rows for Losses {
     }
 }
 
-type Charges = BTreeMap<(usize, usize), (f64, f64)>;
+use super::Charges;
 
 /// Routes (1-based, stations included) and charges (route, position) -> (q, tau) of x.
 fn routes(p: &Instance, m: &Model, x: &[f64]) -> (Vec<Vec<usize>>, Charges) {

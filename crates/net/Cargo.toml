@@ -15,3 +15,6 @@ lp = ["dep:highs"]
 [dependencies]
 base.workspace = true
 highs = { workspace = true, optional = true }
+
+[lints]
+workspace = true

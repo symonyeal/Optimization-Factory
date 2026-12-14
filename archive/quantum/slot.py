@@ -7,7 +7,7 @@ that S independent shots contain a minimiser. Every figure is computed from the 
 distributions, so no sampling noise enters. Angles: a G×B grid minimising ⟨E⟩, with E
 rescaled to unit standard deviation (γ ∈ (0, 2π], β ∈ [0, π/2)).
 
-Usage: python slot.py ENGINE DATA OUT [--only SUBSTRING] [--seconds 300] [--shots 64 1024]
+Usage: python -m archive.quantum.slot ENGINE DATA OUT [--only SUBSTRING] [--seconds 300] [--shots 64 1024]
 """
 
 import argparse
@@ -18,8 +18,9 @@ import time
 
 import numpy as np
 
-from qaoa import probabilities
 from spinglass import SETS, instances
+
+from .qaoa import probabilities
 
 G, B = 16, 8
 
@@ -52,7 +53,7 @@ def hit(p, opt, shots):
 
 
 def main():
-    a = argparse.ArgumentParser(description=__doc__)
+    a = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     a.add_argument("engine")
     a.add_argument("data", type=pathlib.Path)
     a.add_argument("out", type=pathlib.Path)

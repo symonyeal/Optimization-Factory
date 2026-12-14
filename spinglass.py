@@ -130,15 +130,10 @@ def fetch(data):
 
 def targets(data):
     """Certified optimum per instance from any exact run (lower = upper)."""
-    runs = data / "runs.jsonl"
-    rows = (
-        [json.loads(x) for x in runs.read_text().splitlines()] if runs.exists() else []
-    )
-    return {
-        r["instance"]: r["lower"]
-        for r in rows
-        if r["upper"] is not None and r["lower"] == r["upper"]
-    }
+    if not (data / "runs.jsonl").exists():
+        return {}
+    rows, _ = check(data)
+    return {r["instance"]: r["lower"] for r in rows if solvers.certified(r)}
 
 
 def run(data, solver, which, seconds, engine, only=None, jobs=1):
@@ -165,10 +160,15 @@ def check(data):
     """Recompute every witness on the integer and real couplings; cross-check bounds."""
     runs = [json.loads(line) for line in (data / "runs.jsonl").read_text().splitlines()]
     best = {}
+    graphs = {}
     for r in runs:
-        if r["sides"] is None:
+        if not solvers.has_witness(r):
             continue
-        _, i, j, J, w = load(data / "instances" / f"{r['instance']}.npz")
+        name = r["instance"]
+        if name not in graphs:
+            graphs[name] = load(data / "instances" / f"{name}.npz")
+        L, i, j, J, w = graphs[name]
+        solvers.validate_witness(L**3, r["sides"])
         s = np.array([c == "1" for c in r["sides"]])
         cut = s[i] != s[j]
         if int(w[cut].sum()) != r["lower"]:
@@ -177,9 +177,9 @@ def check(data):
             )
         r["energy"] = float(-(J * np.where(cut, -1.0, 1.0)).sum())
         b = best.setdefault(r["instance"], [None, None])
-        b[0] = max(b[0] or r["lower"], r["lower"])
+        b[0] = r["lower"] if b[0] is None else max(b[0], r["lower"])
         if r.get("upper") is not None:
-            b[1] = min(b[1] or r["upper"], r["upper"])
+            b[1] = r["upper"] if b[1] is None else min(b[1], r["upper"])
     bad = [k for k, (lo, up) in best.items() if up is not None and lo > up]
     if bad:
         sys.exit(f"a witness exceeds a proven bound on {bad}")

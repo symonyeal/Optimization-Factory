@@ -2,7 +2,7 @@ import unittest
 
 import numpy as np
 
-from slot import energies, hit
+from .slot import energies, hit
 
 
 class SlotTest(unittest.TestCase):

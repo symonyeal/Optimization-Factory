@@ -57,7 +57,7 @@ pub struct Outcome {
     pub trace: Vec<(f64, i64)>,
     /// Seconds in LP solves, the shrinking heuristic and separation, summed over workers.
     pub split: [f64; 3],
-    /// Each shrunk QUBO solved, with the incumbent gain its lifted optimum gave.
+    /// Empty unless recording is requested. Each entry pairs a QUBO with its incumbent gain.
     pub shrunk: Vec<(Qubo, i64)>,
     /// LP solves that ended without an optimal status and were retried.
     pub retries: u64,
@@ -108,6 +108,7 @@ struct Hub<'a> {
     granule: i64,
     short: Vec<Vec<usize>>,
     set: &'a Settings,
+    record_shrunk: bool,
     clock: Instant,
     tree: Mutex<Tree>,
     wake: Condvar,
@@ -241,6 +242,12 @@ impl Lp {
 
 /// Solve to optimality or until a budget runs out.
 pub fn solve(g: &Graph, set: &Settings) -> Outcome {
+    solve_with_recording(g, set, false)
+}
+
+/// Enable QUBO collection only for replay. Retaining every LP round costs memory
+/// proportional to the number of rounds times the size of a shrunk problem.
+pub fn solve_with_recording(g: &Graph, set: &Settings, record_shrunk: bool) -> Outcome {
     let clock = Instant::now();
     let threads = match set.threads {
         0 => std::thread::available_parallelism().map_or(1, |n| n.get()),
@@ -253,6 +260,7 @@ pub fn solve(g: &Graph, set: &Settings) -> Outcome {
         w,
         short: g.short_cycles(),
         set,
+        record_shrunk,
         clock,
         tree: Mutex::new(Tree {
             open: BinaryHeap::from([(i64::MAX, Reverse(0), Vec::new(), Arc::default())]),
@@ -512,9 +520,11 @@ fn cut_loop(
             });
             order.extend(free.into_iter().map(|k| (k, x[k] > 0.5)));
             if let Some(sh) = hub.g.shrink(&order, hub.set.shrink) {
-                let before = hub.lower();
+                let before = hub.record_shrunk.then(|| hub.lower());
                 hub.offer(sh.lift(sh.qubo.solve().mask));
-                lp.tally.shrunk.push((sh.qubo, hub.lower() - before));
+                if let Some(value) = before {
+                    lp.tally.shrunk.push((sh.qubo, hub.lower() - value));
+                }
             }
         }
         lp.tally.split[1] += t.elapsed().as_secs_f64();

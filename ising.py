@@ -149,9 +149,10 @@ def check(data):
         if r["upper"] is not None:
             upper[r["instance"]] = min(upper.get(r["instance"], r["upper"]), r["upper"])
     for r in rs:
-        if r["sides"] is None:
+        if not solvers.has_witness(r):
             continue
-        _, i, j, w = solvers.read(data / "instances" / f"{r['instance']}.txt")
+        n, i, j, w = solvers.read(data / "instances" / f"{r['instance']}.txt")
+        solvers.validate_witness(n, r["sides"])
         s = r["sides"]
         value = solvers.cut(i, j, w, s)
         if value != r["lower"]:
@@ -177,7 +178,8 @@ def summary(data):
     rs = rows(data)
     best = {}
     for r in rs:
-        best[r["instance"]] = max(best.get(r["instance"], r["lower"]), r["lower"])
+        if solvers.has_witness(r):
+            best[r["instance"]] = max(best.get(r["instance"], r["lower"]), r["lower"])
     print(
         f"{'group':10} {'solver':7} {'certified':>10} {'median gap':>11} {'best cut':>9}"
     )
@@ -188,12 +190,14 @@ def summary(data):
                 continue
             gap = [
                 np.inf
-                if r["upper"] is None
+                if r["upper"] is None or r["lower"] is None
                 else (r["upper"] - r["lower"]) / max(abs(r["lower"]), 1)
                 for r in x
             ]
-            ok = sum(r["upper"] == r["lower"] for r in x)
-            top = sum(r["lower"] == best[r["instance"]] for r in x)
+            ok = sum(solvers.certified(r) for r in x)
+            top = sum(
+                r["lower"] is not None and r["lower"] == best[r["instance"]] for r in x
+            )
             print(
                 f"{g:10} {s:7} {ok:4}/{len(x):<5} {np.median(gap):11.2e} {top:4}/{len(x)}"
             )

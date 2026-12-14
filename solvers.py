@@ -26,8 +26,29 @@ def read(path):
     t = np.array(pathlib.Path(path).read_text().split(), dtype=np.int64)
     n, m = t[:2]
     i, j, w = t[2:].reshape(-1, 3).T
-    assert len(w) == m, f"{path}: header declares {m} edges, found {len(w)}"
+    if n < 0 or len(w) != m:
+        raise ValueError(f"{path}: invalid header {n} {m} for {len(w)} edges")
+    if np.any((i < 1) | (i > n) | (j < 1) | (j > n) | (i == j)):
+        raise ValueError(f"{path}: invalid edge endpoints")
     return int(n), i - 1, j - 1, w
+
+
+def has_witness(row):
+    """Failed runs may omit both the incumbent and its witness."""
+    if (row["lower"] is None) != (row["sides"] is None):
+        raise ValueError("incumbent and witness must be present together")
+    return row["sides"] is not None
+
+
+def certified(row):
+    """Matching bounds on a run with an incumbent. Check the model separately."""
+    return has_witness(row) and row["lower"] == row["upper"]
+
+
+def validate_witness(n, sides):
+    """Check the complete assignment, including isolated vertices."""
+    if not isinstance(sides, str) or len(sides) != n or set(sides) - {"0", "1"}:
+        raise ValueError(f"expected a binary witness of length {n}")
 
 
 def cut(i, j, w, sides):
@@ -332,6 +353,9 @@ def run_dwave(path, seconds, target):
             best, s = value, ss.first.sample
             trace.append((round(time.perf_counter() - t, 3), value))
         reads, seed = min(2 * reads, 1024), seed + 1
+    if best is None:
+        best = 0
+        trace.append((0.0, 0))
     sides = "".join("1" if s.get(v, -1) > 0 else "0" for v in range(n))
     return {
         "lower": best,
@@ -374,8 +398,13 @@ def run_sa(path, seconds, engine, target, threads=1):
     }
 
 
+def sha256(path):
+    with open(path, "rb") as f:
+        return hashlib.file_digest(f, "sha256").hexdigest()
+
+
 def engine_version(engine):
-    return hashlib.sha256(pathlib.Path(engine).read_bytes()).hexdigest()[:12]
+    return sha256(engine)[:12]
 
 
 def run(runs, solver, paths, seconds, engine, goal, tags, jobs=1):
@@ -385,6 +414,8 @@ def run(runs, solver, paths, seconds, engine, goal, tags, jobs=1):
     stopped. goal maps an instance name to the cut a heuristic stops at; tags are added
     to every row. jobs > 1 solves that many instances at once; it is meant for one-core
     solvers, records jobs in each row, and shares memory bandwidth between them."""
+    if jobs > 1 and solver.endswith("-par"):
+        raise ValueError("use one job for an all-core solver")
     done = {
         (r["instance"], r["solver"], r["budget"])
         for r in map(json.loads, runs.read_text().splitlines() if runs.exists() else [])

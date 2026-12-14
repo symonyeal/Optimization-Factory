@@ -1,7 +1,7 @@
 """Build site/index.html, one self-contained page, from saved results.
 
 Inputs: results/heldout.jsonl and results/dev.jsonl (spinglass.py run, after spinglass.py
-check), results/slot.jsonl (slot.py) and benchmarks/ea3d_sources.json. The page draws and
+check), results/slot.jsonl (archive/quantum/slot.py) and benchmarks/ea3d_sources.json. The page draws and
 filters; every number on it is read from these files. Before writing it asserts the
 certificates it reports: lower ≤ upper on every run, and no witness above any proven bound.
 
@@ -16,6 +16,7 @@ import math
 import pathlib
 import statistics
 
+from solvers import certified
 from spinglass import CELLS, GENERATOR, HF, REV, SOURCES
 
 EXACT = ["qof", "biqbin", "scip", "highs"]
@@ -54,12 +55,6 @@ def load(path):
 def cell(name):
     d, L, _ = name.split("-")
     return d, int(L[1:])
-
-
-def certified(r):
-    return (
-        r["upper"] is not None and r["lower"] is not None and r["lower"] == r["upper"]
-    )
 
 
 def gap(r):
@@ -384,7 +379,7 @@ def build(results, out):
         f"<p>Hosts: {'; '.join(esc(h) for h in hosts)}.</p>"
         "<pre>python spinglass.py fetch data\n"
         "python spinglass.py run data SOLVER heldout --seconds 300 --engine ENGINE\n"
-        "python spinglass.py check data\npython slot.py ENGINE data results/slot.jsonl\n"
+        "python spinglass.py check data\npython -m archive.quantum.slot ENGINE data results/slot.jsonl\n"
         "python site.py</pre>"
         + (
             f'<p><a download="heldout.jsonl" href="data:application/json;base64,{raw}">Download the raw held-out runs</a> '

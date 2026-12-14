@@ -19,7 +19,7 @@ from pyscipopt import Model
 from scipy.optimize import Bounds, LinearConstraint, milp
 from scipy.sparse import coo_array
 
-from benchmark import sha256
+from solvers import sha256
 
 ROOT = Path(__file__).resolve().parent
 LIMIT_SECONDS = 5.0

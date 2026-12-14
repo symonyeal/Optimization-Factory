@@ -142,7 +142,7 @@ def allcore(data):
     for r in rows:
         if r["set"] == "heldout":
             held.add(r["instance"])
-            if r["upper"] is not None and r["lower"] == r["upper"]:
+            if solvers.certified(r):
                 done.add(r["instance"])
     known = json.loads((data / "known.json").read_text())
     return (held - done) | {k for k, (a, b) in known.items() if a != b}
@@ -183,7 +183,7 @@ def summary(data, which):
             for r in rows
             if (r["solver"], cls[r["instance"]], r["jobs"]) == (s, c, jobs)
         ]
-        ok = [r["upper"] is not None and r["lower"] == r["upper"] for r in rs]
+        ok = [solvers.certified(r) for r in rs]
         t = [
             min(r["seconds"], r["budget"]) if k else r["budget"] for r, k in zip(rs, ok)
         ]
@@ -200,10 +200,11 @@ def check(data):
     runs = [json.loads(x) for x in (data / "runs.jsonl").read_text().splitlines()]
     bad = []
     for r in runs:
-        if r["sides"] is None:
+        if not solvers.has_witness(r):
             continue
         name = r["instance"]
-        _, i, j, w = solvers.read(data / "instances" / f"{name}.txt")
+        n, i, j, w = solvers.read(data / "instances" / f"{name}.txt")
+        solvers.validate_witness(n, r["sides"])
         if solvers.cut(i, j, w, r["sides"]) != r["lower"]:
             bad.append(f"{r['solver']} {name}: witness != lower")
         f, biq = original(data, name)

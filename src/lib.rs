@@ -1,7 +1,7 @@
 //! Exact discrete optimization kernels: QUBO search, maximum independent set and
 //! weighted Max-Cut. Definitions are in `docs/METHOD.md` and `docs/SPINGLASS.md`.
 
-// Two FFI calls (`branch::delete_rows`, `branch::clear_basis`) are the only unsafe code.
+// Unsafe calls are confined to the HiGHS wrappers in branch.
 #![deny(unsafe_code)]
 
 #[cfg(feature = "lp")]

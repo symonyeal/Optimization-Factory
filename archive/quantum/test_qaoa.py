@@ -2,7 +2,7 @@ import unittest
 
 import numpy as np
 
-from qaoa import grid_search, probabilities
+from .qaoa import grid_search, probabilities
 
 
 class QaoaTest(unittest.TestCase):

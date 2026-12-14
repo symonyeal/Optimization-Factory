@@ -51,6 +51,9 @@ fn read_weighted(input: &str) -> Result<maxcut::Graph, String> {
             .map_err(|e| e.to_string())
     };
     let (n, m) = (next()?, next()?);
+    if m < 0 {
+        return Err("negative edge count".into());
+    }
     let mut e = Vec::new();
     for _ in 0..m {
         let (u, v, w) = (next()?, next()?, next()?);
@@ -59,7 +62,7 @@ fn read_weighted(input: &str) -> Result<maxcut::Graph, String> {
         }
         e.push((u as usize - 1, v as usize - 1, w));
     }
-    if next().is_ok() {
+    if tokens.next().is_some() {
         return Err("trailing data after the edge list".into());
     }
     maxcut::Graph::new(usize::try_from(n).map_err(|e| e.to_string())?, e)
@@ -76,13 +79,12 @@ fn run_maxcut(args: &[String]) -> Result<(), String> {
     };
     let input = std::fs::read_to_string(path).map_err(|err| err.to_string())?;
     let g = read_weighted(&input)?;
-    let num = |s: &str| s.parse::<f64>().map_err(|_| format!("invalid number {s}"));
     let set = branch::Settings {
-        seconds: num(seconds)?,
-        shrink: num(shrink)? as usize,
-        anneal: num(anneal)? as u32,
-        nodes: num(nodes)? as u64,
-        threads: num(threads)? as usize,
+        seconds: budget(seconds)?,
+        shrink: shrink.parse().map_err(|_| "invalid SHRINK")?,
+        anneal: anneal.parse().map_err(|_| "invalid ANNEAL")?,
+        nodes: nodes.parse().map_err(|_| "invalid NODES")?,
+        threads: threads.parse().map_err(|_| "invalid THREADS")?,
     };
     // Bounds and trace of the reduced graph are shifted by c; the witness is lifted.
     let red = reduce::reduce(&g);
@@ -136,12 +138,11 @@ fn run_sdp(args: &[String]) -> Result<(), String> {
     }
     let input = std::fs::read_to_string(path).map_err(|err| err.to_string())?;
     let g = read_weighted(&input)?;
-    let num = |s: &str| s.parse::<f64>().map_err(|_| format!("invalid number {s}"));
     let set = sdp::Settings {
         opt,
-        seconds: num(seconds)?,
-        nodes: num(nodes)? as u64,
-        threads: num(threads)? as usize,
+        seconds: budget(seconds)?,
+        nodes: nodes.parse().map_err(|_| "invalid NODES")?,
+        threads: threads.parse().map_err(|_| "invalid THREADS")?,
     };
     let red = reduce::reduce(&g);
     let out = sdp::solve(&red.g, &set);
@@ -170,6 +171,15 @@ fn run_sdp(args: &[String]) -> Result<(), String> {
     Ok(())
 }
 
+#[cfg(feature = "lp")]
+fn budget(seconds: &str) -> Result<f64, String> {
+    seconds
+        .parse::<f64>()
+        .ok()
+        .filter(|s| s.is_finite() && *s >= 0.0)
+        .ok_or_else(|| "invalid SECONDS".into())
+}
+
 /// `--anneal GRAPH SECONDS TARGET THREADS` (THREADS 0 = all cores): restart
 /// [`maxcut::Graph::anneal`] with seeds 1, 2, … and sweeps doubling from 64 to 65 536 until
 /// the cut reaches TARGET or SECONDS pass; seeds run in batches of THREADS in parallel and
@@ -182,7 +192,7 @@ fn run_anneal(args: &[String]) -> Result<(), String> {
         return Err("usage: --anneal GRAPH SECONDS TARGET THREADS".into());
     };
     let g = read_weighted(&std::fs::read_to_string(path).map_err(|err| err.to_string())?)?;
-    let seconds: f64 = seconds.parse().map_err(|_| "invalid SECONDS")?;
+    let seconds: f64 = budget(seconds)?;
     let target: i64 = target.parse().map_err(|_| "invalid TARGET")?;
     let pool = rayon::ThreadPoolBuilder::new()
         .num_threads(threads.parse().map_err(|_| "invalid THREADS")?)
@@ -213,6 +223,12 @@ fn run_anneal(args: &[String]) -> Result<(), String> {
             }
         }
     }
+    if seed == 0 {
+        // The all-zero assignment is feasible even if no restart fit the budget.
+        s = vec![false; g.n];
+        best = 0;
+        trace.push("0.000:0".into());
+    }
     println!("{best},{:.3},{seed}", clock.elapsed().as_secs_f64());
     println!("{}", trace.join(";"));
     println!(
@@ -233,13 +249,13 @@ fn run_shrunk(args: &[String]) -> Result<(), String> {
     };
     let g = read_weighted(&std::fs::read_to_string(path).map_err(|err| err.to_string())?)?;
     let set = branch::Settings {
-        seconds: seconds.parse().map_err(|_| "invalid SECONDS")?,
+        seconds: budget(seconds)?,
         shrink: shrink.parse().map_err(|_| "invalid SHRINK")?,
         anneal: 0,
         nodes: u64::MAX,
         threads: 1,
     };
-    let out = branch::solve(&g, &set);
+    let out = branch::solve_with_recording(&g, &set, true);
     let mut w = io::BufWriter::new(io::stdout().lock());
     writeln!(w, "{},{}", out.lower, out.upper).map_err(|err| err.to_string())?;
     for (q, gain) in &out.shrunk {
@@ -323,6 +339,24 @@ fn main() -> ExitCode {
 #[cfg(test)]
 mod tests {
     use super::{Graph, read_graph};
+
+    #[cfg(feature = "lp")]
+    #[test]
+    fn weighted_graph_requires_exactly_the_declared_edges() {
+        for bad in ["2 -1", "2 0 junk", "2 1 1 2 3 junk", "2 1 1 2"] {
+            assert!(super::read_weighted(bad).is_err(), "{bad}");
+        }
+        assert!(super::read_weighted("2 1 1 2 -3").is_ok());
+    }
+
+    #[cfg(feature = "lp")]
+    #[test]
+    fn budget_requires_finite_nonnegative_seconds() {
+        for bad in ["-1", "NaN", "inf", "abc"] {
+            assert!(super::budget(bad).is_err());
+        }
+        assert_eq!(super::budget("0.5"), Ok(0.5));
+    }
 
     #[test]
     fn gph_preserves_numbering_and_isolates() {

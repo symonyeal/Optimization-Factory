@@ -1,7 +1,6 @@
 """Run the pinned QOBLIB independent-set experiment and emit a JSON result."""
 
 import argparse
-import hashlib
 import io
 import json
 import platform
@@ -12,19 +11,17 @@ import numpy as np
 import scipy
 from scipy.optimize import Bounds, LinearConstraint, milp
 
-from qaoa import grid_search
+from solvers import sha256
+
+from .qaoa import grid_search
 
 ROOT = Path(__file__).resolve().parent
-FIXTURE = ROOT / "benchmarks"
+FIXTURE = ROOT.parents[1] / "benchmarks"
 INSTANCE = "mammalia-kangaroo-interactions"
 PENALTY = 2
 GRID_STEPS = 8
 SHOTS = 4096
 SEED = 20261208
-
-
-def sha256(path):
-    return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
 def highs_reference(n, edges):

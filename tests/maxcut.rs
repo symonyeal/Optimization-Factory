@@ -370,6 +370,7 @@ fn branch_and_cut_certifies_the_brute_force_optimum() {
                 threads,
             };
             let out = solve(&g, &set);
+            assert!(out.shrunk.is_empty());
             let best = optimum(&g);
             assert_eq!((out.lower, out.upper), (best, best), "case {case}");
             assert_eq!(g.value(&out.s), best);
@@ -472,4 +473,29 @@ fn granular_weights_certify_with_rounded_bounds() {
         let best = optimum(&g);
         assert_eq!((out.lower, out.upper), (best, best));
     }
+}
+
+#[cfg(feature = "lp")]
+#[test]
+fn recording_preserves_the_single_thread_search() {
+    use quantum_optimization_factory::branch::{Settings, solve, solve_with_recording};
+    let set = Settings {
+        seconds: 60.0,
+        nodes: 10,
+        shrink: 4,
+        anneal: 0,
+        threads: 1,
+    };
+    let mut rng = Rng(42);
+    let mut recorded = 0;
+    for _ in 0..12 {
+        let g = graph(&mut rng, 12, 70);
+        let a = solve(&g, &set);
+        let b = solve_with_recording(&g, &set, true);
+        assert!(a.shrunk.is_empty());
+        recorded += b.shrunk.len();
+        assert_eq!((a.lower, a.upper, a.s), (b.lower, b.upper, b.s));
+        assert_eq!((a.nodes, a.rounds, a.cuts), (b.nodes, b.rounds, b.cuts));
+    }
+    assert!(recorded > 0);
 }

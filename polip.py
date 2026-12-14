@@ -95,13 +95,14 @@ def check(data):
     runs = [json.loads(x) for x in (data / "runs.jsonl").read_text().splitlines()]
     bad = []
     for r in runs:
-        if r["sides"] is None:
+        if not solvers.has_witness(r):
             continue
         name = r["instance"]
-        _, w = model(
+        n, w = model(
             gzip.decompress((data / "raw" / f"{name}.zpl.gz").read_bytes()).decode()
         )
         s = r["sides"]
+        solvers.validate_witness(n, s)
         value = sum(c for (a, b), c in w.items() if s[a] != s[b])
         if value != r["lower"]:
             bad.append(f"{r['solver']} {name}: model value {value} != {r['lower']}")

@@ -17,16 +17,28 @@ fn write(path: &Path, bytes: &[u8]) -> Result<()> {
     let temporary = path.with_extension(format!(
         "{}-{}.candidate",
         std::process::id(),
-        SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos()
+        SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
     ));
-    let mut file = OpenOptions::new().write(true).create_new(true).open(&temporary).map_err(|e| e.to_string())?;
-    file.write_all(bytes).and_then(|()| file.sync_all()).map_err(|e| e.to_string())?;
+    let mut file = OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(&temporary)
+        .map_err(|e| e.to_string())?;
+    file.write_all(bytes)
+        .and_then(|()| file.sync_all())
+        .map_err(|e| e.to_string())?;
     drop(file);
     fs::rename(temporary, path).map_err(|e| e.to_string())
 }
 fn local(name: &str) -> Result<()> {
     if Path::new(name).components().count() != 1
-        || !matches!(Path::new(name).components().next(), Some(std::path::Component::Normal(_)))
+        || !matches!(
+            Path::new(name).components().next(),
+            Some(std::path::Component::Normal(_))
+        )
     {
         return Err("Invalid generation entry".into());
     }
@@ -42,10 +54,16 @@ pub struct Generation {
 }
 impl Generation {
     pub fn new(out: &Path, kind: &str) -> Result<Self> {
-        let parent = out.parent().filter(|p| !p.as_os_str().is_empty()).unwrap_or(Path::new("."));
+        let parent = out
+            .parent()
+            .filter(|p| !p.as_os_str().is_empty())
+            .unwrap_or(Path::new("."));
         fs::create_dir_all(parent).map_err(|e| e.to_string())?;
-        let name =
-            out.file_name().ok_or("Output directory needs a name")?.to_str().ok_or("Output name must be UTF-8")?;
+        let name = out
+            .file_name()
+            .ok_or("Output directory needs a name")?
+            .to_str()
+            .ok_or("Output name must be UTF-8")?;
         let lock = OpenOptions::new()
             .read(true)
             .write(true)
@@ -53,13 +71,27 @@ impl Generation {
             .truncate(false)
             .open(parent.join(format!(".{name}.writer.lock")))
             .map_err(|e| e.to_string())?;
-        lock.try_lock().map_err(|e| format!("Output writer already active: {e}"))?;
+        lock.try_lock()
+            .map_err(|e| format!("Output writer already active: {e}"))?;
         let store = parent.join(".releases").join(name).join(kind);
         fs::create_dir_all(&store).map_err(|e| e.to_string())?;
-        let id = format!("{}-{}", std::process::id(), SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos());
+        let id = format!(
+            "{}-{}",
+            std::process::id(),
+            SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        );
         let stage = store.join(&id).join("root");
         fs::create_dir_all(&stage).map_err(|e| e.to_string())?;
-        let generation = Self { out: out.to_path_buf(), store, stage, id, _lock: lock };
+        let generation = Self {
+            out: out.to_path_buf(),
+            store,
+            stage,
+            id,
+            _lock: lock,
+        };
         generation.recover()?;
         Ok(generation)
     }
@@ -67,7 +99,11 @@ impl Generation {
         &self.stage
     }
     pub fn require_new(&self) -> Result<()> {
-        if self.out.exists() { Err("Run output already exists; choose a new directory".into()) } else { Ok(()) }
+        if self.out.exists() {
+            Err("Run output already exists; choose a new directory".into())
+        } else {
+            Ok(())
+        }
     }
     fn recover(&self) -> Result<()> {
         let path = self.store.join("pending.json");
@@ -79,13 +115,17 @@ impl Generation {
         local(id)?;
         let accepted = self.store.join("accepted.json");
         if !accepted.exists() || read(&accepted)?["generation"] != id {
-            for row in journal["files"].as_array().ok_or("Missing projection inventory")? {
+            for row in journal["files"]
+                .as_array()
+                .ok_or("Missing projection inventory")?
+            {
                 let name = row["path"].as_str().ok_or("Missing projection path")?;
                 local(name)?;
                 if row["existed"] == true {
                     write(
                         &self.out.join(name),
-                        &fs::read(self.store.join(id).join("rollback").join(name)).map_err(|e| e.to_string())?,
+                        &fs::read(self.store.join(id).join("rollback").join(name))
+                            .map_err(|e| e.to_string())?,
                     )?;
                 } else if self.out.join(name).exists() {
                     fs::remove_file(self.out.join(name)).map_err(|e| e.to_string())?;
@@ -102,7 +142,10 @@ impl Generation {
         fs::create_dir_all(&self.out).map_err(|e| e.to_string())?;
         let mut names = fs::read_dir(&self.stage)
             .map_err(|e| e.to_string())?
-            .map(|x| x.map(|e| e.file_name().to_string_lossy().into_owned()).map_err(|e| e.to_string()))
+            .map(|x| {
+                x.map(|e| e.file_name().to_string_lossy().into_owned())
+                    .map_err(|e| e.to_string())
+            })
             .collect::<Result<Vec<_>>>()?;
         names.sort();
         let rollback = self.stage.parent().unwrap().join("rollback");
@@ -118,7 +161,10 @@ impl Generation {
             inventory.push(json!({"path":name,"existed":existed}));
             hashes.insert(
                 name.clone(),
-                json!(format!("{:x}", Sha256::digest(fs::read(self.stage.join(name)).map_err(|e| e.to_string())?))),
+                json!(format!(
+                    "{:x}",
+                    Sha256::digest(fs::read(self.stage.join(name)).map_err(|e| e.to_string())?)
+                )),
             );
         }
         write(
@@ -127,11 +173,17 @@ impl Generation {
         )?;
         let result = (|| {
             for name in &names {
-                write(&self.out.join(name), &fs::read(self.stage.join(name)).map_err(|e| e.to_string())?)?;
+                write(
+                    &self.out.join(name),
+                    &fs::read(self.stage.join(name)).map_err(|e| e.to_string())?,
+                )?;
             }
             write(
                 &self.store.join("accepted.json"),
-                &serde_json::to_vec(&json!({"generation":self.id,"root":self.stage,"sha256":hashes})).unwrap(),
+                &serde_json::to_vec(
+                    &json!({"generation":self.id,"root":self.stage,"sha256":hashes}),
+                )
+                .unwrap(),
             )
         })();
         match result {
@@ -153,11 +205,16 @@ mod tests {
     fn fixture() -> PathBuf {
         let base = std::env::var_os("PUBLICATION_TEST_ROOT")
             .map(PathBuf::from)
-            .unwrap_or_else(|| Path::new(env!("CARGO_MANIFEST_DIR")).join("target/publication-tests"));
+            .unwrap_or_else(|| {
+                Path::new(env!("CARGO_MANIFEST_DIR")).join("target/publication-tests")
+            });
         let root = base.join(format!(
             "{}-{}",
             std::process::id(),
-            SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos()
+            SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
         ));
         fs::create_dir_all(&root).unwrap();
         root
@@ -195,8 +252,10 @@ mod tests {
         fs::write(out.join("data.js"), b"partial").unwrap();
         fs::write(
             generation.store.join("pending.json"),
-            serde_json::to_vec(&json!({"generation":generation.id,"files":[{"path":"data.js","existed":true}]}))
-                .unwrap(),
+            serde_json::to_vec(
+                &json!({"generation":generation.id,"files":[{"path":"data.js","existed":true}]}),
+            )
+            .unwrap(),
         )
         .unwrap();
         drop(generation);

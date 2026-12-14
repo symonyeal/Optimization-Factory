@@ -3,7 +3,10 @@
 //! Exit status 2 is an argument or input error, 1 a failed verification or build check.
 
 use std::path::{Path, PathBuf};
-#[allow(dead_code)] // shared byte for byte with Supply-Chain-Cuts, which also uses `accept_new`
+// Shared byte for byte with Supply-Chain-Cuts (tests/publication_parity.rs), which also uses `accept_new`;
+// that repository's rustfmt defaults, not this workspace's style, fix its bytes.
+#[allow(dead_code)]
+#[rustfmt::skip]
 mod publication;
 use std::process::{Command, ExitCode};
 

@@ -49,6 +49,16 @@ python ising.py check DATA
 python ising.py summary DATA
 ```
 
+## Plan EVE routes, cargo and contracts
+
+`did_he_say_jump.py` and `hauling.py` are command-line entries for the SCBench [jump planner](https://www.scbench.ai/problems/eve_jump_planner) and [route planner](https://www.scbench.ai/problems/eve_route_planner) problems at scb-problems revision 9cd9ca3. `eve.py` reads the static data export. `cargo_plan.py` plans cargo manifests by dynamic programming over resource labels. `contracts.py` selects and routes contracts. On 2026-12-14 the jump planner passed all 31 published cases. The route planner passed 37 of 41. In three of the four failures our plan is feasible and faster or more profitable than the expected output. In the fourth, the expected output loads one contract twice.
+
+`src/routing.rs` provides exact point-to-point search: Dijkstra, bidirectional Dijkstra and ALT (A* with landmark bounds, Goldberg and Harrelson 2005). `examples/route_bench.rs` times all three on a graph file and checks that every cost agrees. On the EVE gate state graph (13,776 states, 42,722 arcs, 2,000 random pairs, 16 farthest landmarks), the mean query took 621 µs with Dijkstra, 326 µs bidirectionally and 153 µs with ALT, after 57 ms of preprocessing. These are single laptop runs.
+
+```text
+cargo run --release --example route_bench -- GRAPH.txt 2000 16
+```
+
 ## Check a change
 
 ```text

@@ -10,6 +10,7 @@ pub mod maxcut;
 pub mod mis;
 pub mod qubo;
 pub mod reduce;
+pub mod routing;
 pub mod sdp;
 
 use qubo::Qubo;

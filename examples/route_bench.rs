@@ -1,7 +1,8 @@
-//! Time Dijkstra, bidirectional Dijkstra and ALT on one graph file over random pairs.
+﻿//! Time Dijkstra, bidirectional Dijkstra, ALT and CCH on one graph file over random pairs.
 //! File: a line `n m`, then `m` lines `u v cost`. Usage: route_bench <file> [pairs] [landmarks]
 //! Every method must return the same cost for every pair, or the run panics.
 
+use quantum_optimization_factory::cch::Cch;
 use quantum_optimization_factory::routing::Network;
 use std::time::Instant;
 
@@ -29,6 +30,12 @@ fn main() {
     let alt = g.landmarks(&g.farthest(k, 0));
     let prep = clock.elapsed();
     let plain = g.landmarks(&[]);
+    let clock = Instant::now();
+    let cch = Cch::new(&g.g);
+    let order = clock.elapsed();
+    let clock = Instant::now();
+    let metric = cch.customize(&g.w);
+    let custom = clock.elapsed();
 
     let mut seed = 1u64;
     let mut draw = || {
@@ -41,7 +48,7 @@ fn main() {
 
     let mut reference = vec![];
     type Query<'a> = &'a dyn Fn(usize, usize) -> Option<(u128, usize)>;
-    let methods: [(&str, Query); 3] = [
+    let methods: [(&str, Query); 4] = [
         ("dijkstra", &|s, t| {
             plain.shortest(s, t).map(|r| (r.cost, r.expanded))
         }),
@@ -51,8 +58,15 @@ fn main() {
         ("alt", &|s, t| {
             alt.shortest(s, t).map(|r| (r.cost, r.expanded))
         }),
+        ("cch", &|s, t| {
+            metric.query(s, t).map(|r| (r.cost, r.expanded))
+        }),
     ];
     println!("n {n}, {pairs} pairs, {k} landmarks, ALT preprocessing {prep:.2?}");
+    println!(
+        "CCH {} edges, ordering {order:.2?}, customization {custom:.2?}",
+        cch.edges()
+    );
     for (name, f) in methods {
         let clock = Instant::now();
         let mut expanded = 0;

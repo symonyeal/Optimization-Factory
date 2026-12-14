@@ -6,6 +6,7 @@
 
 #[cfg(feature = "lp")]
 pub mod branch;
+pub mod cch;
 pub mod flow;
 pub mod graph;
 pub mod maxcut;

@@ -1,3 +1,4 @@
+use quantum_optimization_factory::cch::Cch;
 use quantum_optimization_factory::routing::Network;
 
 #[test]
@@ -21,6 +22,8 @@ fn all_pairs_match_floyd_warshall() {
         let alt = graph.landmarks(&[0, 4, 9]);
         let baseline = graph.landmarks(&[]);
         let far = graph.landmarks(&graph.farthest(4, 0));
+        let cch = Cch::new(&graph.g);
+        let metric = cch.customize(&graph.w);
         let mut d = direct.clone();
         for k in 0..n {
             for i in 0..n {
@@ -36,6 +39,7 @@ fn all_pairs_match_floyd_warshall() {
                     alt.shortest(i, j),
                     baseline.shortest(i, j),
                     far.shortest(i, j),
+                    metric.query(i, j),
                 ] {
                     assert_eq!(
                         result.as_ref().map(|r| r.cost),

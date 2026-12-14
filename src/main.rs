@@ -4,40 +4,28 @@ use quantum_optimization_factory::{Graph, mis};
 #[cfg(feature = "lp")]
 use quantum_optimization_factory::{branch, maxcut, reduce, sdp};
 use std::io::{self, Write};
+
+#[path = "cli/network.rs"]
+mod network;
+#[path = "cli/text.rs"]
+mod text;
 use std::process::ExitCode;
 
-/// Read QOBLIB's DIMACS-style GPH format (one-based vertex labels).
+/// Read QOBLIB's DIMACS-style GPH format: `p edge n m`, then `e u v` (one-based).
 fn read_graph(input: &str) -> Result<(u32, Vec<(u32, u32)>), String> {
-    let mut header = None;
-    let mut edges = Vec::new();
-    for (i, line) in input.lines().enumerate() {
-        let fields: Vec<_> = line.split_whitespace().collect();
-        let invalid = || format!("invalid GPH record on line {}", i + 1);
-        match fields.as_slice() {
-            [] | ["c", ..] => {}
-            ["p", "edge", n, m] if header.is_none() => {
-                header = Some((
-                    n.parse::<u32>().map_err(|_| invalid())?,
-                    m.parse::<usize>().map_err(|_| invalid())?,
-                ));
-            }
-            ["e", u, v] if header.is_some() => {
-                let index = |s: &str| {
-                    s.parse::<u32>()
-                        .ok()
-                        .and_then(|v| v.checked_sub(1))
-                        .ok_or_else(invalid)
-                };
-                edges.push((index(u)?, index(v)?));
-            }
-            _ => return Err(invalid()),
-        }
-    }
-    let (n, m) = header.ok_or("missing GPH header")?;
-    if m != edges.len() {
-        return Err(format!("header declares {m} edges, found {}", edges.len()));
-    }
-    Ok((n, edges))
+    let (sz, rest) = text::header(input, "edge", 2)?;
+    text::unknown(&rest, &["e"])?;
+    let n = sz[0];
+    let edges = text::named(&rest, "e", 2, sz[1])?
+        .into_iter()
+        .map(|(l, f)| {
+            Ok((
+                text::index(f[0], n, l)? as u32,
+                text::index(f[1], n, l)? as u32,
+            ))
+        })
+        .collect::<Result<_, String>>()?;
+    Ok((u32::try_from(n).map_err(|e| e.to_string())?, edges))
 }
 
 /// Read a weighted graph in rudy format: `n m`, then `m` lines `u v w` (one-based, integer w).
@@ -265,15 +253,25 @@ fn run_shrunk(args: &[String]) -> Result<(), String> {
 }
 
 fn run() -> Result<(), String> {
-    const USAGE: &str = "usage: quantum-optimization-factory GRAPH PENALTY | --mis GRAPH NODE_LIMIT | --maxcut GRAPH SECONDS SHRINK ANNEAL NODES THREADS | --anneal GRAPH SECONDS TARGET THREADS | --sdp GRAPH SECONDS NODES THREADS [PARTS] | --shrunk GRAPH SECONDS SHRINK";
+    const USAGE: &str = "usage: quantum-optimization-factory GRAPH PENALTY | --mis GRAPH NODE_LIMIT | --maxcut GRAPH SECONDS SHRINK ANNEAL NODES THREADS | --anneal GRAPH SECONDS TARGET THREADS | --sdp GRAPH SECONDS NODES THREADS [PARTS] | --shrunk GRAPH SECONDS SHRINK | --path GRAPH S T METHOD | --longest GRAPH S T | --flow FILE | --mcf FILE lp|integer | --rcsp FILE S T | --vrp FILE ITERATIONS SEED";
+    let all: Vec<String> = std::env::args().skip(1).collect();
+    let rest = all.get(1..).unwrap_or_default();
+    match all.first().map(String::as_str) {
+        Some("--path") => return network::path(rest),
+        Some("--longest") => return network::longest(rest),
+        Some("--flow") => return network::min_cost_flow(rest),
+        Some("--rcsp") => return network::constrained(rest),
+        Some("--vrp") => return network::routing(rest),
+        _ => {}
+    }
     #[cfg(feature = "lp")]
     {
-        let all: Vec<String> = std::env::args().skip(1).collect();
         match all.first().map(String::as_str) {
-            Some("--maxcut") => return run_maxcut(&all[1..]),
-            Some("--anneal") => return run_anneal(&all[1..]),
-            Some("--sdp") => return run_sdp(&all[1..]),
-            Some("--shrunk") => return run_shrunk(&all[1..]),
+            Some("--mcf") => return network::multicommodity(rest),
+            Some("--maxcut") => return run_maxcut(rest),
+            Some("--anneal") => return run_anneal(rest),
+            Some("--sdp") => return run_sdp(rest),
+            Some("--shrunk") => return run_shrunk(rest),
             _ => {}
         }
     }

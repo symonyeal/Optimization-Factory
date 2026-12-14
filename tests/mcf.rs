@@ -143,3 +143,98 @@ fn one_commodity_matches_network_simplex() {
         }
     }
 }
+
+/// Unsplittable flow as a MILP over arcs: z[k][a] binary, unit flow per commodity,
+/// capacity Σ_k d_k z[k][a] ≤ u_a. Optimal value, or `None` if infeasible.
+fn arc_milp(p: &mcf::Problem) -> Option<f64> {
+    let (n, m) = (p.g.n, p.g.m());
+    let mut lp = RowProblem::default();
+    let z: Vec<Vec<_>> =
+        p.k.iter()
+            .map(|q| {
+                (0..m)
+                    .map(|a| lp.add_integer_column((q.2 * p.c[a]) as f64, 0..=1))
+                    .collect()
+            })
+            .collect();
+    for (k, &(s, t, _)) in p.k.iter().enumerate() {
+        for v in 0..n {
+            let row: Vec<_> = (0..m)
+                .filter_map(|a| match (p.g.tail[a] == v, p.g.head[a] == v) {
+                    (true, false) => Some((z[k][a], 1.0)),
+                    (false, true) => Some((z[k][a], -1.0)),
+                    _ => None,
+                })
+                .collect();
+            let b = if v == s {
+                1.0
+            } else if v == t {
+                -1.0
+            } else {
+                0.0
+            };
+            lp.add_row(b..=b, row);
+        }
+    }
+    for a in 0..m {
+        if p.u[a] != flow::INF {
+            lp.add_row(
+                ..=p.u[a] as f64,
+                p.k.iter().zip(&z).map(|(q, zk)| (zk[a], q.2 as f64)),
+            );
+        }
+    }
+    let mut model = lp.optimise(Sense::Minimise);
+    model.make_quiet();
+    model.set_option("mip_rel_gap", 0.0);
+    model.set_option("mip_abs_gap", 0.5);
+    let solved = model.solve();
+    match solved.status() {
+        HighsModelStatus::Optimal => Some(solved.objective_value()),
+        HighsModelStatus::Infeasible => None,
+        s => panic!("arc MILP status {s:?}"),
+    }
+}
+
+/// Branch-and-price agrees with the arc MILP; every commodity uses one simple path
+/// carrying its demand, within capacity. Reports how often branching was needed.
+#[test]
+fn branch_and_price_matches_arc_milp() {
+    let mut r = Rng::new(29);
+    let (mut optimal, mut infeasible, mut branched) = (0, 0, 0);
+    for trial in 0..300 {
+        let n = 3 + r.below(6) as usize;
+        let (m, nk) = (n + r.below(3 * n as u64) as usize, 1 + r.below(5) as usize);
+        let p = random(&mut r, n, m, nk);
+        match (p.integer(), arc_milp(&p)) {
+            (mcf::Outcome::Optimal { cost, x, nodes, .. }, Some(milp)) => {
+                assert!(
+                    (cost - milp).abs() < 1e-6,
+                    "trial {trial}: B&P {cost}, MILP {milp}"
+                );
+                for a in 0..m {
+                    let load: f64 = x.iter().map(|xk| xk[a]).sum();
+                    assert!(p.u[a] == flow::INF || load <= p.u[a] as f64 + 1e-9);
+                }
+                for (k, &(s, t, d)) in p.k.iter().enumerate() {
+                    // Arcs with flow form one s–t path carrying d.
+                    let on: Vec<usize> = (0..m).filter(|&a| x[k][a] > 0.0).collect();
+                    assert!(on.iter().all(|&a| x[k][a] == d as f64), "trial {trial}");
+                    let mut v = s;
+                    let mut left = on.clone();
+                    while v != t && d > 0 {
+                        let i = left.iter().position(|&a| p.g.tail[a] == v).expect("path");
+                        v = p.g.head[left.swap_remove(i)];
+                    }
+                    assert!(left.is_empty(), "trial {trial}: commodity {k} not one path");
+                }
+                optimal += 1;
+                branched += usize::from(nodes > 1);
+            }
+            (mcf::Outcome::Infeasible, None) => infeasible += 1,
+            (o, milp) => panic!("trial {trial}: B&P {o:?}, MILP {milp:?}"),
+        }
+    }
+    eprintln!("{optimal} optimal ({branched} branched), {infeasible} infeasible");
+    assert!(optimal > 50 && infeasible > 20 && branched > 10);
+}

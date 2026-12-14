@@ -54,7 +54,7 @@ Ideas that arise after the held-out run are labelled post hoc and checked on ins
 | SCIP 10 | 13/22 | 9.51 | 4/63 | 51.8 |
 | HiGHS 1.15.1 | 13/22 | 14.45 | 3/63 | 53.9 |
 
-Reductions (isolated vertex, dominant edge, degree two; `src/reduce.rs`) were added during development and decided on the development results: they double the dense certificates, almost all on Ising chains, and leave the sparse results unchanged. **Frozen configuration:** the engine of the commit that adds this section, with reductions and default settings (`biqmac.py run DATA qof heldout --seconds 60 --jobs 6`); SCIP and HiGHS as in development. The held-out run uses this configuration once.
+Reductions (isolated vertex, dominant edge, degree two; `crates/discrete/src/reduce.rs`) were added during development and decided on the development results: they double the dense certificates, almost all on Ising chains, and leave the sparse results unchanged. **Frozen configuration:** the engine of the commit that adds this section, with reductions and default settings (`biqmac.py run DATA qof heldout --seconds 60 --jobs 6`); SCIP and HiGHS as in development. The held-out run uses this configuration once.
 
 ## Held-out results (2026-12-10)
 
@@ -148,17 +148,17 @@ Times in seconds; `>60 (g%)` is an uncertified run with final gap `g`. Specialis
 
 ## Engine changes after the held-out run (2026-12-11, post hoc)
 
-The held-out and published-specialist comparison showed the gap to BiqBin, MADAM and Rehfeldt et al. Every change below was made after that run, so any held-out result with the new engine is post hoc. Each was checked against brute force on small graphs (`tests/maxcut.rs`, `tests/reduce.rs`, `tests/sdp.rs`) and by mutants the tests must reject. None was timed when this section was written.
+The held-out and published-specialist comparison showed the gap to BiqBin, MADAM and Rehfeldt et al. Every change below was made after that run, so any held-out result with the new engine is post hoc. Each was checked against brute force on small graphs (`crates/discrete/tests/maxcut.rs`, `crates/discrete/tests/reduce.rs`, `crates/discrete/tests/sdp.rs`) and by mutants the tests must reject. None was timed when this section was written.
 
 **Cycle relaxation (`--maxcut`).**
 
 - *Separation* (Rehfeldt, Koch & Shinano 2023, §2): the exact shortest-path search runs every round, stops at length 1, prunes a vertex when its twin rules out a violated path, adds the twin-pair cycles and splits each cycle at its chords into minimal violated cycles.
-- *Triangle reduction* (Lange, Andres & Swoboda 2019; Rehfeldt et al., Props. 2–3, stated as one flip test in `src/reduce.rs`).
+- *Triangle reduction* (Lange, Andres & Swoboda 2019; Rehfeldt et al., Props. 2–3, stated as one flip test in `crates/discrete/src/reduce.rs`).
 - *Reduced-cost fixing* from the same exact dual as the safe bound; fixings pass down the subtree.
 - *Heuristics*: the rank-two relaxation of Burer, Monteiro & Zhang (2002) at the start, Kernighan–Lin on every new incumbent, and the rank-two heuristic on idle workers while the root is processed.
 - *Branching* on the fractional edge with the best pseudo-cost product (Achterberg, Koch & Martin 2005); with no history it is the previous rule, the edge nearest ½.
 
-**Semidefinite bound (`--sdp`, `src/sdp.rs`).** The relaxation of Rendl, Rinaldi & Wiegele (2010) with triangle inequalities, solved by ADMM with the slack form of MADAM (Hrga & Povh 2021) and its tolerance schedule, iteration caps and separation limits. Branch-and-bound on vertices with folding, branching on the vertex least correlated with vertex 0, Goemans–Williamson rounding at every node, and all workers sharing one tree. Each bound is `n λ̄ + eᵀY + dᵀU` with the duals on a dyadic grid and `λ̄` an integer upper bound on the largest eigenvalue, certified by a floating-point Cholesky factorization whose rounding error is bounded by Higham (2002, Thm 10.3). The certificate does not depend on ADMM's accuracy; MADAM uses no such margin. Three optional parts, off by default until the dev comparison decides: `early` (stop cutting when the last round's progress cannot reach the incumbent), `odd` (pentagonal and heptagonal inequalities by local search, after three triangle rounds) and `warm` (children start from the parent's active inequalities).
+**Semidefinite bound (`--sdp`, `crates/discrete/src/sdp.rs`).** The relaxation of Rendl, Rinaldi & Wiegele (2010) with triangle inequalities, solved by ADMM with the slack form of MADAM (Hrga & Povh 2021) and its tolerance schedule, iteration caps and separation limits. Branch-and-bound on vertices with folding, branching on the vertex least correlated with vertex 0, Goemans–Williamson rounding at every node, and all workers sharing one tree. Each bound is `n λ̄ + eᵀY + dᵀU` with the duals on a dyadic grid and `λ̄` an integer upper bound on the largest eigenvalue, certified by a floating-point Cholesky factorization whose rounding error is bounded by Higham (2002, Thm 10.3). The certificate does not depend on ADMM's accuracy; MADAM uses no such margin. Three optional parts, off by default until the dev comparison decides: `early` (stop cutting when the last round's progress cannot reach the incumbent), `odd` (pentagonal and heptagonal inequalities by local search, after three triangle rounds) and `warm` (children start from the parent's active inequalities).
 
 **Solvers.** `qof-sdp[-PARTS]` runs the SDP bound with the parts joined by `+`; `qof-auto` uses the SDP bound on graphs with average degree above 12 and at most 1000 vertices (the class split of this protocol) and the cycle relaxation otherwise (replaced by an edge-density rule under "Development decisions"). Each has an all-core `-par` form.
 
@@ -294,7 +294,7 @@ As in the frozen table: times in seconds, `>60 (g%)` an uncertified run with fin
 
 **Cause.** A node taken just before the deadline still runs at least one ADMM step from zero duals, and its safe bound after so few steps can be far above its parent's. The node's children inherited that bound, and the reported bound is the largest over the open nodes. With 16 threads about 16 nodes are in flight at the deadline, so the all-core run was exposed to this far more than the one-core run.
 
-**Fix (engine 2039cea).** A node now keeps the smaller of its own bound and its parent's, which is valid because the node's subproblem is a restriction of its parent's: every cut feasible at the node is feasible at the parent. `tests/sdp.rs` runs a 90-vertex graph on 16 threads with budgets that end while nodes are in flight and checks that the reported bound never exceeds the root bound. The old code fails it (893, 861 and 842 against 799 in three runs) and the fix passes.
+**Fix (engine 2039cea).** A node now keeps the smaller of its own bound and its parent's, which is valid because the node's subproblem is a restriction of its parent's: every cut feasible at the node is feasible at the parent. `crates/discrete/tests/sdp.rs` runs a 90-vertex graph on 16 threads with budgets that end while nodes are in flight and checks that the reported bound never exceeds the root bound. The old code fails it (893, 861 and 842 against 799 in three runs) and the fix passes.
 
 **Re-run.** `qof-auto-par` with engine 2039cea on the same 152 instances, 60 s, one at a time, in a separate data folder whose all-core set recomputes to the same 152. `biqmac.py check` passed on all 1,184 runs in that folder.
 

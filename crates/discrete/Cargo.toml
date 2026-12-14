@@ -1,0 +1,20 @@
+[package]
+name = "discrete"
+description = "Exact Max-Cut, QUBO and maximum independent set"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[features]
+default = ["lp"]
+# The LP-based branch-and-cut; off for targets without a C++ HiGHS build (RV64 job).
+lp = ["dep:highs", "dep:highs-sys"]
+
+[dependencies]
+base.workspace = true
+rayon.workspace = true
+faer.workspace = true
+highs = { workspace = true, optional = true }
+highs-sys = { workspace = true, optional = true }

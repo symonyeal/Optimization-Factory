@@ -198,7 +198,7 @@ def main():
     p.add_argument("solver", nargs="?")
     p.add_argument("set", nargs="?", choices=list(SETS))
     p.add_argument("--seconds", type=float, default=300)
-    p.add_argument("--engine", default="target/release/quantum-optimization-factory")
+    p.add_argument("--engine", default="target/release/factory")
     p.add_argument("--only", help="substring filter on instance names")
     p.add_argument(
         "--jobs",

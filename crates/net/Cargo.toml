@@ -1,0 +1,17 @@
+[package]
+name = "net"
+description = "Shortest, longest and resource-constrained paths, minimum-cost and multicommodity flow, routing"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[features]
+default = ["lp"]
+# Multicommodity flow and the cyclic longest path solve LPs with HiGHS.
+lp = ["dep:highs"]
+
+[dependencies]
+base.workspace = true
+highs = { workspace = true, optional = true }

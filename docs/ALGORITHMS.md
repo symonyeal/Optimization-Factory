@@ -13,7 +13,7 @@ Every module builds on the same pieces, so each step exists once.
 | Route type and arc-to-vertex path | `routing::Route`, `routing::vertices` | `routing`, `cch` |
 | Pseudo-random stream (xorshift64*) | `rng::Rng`, `rng::uniform` | `maxcut` annealing, `sdp` sampling, `vrp`, the Rust tests and the benchmark |
 | Capacity sentinel `INF` | `flow::INF` | `flow`, `mcf` |
-| Random Max-Cut instances and brute-force optimum | `tests/common` | `tests/maxcut.rs`, `tests/sdp.rs` |
+| Random Max-Cut instances and brute-force optimum | `crates/discrete/tests/common` | `crates/discrete/tests/maxcut.rs`, `crates/discrete/tests/sdp.rs` |
 
 ## Modules
 
@@ -24,6 +24,7 @@ Every module builds on the same pieces, so each step exists once.
 | Minimum-cost flow | `flow::simplex`: network simplex, strongly feasible tree, block pricing | `flow::ssp` (successive shortest paths) on 3,000 random instances; HiGHS LP on 300; optimality certificate on every optimum | all three outcomes (optimal, infeasible, unbounded) agree |
 | Multicommodity flow (LP) | `mcf`: path column generation, two phases, Dijkstra pricing | arc-formulation LP in HiGHS on 200 instances; `flow::simplex` for one commodity | agree within 1e-6 |
 | Multicommodity flow, one path per commodity | `mcf::integer`: branch-and-price, divergence branching (Barnhart, Hane and Vance 2000), shared column pool, depth-first with integer-cost pruning | arc MILP in HiGHS (binary arc variables) on 300 instances | equal optimum or both infeasible on all 300; 71 optimal, 20 of them needed branching |
+| Integer multicommodity flow that may split | `mcf::integer` on one unit commodity per unit of demand | arc MILP with integer arc flows on 150 instances | equal on all 150: 55 optimal, 95 infeasible |
 | Resource-constrained shortest path | `rcsp`: bidirectional labelling with a halfway point (Righini and Salani 2006), dominance, Dijkstra resource bounds | enumeration of simple paths: 400 instances, and 3,000 with 0/1 costs and uses where ties are common; 0–2 resources | exact cost on all; the walk the two label sides can form is cut to a simple path |
 | Selective pickup and delivery, capacitated routing | `vrp`: adaptive large neighbourhood search (Ropke and Pisinger 2006), three removals, greedy and regret-2 insertion (best route against second-best route) with and without noise | enumeration, one vehicle: 200 instances with Manhattan lengths, 75 with arbitrary asymmetric lengths | 300 iterations: optimum on 200 of 200 and 74 of 75; never above it |
 | Longest simple path | `longest`: s–t reachability pruning, then topological dynamic programming if acyclic, otherwise MILP with lazy cycle cuts in HiGHS | enumeration on 300 acyclic and 150 cyclic graphs | exact on all |
@@ -34,7 +35,7 @@ Every module builds on the same pieces, so each step exists once.
 - **No general MILP presolve.** HiGHS already presolves every model the factory sends it, so a second general-purpose presolve would duplicate it. Preprocessing in the factory is problem-specific: landmarks and contraction for routing, reachability pruning and the acyclic shortcut for longest path, and the Max-Cut reductions in `reduce`.
 - **Minimum-degree order for CCH.** Breadth-first nested dissection was measured on the EVE graph. In a prototype run during development (its code was not kept), it produced 875,684 shortcut edges against 144,316, and queries took 1.1 ms against 87 µs. Inertial-flow dissection needs vertex coordinates. It is the next step for road graphs.
 - **Rejected on evidence.** The O(m log^(2/3) n) single-source algorithm (Duan et al. 2025) and almost-linear minimum-cost flow (Chen et al. 2022) improve asymptotic bounds. Neither paper reports an implementation or running times, so there is no practical evidence that either beats the methods above. The factory's own QAOA trial gave no gain ([archive](../archive/quantum/README.md)).
-- **The SCBench command lines stay in pure Python.** `hauling.py` and `did_he_say_jump.py` are benchmark submissions that must run without the compiled engine. The Rust modules are the factory's engine, and `examples/route_bench.rs` cross-checks them on the same EVE graph.
+- **The SCBench command lines stay in pure Python.** `hauling.py` and `did_he_say_jump.py` are benchmark submissions that must run without the compiled engine. The Rust modules are the factory's engine, and `crates/net/examples/route_bench.rs` cross-checks them on the same EVE graph.
 
 ## Not yet done
 

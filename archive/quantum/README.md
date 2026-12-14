@@ -15,8 +15,8 @@ Run from the repository root after [setup](../../README.md). The last command ne
 
 ```text
 python -m unittest archive.quantum.test_qaoa archive.quantum.test_slot
-python -m archive.quantum.benchmark --engine target/release/quantum-optimization-factory.exe --output result.json
-python -m archive.quantum.slot target/release/quantum-optimization-factory.exe DATA DATA/replay.jsonl
+python -m archive.quantum.benchmark --engine target/release/factory.exe --output result.json
+python -m archive.quantum.slot target/release/factory.exe DATA DATA/replay.jsonl
 ```
 
 The original Rust enumeration, exact shrinking heuristic and optional `--shrunk` diagnostic remain available. For the Rust library, `branch::solve` now returns an empty `shrunk` vector. Use `branch::solve_with_recording(g, set, true)` for diagnostics.

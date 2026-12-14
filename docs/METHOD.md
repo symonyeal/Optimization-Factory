@@ -24,7 +24,7 @@ The graph executable accepts a one-based QOBLIB GPH file and an integer penalty.
 | --- | --- |
 | Every global minimizer of the unweighted integer-penalty model for `λ > 1` is a maximum independent set | [IndependentSet.lean](../IndependentSet.lean) proves strict improvement on erasure and optimal cardinality among admissible duplicate-free subsets. |
 | Pruning by the sum of per-term lower bounds preserves the incumbent's optimality claim | [QuboBound.lean](../QuboBound.lean) proves that a completion consistent with the partial term states cannot beat the incumbent. |
-| Rust's signed arithmetic, pair handling, witness and enumeration agree with direct evaluation | [Integration tests](../tests/qubo.rs) cover 729 signed three-variable polynomials and boundary inputs. The experiment checks every emitted score against the original binary rows and cross-checks the witness with enumeration, HiGHS and the published result. |
+| Rust's signed arithmetic, pair handling, witness and enumeration agree with direct evaluation | [Integration tests](../crates/discrete/tests/qubo.rs) cover 729 signed three-variable polynomials and boundary inputs. The experiment checks every emitted score against the original binary rows and cross-checks the witness with enumeration, HiGHS and the published result. |
 | Cross-architecture output equality | Historical RV64 comparison on the kangaroo fixture only. The local gate does not run QEMU. |
 | The simulator implements the specified unitary on a small case | [Simulator tests](../archive/quantum/test_qaoa.py) compare to a dense matrix calculation and a one-bit ground state. |
 

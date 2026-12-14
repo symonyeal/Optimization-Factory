@@ -1,0 +1,18 @@
+[package]
+name = "factory"
+description = "Command line for the factory's solvers"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[features]
+default = ["lp"]
+lp = ["net/lp", "discrete/lp"]
+
+[dependencies]
+base.workspace = true
+net = { workspace = true, default-features = false }
+discrete = { workspace = true, default-features = false }
+rayon.workspace = true

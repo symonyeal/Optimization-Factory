@@ -34,7 +34,7 @@ ZIB's [POLIP library](https://polip.zib.de/maxcut/) lists 23 Max-Cut models `sch
 
 | Source | Use |
 | --- | --- |
-| Rendl, Rinaldi and Wiegele, *Solving Max-Cut to optimality by intersecting semidefinite and polyhedral relaxations*, Math. Program. 121 (2010) | SDP bound with triangle inequalities, vertex branching (`src/sdp.rs`). |
+| Rendl, Rinaldi and Wiegele, *Solving Max-Cut to optimality by intersecting semidefinite and polyhedral relaxations*, Math. Program. 121 (2010) | SDP bound with triangle inequalities, vertex branching (`crates/discrete/src/sdp.rs`). |
 | Hrga and Povh, *MADAM: a parallel exact solver for max-cut based on semidefinite programming and ADMM*, Comput. Optim. Appl. 80 (2021) | ADMM with slack, tolerance schedule, separation limits, pentagonal and heptagonal search. |
 | Wen, Goldfarb and Yin, *Alternating direction augmented Lagrangian methods for semidefinite programming*, Math. Program. Comput. 2 (2010) | ADMM on the dual. |
 | Higham, *Accuracy and Stability of Numerical Algorithms*, 2nd ed. (2002), Thm 10.3 | Backward error of Cholesky, used to certify eigenvalue bounds. |

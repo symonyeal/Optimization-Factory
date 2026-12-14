@@ -1,17 +1,17 @@
 # Quantum Optimization Factory
 
-A Rust solver library for exact discrete optimization: Max-Cut, QUBO and maximum independent set, plus network optimization (shortest, longest and resource-constrained paths, minimum-cost flow, multicommodity flow, pickup-and-delivery routing). Python adapters download benchmark sets, run competing solvers and check every witness. Lean covers selected mathematical steps ([scope](docs/METHOD.md)).
+A Rust solver library for discrete optimization: exact Max-Cut, QUBO and maximum independent set, exact network optimization (shortest, longest and resource-constrained paths, minimum-cost flow, multicommodity flow) and heuristic pickup-and-delivery routing. Python adapters download benchmark sets, run competing solvers and check every witness. Lean covers selected mathematical steps ([scope](docs/METHOD.md)).
 
 For Max-Cut, use `qof-auto` to select the cycle LP or the dense SDP bound. Compare against `qof` (cycle LP), `scip` and `highs` under the same budget. See the [solver review](docs/REVIEW.md) for limitations and the [archived quantum experiments](archive/quantum/README.md) for replay instructions.
 
 ## Algorithms
 
-Every algorithm below is written in this repository. Each has tests against an exact method: enumeration, Floyd–Warshall, a second algorithm or a HiGHS model. [Network algorithms](docs/ALGORITHMS.md) and [Method](docs/METHOD.md) give the oracles and measurements.
+Every algorithm below is written in this repository. The exact ones are tested against an exact method (enumeration, Floyd–Warshall, a second algorithm or a HiGHS model); the heuristics (local search, annealing, ALNS) are tested to never beat the optimum and to reach it on most small instances; `rng` is pinned to values from an independent Python implementation. [Network algorithms](docs/ALGORITHMS.md) and [Method](docs/METHOD.md) give the oracles and measurements.
 
 | Problem | Algorithm | Module |
 | --- | --- | --- |
 | Weighted Max-Cut, exact | Branch-and-cut over the cycle relaxation, safe dual bound, best-bound node order, parallel workers (Barahona, Jünger and Reinelt 1989; Liers et al. 2004) | `branch` |
-| Max-Cut cuts and heuristics | Exact odd-cycle separation on the doubled graph (Barahona and Mahjoub 1986), spanning-tree rounding, relaxation-guided shrinking, local search, simulated annealing | `maxcut` |
+| Max-Cut cuts and heuristics | Exact odd-cycle separation on the doubled graph (Barahona and Mahjoub 1986); heuristics: spanning-tree rounding, relaxation-guided shrinking, local search, simulated annealing | `maxcut` |
 | Max-Cut, dense | Semidefinite bound with odd-clique inequalities by ADMM, certified by a Cholesky bound on λmax; branch-and-bound on vertices (Rendl, Rinaldi and Wiegele 2010; Hrga and Povh 2021) | `sdp` |
 | Max-Cut preprocessing | Isolated-vertex, dominant-edge, degree-two and triangle rules, each with a lifting step | `reduce` |
 | Integer QUBO | Exhaustive enumeration and depth-first branch-and-bound with a termwise bound | `qubo` |
@@ -22,7 +22,7 @@ Every algorithm below is written in this repository. Each has tests against an e
 | Multicommodity flow | Path column generation in two phases (LP); branch-and-price with divergence branching for one path per commodity (Barnhart, Hane and Vance 2000) | `mcf` |
 | Resource-constrained shortest path | Bidirectional labelling with a halfway point and dominance (Righini and Salani 2006) | `rcsp` |
 | Longest simple path | Reachability pruning; dynamic programme if acyclic, otherwise MILP with lazy cycle cuts | `longest` |
-| Selective pickup and delivery, capacitated routing | Adaptive large neighbourhood search (Ropke and Pisinger 2006) | `vrp` |
+| Selective pickup and delivery, capacitated routing | Adaptive large neighbourhood search (Ropke and Pisinger 2006), a heuristic | `vrp` |
 | Random numbers for all of the above | xorshift64* (Vigna 2016) | `rng` |
 
 ## Written here and taken from libraries
@@ -36,10 +36,12 @@ Every algorithm below is written in this repository. Each has tests against an e
 
 | Path | Contents |
 | --- | --- |
-| `src/*.rs` | The library: one module per row of the table above, plus `graph`, the shared digraph and search |
-| `src/main.rs`, `src/cli/` | The command-line program: argument handling and the text-file readers |
-| `tests/` | Rust tests against exact oracles (`tests/common` holds shared helpers) and Python tests (`test_*.py`) |
-| `examples/route_bench.rs` | Times every shortest-path method on one graph file |
+| `crates/base` | The shared digraph, label-setting search (`graph`) and random stream (`rng`) |
+| `crates/net` | Network modules: `routing`, `cch`, `flow`, `mcf`, `rcsp`, `longest`, `vrp`; `examples/route_bench.rs` |
+| `crates/discrete` | Max-Cut, QUBO and independent set: `branch`, `maxcut`, `sdp`, `reduce`, `qubo`, `mis` |
+| `crates/cli` | The `factory` program: argument handling (`main.rs`), the network commands (`network.rs`) and the text-file reader (`text.rs`) |
+| `crates/*/tests/` | Rust tests against exact oracles (`crates/discrete/tests/common` holds shared helpers) |
+| `tests/` | Python tests (`test_*.py`) |
 | `*.lean`, `lakefile.toml` | Lean proofs of selected steps (odd-cycle validity, safe bound, QUBO pruning, independent-set penalty, colour bound) |
 | `*.py` | Benchmark adapters (`biqmac.py`, `ising.py`, `spinglass.py`, `polip.py`, `frontierco.py`), the solver runner (`solvers.py`), the results page (`site.py`) and the EVE planners |
 | `benchmarks/` | Pinned source lists and hashes for every downloaded instance set |
@@ -62,7 +64,7 @@ On Linux and macOS, omit the executable's `.exe` suffix.
 
 ## Command line
 
-`target/release/quantum-optimization-factory` takes one command. The input formats are described at the top of [src/cli/network.rs](src/cli/network.rs); vertices are one-based.
+`target/release/factory` takes one command. `--maxcut`, `--sdp`, `--anneal`, `--shrunk` and `--mcf` need the default `lp` feature. The input formats are described at the top of [crates/cli/src/network.rs](crates/cli/src/network.rs); vertices are one-based.
 
 | Command | Does |
 | --- | --- |
@@ -84,8 +86,8 @@ On Linux and macOS, omit the executable's `.exe` suffix.
 The [FrontierCO experiment](docs/FRONTIERCO.md) downloads four pinned DIMACS graphs into the input directory and compares Rust, SciPy/HiGHS and SCIP. A cache containing the same verified files supports an offline run. Run this after the setup above, using the directory you want to hold the data and results.
 
 ```text
-python frontierco.py --engine target/release/quantum-optimization-factory.exe --inputs DATA --output DATA/pilot.json
-python frontierco.py --engine target/release/quantum-optimization-factory.exe --inputs DATA --output DATA/hybrid.json --hybrid
+python frontierco.py --engine target/release/factory.exe --inputs DATA --output DATA/pilot.json
+python frontierco.py --engine target/release/factory.exe --inputs DATA --output DATA/hybrid.json --hybrid
 ```
 
 The second command tests a Rust-to-SCIP fallback identified during the pilot.
@@ -96,7 +98,7 @@ The second command tests a Rust-to-SCIP fallback identified during the pilot.
 
 ```text
 python biqmac.py fetch DATA
-python biqmac.py run DATA qof dev --seconds 60 --jobs 6 --engine target/release/quantum-optimization-factory.exe
+python biqmac.py run DATA qof dev --seconds 60 --jobs 6 --engine target/release/factory.exe
 python biqmac.py check DATA
 ```
 
@@ -106,7 +108,7 @@ python biqmac.py check DATA
 
 ```text
 python ising.py fetch DATA
-python ising.py run DATA qof --seconds 300 --jobs 6 --engine target/release/quantum-optimization-factory.exe
+python ising.py run DATA qof --seconds 300 --jobs 6 --engine target/release/factory.exe
 python ising.py check DATA
 python ising.py summary DATA
 ```
@@ -117,10 +119,10 @@ python ising.py summary DATA
 
 ## Network benchmark
 
-`examples/route_bench.rs` times every shortest-path method on a graph file and checks that all costs agree. On the EVE gate state graph (13,776 states, 2,000 random pairs), a query settles 6,791 vertices with Dijkstra, 454 with ALT and 467 with CCH; the median of five laptop runs is 704 µs, 265 µs and 120 µs per query.
+`crates/net/examples/route_bench.rs` times every shortest-path method on a graph file and checks that all costs agree. On the EVE gate state graph (13,776 states, 2,000 random pairs), a query settles 6,791 vertices with Dijkstra, 454 with ALT and 467 with CCH; the median of five laptop runs is 704 µs, 265 µs and 120 µs per query.
 
 ```text
-cargo run --release --example route_bench -- GRAPH.txt 2000 16
+cargo run --release -p net --example route_bench -- GRAPH.txt 2000 16
 ```
 
 ## Check a change

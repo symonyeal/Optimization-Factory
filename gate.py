@@ -5,14 +5,14 @@ import sys
 
 PY = sys.executable
 TC = "+1.99.1"
-CLIPPY = ["--locked", "--release", "--all-targets"]
+CLIPPY = ["--workspace", "--locked", "--release", "--all-targets"]
 LEAN = ["IndependentSet", "QuboBound", "ColorBound", "OddCycle", "SafeBound"]
 STEPS = [
-    ["cargo", TC, "fmt", "--check"],
+    ["cargo", TC, "fmt", "--all", "--check"],
     ["cargo", TC, "clippy", *CLIPPY, "--", "-D", "warnings"],
     ["cargo", TC, "clippy", *CLIPPY, "--no-default-features", "--", "-D", "warnings"],
-    ["cargo", TC, "test", "--locked", "--release"],
-    ["cargo", TC, "build", "--locked", "--release"],
+    ["cargo", TC, "test", "--workspace", "--locked", "--release"],
+    ["cargo", TC, "build", "--workspace", "--locked", "--release"],
     ["lake", "build"],
     ["lake", "env", "leanchecker", *LEAN],
     [PY, "-m", "ruff", "check", "."],

@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Supply Chain Cuts · Where battery and solar supply could break</title>
+<meta name="description" content="Which single losses would cut world battery or solar production by more than a quarter, how long they would have to last, and what stockpiles change.">
+<meta property="og:title" content="Supply Chain Cuts"><meta property="og:description" content="Nine single losses could cut world battery or solar production by more than a quarter. All nine are year-long losses of Chinese production.">
+<meta property="og:image" content="https://symonyeal.github.io/Supply-Chain-Cuts/preview.png">
+<meta name="color-scheme" content="light dark"><link rel="icon" href="favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="atlas.css">
+<script src="data.js" defer></script><script src="context.js" defer></script><script src="names.js" defer></script><script src="theme.js" defer></script><script src="story.js" defer></script>
+</head><body>
+<a class="skip" href="#main">Skip to the findings</a>
+<header class="masthead"><div class="wrap masthead-row">
+<a href="./" class="brand"><svg viewBox="0 0 32 32" width="32" height="32" aria-hidden="true"><path d="M3 8h9m8 0h9M3 24h26M8 8v16m16-16v16"/><path class="cut-mark" d="m13 3 6 10"/></svg>Supply Chain Cuts</a>
+<nav aria-label="Main"><a href="#who-makes">Producers</a><a href="#how-long">Duration</a><a href="#what-helps">Remedies</a><a href="explore.html">Explore</a></nav>
+<button id="theme" class="quiet" type="button" aria-label="Switch to dark theme">Dark view</button></div></header>
+<main id="main" class="wrap">
+
+<section class="story-hero" aria-labelledby="title">
+<p class="eyebrow">Batteries and solar panels · World supply model, 2024</p>
+<h1 id="title">Battery and solar supply both depend on China</h1>
+<p class="intro-copy">Batteries and solar panels pass through mines, refineries and factories in many countries. We modelled every step and asked which losses would cut two years of world production by more than a quarter. <span data-fact="lede"></span></p>
+<div class="facts" id="facts"></div>
+<p class="source-note">A <b>major shortfall</b> means more than 25% of the batteries or panels the world would make over two years go unmade, after other suppliers fill what they can. Outages are tested at 3, 6 and 12 months, alone or up to three at once.</p>
+</section>
+
+<section id="who-makes" class="chapter" aria-labelledby="who-title">
+<h2 id="who-title" class="claim">China makes most of the parts, from refining onwards</h2>
+<p class="section-lede">Each bar is the share of world supply made by the largest producing country. Orange bars are weak points: losing that country's output for a year causes a major shortfall on its own.</p>
+<div class="two-up"><figure><figcaption>Batteries</figcaption><div id="chain-liion" class="rows"></div></figure>
+<figure><figcaption>Solar panels</figcaption><div id="chain-pv" class="rows"></div></figure></div>
+<p class="takeaway" id="cobalt-note"></p>
+<p class="source-note">Model reference year 2024. Shares are of the supply the model counts; some countries' output is estimated from exports. Copper, aluminium, manganese and refined nickel are in the model but not shown here; none is a weak point.</p>
+</section>
+
+<section id="how-long" class="chapter" aria-labelledby="long-title">
+<h2 id="long-title" class="claim">A year-long loss crosses the line; a six-month loss does not</h2>
+<p class="section-lede">Share of two years' world output lost if China's production of each part stops. The dashed line marks a major shortfall (25%).</p>
+<div class="legend"><span><i class="dot short"></i>Six-month loss</span><span><i class="dot long"></i>Twelve-month loss</span></div>
+<div id="duration" class="rows"></div>
+<p class="takeaway" id="duration-note"></p>
+<p class="source-note">Other suppliers keep producing at their 2024 levels and shipments are rerouted to where they are needed. No stockpiles and no extra factory capacity.</p>
+</section>
+
+<section id="what-helps" class="chapter" aria-labelledby="helps-title">
+<h2 id="helps-title" class="claim">Stockpiles remove weak points; spare factory capacity barely does</h2>
+<p class="section-lede">Each square is one of today's weak points. A hollow square is no longer a weak point under that policy.</p>
+<div id="policies" class="policy-table" role="table" aria-label="Weak points remaining under each policy"></div>
+<p class="takeaway" id="policy-note"></p>
+<p class="source-note">Stockpiles are months of each factory's own inputs held in reserve. Spare capacity is extra output from every other producer, reaching its full level after six months. Odds come from the stress test described below.</p>
+</section>
+
+<section id="minerals" class="chapter" aria-labelledby="minerals-title">
+<h2 id="minerals-title" class="claim">Lithium is mined in several countries but mostly refined in one</h2>
+<p class="section-lede">Share of world output held by the single largest country, at the mine and at the refinery, 2025.</p>
+<div class="legend"><span><i class="dot short"></i>Largest mining country</span><span><i class="dot long"></i>Largest refining country</span></div>
+<div id="mine-refine" class="rows"></div>
+<p class="source-note">Mining: <a href="https://www.usgs.gov/centers/national-minerals-information-center/mineral-commodity-summaries">USGS Mineral Commodity Summaries 2026</a>, mostly estimates. Refining: <a href="https://www.iea.org/data-and-statistics/charts/market-size-and-top-refining-country-share-for-select-minerals-2025">IEA Global Critical Minerals Outlook 2026</a> (CC BY 4.0), which gives the share but not the country. These newer figures are context; the model above uses 2024 data.</p>
+</section>
+
+<section id="odds" class="chapter" aria-labelledby="odds-title">
+<h2 id="odds-title" class="claim">How likely is it? Only as a stress test</h2>
+<div class="odds" id="odds-figures"></div>
+<div class="prose">
+<p>The stress test replays every export restriction recorded from 2012 to 2024 as if each were a complete shutdown, and counts how often a weak point is hit for a year. That overstates real restrictions, which are rarely total. The recorded history also failed to predict later restrictions better than a flat average. Read these numbers as a stress test, not a forecast.</p>
+<p id="recipe-note"></p>
+</div>
+</section>
+
+<section id="limits" class="chapter" aria-labelledby="limits-title">
+<h2 id="limits-title" class="claim">What this does not tell you</h2>
+<ul class="limits">
+<li><b>Prices.</b> The model counts tonnes and units, not costs or who pays.</li>
+<li><b>Natural disasters.</b> Factory locations are not modelled, so earthquakes or floods are not covered.</li>
+<li><b>Exact capacity outside China.</b> Some countries' output is estimated from export volumes.</li>
+<li><b>Factory switching.</b> Battery makers are assumed to switch freely between the two main recipes (LFP and NCM). How fast real plants can switch is not measured.</li>
+</ul>
+</section>
+
+<section class="chapter next" aria-labelledby="next-title">
+<h2 id="next-title" class="claim">Go further</h2>
+<div class="next-links">
+<a href="explore.html"><b>Explore scenarios →</b><span>Change the shortfall line, outage length, stockpiles and spare capacity. See every failing combination and download the data.</span></a>
+<a href="research.html"><b>Technical results →</b><span>Probability bounds, sampling intervals, registered tests and the severity study.</span></a>
+<a href="https://github.com/symonyeal/Supply-Chain-Cuts"><b>Code and sources →</b><span>Model formulation, validation, frozen source files and licences.</span></a>
+</div>
+</section>
+</main>
+<footer class="wrap"><span>Supply Chain Cuts <span class="subtle">/ Public research</span></span><a href="https://github.com/symonyeal/Supply-Chain-Cuts/blob/main/docs/FINDINGS.md">Full findings ↗</a><span class="subtle">Updated 27 October 2026</span></footer>
+<noscript><p class="wrap">The charts need JavaScript. Read the <a href="https://github.com/symonyeal/Supply-Chain-Cuts/blob/main/docs/FINDINGS.md">findings</a> instead.</p></noscript>
+</body></html>

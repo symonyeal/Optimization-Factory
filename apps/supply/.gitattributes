@@ -1,0 +1,6 @@
+data/** -text -whitespace
+SOURCES.lock -text whitespace=cr-at-eol
+site/context.js text eol=lf linguist-generated
+site/data.js text eol=lf linguist-generated
+site/context.csv text eol=lf
+crates/sc-model/HiGHS/** -text linguist-vendored

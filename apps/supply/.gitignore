@@ -1,0 +1,34 @@
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+data/fetched/
+data/raw/bgs/
+# Local-only frozen sources (licence unverified); hashes in SOURCES.lock
+data/raw/hs/
+data/raw/cochilco/production_1996_2025.xlsx
+data/events/raw/oecd-battery-pv-2012-2024.csv
+data/events/raw/oecd-china-2023-2024.csv
+data/events/raw/oecd-methodology.pdf
+data/events/raw/oecd-structure.xml
+data/events/raw/gdacs-*
+data/events/raw/mofcom-*
+data/events/raw/indonesia-*
+data/events/raw/zimbabwe-*
+
+data/raw/comtrade/
+data/raw/enduse/raw/
+data/raw/eurostat/unfiltered/
+data/raw/supplement/local/
+
+# Local working material: superseded screenshots, browser profiles, unadopted probes
+# and source extracts whose licence is unverified.
+local/
+
+# Build and CI evidence; publication assets are explicitly stored in site/.
+target/
+evidence/
+# Local accepted generations and cooperating output ownership.
+.releases/
+.supply-releases/
+.*.writer.lock

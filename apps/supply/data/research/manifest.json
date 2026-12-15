@@ -1,0 +1,1104 @@
+{
+  "sources": [
+    {
+      "path": "data/raw/usgs/mcs2026_commodity_metadata.json",
+      "url": "https://www.sciencebase.gov/catalog/item/69837e43b66b01367d7ec7c7?format=json",
+      "license": "CC0-1.0",
+      "retrieved": "2026-10-15",
+      "sha256": "1acf6e89cb12007345289f59fc67819400158e68691619e1fd008f3445151d84",
+      "bytes": 7275
+    },
+    {
+      "path": "data/raw/usgs/MCS2026_Commodities_Data.csv",
+      "url": "https://www.sciencebase.gov/catalog/file/get/69837e43b66b01367d7ec7c7?f=__disk__d3%2Fac%2F84%2Fd3ac8466552946c5e8caa2c2c6338d9e1aff655d",
+      "license": "CC0-1.0",
+      "retrieved": "2026-10-15",
+      "sha256": "582a0aa231aea53d8a97dc8d1cd3dfa5f885cf3760353e3d029d7f0ae4fbaaf5",
+      "bytes": 3189010
+    },
+    {
+      "path": "data/raw/xu2020/supplement.pdf",
+      "url": "https://media.springernature.com/original/springer-static/esm/art%3A10.1038%2Fs43246-020-00095-x/MediaObjects/43246_2020_95_MOESM1_ESM.pdf",
+      "license": "CC-BY-4.0",
+      "retrieved": "2026-10-15",
+      "sha256": "d6e0d777f12be0036a0a21836dda8bfc161da48c27a7d7ec36a3c1e0e3ca5f18",
+      "bytes": 692381
+    },
+    {
+      "path": "data/raw/hs/H4.json",
+      "url": "https://comtradeapi.un.org/files/v1/app/reference/H4.json",
+      "license": "UN-Comtrade-reference-metadata; terms-unverified",
+      "retrieved": "2026-10-15",
+      "sha256": "29b35dfc510f94e8360cfe3d2eefdabfb47c69a28e6b5628f9a3b6d824789a33",
+      "bytes": 1266080
+    },
+    {
+      "path": "data/raw/hs/H6.json",
+      "url": "https://comtradeapi.un.org/files/v1/app/reference/H6.json",
+      "license": "UN-Comtrade-reference-metadata; terms-unverified",
+      "retrieved": "2026-10-15",
+      "sha256": "e266823e1299d1307c5d7986eb738b83aa5e5bd9af675bf19bf372220660be15",
+      "bytes": 1750838
+    },
+    {
+      "path": "data/raw/baci/BACI_HS12_Y2024_V202601_selected.csv",
+      "url": "https://www.cepii.fr/DATA_DOWNLOAD/baci/data/BACI_HS12_V202601.zip",
+      "retrieved": "2026-10-15",
+      "license": "Etalab-2.0",
+      "license_url": "https://www.cepii.fr/DATA_DOWNLOAD/baci/doc/baci_webpage.html",
+      "sha256": "18919015fd2e66c7a86ef699d59288423f9083c8a3751363dfbf27b55719d7e6",
+      "bytes": 923270,
+      "archive_member": "BACI_HS12_Y2024_V202601.csv",
+      "archive_member_sha256": "d1af577d5941598d63dbc7239e132acedb1f91928403c4a22cb3b5572c08696b",
+      "transform": {
+        "selection": {
+          "k": [
+            "250410",
+            "250490",
+            "260200",
+            "260300",
+            "260400",
+            "260500",
+            "260600",
+            "280461",
+            "282010",
+            "282090",
+            "282200",
+            "282520",
+            "283324",
+            "283329",
+            "283691",
+            "284190",
+            "284290",
+            "285390",
+            "380110",
+            "381800",
+            "740311",
+            "750210",
+            "760110",
+            "810520",
+            "850760",
+            "854142",
+            "854143"
+          ]
+        }
+      }
+    },
+    {
+      "path": "data/raw/baci/product_codes_HS12_V202601.csv",
+      "url": "https://www.cepii.fr/DATA_DOWNLOAD/baci/data/BACI_HS12_V202601.zip",
+      "retrieved": "2026-10-15",
+      "license": "Etalab-2.0",
+      "license_url": "https://www.cepii.fr/DATA_DOWNLOAD/baci/doc/baci_webpage.html",
+      "sha256": "092789b3f6576c98440e52afcbb7dbc51f646f0db6198d0f6f925cb73d58527e",
+      "bytes": 573394,
+      "archive_member": "product_codes_HS12_V202601.csv",
+      "archive_member_sha256": "092789b3f6576c98440e52afcbb7dbc51f646f0db6198d0f6f925cb73d58527e",
+      "transform": null
+    },
+    {
+      "path": "data/raw/baci/country_codes_V202601.csv",
+      "url": "https://www.cepii.fr/DATA_DOWNLOAD/baci/data/BACI_HS22_V202601.zip",
+      "retrieved": "2026-10-15",
+      "license": "Etalab-2.0",
+      "license_url": "https://www.cepii.fr/DATA_DOWNLOAD/baci/doc/baci_webpage.html",
+      "sha256": "c6892f28bea23d689b29b074d299cea7f5196c708b03026fbe419fa4ecb4e820",
+      "bytes": 5346,
+      "archive_member": "country_codes_V202601.csv",
+      "archive_member_sha256": "c6892f28bea23d689b29b074d299cea7f5196c708b03026fbe419fa4ecb4e820",
+      "transform": null
+    },
+    {
+      "path": "data/raw/baci/BACI_HS22_Y2024_V202601_selected.csv",
+      "url": "https://www.cepii.fr/DATA_DOWNLOAD/baci/data/BACI_HS22_V202601.zip",
+      "retrieved": "2026-10-15",
+      "license": "Etalab-2.0",
+      "license_url": "https://www.cepii.fr/DATA_DOWNLOAD/baci/doc/baci_webpage.html",
+      "sha256": "372071a3e40df5db8ead84932c4c22e2b0d3d8a3e3b8bbe865fc1109be416695",
+      "bytes": 1193642,
+      "archive_member": "BACI_HS22_Y2024_V202601.csv",
+      "archive_member_sha256": "298a39428bede6eaeb9aad1cc35e5244b7f213fa76b25a6928e4c2ebd5522134",
+      "transform": {
+        "selection": {
+          "k": [
+            "250410",
+            "250490",
+            "260200",
+            "260300",
+            "260400",
+            "260500",
+            "260600",
+            "280461",
+            "282010",
+            "282090",
+            "282200",
+            "282520",
+            "283324",
+            "283329",
+            "283691",
+            "284190",
+            "284290",
+            "285390",
+            "380110",
+            "381800",
+            "740311",
+            "750210",
+            "760110",
+            "810520",
+            "850760",
+            "854142",
+            "854143"
+          ]
+        }
+      }
+    },
+    {
+      "path": "data/raw/baci/product_codes_HS22_V202601.csv",
+      "url": "https://www.cepii.fr/DATA_DOWNLOAD/baci/data/BACI_HS22_V202601.zip",
+      "retrieved": "2026-10-15",
+      "license": "Etalab-2.0",
+      "license_url": "https://www.cepii.fr/DATA_DOWNLOAD/baci/doc/baci_webpage.html",
+      "sha256": "1d7dfab3d0c790e111663832b1d101d6ffafe396fb6dbed7035b7283f6614efd",
+      "bytes": 630077,
+      "archive_member": "product_codes_HS22_V202601.csv",
+      "archive_member_sha256": "1d7dfab3d0c790e111663832b1d101d6ffafe396fb6dbed7035b7283f6614efd",
+      "transform": null
+    },
+    {
+      "path": "data/raw/cochilco/production_1996_2025.xlsx",
+      "url": "https://www.cochilco.cl/web/download/140/estadisticas-estadisticas-de-la-mineria-no-metalica/16945/produccion-mineria-no-metalica-1996-2025.xlsx",
+      "license": "No-explicit-open-license; factual-transcription-only",
+      "retrieved": "2026-10-15",
+      "sha256": "ca5da74b68a56d40ae9bec881569e63423dabbb903afa44b0eb8d702c52d3a60",
+      "bytes": 25096
+    },
+    {
+      "path": "data/raw/xu2020/bom_mid_size_bev.csv",
+      "url": "https://media.springernature.com/original/springer-static/esm/art%3A10.1038%2Fs43246-020-00095-x/MediaObjects/43246_2020_95_MOESM1_ESM.pdf",
+      "retrieved": "2026-10-15",
+      "license": "CC-BY-4.0",
+      "sha256": "5119119b3075ec7c26cef1a3872eee10c0b18ae5c23b21289c5c1649a25e5f04",
+      "bytes": 10730,
+      "transform": "Numerical transcription: SI Tables 1 and 23; mid-size BEV, pack level."
+    },
+    {
+      "path": "data/raw/xu2020/specific_energy.csv",
+      "url": "https://media.springernature.com/original/springer-static/esm/art%3A10.1038%2Fs43246-020-00095-x/MediaObjects/43246_2020_95_MOESM1_ESM.pdf",
+      "retrieved": "2026-10-15",
+      "license": "CC-BY-4.0",
+      "sha256": "564a3cad625288ee132cb412fe992b80bd065443e6e9122d2cd28a79c313d21f",
+      "bytes": 1446,
+      "transform": "Numerical transcription: SI Table 4; pack-specific energy, not bare cell."
+    },
+    {
+      "path": "data/raw/miit/production_2024.csv",
+      "url": "https://www.miit.gov.cn/jgsj/dzs/gzdt/art/2025/art_dc20a4d4b3a74dcf91ac1b212f87bbfc.html",
+      "retrieved": "2026-10-15",
+      "license": "Numerical-facts; no source open license stated",
+      "sha256": "d42c06f192e69cb80f4d2aac7d138de7aa3db56f46562f0bf5013c76918d9958",
+      "bytes": 3096,
+      "transform": "Factual numerical transcription from two MIIT releases; row-specific URLs. Source basis: listed firms plus association estimates; not nameplate."
+    },
+    {
+      "path": "data/raw/cochilco/lithium_chemicals_2024.csv",
+      "url": "https://www.cochilco.cl/web/download/140/estadisticas-estadisticas-de-la-mineria-no-metalica/16945/produccion-mineria-no-metalica-1996-2025.xlsx",
+      "retrieved": "2026-10-15",
+      "license": "Numerical-facts; no source open license stated",
+      "sha256": "9bf003e5e60916346648ab2ce31ac102cde59843f6fc3d10b0d15e09f26c6156",
+      "bytes": 412,
+      "transform": "Exact cell extraction; Hoja1 column AD, tonnes of chemical compound."
+    },
+    {
+      "path": "data/raw/fraunhofer/silicon_usage_2024.csv",
+      "url": "https://www.ise.fraunhofer.de/content/dam/ise/de/documents/publications/studies/Photovoltaics-Report.pdf",
+      "retrieved": "2026-10-15",
+      "license": "Numerical-fact; citation required by source",
+      "sha256": "b21f81e7fcf1799375221fa76cdb772bf139f0277a7efb89a063a090811c8df5",
+      "bytes": 223,
+      "transform": "Numerical transcription, p8: silicon usage; not complete module mass."
+    },
+    {
+      "path": "data/raw/usgs/MCS2026_Commodities_Data.xml",
+      "url": "https://www.sciencebase.gov/catalog/file/get/69837e43b66b01367d7ec7c7?f=__disk__59%2F9f%2F78%2F599f78dcdae6cfc820ec8410e8a0e684c28be9d2",
+      "license": "CC0-1.0",
+      "retrieved": "2026-10-15",
+      "sha256": "0588a74c5257484630cd41dbb60cbd9ef4862bd24b6660a762d1aecf3c73e15a",
+      "bytes": 13470
+    },
+    {
+      "path": "data/raw/baci/BACI_HS12_Y2012_V202601_selected.csv",
+      "url": "https://www.cepii.fr/DATA_DOWNLOAD/baci/data/BACI_HS12_V202601.zip",
+      "retrieved": "2026-10-16",
+      "license": "Etalab-2.0",
+      "license_url": "https://www.cepii.fr/DATA_DOWNLOAD/baci/doc/baci_webpage.html",
+      "sha256": "ec4ebab6debaacba8b9913c003fa362aaff11922dd71e30272b107801b2b7fce",
+      "bytes": 730883,
+      "archive_member": "BACI_HS12_Y2012_V202601.csv",
+      "archive_member_sha256": "8da438dbfeea867ab2a3e0d3f7e587420ba84b685e105665bd8b195a05b535d4",
+      "transform": {
+        "selection": {
+          "k": [
+            "250410",
+            "250490",
+            "260200",
+            "260300",
+            "260400",
+            "260500",
+            "260600",
+            "280461",
+            "282010",
+            "282090",
+            "282200",
+            "282520",
+            "283324",
+            "283329",
+            "283691",
+            "284190",
+            "284290",
+            "285390",
+            "380110",
+            "381800",
+            "740311",
+            "750210",
+            "760110",
+            "810520",
+            "850760",
+            "854142",
+            "854143"
+          ]
+        }
+      }
+    },
+    {
+      "path": "data/raw/baci/BACI_HS12_Y2013_V202601_selected.csv",
+      "url": "https://www.cepii.fr/DATA_DOWNLOAD/baci/data/BACI_HS12_V202601.zip",
+      "retrieved": "2026-10-16",
+      "license": "Etalab-2.0",
+      "license_url": "https://www.cepii.fr/DATA_DOWNLOAD/baci/doc/baci_webpage.html",
+      "sha256": "a6dd642eb1f31a1620582567aa18f67bf4d6306761cb7d8a5361e6be89ba64b3",
+      "bytes": 799641,
+      "archive_member": "BACI_HS12_Y2013_V202601.csv",
+      "archive_member_sha256": "1c65e6d1b50d801d5672e1cc5538dddc821f5f2a3df0a1336c7876f600bed691",
+      "transform": {
+        "selection": {
+          "k": [
+            "250410",
+            "250490",
+            "260200",
+            "260300",
+            "260400",
+            "260500",
+            "260600",
+            "280461",
+            "282010",
+            "282090",
+            "282200",
+            "282520",
+            "283324",
+            "283329",
+            "283691",
+            "284190",
+            "284290",
+            "285390",
+            "380110",
+            "381800",
+            "740311",
+            "750210",
+            "760110",
+            "810520",
+            "850760",
+            "854142",
+            "854143"
+          ]
+        }
+      }
+    },
+    {
+      "path": "data/raw/baci/BACI_HS12_Y2014_V202601_selected.csv",
+      "url": "https://www.cepii.fr/DATA_DOWNLOAD/baci/data/BACI_HS12_V202601.zip",
+      "retrieved": "2026-10-16",
+      "license": "Etalab-2.0",
+      "license_url": "https://www.cepii.fr/DATA_DOWNLOAD/baci/doc/baci_webpage.html",
+      "sha256": "6fc66cefbb5e4e32b2c705c37f8addc23b8c333cb89490972a9db5ec9d107fab",
+      "bytes": 824932,
+      "archive_member": "BACI_HS12_Y2014_V202601.csv",
+      "archive_member_sha256": "f14b6265fc95798219a30d856319c0c275cf2dcbf4dea9731e610f13338c7acb",
+      "transform": {
+        "selection": {
+          "k": [
+            "250410",
+            "250490",
+            "260200",
+            "260300",
+            "260400",
+            "260500",
+            "260600",
+            "280461",
+            "282010",
+            "282090",
+            "282200",
+            "282520",
+            "283324",
+            "283329",
+            "283691",
+            "284190",
+            "284290",
+            "285390",
+            "380110",
+            "381800",
+            "740311",
+            "750210",
+            "760110",
+            "810520",
+            "850760",
+            "854142",
+            "854143"
+          ]
+        }
+      }
+    },
+    {
+      "path": "data/raw/baci/BACI_HS12_Y2015_V202601_selected.csv",
+      "url": "https://www.cepii.fr/DATA_DOWNLOAD/baci/data/BACI_HS12_V202601.zip",
+      "retrieved": "2026-10-16",
+      "license": "Etalab-2.0",
+      "license_url": "https://www.cepii.fr/DATA_DOWNLOAD/baci/doc/baci_webpage.html",
+      "sha256": "ce8c1ebf5dfcf9d8629ab555de3af12b6997583dfe445c1630490ae62aeaa6b2",
+      "bytes": 907279,
+      "archive_member": "BACI_HS12_Y2015_V202601.csv",
+      "archive_member_sha256": "a7e6c0240d96e0036ef0b9253f7df5fcf1aee38cd1f07dc6248d1028fc1c39e5",
+      "transform": {
+        "selection": {
+          "k": [
+            "250410",
+            "250490",
+            "260200",
+            "260300",
+            "260400",
+            "260500",
+            "260600",
+            "280461",
+            "282010",
+            "282090",
+            "282200",
+            "282520",
+            "283324",
+            "283329",
+            "283691",
+            "284190",
+            "284290",
+            "285390",
+            "380110",
+            "381800",
+            "740311",
+            "750210",
+            "760110",
+            "810520",
+            "850760",
+            "854142",
+            "854143"
+          ]
+        }
+      }
+    },
+    {
+      "path": "data/raw/baci/BACI_HS12_Y2016_V202601_selected.csv",
+      "url": "https://www.cepii.fr/DATA_DOWNLOAD/baci/data/BACI_HS12_V202601.zip",
+      "retrieved": "2026-10-16",
+      "license": "Etalab-2.0",
+      "license_url": "https://www.cepii.fr/DATA_DOWNLOAD/baci/doc/baci_webpage.html",
+      "sha256": "6aa0656740e8382257657eb3407157c0af21c1fe5747dddd55e131039b9fd542",
+      "bytes": 867597,
+      "archive_member": "BACI_HS12_Y2016_V202601.csv",
+      "archive_member_sha256": "9446ad8a82760e4973568b2f65ec84e2f2410da6ac13c14130bbb69ffba3a3bd",
+      "transform": {
+        "selection": {
+          "k": [
+            "250410",
+            "250490",
+            "260200",
+            "260300",
+            "260400",
+            "260500",
+            "260600",
+            "280461",
+            "282010",
+            "282090",
+            "282200",
+            "282520",
+            "283324",
+            "283329",
+            "283691",
+            "284190",
+            "284290",
+            "285390",
+            "380110",
+            "381800",
+            "740311",
+            "750210",
+            "760110",
+            "810520",
+            "850760",
+            "854142",
+            "854143"
+          ]
+        }
+      }
+    },
+    {
+      "path": "data/raw/baci/BACI_HS12_Y2017_V202601_selected.csv",
+      "url": "https://www.cepii.fr/DATA_DOWNLOAD/baci/data/BACI_HS12_V202601.zip",
+      "retrieved": "2026-10-16",
+      "license": "Etalab-2.0",
+      "license_url": "https://www.cepii.fr/DATA_DOWNLOAD/baci/doc/baci_webpage.html",
+      "sha256": "1d89e84c81e5b48680c7a2401d017632664bfd6041fc724bb4863ff319a84b1b",
+      "bytes": 897241,
+      "archive_member": "BACI_HS12_Y2017_V202601.csv",
+      "archive_member_sha256": "42494f4fdbc9ad99bf5cb0a73c8baf2ec49c40ec0331107cd5b6e8a914a1fe06",
+      "transform": {
+        "selection": {
+          "k": [
+            "250410",
+            "250490",
+            "260200",
+            "260300",
+            "260400",
+            "260500",
+            "260600",
+            "280461",
+            "282010",
+            "282090",
+            "282200",
+            "282520",
+            "283324",
+            "283329",
+            "283691",
+            "284190",
+            "284290",
+            "285390",
+            "380110",
+            "381800",
+            "740311",
+            "750210",
+            "760110",
+            "810520",
+            "850760",
+            "854142",
+            "854143"
+          ]
+        }
+      }
+    },
+    {
+      "path": "data/raw/baci/BACI_HS12_Y2018_V202601_selected.csv",
+      "url": "https://www.cepii.fr/DATA_DOWNLOAD/baci/data/BACI_HS12_V202601.zip",
+      "retrieved": "2026-10-16",
+      "license": "Etalab-2.0",
+      "license_url": "https://www.cepii.fr/DATA_DOWNLOAD/baci/doc/baci_webpage.html",
+      "sha256": "6d483a3d863432058211b18df0b7f5b2266ffa95efe3a2a3b43ad944ece4f661",
+      "bytes": 916775,
+      "archive_member": "BACI_HS12_Y2018_V202601.csv",
+      "archive_member_sha256": "9ec607f7c50f96fc87a74e239a7b03a801268fc0833a68c44d08a19468d50e80",
+      "transform": {
+        "selection": {
+          "k": [
+            "250410",
+            "250490",
+            "260200",
+            "260300",
+            "260400",
+            "260500",
+            "260600",
+            "280461",
+            "282010",
+            "282090",
+            "282200",
+            "282520",
+            "283324",
+            "283329",
+            "283691",
+            "284190",
+            "284290",
+            "285390",
+            "380110",
+            "381800",
+            "740311",
+            "750210",
+            "760110",
+            "810520",
+            "850760",
+            "854142",
+            "854143"
+          ]
+        }
+      }
+    },
+    {
+      "path": "data/raw/baci/BACI_HS12_Y2019_V202601_selected.csv",
+      "url": "https://www.cepii.fr/DATA_DOWNLOAD/baci/data/BACI_HS12_V202601.zip",
+      "retrieved": "2026-10-16",
+      "license": "Etalab-2.0",
+      "license_url": "https://www.cepii.fr/DATA_DOWNLOAD/baci/doc/baci_webpage.html",
+      "sha256": "c9ed5b1894c53d958ae01c12299dec0fbe3970d7577d20df699fd917d6120c0c",
+      "bytes": 923077,
+      "archive_member": "BACI_HS12_Y2019_V202601.csv",
+      "archive_member_sha256": "b51c95658e53f22bec900b5d1055ddf03a6f30619992822cf8d791346ce617e3",
+      "transform": {
+        "selection": {
+          "k": [
+            "250410",
+            "250490",
+            "260200",
+            "260300",
+            "260400",
+            "260500",
+            "260600",
+            "280461",
+            "282010",
+            "282090",
+            "282200",
+            "282520",
+            "283324",
+            "283329",
+            "283691",
+            "284190",
+            "284290",
+            "285390",
+            "380110",
+            "381800",
+            "740311",
+            "750210",
+            "760110",
+            "810520",
+            "850760",
+            "854142",
+            "854143"
+          ]
+        }
+      }
+    },
+    {
+      "path": "data/raw/baci/BACI_HS12_Y2020_V202601_selected.csv",
+      "url": "https://www.cepii.fr/DATA_DOWNLOAD/baci/data/BACI_HS12_V202601.zip",
+      "retrieved": "2026-10-16",
+      "license": "Etalab-2.0",
+      "license_url": "https://www.cepii.fr/DATA_DOWNLOAD/baci/doc/baci_webpage.html",
+      "sha256": "a29b677997341b5e371daf801e1549c0699b3a70f27a55853cb091c86ca0d0d0",
+      "bytes": 899551,
+      "archive_member": "BACI_HS12_Y2020_V202601.csv",
+      "archive_member_sha256": "7916d6edc1008a8de6e9c38e9b413b3eb10aadba745e73b369eb52fa8fe0c68d",
+      "transform": {
+        "selection": {
+          "k": [
+            "250410",
+            "250490",
+            "260200",
+            "260300",
+            "260400",
+            "260500",
+            "260600",
+            "280461",
+            "282010",
+            "282090",
+            "282200",
+            "282520",
+            "283324",
+            "283329",
+            "283691",
+            "284190",
+            "284290",
+            "285390",
+            "380110",
+            "381800",
+            "740311",
+            "750210",
+            "760110",
+            "810520",
+            "850760",
+            "854142",
+            "854143"
+          ]
+        }
+      }
+    },
+    {
+      "path": "data/raw/baci/BACI_HS12_Y2021_V202601_selected.csv",
+      "url": "https://www.cepii.fr/DATA_DOWNLOAD/baci/data/BACI_HS12_V202601.zip",
+      "retrieved": "2026-10-16",
+      "license": "Etalab-2.0",
+      "license_url": "https://www.cepii.fr/DATA_DOWNLOAD/baci/doc/baci_webpage.html",
+      "sha256": "d2afed8533bb5581d3b79951760f5f1b5ac057cada4db001929f1861f83bbb58",
+      "bytes": 951046,
+      "archive_member": "BACI_HS12_Y2021_V202601.csv",
+      "archive_member_sha256": "9ddcc73bcd8ff86051005a65e0a1a38567c0e643006410c760dcce378cee573e",
+      "transform": {
+        "selection": {
+          "k": [
+            "250410",
+            "250490",
+            "260200",
+            "260300",
+            "260400",
+            "260500",
+            "260600",
+            "280461",
+            "282010",
+            "282090",
+            "282200",
+            "282520",
+            "283324",
+            "283329",
+            "283691",
+            "284190",
+            "284290",
+            "285390",
+            "380110",
+            "381800",
+            "740311",
+            "750210",
+            "760110",
+            "810520",
+            "850760",
+            "854142",
+            "854143"
+          ]
+        }
+      }
+    },
+    {
+      "path": "data/raw/baci/BACI_HS12_Y2022_V202601_selected.csv",
+      "url": "https://www.cepii.fr/DATA_DOWNLOAD/baci/data/BACI_HS12_V202601.zip",
+      "retrieved": "2026-10-16",
+      "license": "Etalab-2.0",
+      "license_url": "https://www.cepii.fr/DATA_DOWNLOAD/baci/doc/baci_webpage.html",
+      "sha256": "08edea7b2955850d7ec6947ec6f47de39893979269fc9f6e0ef20ee3fb8ae034",
+      "bytes": 964708,
+      "archive_member": "BACI_HS12_Y2022_V202601.csv",
+      "archive_member_sha256": "4d5c4fdcc78216b38cc4fc91d761d51fcecfcfbe8252b20486ebbe004f08754f",
+      "transform": {
+        "selection": {
+          "k": [
+            "250410",
+            "250490",
+            "260200",
+            "260300",
+            "260400",
+            "260500",
+            "260600",
+            "280461",
+            "282010",
+            "282090",
+            "282200",
+            "282520",
+            "283324",
+            "283329",
+            "283691",
+            "284190",
+            "284290",
+            "285390",
+            "380110",
+            "381800",
+            "740311",
+            "750210",
+            "760110",
+            "810520",
+            "850760",
+            "854142",
+            "854143"
+          ]
+        }
+      }
+    },
+    {
+      "path": "data/raw/baci/BACI_HS12_Y2023_V202601_selected.csv",
+      "url": "https://www.cepii.fr/DATA_DOWNLOAD/baci/data/BACI_HS12_V202601.zip",
+      "retrieved": "2026-10-16",
+      "license": "Etalab-2.0",
+      "license_url": "https://www.cepii.fr/DATA_DOWNLOAD/baci/doc/baci_webpage.html",
+      "sha256": "3ac168b5563b67e307d3b959e49246b3f5d783cc818a9196d45667bc4340aa85",
+      "bytes": 967058,
+      "archive_member": "BACI_HS12_Y2023_V202601.csv",
+      "archive_member_sha256": "205d74de816c12e5849e3f4cc81b13d33cc740a5f244b4dc7dcef7c7b4e532e8",
+      "transform": {
+        "selection": {
+          "k": [
+            "250410",
+            "250490",
+            "260200",
+            "260300",
+            "260400",
+            "260500",
+            "260600",
+            "280461",
+            "282010",
+            "282090",
+            "282200",
+            "282520",
+            "283324",
+            "283329",
+            "283691",
+            "284190",
+            "284290",
+            "285390",
+            "380110",
+            "381800",
+            "740311",
+            "750210",
+            "760110",
+            "810520",
+            "850760",
+            "854142",
+            "854143"
+          ]
+        }
+      }
+    },
+    {
+      "path": "data/raw/hs/HS12_HS07.xls",
+      "url": "https://unstats.un.org/unsd/trade/classifications/tables/HS%202012%20to%20HS%202007%20Correlation%20and%20conversion%20tables.xls",
+      "license": "unverified",
+      "retrieved": "2026-10-16",
+      "sha256": "f9b6d658b67f574a15c531b5293cc1e7e5217c334b0a98f696d9c4c1da6dac39",
+      "bytes": 686592
+    },
+    {
+      "path": "data/events/hs07_hs12.json",
+      "url": "https://unstats.un.org/unsd/trade/classifications/tables/HS%202012%20to%20HS%202007%20Correlation%20and%20conversion%20tables.xls",
+      "retrieved": "2026-10-16",
+      "license": "Transcribed numerical concordance facts, UNSD",
+      "sha256": "386b18f60f81e161ce341c90a99218b08b70aeff2fefba3dba1e1385b7708097",
+      "bytes": 1378,
+      "transform": "one-to-one facts from Correlation HS2012-HS2007; raw workbook local only"
+    },
+    {
+      "path": "data/raw/meti/h2daa2024k.xlsx",
+      "url": "https://www.e-stat.go.jp/stat-search/file-download?statInfId=000040293825&fileKind=0",
+      "license": "CC-BY-4.0 via e-Stat terms section 6(c); third-party exclusions do not apply to METI numerical tables",
+      "retrieved": "2026-10-16",
+      "sha256": "14307dab7b1ceac9f6255ce7066e430123ec7abdc07840fe7e5f361cb65221da",
+      "bytes": 2592344
+    },
+    {
+      "path": "data/raw/supplement/local/estat-terms.html",
+      "url": "https://www.e-stat.go.jp/terms-of-use",
+      "license": "Terms/source audit snapshot; raw retained locally",
+      "retrieved": "2026-10-16",
+      "sha256": "065525f3eed90d12798c157c1bc5c46decd008b3eed9530b4c8a76ddee20c62f",
+      "bytes": 132062
+    },
+    {
+      "path": "data/raw/supplement/local/eurostat-terms.html",
+      "url": "https://ec.europa.eu/eurostat/web/main/help/copyright-notice",
+      "license": "Terms/source audit snapshot; raw retained locally",
+      "retrieved": "2026-10-16",
+      "sha256": "f74ac50d13dd7b9bdd82574626213faeddae83766cdf4e4a9f6f95ab88ca812d",
+      "bytes": 179394
+    },
+    {
+      "path": "data/raw/supplement/local/prodcom-methods.html",
+      "url": "https://ec.europa.eu/eurostat/cache/metadata/en/prom_esms.htm",
+      "license": "Terms/source audit snapshot; raw retained locally",
+      "retrieved": "2026-10-16",
+      "sha256": "354dee9e83b943f9d693cc2917df7fb0a429a9c4db146afdc9ca0c8b21f437b4",
+      "bytes": 245402
+    },
+    {
+      "path": "data/raw/supplement/local/k-bia.html",
+      "url": "https://www.k-bia.or.kr/",
+      "license": "Terms/source audit snapshot; raw retained locally",
+      "retrieved": "2026-10-16",
+      "sha256": "37644381c2fa86024be66ed25d10115d802979b9c88f54d362b5fcb68150bec9",
+      "bytes": 36377
+    },
+    {
+      "path": "data/raw/enduse/raw/cobalt-enduse-2024.pdf",
+      "url": "https://www.cobaltinstitute.org/wp-content/uploads/2025/06/Cobalt-Market-Report-2024_Factsheet.pdf",
+      "license": "Reuse licence unverified; local only",
+      "retrieved": "2026-10-16",
+      "sha256": "d49e1b9de39fc9f93c54bd9cba9ed072c176522456f3d2ab38289c3f62199b23",
+      "bytes": 357745
+    },
+    {
+      "path": "data/raw/enduse/raw/nickel-factbook-2024.pdf",
+      "url": "https://insg.org/wp-content/uploads/2024/09/publist_The-World-Nickel-Factbook-2024.pdf",
+      "license": "Reuse licence unverified; local only",
+      "retrieved": "2026-10-16",
+      "sha256": "c277337b9625821d5c3b6ee03655f1b7db0feefb93d469224c284e36058b61e1",
+      "bytes": 2353989
+    },
+    {
+      "path": "data/raw/eurostat/unfiltered/prodcom-20121955.csv",
+      "url": "https://ec.europa.eu/eurostat/api/comext/dissemination/sdmx/2.1/data/DS-059358/A..20121955./?startPeriod=2024&endPeriod=2024&format=SDMX-CSV",
+      "license": "Eurostat reuse policy; full country scope retained locally; selected EU rows redistributable",
+      "retrieved": "2026-10-16",
+      "sha256": "f86ddb0beef854fc5c3c916c76f808ba1ed8817fae98a5fe966170a5a1033e89",
+      "bytes": 28339
+    },
+    {
+      "path": "data/raw/eurostat/unfiltered/prodcom-20134351.csv",
+      "url": "https://ec.europa.eu/eurostat/api/comext/dissemination/sdmx/2.1/data/DS-059358/A..20134351./?startPeriod=2024&endPeriod=2024&format=SDMX-CSV",
+      "license": "Eurostat reuse policy; full country scope retained locally; selected EU rows redistributable",
+      "retrieved": "2026-10-16",
+      "sha256": "b9fea227854df1c8d1a299956b0c46f08780981258ece7a5ac6ee3bf2961cf6c",
+      "bytes": 21379
+    },
+    {
+      "path": "data/raw/eurostat/unfiltered/prodcom-20134352.csv",
+      "url": "https://ec.europa.eu/eurostat/api/comext/dissemination/sdmx/2.1/data/DS-059358/A..20134352./?startPeriod=2024&endPeriod=2024&format=SDMX-CSV",
+      "license": "Eurostat reuse policy; full country scope retained locally; selected EU rows redistributable",
+      "retrieved": "2026-10-16",
+      "sha256": "e8b751d8f3ef05af4028bfb8d05fd222fed3f7ede9d984199f68580bdf106a77",
+      "bytes": 21214
+    },
+    {
+      "path": "data/raw/eurostat/unfiltered/prodcom-201343Z1.csv",
+      "url": "https://ec.europa.eu/eurostat/api/comext/dissemination/sdmx/2.1/data/DS-059358/A..201343Z1./?startPeriod=2024&endPeriod=2024&format=SDMX-CSV",
+      "license": "Eurostat reuse policy; full country scope retained locally; selected EU rows redistributable",
+      "retrieved": "2026-10-16",
+      "sha256": "9651ff36ba5df929195c200238cb4dd92ca07cacf03631152141b1dd024c74aa",
+      "bytes": 29443
+    },
+    {
+      "path": "data/raw/eurostat/unfiltered/prodcom-20134281.csv",
+      "url": "https://ec.europa.eu/eurostat/api/comext/dissemination/sdmx/2.1/data/DS-059358/A..20134281./?startPeriod=2024&endPeriod=2024&format=SDMX-CSV",
+      "license": "Eurostat reuse policy; full country scope retained locally; selected EU rows redistributable",
+      "retrieved": "2026-10-16",
+      "sha256": "8c290d248692f7e54608eaabe15d13f92a00dfb659875ca2ff5ea794e2927bf4",
+      "bytes": 20797
+    },
+    {
+      "path": "data/raw/eurostat/prodcom-structure.xml",
+      "url": "https://ec.europa.eu/eurostat/api/comext/dissemination/sdmx/2.1/datastructure/ESTAT/DS-059358/latest?references=children",
+      "license": "Eurostat metadata reuse policy, attribution; Decision 2011/833/EU",
+      "retrieved": "2026-10-16",
+      "sha256": "360a64de5f6bfcf10dfb73eba8a30c320491c1b2797c8e18edb69bcd6c514872",
+      "bytes": 2587595
+    },
+    {
+      "path": "data/raw/eurostat/prodcom-flow.xml",
+      "url": "https://ec.europa.eu/eurostat/api/comext/dissemination/sdmx/2.1/dataflow/ESTAT/DS-059358/latest?references=children",
+      "license": "Eurostat metadata reuse policy, attribution; Decision 2011/833/EU",
+      "retrieved": "2026-10-16",
+      "sha256": "e919bf4e7f52fbfd2109f632f37ee596718d5b06c32e7a11e46b0bafc7917102",
+      "bytes": 7059
+    },
+    {
+      "path": "data/raw/comtrade/28429040.json",
+      "url": "https://comtradeapi.un.org/public/v1/previewTariffline/C/A/HS?reporterCode=156&period=2024&cmdCode=28429040&flowCode=X&maxRecords=500",
+      "license": "Comtrade reuse licence unverified; local only",
+      "retrieved": "2026-10-16",
+      "sha256": "b7d18ea9e70ed4cd58320804cb6e9fd14f858bf9073a4b0d2faa179c9ccb0ce7",
+      "bytes": 113844
+    },
+    {
+      "path": "data/raw/comtrade/28539030.json",
+      "url": "https://comtradeapi.un.org/public/v1/previewTariffline/C/A/HS?reporterCode=156&period=2024&cmdCode=28539030&flowCode=X&maxRecords=500",
+      "license": "Comtrade reuse licence unverified; local only",
+      "retrieved": "2026-10-16",
+      "sha256": "7c6d6a95343395fdc4ae71bf51061420474b097a689caa086e88ee5ed6dc772d",
+      "bytes": 46167
+    },
+    {
+      "path": "data/raw/comtrade/28539050.json",
+      "url": "https://comtradeapi.un.org/public/v1/previewTariffline/C/A/HS?reporterCode=156&period=2024&cmdCode=28539050&flowCode=X&maxRecords=500",
+      "license": "Comtrade reuse licence unverified; local only",
+      "retrieved": "2026-10-16",
+      "sha256": "e347928791bbe732de3b8a5e5e1635357ec8d5347b15ec35fca3aa2c99c45cd6",
+      "bytes": 11623
+    },
+    {
+      "path": "data/raw/comtrade/2504101000.json",
+      "url": "https://comtradeapi.un.org/public/v1/previewTariffline/C/A/HS?reporterCode=156&period=2024&cmdCode=2504101000&flowCode=X&maxRecords=500",
+      "license": "Comtrade reuse licence unverified; local only",
+      "retrieved": "2026-10-16",
+      "sha256": "569d281fa57465882871482e8a6aebc7e37a37c7a063fd6d5aa7c50653976225",
+      "bytes": 58
+    },
+    {
+      "path": "data/raw/comtrade/2504109100.json",
+      "url": "https://comtradeapi.un.org/public/v1/previewTariffline/C/A/HS?reporterCode=156&period=2024&cmdCode=2504109100&flowCode=X&maxRecords=500",
+      "license": "Comtrade reuse licence unverified; local only",
+      "retrieved": "2026-10-16",
+      "sha256": "0d18aee8bbdb2081ce896841ef76a1c2ab685c14db3d827fe79a8ee11996426d",
+      "bytes": 57
+    },
+    {
+      "path": "data/raw/comtrade/3801100030.json",
+      "url": "https://comtradeapi.un.org/public/v1/previewTariffline/C/A/HS?reporterCode=156&period=2024&cmdCode=3801100030&flowCode=X&maxRecords=500",
+      "license": "Comtrade reuse licence unverified; local only",
+      "retrieved": "2026-10-16",
+      "sha256": "bc81fed4897c354a66d10ffaaa3b2a0fb2d62a32e2cdc456be5989bef0a21e2b",
+      "bytes": 58
+    },
+    {
+      "path": "data/raw/comtrade/3824999940.json",
+      "url": "https://comtradeapi.un.org/public/v1/previewTariffline/C/A/HS?reporterCode=156&period=2024&cmdCode=3824999940&flowCode=X&maxRecords=500",
+      "license": "Comtrade reuse licence unverified; local only",
+      "retrieved": "2026-10-16",
+      "sha256": "0d18aee8bbdb2081ce896841ef76a1c2ab685c14db3d827fe79a8ee11996426d",
+      "bytes": 57
+    },
+    {
+      "path": "data/raw/comtrade/comtrade-28429040-partners-0.json",
+      "url": "https://comtradeapi.un.org/public/v1/previewTariffline/C/A/HS?reporterCode=156&period=2024&cmdCode=28429040&flowCode=X&maxRecords=500&partnerCode=36,40,56,76,100,124,158,203,246,250",
+      "license": "Comtrade reuse licence unverified; local only",
+      "retrieved": "2026-10-16",
+      "sha256": "2023af08c88dadad92bd181e805393b59898b7f968a6d1229acbb2d106e742c9",
+      "bytes": 24193
+    },
+    {
+      "path": "data/raw/comtrade/comtrade-28429040-partners-1.json",
+      "url": "https://comtradeapi.un.org/public/v1/previewTariffline/C/A/HS?reporterCode=156&period=2024&cmdCode=28429040&flowCode=X&maxRecords=500&partnerCode=276,300,344,360,376,380,392,408,410,458",
+      "license": "Comtrade reuse licence unverified; local only",
+      "retrieved": "2026-10-16",
+      "sha256": "293825432a13b61730a4b93722b3600162c7b67fce67cebace5fba78abd0a97a",
+      "bytes": 36836
+    },
+    {
+      "path": "data/raw/comtrade/comtrade-28429040-partners-2.json",
+      "url": "https://comtradeapi.un.org/public/v1/previewTariffline/C/A/HS?reporterCode=156&period=2024&cmdCode=28429040&flowCode=X&maxRecords=500&partnerCode=484,504,528,566,578,616,634,643,688,699",
+      "license": "Comtrade reuse licence unverified; local only",
+      "retrieved": "2026-10-16",
+      "sha256": "31e4d182fb7a54589bc0a6c26cf519a8451aebb1481e5d5e3dc272b90a85507e",
+      "bytes": 25301
+    },
+    {
+      "path": "data/raw/comtrade/comtrade-28429040-partners-3.json",
+      "url": "https://comtradeapi.un.org/public/v1/previewTariffline/C/A/HS?reporterCode=156&period=2024&cmdCode=28429040&flowCode=X&maxRecords=500&partnerCode=702,704,705,724,752,757,764,784,792,826",
+      "license": "Comtrade reuse licence unverified; local only",
+      "retrieved": "2026-10-16",
+      "sha256": "722a96e77d3d4e08c3bdeb16335f0172528890f5b8c9216f89d22276a8533f62",
+      "bytes": 20429
+    },
+    {
+      "path": "data/raw/comtrade/comtrade-28429040-partners-4.json",
+      "url": "https://comtradeapi.un.org/public/v1/previewTariffline/C/A/HS?reporterCode=156&period=2024&cmdCode=28429040&flowCode=X&maxRecords=500&partnerCode=840",
+      "license": "Comtrade reuse licence unverified; local only",
+      "retrieved": "2026-10-16",
+      "sha256": "b84855b55d71a2e17f296186bde41b0a67bc0127b18c54d63e87244e0f40ed01",
+      "bytes": 7316
+    },
+    {
+      "path": "data/raw/comtrade/comtrade-28539030-partners-0.json",
+      "url": "https://comtradeapi.un.org/public/v1/previewTariffline/C/A/HS?reporterCode=156&period=2024&cmdCode=28539030&flowCode=X&maxRecords=500&partnerCode=56,124,158,276,360,376,392,410,428,442",
+      "license": "Comtrade reuse licence unverified; local only",
+      "retrieved": "2026-10-16",
+      "sha256": "f89e243d515d33c61059aa520d4cf84d90393ec0edecf4442697c45f0193e381",
+      "bytes": 26819
+    },
+    {
+      "path": "data/raw/comtrade/comtrade-28539030-partners-1.json",
+      "url": "https://comtradeapi.un.org/public/v1/previewTariffline/C/A/HS?reporterCode=156&period=2024&cmdCode=28539030&flowCode=X&maxRecords=500&partnerCode=458,504,528,616,620,699,704,710,724,752",
+      "license": "Comtrade reuse licence unverified; local only",
+      "retrieved": "2026-10-16",
+      "sha256": "0e7535622824978162086fd256817b0daf3a4ea6e51d548496691b4444a68597",
+      "bytes": 11516
+    },
+    {
+      "path": "data/raw/comtrade/comtrade-28539030-partners-2.json",
+      "url": "https://comtradeapi.un.org/public/v1/previewTariffline/C/A/HS?reporterCode=156&period=2024&cmdCode=28539030&flowCode=X&maxRecords=500&partnerCode=826,840",
+      "license": "Comtrade reuse licence unverified; local only",
+      "retrieved": "2026-10-16",
+      "sha256": "16b1a4e16c59e180c44b86e2d31e672eb5e5b6d2b57ccd228aa485d421fcdd29",
+      "bytes": 7949
+    },
+    {
+      "path": "data/raw/comtrade/comtrade-28539050-partners-0.json",
+      "url": "https://comtradeapi.un.org/public/v1/previewTariffline/C/A/HS?reporterCode=156&period=2024&cmdCode=28539050&flowCode=X&maxRecords=500&partnerCode=158,392,410,840",
+      "license": "Comtrade reuse licence unverified; local only",
+      "retrieved": "2026-10-16",
+      "sha256": "9bfc83c105bb0a54164ec4c46894bae6431397ffd86735fcc1a01243136a550f",
+      "bytes": 11623
+    },
+    {
+      "path": "data/raw/comtrade/chunks.json",
+      "url": "https://comtradeapi.un.org/public/v1/previewTariffline/C/A/HS?reporterCode=156&period=2024&cmdCode=28429040&flowCode=X&maxRecords=500",
+      "license": "Acquisition diagnostics, no raw records",
+      "retrieved": "2026-10-16",
+      "sha256": "e4585362ec1fb88d0cd7e4ef4dd4146634c882795ed7067b4b43ba6f7023cf93",
+      "bytes": 4463,
+      "transform": "Disjoint observed-partner batches, Chokepoint-Lab-brief/chunk-comtrade.py"
+    },
+    {
+      "path": "data/raw/meti/liion_2024.csv",
+      "url": "https://www.e-stat.go.jp/stat-search/file-download?statInfId=000040293825&fileKind=0",
+      "license": "CC-BY-4.0 via e-Stat terms section 6(c)",
+      "retrieved": "2026-10-16",
+      "sha256": "e722593d32ab9ca947dcdddad8c8b5c4477e0f8fb2c40f925ed0288240b2e2e4",
+      "bytes": 618,
+      "transform": "data.research.supplement: actual-values rows 3488/3498, columns I:T"
+    },
+    {
+      "path": "data/raw/eurostat/prodcom-20121955-EU.csv",
+      "url": "https://ec.europa.eu/eurostat/api/comext/dissemination/sdmx/2.1/data/DS-059358/A..20121955./?startPeriod=2024&endPeriod=2024&format=SDMX-CSV",
+      "license": "Eurostat statistical-data reuse policy, attribution; Decision 2011/833/EU",
+      "retrieved": "2026-10-16",
+      "sha256": "cd46ce4ec07e8b7d45ecc5af751d0c26ea742ad76471df1c772b2049561b9e85",
+      "bytes": 5837,
+      "transform": "data.research.supplement: EU27 production indicators selected; flags unchanged"
+    },
+    {
+      "path": "data/raw/eurostat/prodcom-20134351-EU.csv",
+      "url": "https://ec.europa.eu/eurostat/api/comext/dissemination/sdmx/2.1/data/DS-059358/A..20134351./?startPeriod=2024&endPeriod=2024&format=SDMX-CSV",
+      "license": "Eurostat statistical-data reuse policy, attribution; Decision 2011/833/EU",
+      "retrieved": "2026-10-16",
+      "sha256": "8223d661943c37a5ba5c80bc70238bc32b0eaad0386a257e9753aa6eea3bb480",
+      "bytes": 6023,
+      "transform": "data.research.supplement: EU27 production indicators selected; flags unchanged"
+    },
+    {
+      "path": "data/raw/eurostat/prodcom-20134352-EU.csv",
+      "url": "https://ec.europa.eu/eurostat/api/comext/dissemination/sdmx/2.1/data/DS-059358/A..20134352./?startPeriod=2024&endPeriod=2024&format=SDMX-CSV",
+      "license": "Eurostat statistical-data reuse policy, attribution; Decision 2011/833/EU",
+      "retrieved": "2026-10-16",
+      "sha256": "8b7f5e43b09dd77b2aa1ff2fc4b5f43283dea1c39b64dcfc5bdd831f5099fa59",
+      "bytes": 6012,
+      "transform": "data.research.supplement: EU27 production indicators selected; flags unchanged"
+    },
+    {
+      "path": "data/raw/eurostat/prodcom-201343Z1-EU.csv",
+      "url": "https://ec.europa.eu/eurostat/api/comext/dissemination/sdmx/2.1/data/DS-059358/A..201343Z1./?startPeriod=2024&endPeriod=2024&format=SDMX-CSV",
+      "license": "Eurostat statistical-data reuse policy, attribution; Decision 2011/833/EU",
+      "retrieved": "2026-10-16",
+      "sha256": "05cae21ce2a38a71bbcaf2ed26b296fa00607783bb3e488b23ae3e462a503570",
+      "bytes": 6023,
+      "transform": "data.research.supplement: EU27 production indicators selected; flags unchanged"
+    },
+    {
+      "path": "data/raw/eurostat/prodcom-20134281-EU.csv",
+      "url": "https://ec.europa.eu/eurostat/api/comext/dissemination/sdmx/2.1/data/DS-059358/A..20134281./?startPeriod=2024&endPeriod=2024&format=SDMX-CSV",
+      "license": "Eurostat statistical-data reuse policy, attribution; Decision 2011/833/EU",
+      "retrieved": "2026-10-16",
+      "sha256": "6c6500187f6220cf154554ef3f77256299e10c0c2fabcfda9bdef8b3eeb36bd8",
+      "bytes": 5701,
+      "transform": "data.research.supplement: EU27 production indicators selected; flags unchanged"
+    },
+    {
+      "path": "data/raw/supplement/reconciliation-v1.json",
+      "url": "https://comtradeapi.un.org/public/v1/previewTariffline/C/A/HS",
+      "license": "Transcribed numerical facts and acquisition diagnostics; source attributions in file",
+      "retrieved": "2026-10-16",
+      "sha256": "bb344563b52e8b05444bd68f1ab032f52c44332a32776ba8d1a5d4bc40eb6c8a",
+      "bytes": 18742,
+      "transform": "data.research.supplement from locked METI, Eurostat, BACI and preview bytes; superseded: unselected BACI parent recorded as 0, corrected to missing in reconciliation.json"
+    },
+    {
+      "path": "data/raw/enduse/battery_shares.json",
+      "url": "https://www.cobaltinstitute.org/wp-content/uploads/2025/06/Cobalt-Market-Report-2024_Factsheet.pdf",
+      "license": "Transcribed numerical facts",
+      "retrieved": "2026-10-16",
+      "sha256": "ae72f6d208ed29a176edb093b7864cbd54831290a36ea054f0e19ee38d8532da",
+      "bytes": 753,
+      "transform": "Cobalt Institute page 2 components; INSG Factbook printed page 32, second URL in file"
+    },
+    {
+      "path": "data/raw/supplement/reconciliation.json",
+      "url": "https://comtradeapi.un.org/public/v1/previewTariffline/C/A/HS",
+      "license": "Transcribed numerical facts and acquisition diagnostics",
+      "retrieved": "2026-10-17",
+      "sha256": "52515444776c36295daa37408f6145379cbafc1550ab91a17d25b93540e93a4c",
+      "bytes": 18745,
+      "transform": "data.research.supplement; unselected BACI 382499 parent remains missing, not zero"
+    }
+  ]
+}

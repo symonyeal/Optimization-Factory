@@ -1,0 +1,277 @@
+\chapter{Code and Experiments}
+
+\section{Implementation of \FKA}
+
+The thesis experiments used a Python implementation developed jointly with Lacey
+Liang. The maintained implementation represents edges as integer bitsets with
+fixed ground-set coordinates. Incidence matrices remain an interchange format.
+The command-line interfaces \texttt{python -m fka} and \texttt{python -m fkb}
+run the algorithms and export their recursion trees. Existing implementations in
+\texttt{MATLAB} and \texttt{C}, such as \texttt{cl-jointgen} and
+\texttt{cl-jointgen -c}, incorporate related modifications \cite{HKS08}.
+
+The hypergraph dualization repository curated by Murakami and Uno \cite{Uno24} is a key resource for existing algorithms and experimental test cases related to hypergraph dualization (or solving \TransHyp). It contains several implementations in \texttt{C} and \texttt{PASCAL}. The repository also provides benchmark problem instances such as threshold graphs, uniform random hypergraphs, and hypergraphs derived from various challenging datasets.
+
+The maintained source, tests and research notes are available at \url{https://github.com/symonyeal/Hypergraph-Dualization}.
+
+\subsection{Modifications in the Implementation of \FKA}
+
+Both algorithms reduce the edge families at every recursive call. Hypergraph
+construction removes duplicate edges. The shared function \texttt{minimal\_elements}
+keeps inclusion-minimal edges, and \texttt{irredundant} records removed supersets
+for the node report. This is one Sperner reduction used by both decision algorithms
+and the independent Berge transversal construction.
+
+\paragraph{Expansion of Checking Trivial Cases:} From \ref{alg:fka}, \FKA{} tests the preconditions at each recursion level and checks whether $|G|\cdot|H|\leq 1$. If this condition is satisfied, the result is computed in $\mathcal{O}(1)$ time.
+
+To reduce nodes on the lower recursion levels, we introduce an additional precondition to handle cases where $|G|=1$ or $|H|=1$. WLOG, if $|G|=1$, then $G$ contains a single edge $e$ such that $|e|=k$. In this case, for the input hypergraphs to be transversals, $|H|$ must equal $k$, with $H$ being a $k$-sized collection of singleton edges. This verification can be achieved in linear time, $\mathcal{O}(k)$, without necessitating further recursive calls for each vertex in $e$.
+
+Let $G,H$ denote the input hypergraphs, and consider their decomposed subhypergraphs at depth $d$ in the recursion tree $T$, denoted $G_d$ and $H_d$. These subhypergraphs fall into one of the following categories:
+\[
+D_{1,k}:\ |G_d|=1,\ |H_d|=k,\quad\text{or}\quad D_{k,1}:\ |G_d|=k,\ |H_d|=1.
+\]
+In the naive implementation, the recursion tree $T$ will always include $D_{1,0}$, $D_{0,1}$, and $D_{1,1}$ as leaf nodes. By introducing this precondition, additional leaf nodes of type $D_{1,k}$ and $D_{k,1}$ are created, where $k\geq 2$. For each such node, the naive implementation would have required up to $k-1$ additional recursive steps to reduce to $D_{1,1}$. Our optimization eliminates these steps, significantly simplifying $T$ and reducing redundant computations.
+
+\subsection{Visualization of the\FKA{} Algorithm and Recursion Tree}
+
+The visualizer for the\FKA{} algorithm provides a dynamic view of its recursive structure, showcasing the evolution of hypergraphs $G$ and $H$ through transformations, splitting vertices, and recursion paths. It generates a recursion tree $T$, capturing key decisions and decompositions at each step.
+
+The recursion tree $T$ illustrates the decomposition process:
+\begin{itemize}
+\item \textbf{Left Branch (L)}: Represents $(G_1,H_0\vee H_1)$.
+\item \textbf{Right Branch (R)}: Represents $(H_1,G_0\vee G_1)$.
+\item \textbf{Node Depth}: Each node $v$ has depth $d_v(T)$, defined as the length of the path from the root to $v$.
+\end{itemize}
+
+The splitting variable partitions the current edge families into $G_0,G_1,H_0,H_1$.
+The tree stores the selected vertex, child pairs, verdicts and removed supersets.
+A separate annotation pass computes automorphisms and structural properties.
+The exported HTML report permits inspection of every node without rerunning
+the algorithm; it does not require the historical decorator-based visualizer.
+
+\section{Experiments and Results}
+
+Datasets featuring hypergraphs with large transversal hypergraphs compiled in \cite{Uno24} are commonly used in the study of \FKA{} and related algorithms for solving \TransHyp{} \cite{Tak08}. This thesis looks into the symmetric properties of hypergraphs and the impact of recursion trees in \FKA. It also focuses on identifying hypergraph classes where \FKA{} faces challenges and analyze their symmetry and combinatorial properties. Thus, large recursion trees by themselves do not provide new insights for our analysis.
+
+We used selected hypergraphs as input for \FKA{} and published their recursion trees and automorphism group trees. The hypergraph property we examined was \emph{conformality.} Conformality preserves the structure of the primal graph through their maximal cliques but does not preserve the edge-incidence structure. It is an important property for studying acyclicity in hypergraphs.
+
+We also studied the primal graphs of these hypergraphs. We checked if they belong to specific graph classes: cographs, chordal graphs, or chordal bipartite graphs. Cographs are distance-hereditary. Chordal and chordal bipartite graphs need not be distance-hereditary.
+
+\subsection{Problem Instances}
+
+We selected the read-once pair $(f_2,g_2)$ and several small hypergraphs.
+
+Hypergraph $f_2$ and its transversal hypergraph $g_2$:
+\begin{gather*}
+f_2=\{\{v_1,v_3\},\{v_1,v_4\},\{v_2,v_3\},\{v_2,v_4\},\{v_5,v_7\},\{v_5,v_8\},\{v_6,v_7\},\{v_6,v_8\}\}\\[4pt]
+g_2=\{\{v_1,v_2,v_7,v_8\},\{v_3,v_4,v_5,v_6\},\{v_1,v_2,v_5,v_6\},\{v_3,v_4,v_7,v_8\}\}
+\end{gather*}
+
+Hertel also presented another family of read-once hypergraphs and called it \emph{Mark's class.} It consists of Sperner hypergraphs of the form:
+\[
+H_q^p=c_1\wedge c_2\wedge\dots\wedge c_p
+\]
+where each $c_i$ in $H_q^p$ is disjoint from every other $c_j$, and $c_i$s have the form:
+\[
+c_i=((v_1\wedge v_2\wedge\dots\wedge v_q)\vee(v_{q+1}\wedge v_{q+2}\wedge\dots\wedge v_{2q})).
+\]
+
+This construction shares the alternating gate pattern but has only three gate levels. It does not contain every level of the recursive $\GK$- and $\TK$-families. The reported experiments did not identify additional structural behavior from these examples.
+
+Recent work \cite{SS24} has employed reinforcement learning techniques to explore simple hypergraphs that have characteristics that challenge \FKA. This work highlights several natural optimization questions to frame their search of pairs of transversal hypergraphs, such as minimizing $\epsilon(G,H)$, minimizing $\log(|G|+|H|)\cdot\epsilon(G,H)$, and identifying hypergraphs that maximize the recursion tree depth for \FKA. For our experiment, we selected results that minimize $\epsilon(G,H)$ to better understand and challenge the performance of \FKA.
+
+We only took hypergraphs on 6 vertices or larger. For notation, we are calling the hypergraphs and their transversals on 6 vertices as 6-A, 6-B, 6-C, 6-D, the hypergraph on 7 vertices and it's transversal as 7-ver and the hypergraph on 8-vertices and it's transversal as 8-ver.
+
+\begin{itemize}
+\item Hypergraph 6-A:
+\begin{gather*}
+G=\{\{v_1,v_5,v_6\},\{v_4,v_5\},\{v_1,v_2\},\{v_2,v_3,v_4\}\},\\[4pt]
+H=\{\{v_2,v_4,v_6\},\{v_2,v_5\},\{v_1,v_4\},\{v_1,v_3,v_5\}\}
+\end{gather*}
+\item Hypergraph 6-B:
+\begin{gather*}
+G=\{\{v_1,v_3,v_5\},\{v_1,v_2,v_6\},\{v_1,v_2,v_3\},\{v_1,v_5,v_6\},\{v_3,v_4,v_5\},\\[4pt]
+\{v_2,v_3,v_4\},\{v_4,v_5,v_6\},\{v_2,v_4,v_6\}\},\\[4pt]
+H=\{\{v_2,v_5\},\{v_1,v_4\},\{v_3,v_6\}\}
+\end{gather*}
+\item Hypergraph 6-C:
+\begin{gather*}
+G=\{\{v_3,v_4\},\{v_1,v_5\},\{v_2,v_3\},\{v_4,v_5\},\{v_5,v_6\},\{v_3,v_6\},\\[4pt]
+\{v_2,v_5\},\{v_1,v_3\}\},\\[4pt]
+H=\{\{v_3,v_5\},\{v_1,v_2,v_4,v_6\}\}
+\end{gather*}
+\item Hypergraph 6-D:
+\begin{gather*}
+G=\{\{v_1,v_2,v_6\},\{v_2,v_4\},\{v_3,v_4,v_5\},\{v_1,v_3,v_5,v_6\}\},\\[4pt]
+H=\{\{v_2,v_3\},\{v_2,v_5\},\{v_1,v_4\},\{v_4,v_6\}\}
+\end{gather*}
+\item Hypergraph 7-Ver:
+\begin{gather*}
+G=\{\{v_1,v_2,v_6\},\{v_1,v_5,v_7\},\{v_3,v_4,v_7\},\{v_2,v_5,v_7\},\{v_1,v_5,v_6\},\\[4pt]
+\{v_1,v_3,v_7\},\{v_3,v_4,v_5\},\{v_2,v_3,v_4\},\{v_2,v_4,v_6\},\{v_1,v_6,v_7\},\{v_2,v_5,v_6\}\},\\[4pt]
+H=\{\{v_3,v_6,v_7\},\{v_3,v_5,v_6\},\{v_1,v_2,v_3\},\{v_2,v_5,v_7\},\{v_4,v_6,v_7\},\\[4pt]
+\{v_1,v_4,v_5\},\{v_1,v_2,v_4\}\}
+\end{gather*}
+\item Hypergraph 8-Ver:
+\begin{gather*}
+G=\{\{v_2,v_6,v_7,v_8\},\{v_3,v_7,v_8\},\{v_1,v_4,v_5\},\{v_2,v_5,v_6\},\{v_1,v_3,v_4\}\},\\[4pt]
+H=\{\{v_1,v_2,v_3\},\{v_2,v_3,v_4\},\{v_2,v_3,v_5\},\{v_1,v_3,v_6\},\{v_3,v_4,v_6\},\\[4pt]
+\{v_3,v_5,v_6\},\{v_1,v_2,v_7\},\{v_2,v_4,v_7\},\{v_1,v_5,v_7\},\{v_3,v_5,v_7\},\\[4pt]
+\{v_4,v_5,v_7\},\{v_1,v_6,v_7\},\{v_4,v_6,v_7\},\{v_1,v_2,v_8\},\{v_2,v_4,v_8\},\\[4pt]
+\{v_1,v_5,v_8\},\{v_3,v_5,v_8\},\{v_4,v_5,v_8\},\{v_1,v_6,v_8\},\{v_4,v_6,v_8\}\}
+\end{gather*}
+\end{itemize}
+
+Each pair is a transversal pair (\leanref{sixA_dual}, \dots, \leanref{eightVer_dual}).
+
+The Fano plane hypergraphs are an interesting case, and their family of hypergraphs have been widely used in recent literature \cite{Uno24}, defined as the following:
+
+\begin{definition}[Self-Dual Fano-Plane Hypergraph (SDFP)]
+Let $H=(V,E)$ be a hypergraph with $v$ vertices and $k=\frac{v-2}{7}$. The edge set $E_0$ of the base hypergraph corresponds to the lines in the Fano plane:
+\[
+H_0=\{\{v_1,v_2,v_4\},\{v_2,v_3,v_5\},\{v_3,v_4,v_6\},\{v_4,v_5,v_7\},\{v_1,v_5,v_6\},\{v_2,v_6,v_7\},\{v_1,v_3,v_7\}\}
+\]
+The full edge set $E$ is constructed by taking $k$ disjoint copies of $H_0$, such that $E=\bigcup_{i=1}^{k}E_i$, where each $E_i$ is a copy of $E_0$.
+\end{definition}
+
+The $k$ disjoint copies have $7k$ edges and their transversal has $7^k$ edges (\leanref{kFano_card}, \leanref{tr_kFano_card}). The 2024 edition's formula $\frac{(k-2)^2}{4}+k/2+1$ gives $2$ at $k=2$, where the general formula gives $49$. We show the self-transversal Fano plane $H_0$ and refer to \cite{Uno24} for the larger constructions.
+
+We were also interested in examining how symmetry could emerge in inherently asymmetric hypergraphs through the decomposition process and whether there are properties that could provide deeper insight into their latent symmetry and its relationship with \FKA. To this end, we constructed several 4-uniform hypergraphs on 8 vertices, each with a trivial automorphism group. We presented the results of two such hypergraphs, denoted $\mathrm{Asym}-1$ and $\mathrm{Asym}-2$.
+
+\subsection{Results and Observations}
+
+For the given hypergraphs, each node in the automorphism tree corresponds to a respective node in the \FKA{} recursion tree and reflects the properties of the input hypergraphs at that stage of recursion.
+\begin{itemize}
+\item For each node in the \FKA{} recursion tree, the input hypergraphs $G$ and $H$ (if they are transversals of each other) have the same automorphism group. If one hypergraph between $G$ or $H$ was conformal while the other was not, we noted this in the automorphism tree. Regarding primal graph properties, when the primal graphs of $G$ and $H$ exhibited differing characteristics, we highlighted the property that contributed to either a classification or a recurring structural feature, preferring recurring over non-recurring properties.
+\item For read-once hypergraphs, the read-once property remained preserved throughout the recursion tree. Consequently, their hypergraph properties did not require updates at each node of the automorphism tree.
+\item If no significant or distinguishing property was identified for a particular node, the corresponding entry in the automorphism tree was left empty.
+\item The asymmetric hypergraphs and the Fano plane hypergraph were non-conformal. However, due to the decomposition of small cases, a few recursive steps often reduced the hypergraph sufficiently for familiar structures to emerge, exhibiting properties like read-once or acyclicity.
+\end{itemize}
+
+\subsubsection*{Read-Once Hypergraphs in \FKA}
+
+For the read-once input pair $f_2,g_2$, both sides remain read-once and
+conformal throughout the recursion. Alpha-acyclicity is a separate property:
+it requires a chordal primal graph in addition to conformality. Read-once
+structure alone does not imply it, since a cograph can contain an induced $C_4$.
+
+In the recursion tree for \FKA{} on $f_2,g_2$, we observe the following occurring:
+
+\begin{observation}[\leanref{falseTwin_filtered}, \leanref{f2g2_false_twin_filtered}]\label{obs:false-twins}
+In the \FKA{} decomposition of certain read-once hypergraphs, when the most frequent vertex is deleted, its false twin vertices are filtered out by the Sperner condition in the contraction subhypergraph. In general: if $u\ne x$ and every edge through $u$ is a pair $\{u,w\}$ with $\{x,w\}$ also an edge, then $u$ lies in no edge of $min(G/x)$.
+\end{observation}
+
+In the \FKA{} decomposition, we use $f_2,g_2$ to illustrate the observation (see Figure \ref{fig:f2g2}).
+
+\begin{figure}[p]
+\centering
+\begin{subfigure}{\linewidth}\centering
+\resizebox{0.95\linewidth}{!}{\input{figures/at-f2g2}}
+\caption{Automorphism Tree of $f_2,g_2$ from $\GK$-family in \FKA}
+\end{subfigure}\\[6pt]
+\begin{subfigure}{\linewidth}\centering
+\includegraphics[width=0.62\linewidth]{figures/f2g2-fka.png}
+\caption{Figures/f2, g2 in\FKA.png}
+\end{subfigure}
+\caption{\FKA{} recursion tree and automorphism tree of $f_2,g_2$}\label{fig:f2g2}
+\end{figure}
+
+We note that the twin classes are creating a direct product that's acting as a normal subgroup and the base group of the wreath product, supporting \ref{prop:cameron}. At Node 1, for $f_2$, the most frequent vertex is $v_1$, whose false twin partner is $v_2$. When $v_1$ is deleted and the \emph{contraction} subhypergraph $f_0\vee f_1$ is formed at Node 19 (denoted as $g$), we observe that two vertices are lost from the hypergraph. However, this is not explicitly shown in \FKA, as isolated vertices are not permitted, whereas singleton edges (edges containing a single vertex) are included.
+
+In the corresponding \emph{deletion} subhypergraph at Node 2, we observe that no additional vertices disappear. At Node 19, the remaining two singleton edges are part of both hyperedges in their transversal. Selecting either of these singleton vertices as the next pivot vertex prunes the \textbf{L} subproblem at Node 18.
+
+Furthermore, at Node 2, $v_2$ is selected as the most frequent vertex. The resulting contraction subhypergraph at Node 8 is identical to that at Node 17. This repetition of subproblems contributes to the enlargement of the recursion tree in \FKA.
+
+The hypergraphs who are both read-once and $\alpha$-acyclic, have an interesting property in their primal graphs. Such a primal graph is both a cograph and chordal (\ref{def:chordal}). It is therefore Ptolemaic, meaning chordal and distance-hereditary. We haven't found a classification for the families of hypergraphs when their primal graphs are chordal bipartite, or Ptolemaic in existing literature or their impact on the performance of the \FKA{} algorithm.
+
+As we have previously discussed, Cameron proposed \cite{Cam22} that the automorphism group of cographs can be generated by taking direct products and wreath products with a symmetric group. Now, we get to see if that holds up for the corresponding clique hypergraphs.
+
+Let's consider $G$, the disjoint union of 2 disjoint $C_4$, denoted $G_1,G_2$. The automorphism group $\Aut(G)$ must preserve the twin structure of each $C_4$ while allowing permutations between the two disjoint cycles.
+
+We describe the structure of $\Aut(G)$ as follows:
+\begin{itemize}
+\item The base group $C_2\times C_2\times C_2\times C_2$ corresponds to independent actions on the twin classes $\{v_1,v_3\}$, $\{v_2,v_4\}$, $\{v_5,v_7\}$, and $\{v_6,v_8\}$.
+\item \wrong{The first top group $C_2$ permutes the twin classes within each connected structure independently.} \fix{Two further factors $C_2$, one for each cycle, exchange the two twin classes of that cycle.}
+\item The second top group $C_2$ permutes the two disjoint components $G_1$ and $G_2$.
+\end{itemize}
+
+Combining these, $\Aut(G)$ is isomorphic to the iterated wreath product:
+\[
+\Aut(G)\cong(((C_2\times C_2\times C_2\times C_2):C_2):C_2):C_2.
+\]
+This reflects the hierarchical structure of symmetries in $G$. This is also isomorphic to $D_4\wr S_2$, where the outer $S_2$ permutes the disjoint cycles.
+
+Therefore, we see that our results support Cameron's proposition (\ref{prop:cameron})on the primal graph of read-once hypergraphs.
+
+\subsubsection*{Fano Plane Hypergraph}
+
+\begin{figure}[p]
+\centering
+\begin{subfigure}{\linewidth}\centering
+\resizebox{\linewidth}{!}{\input{figures/at-fano}}
+\caption{Automorphism Tree of Self-Transversal Fano Plane Hypergraph in \FKA}
+\end{subfigure}\\[6pt]
+\begin{subfigure}{\linewidth}\centering
+\includegraphics[width=0.8\linewidth]{figures/fano-fka.png}
+\caption{Fano Plane Hypergraph in \FKA}
+\end{subfigure}
+\caption{\FKA{} recursion tree and automorphism tree of the Fano Plane}\label{fig:fano}
+\end{figure}
+
+Before discussing the hypergraphs from \cite{SS24}, we note the following:
+
+\begin{observation}[\leanref{eps_three}, \leanref{eps_four}, \leanref{eps_seven}, \leanref{fano_eps}]\label{obs:fano-tight}
+Let $\epsilon(n)$ be the least frequency of a most frequent vertex over transversal pairs on $n$ vertices with both hypergraphs nonempty and without the empty edge. Then $\epsilon(3)=\frac{2}{3}$, attained only by $K_3$, $\epsilon(4)=\frac{1}{2}$, and $\epsilon(7)=\frac{3}{7}$, attained by the Fano plane.
+\end{observation}
+
+Let $s$ be the size of a smallest edge $g$ of $G$. Counting incidences gives $s|G|\le\sum_v\deg_G v\le n\epsilon|G|$, so $s\le n\epsilon$; every minimal transversal meets $g$, so $|H|\le\sum_{v\in g}\deg_H v\le s\epsilon|H|$, so $s\epsilon\ge1$ \leanref{eps_bound}. On seven vertices $\epsilon<\frac{3}{7}$ would force $s\le2$ and then $s\epsilon<1$ \leanref{eps_seven}.
+
+For $n=3$, we consider the hypergraph $K_3$, which is the complete 2-uniform graph on 3 vertices. It is self-transversal, with all variable frequencies equal to $\frac{2}{3}$. Since $K_3$ is the only hypergraph on 3 vertices that achieves this property, $\epsilon_3=\frac{2}{3}$, and the lower bound is tight.
+
+For $n=7$, we consider the Fano plane, the smallest finite projective plane with 7 lines of 3 points each on 7 vertices. The Fano plane is also self-transversal, with all variable frequencies equal to $\frac{3}{7}$.
+
+For the cyclic $PG(2,3)$ design formalised here, six points meet every
+line and contain none, certifying that this design is not self-transversal
+\leanref{pg23_not_self_dual}.
+
+Looking at the hypergraph and its recursion tree, we see a uniform distribution of nodes in the tree. Interestingly, the primal graph of the fano plane is just the complete graph $K_7$ on 7 vertices. Any four vertices induce a $K_4$, so there is no induced $P_4$. However, testing primal graph properties did not reveal any additional insights due to the hypergraph being non-conformal.
+
+While large symmetric groups have been sparse on the cases we have examined under \FKA{} recursion,the first recursion on the fano plane results in a nontrivial $S_4$ on four edges (Node 2, Node 19).
+
+\subsubsection*{Other Cases}
+
+In each of 6-B, 6-C and 6-D, both sides are read-once and the transversal side is $\alpha$-acyclic. All four hypergraphs have the same frequency $\epsilon=\frac{1}{2}$.
+
+The hypergraph 7-Ver has $\epsilon=\frac{5}{11}$, above the Fano plane's $\epsilon=\frac{3}{7}$. For every vertex of 8-Ver, the larger of its two side frequencies is $\frac{2}{5}$ \leanref{eightVer_uniform}, below the maximum frequency of the $f_2,g_2$ pair.
+
+These properties depend on the side and the node. In the modified FK-A
+tree, 8-Ver starts conformal only on $G$. At depth one, node 2 has both sides
+conformal, while node 9 has only $H$ conformal. At depth two, nodes 3, 4, 10 and
+15 have both sides conformal; only nodes 3 and 10 have both sides simultaneously
+read-once and $\alpha$-acyclic. Both sides of 7-Ver start nonconformal and attain
+all three properties at depth-two nodes 3 and 16. These are finite observations
+on the labelled instances and the degree-sum split rule.
+
+\begin{figure}[p]
+\centering
+\begin{subfigure}{0.48\linewidth}\centering\includegraphics[width=\linewidth]{figures/6a-fka.png}\caption{Visualization of 6-$A$ in \FKA}\end{subfigure}\hfill
+\begin{subfigure}{0.48\linewidth}\centering\includegraphics[width=\linewidth]{figures/6b-fka.png}\caption{Visualization of 6-$B$ in \FKA}\end{subfigure}\\[6pt]
+\begin{subfigure}{0.48\linewidth}\centering\includegraphics[width=0.85\linewidth]{figures/6c-fka.png}\caption{Visualization of 6-$C$ in \FKA}\end{subfigure}\hfill
+\begin{subfigure}{0.48\linewidth}\centering\includegraphics[width=\linewidth]{figures/6d-fka.png}\caption{Visualization of 6-$D$ in \FKA}\end{subfigure}
+\caption{Visualizations of hypergraphs on 6 vertices in \FKA}
+\end{figure}
+
+\begin{figure}[p]
+\centering
+\begin{subfigure}{0.48\linewidth}\centering\resizebox{\linewidth}{!}{\input{figures/at-6a}}\caption{Automorphism Tree of Hypergraph $6A$ from \cite{SS24} in \FKA.}\end{subfigure}\hfill
+\begin{subfigure}{0.48\linewidth}\centering\resizebox{\linewidth}{!}{\input{figures/at-6b}}\caption{Automorphism Tree of ROH Hypergraph $6B$ from \cite{SS24} in \FKA.}\end{subfigure}\\[10pt]
+\begin{subfigure}{0.48\linewidth}\centering\resizebox{0.8\linewidth}{!}{\input{figures/at-6c}}\caption{Automorphism Tree of ROH Hypergraph $6C$ from \cite{SS24} in \FKA.}\end{subfigure}\hfill
+\begin{subfigure}{0.48\linewidth}\centering\resizebox{\linewidth}{!}{\input{figures/at-6d}}\caption{Automorphism Tree of Hypergraph $6D$ from \cite{SS24} in \FKA.}\end{subfigure}
+\caption{\FKA{} recursion tree and automorphism tree of $6A$, $6B$, $6C$, and $6D$}
+\end{figure}
+
+\section{Future Direction}
+
+Future research can examine the connections between hypergraph coloring, symmetry, and the \FKA{} recursion. Hypergraph $k$-coloring partitions a vertex set into $k$ sets, inducing symmetry within the coloring. However, it is unclear how \FKA{} performs when these colored hypergraphs are used as input. Investigating this relationship could provide new insights into both hypergraph coloring and the behavior of \FKA{} under symmetric constraints.
+
+Another direction involves studying the behavior of \FKA{} on various types of acyclic hypergraphs. While $\alpha$-acyclic hypergraphs are well-studied, other forms of acyclic hypergraphs might influence the algorithm differently. Analyzing their primal graphs and how specific properties are preserved during recursion may uncover new classes of hypergraphs where \FKA{} is less efficient. Additionally, identifying hypergraphs and their transversals that cause \FKA{} to perform poorly can help expanding the upper bounds on \FKA. Recent decomposition methods have used twin vertices to simplify graphs and hypergraphs, and have proven effective in creating efficient algorithms \cite{RMN06}. Applying such techniques to \FKA{} is another avenue of research to pursue.

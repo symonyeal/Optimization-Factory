@@ -1,0 +1,8 @@
+[package]
+name = "frequency_constant"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+description = "Exhaustive test of the product-form frequency inequality on monotone functions of at most six variables"

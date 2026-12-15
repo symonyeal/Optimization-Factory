@@ -1,0 +1,8 @@
+[package]
+name = "readonce_dag"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+description = "Modified FK-A on read-once pairs: tau and delta on live-variable sets"
+license.workspace = true

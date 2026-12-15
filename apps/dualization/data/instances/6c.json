@@ -1,0 +1,81 @@
+{
+  "id": "6c",
+  "name": "6-C",
+  "family": "reinforcement-learning search results of [SS24]",
+  "source": "Islam, 'Tracing the Effects of Symmetry in Hypergraphs On the Fredman-Khachiyan Algorithm', MSc thesis, SFU 2024, Section 5.2.1, p.49",
+  "provenance": "verbatim",
+  "n_vertices": 6,
+  "cnf": [
+    [
+      3,
+      4
+    ],
+    [
+      1,
+      5
+    ],
+    [
+      2,
+      3
+    ],
+    [
+      4,
+      5
+    ],
+    [
+      5,
+      6
+    ],
+    [
+      3,
+      6
+    ],
+    [
+      2,
+      5
+    ],
+    [
+      1,
+      3
+    ]
+  ],
+  "dnf": [
+    [
+      3,
+      5
+    ],
+    [
+      1,
+      2,
+      4,
+      6
+    ]
+  ],
+  "notes": "C is 2-uniform, so it is literally a graph. Aut = C2 x S4 of order 48, matching thesis Figure 5.4c.",
+  "expected": {
+    "dual": true,
+    "epsilon": "1/2",
+    "nC": 8,
+    "nD": 2,
+    "fka": {
+      "faithful": {
+        "nodes": 17,
+        "depth": 5
+      },
+      "modified": {
+        "nodes": 5,
+        "depth": 2
+      }
+    },
+    "fkb": {
+      "faithful": {
+        "nodes": 1,
+        "depth": 0
+      },
+      "multiple": {
+        "nodes": 1,
+        "depth": 0
+      }
+    }
+  }
+}

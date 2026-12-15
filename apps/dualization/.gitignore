@@ -1,0 +1,36 @@
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.coverage
+htmlcov/
+build/
+dist/
+.idea/
+.vscode/
+Thumbs.db
+.DS_Store
+
+# Local reference libraries are not redistributed in the public repository.
+# Their provenance/licensing is separate from this project's GPL source.
+Reading/*.pdf
+FK- B/FK-master/
+
+# Lean build output and the Mathlib cache (rebuilt by `lake exe cache get && lake build`).
+lean/.lake/
+target/
+
+# LaTeX build output; thesis/main.pdf is committed.
+thesis/*.aux
+thesis/*.bbl
+thesis/*.blg
+thesis/*.lof
+thesis/*.log
+thesis/*.out
+thesis/*.toc
+thesis/*.synctex.gz
+
+# Per-run exports regenerate from the algorithms and instance library.
+results/*.fk-*.json
+results/*.fk-*.html
+results/*.fk-*.dot

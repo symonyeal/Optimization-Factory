@@ -239,6 +239,86 @@ Gaps before submission:
 - Factor-adjusted returns.
 - Costs other than 10 bps.
 
+## Stage 5
+
+### Signal strength and a Sharpe ceiling
+
+A rule can earn a higher Sharpe ratio than the low-risk base only by forecasting cross-sectional returns. `scripts/ic.py` measures the monthly rank information coefficient (IC) of each price and volume signal against the next month's return, delisting returns included, from 2001 to 2024. The universe is the N largest stocks at the forecast date. The IC-IR is the mean IC over its standard deviation, times √12. If cross-sectional dispersion is stable, it approximates the information ratio of a costless, unconstrained long-short portfolio on the signal's ranks. A long-only, capped portfolio keeps only part of that.
+
+| N = 100 | Mean IC | t | IC-IR | IC 2001–2012 | IC 2013–2024 | t of the change |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 12-1 momentum | 0.0102 | 0.73 | 0.15 | 0.0160 | 0.0044 | −0.42 |
+| 52-week high | 0.0011 | 0.08 | 0.02 | 0.0009 | 0.0012 | 0.01 |
+| 1-month reversal | 0.0250 | 2.16 | 0.44 | 0.0320 | 0.0180 | −0.60 |
+| Same-calendar-month seasonality | 0.0014 | 0.15 | 0.03 | −0.0003 | 0.0030 | 0.18 |
+| Low 3-month volatility | 0.0113 | 0.71 | 0.15 | 0.0239 | −0.0014 | −0.80 |
+| Liquidity | 0.0026 | 0.33 | 0.07 | −0.0030 | 0.0082 | 0.71 |
+| Industry momentum | −0.0004 | −0.03 | −0.01 | 0.0092 | −0.0099 | −0.91 |
+| `msl` (momentum, reversal, low volatility) | 0.0270 | 2.22 | 0.45 | 0.0388 | 0.0152 | −0.97 |
+
+- **Significance.** Among the 100 largest stocks, only reversal and the `msl` composite have ICs significant at 5%. At this size no signal's IC differs significantly between the two halves. At N = 200 only liquidity's does (t 2.02).
+- **Wider universes.** `ic.py` also prints N = 200 and N = 500. For N = 200, `msl` has IC-IR 0.37 for 2001–2012 forecasts and 0.31 for 2013–2024. For N = 500 the figures are 0.38 and 0.25.
+- **Fitted combination.** Weights S⁻¹μ were fitted to the 2001–2012 IC series of the seven single signals, which makes the combination a portfolio of single-signal strategies. It reached IC-IR 0.73 to 1.12 on those years and only 0.05 to 0.23 from 2013 to 2024.
+- **Survival.** Requiring a forward return dropped at most 0.02% of the universe a month.
+
+**A rough ceiling.** Suppose an active signal with information ratio a is added to a base with Sharpe ratio b, and the two are independent. The combined Sharpe ratio is then at most √(b² + a²), before any loss from long-only constraints and caps. Take b ≈ 0.5 and a from that universe's `msl` IC-IR:
+
+- **N = 100.** a runs from 0.28 (2013–2024 forecasts) to 0.45 (full sample), giving 0.57 to 0.67. The realised `msl` rows below are 0.66 and 0.67, and 0.69 at ρ = 0.5.
+- **N = 200.** a runs from 0.31 to 0.34, giving 0.59 to 0.60. The realised rows are 0.67 and 0.69, and 0.74 at ρ = 0.5.
+
+So several rows exceed the independent-signal bound. The bound is a rough guide, not a cap, and part of the realised gain is not explained by the signal's IC. One hypothesis, not tested here, is lower risk than `vw` in the 2001–2012 crashes, which the independence assumption ignores. A stronger signal would need information this extract does not hold, such as earnings, analyst revisions or short interest.
+
+### The `msl` score
+
+`msl` is the z-score of the mean of three z-scores, computed from the window only and clipped to [−3, 3]:
+
+- 12-1 momentum;
+- minus the last 21 days' return (Jegadeesh 1990);
+- minus the root mean square daily return of the last 63 days (Ang et al. 2006).
+
+`ic.py` computes a close analogue over calendar months, unclipped. Signs come from those sources, and the three are weighted equally. The local working plan recorded the score and the headline comparison before either sweep ran. It was written with commit `f12180a` at 05:14, and the sweeps started at 05:28 and 05:41. The headline comparison is `plain/msl/0.25` against `plain/mom/0.25` (= `acvar`) and `vw`. The plan was written, however, after a first version of the IC table for 2001–2024 had been seen. The choice of these three signals, and of equal weights over fitted ones, therefore used knowledge of the test years.
+
+The sweeps used the code of `f12180a`: `hp sweep` with only=["plain","hyper"] and scores=["mom","msl"], for N = 100 (K = 20, m = 3) and N = 200 (K = 40, m = 6). All 4,032 MILP holdings in each run were optimal. Sharpe ratios are of excess returns net of 10 bps, and the drawdown is from month-end wealth net of costs.
+
+| N = 100 | Net mean | Volatility | Net Sharpe | 2001–2012 | 2013–2024 | Max drawdown | Turnover |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| vw | 7.60% | 14.88% | 0.51 | 0.05 | 1.00 | 48.5% | 1.3% |
+| plain/min (`cvar`) | 5.73% | 11.46% | 0.50 | 0.20 | 0.75 | 25.5% | 28.3% |
+| plain/mom/0.25 (`acvar`) | 7.80% | 12.70% | 0.61 | 0.26 | 0.91 | 38.2% | 36.1% |
+| plain/msl/0.25 | 7.88% | 11.81% | 0.67 | 0.37 | 0.93 | 33.7% | 60.8% |
+| hyper/msl/0.25 | 7.92% | 11.96% | 0.66 | 0.40 | 0.88 | 30.9% | 64.4% |
+
+| N = 200 | Net mean | Volatility | Net Sharpe | 2001–2012 | 2013–2024 | Max drawdown | Turnover |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| vw | 7.70% | 14.90% | 0.52 | 0.09 | 0.98 | 48.2% | 1.1% |
+| plain/min | 6.54% | 11.23% | 0.58 | 0.35 | 0.79 | 31.7% | 33.4% |
+| plain/mom/0.25 | 8.17% | 12.60% | 0.65 | 0.39 | 0.86 | 33.3% | 42.0% |
+| plain/msl/0.25 | 7.58% | 11.40% | 0.67 | 0.48 | 0.81 | 33.7% | 64.0% |
+| hyper/msl/0.25 | 7.88% | 11.43% | 0.69 | 0.48 | 0.86 | 32.4% | 65.0% |
+
+| Headline, net (Ledoit–Wolf t) | N = 100, full | 2013–2024 | N = 200, full | 2013–2024 |
+| --- | ---: | ---: | ---: | ---: |
+| msl − mom | 0.05 (0.63) | 0.02 (0.16) | 0.02 (0.18) | −0.05 (−0.39) |
+| msl − vw | 0.16 (1.26) | −0.07 (−0.36) | 0.15 (0.94) | −0.16 (−0.76) |
+| msl − min | 0.17 (1.62) | 0.18 (1.50) | 0.08 (0.78) | 0.03 (0.19) |
+| hyper − plain, msl | −0.00 (−0.11) | −0.05 (−0.75) | 0.02 (0.65) | 0.05 (1.02) |
+
+Against momentum alone, `msl` raised the net Sharpe ratio by 0.05 at N = 100 and 0.02 at N = 200, neither significant. Turnover rose by a factor of 1.7 and 1.5. At N = 200 the net mean fell, from 8.17% to 7.58%.
+
+As a secondary check, each run's 32 series, overlay versions included, were selected on their 2001–2012 net Sharpe ratio:
+
+- **N = 100.** The selection was `hyper/mom/1` with the volatility overlay: 2013–2024 Sharpe 0.81 against 1.00 for `vw`, t −1.11.
+- **N = 200.** The selection was `plain/msl/0.5` with the overlay. Its training Sharpe was 0.72, with deflated Sharpe 0.94 over 32 trials. That count leaves out the stage 3 and 4 trials on the same data. Its 2013–2024 Sharpe was 0.89 against 0.98 for `vw`, t −0.43, and its full-sample net Sharpe was 0.81.
+
+Some series beat `vw` in the test years by small margins, none of them chosen in advance: `plain/msl/0.5` at 1.01 and `hyper/msl/0.5` at 1.02 against 1.00 (N = 100). The volatility-managed `vw` reached 1.09.
+
+**Answer.**
+
+- **Full sample, 2001–2024.** The pre-specified rules reach net Sharpe ratios of 0.61 to 0.69, against 0.51 to 0.52 for capitalisation weights. The highest full-sample figure is 0.81, from the N = 200 selection. That figure includes the years used to select it.
+- **Out of sample, 2013–2024.** The two held-out selections earned 0.81 (N = 100) and 0.89 (N = 200), against 0.98 to 1.00 for `vw`. No pre-specified or selected rule beat `vw` in those years.
+- **Significance.** No difference from `vw` is significant; the standard error of a 24-year Sharpe ratio is about 0.2. The whole advantage comes from 2001–2012, when `vw` earned a Sharpe ratio near zero.
+- **Signals.** The IC analysis puts what these price signals add, if independent of the base, at about 0.6 to 0.7. A materially higher Sharpe ratio would need new information, not a better optimiser.
+
 ## Run
 
 From the workspace root, use separate private source, data and result paths. The industry step requires DuckDB with remote Parquet support. Omitting `industry.parquet` leaves nine families.
@@ -259,6 +339,16 @@ target/release/hp sweep DATA OUT/n100.json 200101 202412 'only=["plain","hyper",
 target/release/hp sweep DATA OUT/n100-cut.json 200101 202412 'only=["zls","aon"]'
 target/release/hp sweep DATA OUT/n100-fhs.json 200101 202412 'only=["plain","hyper"]' 'scen="fhs"'
 py -3.14 apps/hyperport/scripts/sweep.py OUT/n100.json OUT/n100-cut.json OUT/n100-fhs.json
+```
+
+Stage 5:
+
+```text
+py -3.14 apps/hyperport/scripts/ic.py DATA
+target/release/hp sweep DATA OUT/s5-n100.json 200101 202412 'only=["plain","hyper"]' 'scores=["mom","msl"]'
+target/release/hp sweep DATA OUT/s5-n200.json 200101 202412 n=200 k=40 m=6 'only=["plain","hyper"]' 'scores=["mom","msl"]'
+py -3.14 apps/hyperport/scripts/headline.py OUT/s5-n100.json
+py -3.14 apps/hyperport/scripts/headline.py OUT/s5-n200.json
 ```
 
 With the optional local SIC file, `py -3.14 apps/hyperport/scripts/coverage.py DATA` reproduces the overlap counts.

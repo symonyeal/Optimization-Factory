@@ -31,7 +31,7 @@
 //!   msl .. the z-score of the mean of z(mom), z(str) and z(lowvol): str minus the return of the
 //!          window's last 21 days (Jegadeesh 1990), lowvol minus the volatility of its last 63 days
 //!          (Ang et al. 2006). Signs from those sources and equal weights, fixed before any run:
-//!          weights fitted to the ICs did not survive 2013-2024 (README, Sharpe ceiling).
+//!          weights fitted to the ICs did not survive 2013-2024 (README, Stage 5).
 //! Cfg `scores` restricts the scores.
 //! Each holding also records s21, the volatility of its daily returns over the window's last 21
 //! days, for the volatility-managed overlay of Moreira and Muir (2017), applied in the analysis.

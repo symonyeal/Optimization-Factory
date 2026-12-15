@@ -231,12 +231,12 @@ A paper could report this as a negative result for one design: one universe of 1
 
 Gaps before submission:
 
-- Romano–Wolf step-down or SPA across all of the stage 4 comparisons: the 39 structure tests, the 39 cluster tests, the 26 scenario tests and the selection.
+- Romano–Wolf step-down or SPA across all of the stage 4 comparisons: the 39 structure tests, the 39 cluster tests, the 26 scenario tests and the selection. Done in stage 6.
 - The universes of 50 and 200 stocks.
 - `pair` and the 93 dense months of `clique` solved to optimality, with a longer limit or a warm start.
-- Equivalence bounds or power for the null comparisons.
+- Equivalence bounds or power for the null comparisons. Stage 6 gives the power of the Romano–Wolf test; equivalence bounds remain open.
 - A hyperedge definition that might carry higher-order information, such as co-exceedance triples that pass the stage 3 likelihood-ratio test.
-- Factor-adjusted returns.
+- Factor-adjusted returns. Done in stage 6.
 - Costs other than 10 bps.
 
 ## Stage 5
@@ -319,6 +319,78 @@ Some series beat `vw` in the test years by small margins, none of them chosen in
 - **Significance.** No difference from `vw` is significant; the standard error of a 24-year Sharpe ratio is about 0.2. The whole advantage comes from 2001–2012, when `vw` earned a Sharpe ratio near zero.
 - **Signals.** The IC analysis puts what these price signals add, if independent of the base, at about 0.6 to 0.7. A materially higher Sharpe ratio would need new information, not a better optimiser.
 
+## Stage 6
+
+### Multiple testing and factor adjustment
+
+`scripts/factor.py` reads the stage 4 and stage 5 sweeps. It computes the net excess return of every series, each with and without the volatility overlay. The sweep's T-bill return equals French's RF in every month.
+
+**Factor adjustment.** Each series is regressed on the five Fama–French factors and momentum (Mkt-RF, SMB, HML, RMW, CMA, Mom), from the Kenneth French Data Library. The t statistics use Newey–West standard errors with L = 6.
+
+**Romano–Wolf.** The step-down procedure controls the familywise error rate. It studentises each statistic: a Sharpe difference uses the Ledoit–Wolf HAC delta method, and an alpha uses its Newey–West error. It resamples months by circular block bootstrap, with B = 2,000 draws and blocks of 6 and 12.
+
+#### Size and power
+
+`scripts/size.py` simulates 30 Gaussian series and a benchmark. They share a common factor with correlation 0.6, have AR(1) errors with coefficient 0.1, and run 288 months. It tests one-sided Sharpe differences with block 6 and B = 500, over 300 replications for each true difference d:
+
+| Annual Sharpe difference d | False familywise rejection | True difference detected |
+| ---: | ---: | ---: |
+| 0 | 0.077 | — |
+| 0.2 | 0.073 | 0.033 |
+| 0.3 | 0.073 | 0.087 |
+| 0.5 | 0.073 | 0.337 |
+| 0.87 | 0.077 | 0.907 |
+
+- **Size.** The size is about 7–8%, two standard errors above 5%. The non-rejections below therefore do not come from an under-sized test.
+- **Power.** The test needs a difference of about 0.8 to reach 80% power. The largest observed differences over `vw` are 0.20 (stage 4), 0.23 (stage 5, N = 100) and 0.30 (N = 200). The test detects a difference that size only 3–9% of the time.
+- **Coverage.** The simulation covers only the one-sided Sharpe family with 30 hypotheses. The two-sided masked pair family, the 211-series family and the 144-month family were not simulated.
+
+#### Factor-adjusted returns
+
+Full-sample alphas from 2001 to 2024, annualised, with t statistics:
+
+| Series | N = 100 FF6 α (t) | N = 100 CAPM α (t) | N = 200 FF6 α (t) | N = 200 CAPM α (t) |
+| --- | ---: | ---: | ---: | ---: |
+| plain/min | −1.15% (−0.74) | 1.55% (1.08) | 0.21% (0.14) | 2.49% (1.73) |
+| plain/mom/0.25 | 0.31% (0.24) | 2.87% (2.14) | 1.60% (1.02) | 3.56% (2.40) |
+| plain/msl/0.25 | 0.40% (0.34) | 3.35% (2.74) | 0.64% (0.44) | 3.39% (2.28) |
+| hyper/msl/0.25 | 0.18% (0.15) | 3.17% (2.80) | 0.88% (0.64) | 3.66% (2.61) |
+| Series selected on 2001–2012, full sample | 1.67% (1.33)¹ | 3.47% (2.59) | 2.61% (2.03)² | 4.41% (3.38) |
+
+¹ hyper/mom/1+vm, the stage 5 selection at N = 100. The stage 4 selection, fhyper/mom/1+vm, has FF6 α 2.45% (t 1.99).
+² plain/msl/0.5+vm.
+
+The selected rows include the training months. Over 2013–2024 alone, the FF6 alphas of the three selections are −0.23% (t −0.17), −0.93% (t −0.69) and 0.92% (t 0.48).
+
+- **The rules without the overlay.** Against the market alone, these CVaR rules earn 1.5–3.7% a year. The six factors absorb most of this at N = 100, leaving between −1.2% and 0.4%. The rules have market betas of 0.6–0.8 and load on profitability (RMW up to 0.29), investment (CMA up to 0.32) and momentum (Mom 0.1–0.3).
+- **At N = 200 and with the overlay.** Less is absorbed. The N = 200 selection keeps 2.61% of its 4.41% CAPM alpha (t 2.03), and its RMW and CMA loadings are only 0.11. At N = 100, the overlay applied to `vw` alone has a six-factor alpha over `vw` with t 2.05. Over all 32 N = 200 series, four have six-factor t above 1.96; the median alpha is 1.58% and the median t is 1.24. At N = 100, one of the 212 stage 4 series and none of the 32 stage 5 series has t above 1.96.
+- **Precision.** The standard error of an alpha is about 1.3 points a year, so alphas of 2–3% can be neither excluded nor confirmed.
+
+#### Familywise tests
+
+Each cell gives the smallest Romano–Wolf adjusted p-value in the family, for block 6 / block 12:
+
+| Family | Stage 4, N = 100 | Stage 5, N = 100 | Stage 5, N = 200 |
+| --- | ---: | ---: | ---: |
+| Every series beats `vw`, full sample (one-sided) | 0.52 / 0.48 (211) | 0.11 / 0.09 (31) | 0.20 / 0.18 (31) |
+| Every series beats `vw`, 2013–2024 (one-sided) | 0.66 / 0.61 | 0.52 / 0.49 | 0.53 / 0.48 |
+| Six-factor alpha > 0 (one-sided) | 0.45 / 0.40 (212) | 0.35 / 0.32 (32) | 0.20 / 0.17 (32) |
+| Six-factor alpha of series − `vw` > 0 | 0.39 / 0.35 | 0.20 / 0.18 | 0.23 / 0.21 |
+| Pre-specified comparisons (two-sided) | 0.57 / 0.52 (104) | 0.34 / 0.34 (5) | 0.81 / 0.76 (5) |
+
+The number of hypotheses is in brackets.
+
+- **Stage 4 pre-specified family.** It holds the 39 structure tests, the 39 cluster tests and the 26 scenario tests. Six of these have an unadjusted |t| above 1.96.
+- **Stage 5 pre-specified family.** It holds the four headline comparisons plus plain/mom/0.25 − `vw`.
+- **The families are not the whole search.** Choices made in stages 3 and 4, and the choice between N = 100 and N = 200, are outside every family. A full correction would only raise the p-values.
+
+#### Answer
+
+- **No significant difference.** No rule is significantly better than cap weights after correction, in Sharpe ratio or six-factor alpha. No structure (hyperedge, pair, clique, cut) and no scenario model differs significantly from its control.
+- **This is not equivalence.** Most stage 5 point estimates are positive: 28 of 31 series at N = 100 and 30 of 31 at N = 200 have a higher full-sample Sharpe ratio than `vw`. In stage 4 the count is 114 of 211. The largest differences are 0.20, 0.23 and 0.30, too small for this test to detect.
+- **Factor exposure.** At N = 100, the six factors absorb most of the market-adjusted alpha of the rules without the overlay, through low beta, profitability, investment and momentum. The three overlay selections keep 1.7–2.6% of unexplained alpha (t 1.3–2.0), and the median N = 200 series keeps 1.58%. None is significant after correction.
+- **Not measured.** The betting-against-beta factor (Frazzini–Pedersen) is published by AQR, not in the French library. Because the rules have low betas, adding it would probably lower their six-factor alphas further; this was not measured.
+
 ## Run
 
 From the workspace root, use separate private source, data and result paths. The industry step requires DuckDB with remote Parquet support. Omitting `industry.parquet` leaves nine families.
@@ -349,6 +421,15 @@ target/release/hp sweep DATA OUT/s5-n100.json 200101 202412 'only=["plain","hype
 target/release/hp sweep DATA OUT/s5-n200.json 200101 202412 n=200 k=40 m=6 'only=["plain","hyper"]' 'scores=["mom","msl"]'
 py -3.14 apps/hyperport/scripts/headline.py OUT/s5-n100.json
 py -3.14 apps/hyperport/scripts/headline.py OUT/s5-n200.json
+```
+
+Stage 6 needs `F-F_Research_Data_5_Factors_2x3.csv` and `F-F_Momentum_Factor.csv` from the Kenneth French Data Library, unzipped into `FF`:
+
+```text
+py -3.14 apps/hyperport/scripts/factor.py FF OUT/n100.json OUT/n100-cut.json OUT/n100-fhs.json
+py -3.14 apps/hyperport/scripts/factor.py FF OUT/s5-n100.json
+py -3.14 apps/hyperport/scripts/factor.py FF OUT/s5-n200.json
+py -3.14 apps/hyperport/scripts/size.py
 ```
 
 With the optional local SIC file, `py -3.14 apps/hyperport/scripts/coverage.py DATA` reproduces the overlap counts.

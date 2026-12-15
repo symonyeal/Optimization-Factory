@@ -106,7 +106,8 @@ def load(path):
         return json.load(f)
 
 
-def main(paths):
+def merge(paths):
+    """The first file's sweep with the holdings of the others added by month (their vw and ew skipped)."""
     d = load(paths[0])
     months = d["months"]
     for q in paths[1:]:
@@ -118,6 +119,12 @@ def main(paths):
             m["h"] += [o["h"][j] for j in keep]
             m["s21"] += [o["s21"][j] for j in keep]
             m["ncut"], m["rand"] = o["ncut"], o["rand"]
+    return d
+
+
+def main(paths):
+    d = merge(paths)
+    months = d["months"]
     ym = np.array([m["ym"] for m in months])
     train, test = ym <= SPLIT, ym > SPLIT
     s = series(months)

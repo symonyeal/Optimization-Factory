@@ -9,7 +9,7 @@
 //! ```
 //!
 //! The last two row families are the hypergraph's: clusters from `spec::part`, tail hyperedges
-//! from `hg::tail`. Three optional terms extend the program:
+//! from `hg::tail`. Four optional terms extend the program:
 //!
 //! - Benchmark w_B (index tracking): the losses become the active losses −X_t(w − w_B), so the
 //!   rows read X_t w + α + u_t ≥ X_t w_B.
@@ -22,11 +22,16 @@
 //!   so to CVaR. By LP duality (Nemirovski, Lectures on LP, §3.3.6 and Exercise 3.11) it equals
 //!   min Γλ + Σ_e v_e over v_e ≥ a_e − λ, v ≥ 0, λ ≥ 0: linear rows, and the MILP stays a MILP.
 //!   Its value is the sum of the ⌊Γ⌋ largest a_e plus (Γ − ⌊Γ⌋) times the next.
+//! - Return scores μ with a CVaR budget c (the mean–CVaR frontier in its risk-constrained form,
+//!   Krokhmal, Palmquist and Uryasev 2002, Theorem 3): the objective becomes min −μᵀw and the
+//!   CVaR expression becomes the row α + 1/((1 − β) T) Σ_t u_t ≤ c. The row holds exactly when
+//!   CVaR_β(w) ≤ c, since CVaR is the minimum of that expression over α.
 //!
 //! Every answer is replayed: its CVaR recomputed from the sorted losses at w (`pf::cv::cvar`, the
 //! sorting route of the same theorem), the extra terms recomputed directly at w (the robust term
 //! by sorting, the primal side of the duality) and compared with the solver's objective, and its
-//! largest violation of a bound, row or integrality (`lp::Model::viol`).
+//! largest violation of a bound, row or integrality (`lp::Model::viol`). The replayed objective is
+//! CVaR + `pen`, or `pen` alone (= −μᵀw plus any other terms) when μ is given.
 //!
 //! `herc` is the hierarchical equal-risk rule of Raffinot (2018) with the hypergraph's clusters in
 //! place of a correlation dendrogram and CVaR as the risk: within a cluster w_i ∝ 1/CVaR_i, and
@@ -40,7 +45,7 @@ use pf::cv::cvar;
 pub type Rob<'a> = (&'a [Vec<usize>], &'a [f64], f64);
 
 /// The data of one program; `c` = (cluster of each stock, m), `e` = (tail hyperedges, θ),
-/// `bench` = w_B, `w0` = (w⁰, κ), `rob` = (hyperedges, δ, Γ).
+/// `bench` = w_B, `w0` = (w⁰, κ), `rob` = (hyperedges, δ, Γ), `mu` = (μ, CVaR budget c).
 #[derive(Clone, Copy)]
 pub struct Spec<'a> {
     pub b: f64,
@@ -54,13 +59,14 @@ pub struct Spec<'a> {
     pub bench: Option<&'a [f64]>,
     pub w0: Option<(&'a [f64], f64)>,
     pub rob: Option<Rob<'a>>,
+    pub mu: Option<(&'a [f64], f64)>,
     pub time: f64,
 }
 
 impl Spec<'_> {
     /// The base program: CVaR at level b, at most k names of weight at most ub.
     pub fn new(b: f64, k: usize, ub: f64, time: f64) -> Spec<'static> {
-        Spec { b, k, ub, zp: None, cand: None, c: None, e: None, bench: None, w0: None, rob: None, time }
+        Spec { b, k, ub, zp: None, cand: None, c: None, e: None, bench: None, w0: None, rob: None, mu: None, time }
     }
 }
 
@@ -92,14 +98,22 @@ pub struct Out {
 pub fn solve(x: &Win, s: &Spec) -> Option<Out> {
     let (t, n) = (x.t, x.n);
     let mut m = Model::new(false);
-    let w: Vec<usize> = (0..n).map(|_| m.var(0.0, s.ub, 0.0)).collect();
+    let w: Vec<usize> = (0..n).map(|i| m.var(0.0, s.ub, s.mu.map_or(0.0, |(mu, _)| -mu[i]))).collect();
+    // CVaR's weight in the objective: 1, or 0 when it is the budget row instead.
+    let r = if s.mu.is_some() { 0.0 } else { 1.0 };
     let z: Vec<usize> = (0..n).map(|i| m.int(0.0, if s.cand.is_none_or(|a| a[i]) { 1.0 } else { 0.0 }, 0.0)).collect();
-    let al = m.var(-lp::INF, lp::INF, 1.0);
+    let al = m.var(-lp::INF, lp::INF, r);
+    let q = 1.0 / ((1.0 - s.b) * t as f64);
+    let mut us = Vec::with_capacity(t);
     for k in 0..t {
-        let u = m.var(0.0, lp::INF, 1.0 / ((1.0 - s.b) * t as f64));
+        let u = m.var(0.0, lp::INF, r * q);
+        us.push(u);
         // X_t w + α + u_t ≥ X_t w_B (w_B = 0 without a benchmark)
         let rhs = s.bench.map_or(0.0, |wb| (0..n).map(|i| x.at(k, i) * wb[i]).sum());
         m.ge((0..n).map(|i| (w[i], x.at(k, i))).chain([(al, 1.0), (u, 1.0)]), rhs);
+    }
+    if let Some((_, c)) = s.mu {
+        m.le([(al, 1.0)].into_iter().chain(us.iter().map(|&u| (u, q))), c);
     }
     if let Some((w0, kap)) = s.w0 {
         for i in 0..n {
@@ -146,7 +160,8 @@ pub fn solve(x: &Win, s: &Spec) -> Option<Out> {
         None => x.loss(&wv),
     };
     let pen = s.w0.map_or(0.0, |(w0, kap)| kap * wv.iter().zip(w0).map(|(a, b)| (a - b).abs()).sum::<f64>())
-        + s.rob.map_or(0.0, |(e, d, g)| worst(e, d, g, &wv));
+        + s.rob.map_or(0.0, |(e, d, g)| worst(e, d, g, &wv))
+        - s.mu.map_or(0.0, |(mu, _)| mu.iter().zip(&wv).map(|(a, b)| a * b).sum::<f64>());
     Some(Out {
         cvar: cvar(&loss, s.b),
         pen,
@@ -278,6 +293,24 @@ mod tests {
         assert!((o.cvar - o.obj).abs() < 1e-6 && o.obj <= 1e-6);
         let o = solve(&x, &Spec { bench: Some(&wb), ..base }).unwrap();
         assert!((o.cvar - o.obj).abs() < 1e-6 && o.obj > 0.0);
+    }
+
+    #[test]
+    fn scores_fill_the_cvar_budget() {
+        let x = win();
+        let base = Spec::new(0.9, 4, 0.4, 60.0);
+        let free = solve(&x, &base).unwrap();
+        let mu: Vec<f64> = (0..12).map(|i| i as f64 / 11.0).collect();
+        let score = |w: &[f64]| mu.iter().zip(w).map(|(a, b)| a * b).sum::<f64>();
+        // A budget 25% above the minimum: the replay is −μᵀw, the budget holds, and the minimum-CVaR
+        // point is feasible, so the score is at least its score.
+        let c = 1.25 * free.cvar;
+        let o = solve(&x, &Spec { mu: Some((&mu, c)), ..base }).unwrap();
+        assert!((o.pen - o.obj).abs() < 1e-6 && (o.pen + score(&o.w)).abs() < 1e-12 && o.viol < 1e-6);
+        assert!(o.cvar <= c + 1e-6 && score(&o.w) >= score(&free.w) - 1e-6);
+        // No binding budget: the K = 4 names of weight at most 0.4 with the highest scores.
+        let o = solve(&x, &Spec { mu: Some((&mu, 1.0)), ..base }).unwrap();
+        assert!((score(&o.w) - (0.4 * (11.0 + 10.0) + 0.2 * 9.0) / 11.0).abs() < 1e-6);
     }
 
     #[test]

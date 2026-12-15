@@ -12,6 +12,16 @@
 //!   by one, each a nest point when removed: its hyperedges form a chain under inclusion (Duchet 1978;
 //!   Brouwer and Kolen 1980). The incidence matrix of E is then totally balanced (Anstee and Farber
 //!   1984), so the packing and covering LPs it defines have integral optima.
+//! - Conformal: every clique of the 2-section (the graph joining two vertices when some hyperedge
+//!   holds both) lies in a hyperedge. Decided by Gilmore's criterion (Berge, Hypergraphs 1989,
+//!   §1.2, Theorem 3): for any three hyperedges, (e₁∩e₂) ∪ (e₂∩e₃) ∪ (e₁∩e₃) lies in a hyperedge.
+//!   E is α-acyclic iff it is conformal and its 2-section is chordal (Beeri, Fagin, Maier and
+//!   Yannakakis 1983). Conformality is what decides whether the pairwise reduction loses E: the
+//!   maximal cliques of the 2-section are the only sets a pairwise observer can name, and they are
+//!   E's maximal hyperedges exactly when E is conformal.
+//!
+//! `cliques` lists the maximal cliques of the 2-section by Bron and Kerbosch (1973) with the pivot
+//! of Tomita, Tanaka and Takahashi (2006); the count can be exponential, so it stops at a limit.
 
 use std::collections::BTreeSet;
 
@@ -77,6 +87,83 @@ pub fn alpha(e: &[Vec<usize>]) -> bool {
     }
 }
 
+/// E is conformal (Gilmore's criterion over all triples, repeats included).
+pub fn conformal(e: &[Vec<usize>]) -> bool {
+    let e = sorted(e);
+    let m = e.len();
+    let inter = |a: &[usize], b: &[usize]| a.iter().copied().filter(|v| b.binary_search(v).is_ok()).collect::<Vec<_>>();
+    for i in 0..m {
+        for j in i + 1..m {
+            let ij = inter(&e[i], &e[j]);
+            for k in j + 1..m {
+                let mut s: Vec<usize> =
+                    ij.iter().copied().chain(inter(&e[j], &e[k])).chain(inter(&e[i], &e[k])).collect();
+                s.sort_unstable();
+                s.dedup();
+                if s.len() > 1 && !e.iter().any(|h| subset(&s, h)) {
+                    return false;
+                }
+            }
+        }
+    }
+    true
+}
+
+/// The maximal cliques of the 2-section of E, each sorted; None when there are more than `limit`.
+pub fn cliques(e: &[Vec<usize>], limit: usize) -> Option<Vec<Vec<usize>>> {
+    let n = e.iter().flatten().max().map_or(0, |&v| v + 1);
+    let mut adj = vec![vec![false; n]; n];
+    for h in e {
+        for &u in h {
+            for &v in h {
+                adj[u][v] |= u != v;
+            }
+        }
+    }
+    let p: Vec<usize> = e.iter().flatten().copied().collect::<BTreeSet<_>>().into_iter().collect();
+    let mut out = vec![];
+    // Bron–Kerbosch with pivot: R the clique, P its candidates, X the excluded; false past the limit.
+    fn bk(
+        adj: &[Vec<bool>],
+        r: &mut Vec<usize>,
+        p: Vec<usize>,
+        mut x: Vec<usize>,
+        out: &mut Vec<Vec<usize>>,
+        limit: usize,
+    ) -> bool {
+        if p.is_empty() && x.is_empty() {
+            let mut c = r.clone();
+            c.sort_unstable();
+            out.push(c);
+            return out.len() <= limit;
+        }
+        let u = p.iter().chain(&x).copied().max_by_key(|&u| p.iter().filter(|&&v| adj[u][v]).count()).unwrap();
+        let mut p = p;
+        for v in p.clone().into_iter().filter(|&v| !adj[u][v]) {
+            r.push(v);
+            let ok = bk(
+                adj,
+                r,
+                p.iter().copied().filter(|&w| adj[v][w]).collect(),
+                x.iter().copied().filter(|&w| adj[v][w]).collect(),
+                out,
+                limit,
+            );
+            r.pop();
+            if !ok {
+                return false;
+            }
+            p.retain(|&w| w != v);
+            x.push(v);
+        }
+        true
+    }
+    if p.is_empty() {
+        return Some(out);
+    }
+    bk(&adj, &mut vec![], p, vec![], &mut out, limit).then_some(out)
+}
+
 /// E is β-acyclic: nest points can be removed until no vertex is left.
 pub fn beta(e: &[Vec<usize>]) -> bool {
     let mut e = sorted(e);
@@ -119,6 +206,41 @@ mod tests {
         let cov = vec![vec![0, 1], vec![1, 2], vec![0, 2], vec![0, 1, 2]];
         assert!(alpha(&cov) && !beta(&cov));
         assert!(alpha(&[]) && beta(&[]) && crossings(&[]) == 0);
+        // Conformality: the bare triangle's clique 012 lies in no hyperedge; the covered one is conformal.
+        assert!(!conformal(&tri) && conformal(&cov) && conformal(&[]));
+        assert_eq!(cliques(&[], 0), Some(vec![]));
+        assert_eq!(cliques(&tri, 10), Some(vec![vec![0, 1, 2]]));
+        assert_eq!(cliques(&path, 10), Some(vec![vec![0, 1], vec![1, 2], vec![2, 3]]));
+        assert_eq!(cliques(&tri, 0), None);
+    }
+
+    /// Gilmore's criterion agrees with the clique definition, α-acyclic implies conformal, and the
+    /// maximal cliques are maximal and pairwise distinct, on random families.
+    #[test]
+    fn conformal_agrees_with_cliques() {
+        let mut s = 777u64;
+        let mut next = || {
+            s ^= s << 13;
+            s ^= s >> 7;
+            s ^= s << 17;
+            s
+        };
+        for _ in 0..3000 {
+            let m = (next() % 6 + 1) as usize;
+            let e: Vec<Vec<usize>> = (0..m)
+                .map(|_| (0..7).filter(|_| next() % 3 == 0).collect::<Vec<_>>())
+                .filter(|h| h.len() >= 2)
+                .collect();
+            let c = cliques(&e, 1000).unwrap();
+            let by_cliques = c.iter().all(|q| e.iter().any(|h| subset(q, &sorted(std::slice::from_ref(h))[0])));
+            assert_eq!(conformal(&e), by_cliques, "{e:?}");
+            if alpha(&e) {
+                assert!(conformal(&e), "{e:?}");
+            }
+            for (i, a) in c.iter().enumerate() {
+                assert!(c.iter().enumerate().all(|(j, b)| i == j || !subset(a, b)), "{c:?}");
+            }
+        }
     }
 
     /// β-acyclic implies α-acyclic, and laminar implies β-acyclic, on random families.

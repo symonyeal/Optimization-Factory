@@ -237,7 +237,7 @@ pub fn row(ms: &[Month], rule: &str) -> Row {
         lim: st("Limit"),
         none: st("None"),
         gap: mx(&|h| h.gap),
-        rep: mx(&|h| (h.cvar + h.pen - h.obj).abs()),
+        rep: mx(&|h| h.replay().abs()),
         viol: mx(&|h| h.viol),
         secs: hs.iter().map(|h| h.secs).sum::<f64>() / n,
     }
@@ -368,12 +368,17 @@ pub fn table(ms: &[Month]) -> String {
         ("lcvar", "hcvar"),
         ("rcvar", "hcvar"),
         ("tcvar", "hcvar"),
+        ("acvar", "cvar"),
+        ("hacvar", "acvar"),
+        ("hacvar", "hcvar"),
         ("hmom", "mom"),
         ("herc", "ew"),
         ("htrack", "track"),
         ("cvar", "vw"),
         ("hcvar", "vw"),
         ("tcvar", "vw"),
+        ("acvar", "vw"),
+        ("hacvar", "vw"),
     ] {
         if !available.contains(&x) || !available.contains(&y) {
             continue;
@@ -463,6 +468,7 @@ mod tests {
             pen: 0.0,
             viol: 0.0,
             secs: 0.0,
+            cap: 0.0,
         }
     }
 

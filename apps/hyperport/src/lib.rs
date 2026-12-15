@@ -24,6 +24,7 @@ pub mod panel;
 pub mod prop;
 pub mod spec;
 pub mod stats;
+pub mod sweep;
 pub mod track;
 
 /// A return window X.

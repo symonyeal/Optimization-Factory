@@ -20,6 +20,11 @@
 //!            (C per dollar traded, spread over a month of trading days); months run in order
 //!   iht .... the cvar program by iterative hard thresholding on smoothed CVaR (Beck 2014, §9.5),
 //!            from the K largest capitalisations: the first-order point against the MILP's optimum
+//!   acvar .. max μᵀw over the cvar constraints with CVaR at most (1 + ρ) times cvar's minimum,
+//!            μ the cross-sectional z-score of momentum clipped to [−3, 3]: the mean–CVaR frontier
+//!            point with a return forecast (Jegadeesh and Titman 1993) and a fixed risk budget
+//!   hacvar . acvar over hcvar's rows with μ the z-score of the momentum smoothed on G (as hmom),
+//!            budget (1 + ρ) times hcvar's minimum
 //!   track .. min CVaR of the return relative to vw over K representatives chosen by the p-median
 //!            model on correlations                 htrack . the same with Zhou's Θ of G as similarity
 //! Momentum is the window's compound return without its last 21 days (12-1 momentum when T = 252).
@@ -36,7 +41,8 @@ use std::time::Instant;
 
 /// n, T, K, β, ū; kn neighbours per co-movement hyperedge; tail hyperedges of at most s·n stocks;
 /// nc clusters (and learned-graph components) with at most m names each; tail exposure θ; ranking
-/// α; seconds per MILP; cost C per dollar traded (tcvar).
+/// α; seconds per MILP; cost C per dollar traded (tcvar); CVaR budget ρ above the minimum (acvar);
+/// the sweep's structures (`sweep`).
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Cfg {
     pub n: usize,
@@ -53,6 +59,11 @@ pub struct Cfg {
     pub time: f64,
     #[serde(default)]
     pub cost: f64,
+    #[serde(default)]
+    pub rho: f64,
+    /// The sweep's structures to run; empty runs all.
+    #[serde(default)]
+    pub only: Vec<String>,
 }
 
 impl Default for Cfg {
@@ -71,18 +82,21 @@ impl Default for Cfg {
             alpha: 0.5,
             time: 30.0,
             cost: 0.001,
+            rho: 0.25,
+            only: vec![],
         }
     }
 }
 
-pub const RULES: [&str; 16] = [
+pub const RULES: [&str; 18] = [
     "ew", "vw", "cvar", "iht", "hcvar", "herc", "mom", "hmom", "lcvar", "rcvar", "tcvar", "track", "htrack", "pcvar",
-    "greedy", "gcvar",
+    "greedy", "acvar", "hacvar", "gcvar",
 ];
 
 /// One rule's month: weights at τ and drifted to τ' (PERMNO, weight; nonzero only), the holding
 /// return, and for a MILP its status, objective, bound, gap, nodes, replayed CVaR and extra terms
-/// (objective = cvar + pen), violation, seconds.
+/// (objective = cvar + pen), violation, seconds; `cap` is the CVaR budget of acvar and hacvar, whose
+/// objective is pen alone (−μᵀw), and 0 otherwise.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Hold {
     pub rule: String,
@@ -99,6 +113,15 @@ pub struct Hold {
     pub pen: f64,
     pub viol: f64,
     pub secs: f64,
+    #[serde(default)]
+    pub cap: f64,
+}
+
+impl Hold {
+    /// The replayed objective less the solver's.
+    pub fn replay(&self) -> f64 {
+        (if self.cap > 0.0 { 0.0 } else { self.cvar }) + self.pen - self.obj
+    }
 }
 
 /// A holding month ym (yyyymm) with its T-bill return and the hypergraph of its formation window:
@@ -135,7 +158,7 @@ pub fn ends(day: &[u32]) -> Vec<usize> {
     (0..day.len()).filter(|&i| i + 1 == day.len() || day[i + 1] / 100 != day[i] / 100).collect()
 }
 
-fn z(v: &[f64]) -> Vec<f64> {
+pub(crate) fn z(v: &[f64]) -> Vec<f64> {
     let n = v.len() as f64;
     let m = v.iter().sum::<f64>() / n;
     let s = (v.iter().map(|x| (x - m) * (x - m)).sum::<f64>() / n).sqrt();
@@ -263,7 +286,7 @@ pub fn form(p: &Panel, c: &Cfg, tau: usize, tau1: usize) -> Option<Form> {
 
 impl Form {
     /// The month of weights w: its holding return and drifted weights, with the solve o.
-    fn hold(&self, rule: &str, w: Vec<f64>, o: Option<Out>, secs: f64) -> Hold {
+    pub(crate) fn hold(&self, rule: &str, w: Vec<f64>, o: Option<Out>, secs: f64) -> Hold {
         let n = w.len();
         let ret: f64 = (0..n).map(|i| w[i] * (self.g[i] - 1.0)).sum();
         let pick = |v: &dyn Fn(usize) -> f64| (0..n).filter(|&i| w[i] > 1e-9).map(|i| (self.id[i], v(i))).collect();
@@ -284,16 +307,17 @@ impl Form {
             pen,
             viol,
             secs,
+            cap: 0.0,
         }
     }
 
     /// No feasible point within the limit: hold 1/n and record it.
-    fn none(&self, rule: &str, secs: f64) -> Hold {
+    pub(crate) fn none(&self, rule: &str, secs: f64) -> Hold {
         let n = self.x.n;
         Hold { st: Some("None".into()), ..self.hold(rule, vec![1.0 / n as f64; n], None, secs) }
     }
 
-    fn milp(&self, rule: &str, s: Spec, t: Instant) -> Hold {
+    pub(crate) fn milp(&self, rule: &str, s: Spec, t: Instant) -> Hold {
         match solve(&self.x, &s) {
             Some(o) => self.hold(rule, o.w.clone(), Some(o), t.elapsed().as_secs_f64()),
             None => self.none(rule, t.elapsed().as_secs_f64()),
@@ -308,6 +332,15 @@ impl Form {
         let cv = cvar(&self.x.loss(&w), c.b);
         let secs = t.elapsed().as_secs_f64();
         Hold { st: Some("Iht".into()), obj: cv, cvar: cv, nodes: steps as i64, ..self.hold("iht", w, None, secs) }
+    }
+
+    /// max μᵀw over the rows of s with CVaR at most c; no solve when the minimum c is unknown (0).
+    pub(crate) fn scored(&self, rule: &str, s: Spec, mu: &[f64], c: f64) -> Hold {
+        let t = Instant::now();
+        if c <= 0.0 {
+            return self.none(rule, 0.0);
+        }
+        Hold { cap: c, ..self.milp(rule, Spec { mu: Some((mu, c)), ..s }, t) }
     }
 
     /// index tracking of vw over the p-median representatives of similarity ρ.
@@ -360,6 +393,8 @@ pub fn step(p: &Panel, c: &Cfg, tau: usize, tau1: usize) -> Option<Month> {
     let families = kg::build(&f, c, &mo);
     let props = prop::measure(&f, &families);
     let sm = f.gh.rank(&z(&mo), c.alpha);
+    let clip = |v: Vec<f64>| v.into_iter().map(|a| a.clamp(-3.0, 3.0)).collect::<Vec<_>>();
+    let (mu, hmu) = (clip(z(&mo)), clip(z(&sm)));
     let lg = learn::learn(x, c.nc, f.seed);
     let sd: Vec<f64> = (0..n)
         .map(|i| {
@@ -403,6 +438,14 @@ pub fn step(p: &Panel, c: &Cfg, tau: usize, tau1: usize) -> Option<Month> {
         Some(o) => Hold { st: Some("Greedy".into()), ..f.hold("greedy", o.w.clone(), Some(o), secs) },
         None => f.none("greedy", secs),
     });
+    // A rule held at 1/n has cvar 0 in its record, so its budget is unknown.
+    let budget = |r: &str| {
+        let h = h.iter().find(|h| h.rule == r).unwrap();
+        if h.st.as_deref() == Some("None") { 0.0 } else { (1.0 + c.rho) * h.cvar }
+    };
+    let (ba, bh) = (budget("cvar"), budget("hcvar"));
+    h.push(f.scored("acvar", base, &mu, ba));
+    h.push(f.scored("hacvar", Spec { c: Some((&f.cl, c.m)), e: Some((&f.e, c.th)), ..base }, &hmu, bh));
     Some(Month {
         greedy,
         props,
@@ -550,7 +593,8 @@ mod tests {
                     "{}: {st}",
                     h.rule
                 );
-                assert!(h.viol < 1e-6 && (h.cvar + h.pen - h.obj).abs() < 1e-6, "{} replay", h.rule);
+                assert!(h.viol < 1e-6 && h.replay().abs() < 1e-6, "{} replay", h.rule);
+                assert!(h.cap == 0.0 || h.cvar <= h.cap + 1e-6, "{} budget", h.rule);
                 assert!(h.w.len() <= c.k);
             }
         }

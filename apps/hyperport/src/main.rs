@@ -5,10 +5,11 @@
 //!                                          DIR holds the Parquet files of scripts/parquet.py;
 //!                                          KEY=VALUE overrides a field of bt::Cfg (e.g. n=200)
 //!   hp properties DIR OUT.json [FROM TO] [KEY=VALUE ...]   formation tests only
+//!   hp sweep DIR OUT.json [FROM TO] [KEY=VALUE ...]        structure × objective grid (`sweep`)
 //!   hp report OUT.json                     the Markdown tables of `stats::table`
 
 use hp::bt::{Cfg, Month, run};
-use hp::{bt, kg, panel, prop, stats};
+use hp::{bt, kg, panel, prop, stats, sweep};
 use rayon::prelude::*;
 use std::path::Path;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -17,7 +18,7 @@ fn main() {
     let a: Vec<String> = std::env::args().skip(1).collect();
     let a: Vec<&str> = a.iter().map(String::as_str).collect();
     match a.as_slice() {
-        [mode @ ("run" | "properties"), f, o, rest @ ..] => {
+        [mode @ ("run" | "properties" | "sweep"), f, o, rest @ ..] => {
             let p = panel::read(Path::new(f));
             let (kv, span): (Vec<&str>, Vec<&str>) = rest.iter().partition(|s| s.contains('='));
             let (from, to) = match span.as_slice() {
@@ -55,6 +56,14 @@ fn main() {
                 return;
             }
             let k = AtomicUsize::new(0);
+            if *mode == "sweep" {
+                let ms = sweep::run(&p, &c, from, to, |ym| {
+                    eprintln!("{ym} done ({})", k.fetch_add(1, Ordering::Relaxed) + 1);
+                });
+                let out = serde_json::json!({ "cfg": c, "months": ms });
+                std::fs::write(o, serde_json::to_string(&out).unwrap()).expect("write sweep");
+                return;
+            }
             let ms = run(&p, &c, from, to, |what, ym| {
                 eprintln!("{ym} {what} done ({})", k.fetch_add(1, Ordering::Relaxed) + 1);
             });
@@ -78,6 +87,6 @@ fn main() {
 }
 
 fn usage() -> ! {
-    eprintln!("usage: hp run|properties DIR OUT.json [FROM TO] [KEY=VALUE ...] | hp report OUT.json");
+    eprintln!("usage: hp run|properties|sweep DIR OUT.json [FROM TO] [KEY=VALUE ...] | hp report OUT.json");
     std::process::exit(2)
 }

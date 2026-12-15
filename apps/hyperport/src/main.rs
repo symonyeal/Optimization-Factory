@@ -1,7 +1,9 @@
 //! `hp`: run the backtest on the CRSP extract and print the results.
 //!
-//!   hp run DIR OUT.json [FROM TO]          backtest holding months FROM..=TO (yyyymm), default all;
-//!                                          DIR holds the Parquet files of scripts/parquet.py
+//!   hp run DIR OUT.json [FROM TO] [KEY=VALUE ...]
+//!                                          backtest holding months FROM..=TO (yyyymm), default all;
+//!                                          DIR holds the Parquet files of scripts/parquet.py;
+//!                                          KEY=VALUE overrides a field of bt::Cfg (e.g. n=200)
 //!   hp report OUT.json                     the Markdown tables of `stats::table`
 
 use hp::bt::{Cfg, Month, run};
@@ -15,15 +17,22 @@ fn main() {
     match a.as_slice() {
         ["run", f, o, rest @ ..] => {
             let p = panel::read(Path::new(f));
-            let (from, to) = match rest {
+            let (kv, span): (Vec<&str>, Vec<&str>) = rest.iter().partition(|s| s.contains('='));
+            let (from, to) = match span.as_slice() {
                 [x, y] => (x.parse().expect("FROM yyyymm"), y.parse().expect("TO yyyymm")),
                 [] => (0, u32::MAX),
                 _ => usage(),
             };
-            let c = Cfg::default();
+            let mut c = serde_json::to_value(Cfg::default()).unwrap();
+            for s in kv {
+                let (k, v) = s.split_once('=').unwrap();
+                assert!(c.get(k).is_some(), "no configuration field {k}");
+                c[k] = serde_json::from_str(v).unwrap_or_else(|_| panic!("{k}: not a number: {v}"));
+            }
+            let c: Cfg = serde_json::from_value(c).expect("configuration");
             let k = AtomicUsize::new(0);
-            let ms = run(&p, &c, from, to, |m| {
-                eprintln!("{} done ({} months)", m.ym, k.fetch_add(1, Ordering::Relaxed) + 1);
+            let ms = run(&p, &c, from, to, |what, ym| {
+                eprintln!("{ym} {what} done ({})", k.fetch_add(1, Ordering::Relaxed) + 1);
             });
             let rev = std::process::Command::new("git")
                 .args(["rev-parse", "HEAD"])
@@ -45,6 +54,6 @@ fn main() {
 }
 
 fn usage() -> ! {
-    eprintln!("usage: hp run DIR OUT.json [FROM TO] | hp report OUT.json");
+    eprintln!("usage: hp run DIR OUT.json [FROM TO] [KEY=VALUE ...] | hp report OUT.json");
     std::process::exit(2)
 }

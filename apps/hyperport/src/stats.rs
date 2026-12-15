@@ -8,8 +8,20 @@
 //!
 //! `diff` gives the annualised mean of e_a − e_b with its Newey–West t statistic (Bartlett kernel,
 //! L = 6 lags; Newey and West 1987).
+//!
+//! `sharpe` tests SR_a = SR_b by the HAC delta method of Ledoit and Wolf (2008, §3.1): with
+//! v_t = (e_a, e_b, e_a², e_b²) and SR = μ/√(γ − μ²), the difference has standard error
+//! √(∇fᵀ Ψ ∇f / T), Ψ the Bartlett HAC covariance of v_t (L = 6).
+//!
+//! `spa` is the test of superior predictive ability of Hansen (2005): H0 says no rule of a family
+//! beats a benchmark in mean monthly net excess return. Statistic max(0, max_k √T d̄_k/ω_k); the
+//! consistent p-value recentres each d̄_k at 0 unless d̄_k < −ω_k √(2 ln ln T / T), and resamples the
+//! differences by the stationary bootstrap of Politis and Romano (1994), mean block 6 months,
+//! B = 10 000 draws, fixed seed. Net returns charge C on the dollars traded each month (the first
+//! month, bought from cash, is not charged for any rule).
 
 use crate::bt::{Hold, Month, RULES};
+use base::rng::Rng;
 use pf::cv::cvar;
 use std::collections::HashMap;
 
@@ -45,6 +57,95 @@ fn hold<'a>(m: &'a Month, rule: &str) -> &'a Hold {
 
 fn excess(ms: &[Month], rule: &str) -> Vec<f64> {
     ms.iter().map(|m| hold(m, rule).ret - m.rf).collect()
+}
+
+/// Dollars traded in each month, Σ_i |w_i(m) − d_i(m − 1)|; 0 in the first month.
+fn traded(ms: &[Month], rule: &str) -> Vec<f64> {
+    let mut v = vec![0.0];
+    v.extend(ms.windows(2).map(|p| {
+        let d: HashMap<u32, f64> = hold(&p[0], rule).d.iter().copied().collect();
+        let a: HashMap<u32, f64> = hold(&p[1], rule).w.iter().copied().collect();
+        let k: std::collections::HashSet<u32> = d.keys().chain(a.keys()).copied().collect();
+        k.iter().map(|i| (a.get(i).unwrap_or(&0.0) - d.get(i).unwrap_or(&0.0)).abs()).sum::<f64>()
+    }));
+    v.truncate(ms.len());
+    v
+}
+
+/// Monthly excess return net of C per dollar traded.
+pub fn net(ms: &[Month], rule: &str) -> Vec<f64> {
+    excess(ms, rule).iter().zip(traded(ms, rule)).map(|(e, t)| e - C * t).collect()
+}
+
+/// The Bartlett HAC covariance (L = 6) of the series a and b.
+fn hac(a: &[f64], b: &[f64]) -> f64 {
+    let n = a.len();
+    let (ma, mb) = (a.iter().sum::<f64>() / n as f64, b.iter().sum::<f64>() / n as f64);
+    let g = |k: usize| {
+        (k..n).map(|t| (a[t] - ma) * (b[t - k] - mb) + (a[t - k] - ma) * (b[t] - mb)).sum::<f64>() / (2 * n) as f64
+    };
+    let l = 6;
+    g(0) + 2.0 * (1..=l.min(n - 1)).map(|k| (1.0 - k as f64 / (l + 1) as f64) * g(k)).sum::<f64>()
+}
+
+/// Annualised SR_a − SR_b and its Ledoit–Wolf HAC t statistic.
+pub fn sharpe(ms: &[Month], a: &str, b: &str) -> (f64, f64) {
+    let (x, y) = (excess(ms, a), excess(ms, b));
+    let n = x.len() as f64;
+    let v = [x.iter().map(|r| r * r).collect::<Vec<_>>(), y.iter().map(|r| r * r).collect(), x, y];
+    let m: Vec<f64> = v.iter().map(|s| s.iter().sum::<f64>() / n).collect();
+    // m = (γ_a, γ_b, μ_a, μ_b)
+    let (sa, sb) = (m[0] - m[2] * m[2], m[1] - m[3] * m[3]);
+    let d = m[2] / sa.sqrt() - m[3] / sb.sqrt();
+    if d == 0.0 {
+        return (0.0, 0.0);
+    }
+    let gr = [-m[2] / (2.0 * sa.powf(1.5)), m[3] / (2.0 * sb.powf(1.5)), m[0] / sa.powf(1.5), -m[1] / sb.powf(1.5)];
+    let var: f64 =
+        (0..4).flat_map(|i| (0..4).map(move |j| (i, j))).map(|(i, j)| gr[i] * gr[j] * hac(&v[i], &v[j])).sum();
+    (12f64.sqrt() * d, d / (var / n).sqrt())
+}
+
+/// Tracking error and information ratio of a rule against vw, annualised.
+pub fn active(ms: &[Month], rule: &str) -> (f64, f64) {
+    let a: Vec<f64> = ms.iter().map(|m| hold(m, rule).ret - hold(m, "vw").ret).collect();
+    let n = a.len() as f64;
+    let mu = a.iter().sum::<f64>() / n;
+    let te = 12f64.sqrt() * (a.iter().map(|x| (x - mu) * (x - mu)).sum::<f64>() / (n - 1.0)).sqrt();
+    (te, 12.0 * mu / te)
+}
+
+/// Hansen's consistent SPA p-value of the family `rules` against `bench` on net excess returns.
+pub fn spa(ms: &[Month], rules: &[&str], bench: &str) -> f64 {
+    let b = net(ms, bench);
+    let d: Vec<Vec<f64>> = rules.iter().map(|r| net(ms, r).iter().zip(&b).map(|(x, y)| x - y).collect()).collect();
+    let (n, kk) = (b.len(), d.len());
+    let nf = n as f64;
+    let db: Vec<f64> = d.iter().map(|v| v.iter().sum::<f64>() / nf).collect();
+    // Stationary bootstrap: each step starts a new block with probability 1/6.
+    let mut rng = Rng::new(20_051);
+    let bm: Vec<Vec<f64>> = (0..10_000)
+        .map(|_| {
+            let mut s = vec![0.0; kk];
+            let mut i = rng.below(n as u64) as usize;
+            for _ in 0..n {
+                for k in 0..kk {
+                    s[k] += d[k][i];
+                }
+                i = if rng.unit() < 1.0 / 6.0 { rng.below(n as u64) as usize } else { (i + 1) % n };
+            }
+            s.iter().map(|x| x / nf).collect()
+        })
+        .collect();
+    let om: Vec<f64> = (0..kk)
+        .map(|k| (nf * bm.iter().map(|m| (m[k] - db[k]).powi(2)).sum::<f64>() / bm.len() as f64).sqrt())
+        .collect();
+    let stat = |m: &dyn Fn(usize) -> f64| (0..kk).map(|k| nf.sqrt() * m(k) / om[k]).fold(0.0, f64::max);
+    let t = stat(&|k| db[k]);
+    let g: Vec<f64> =
+        (0..kk).map(|k| if db[k] >= -om[k] * (2.0 * nf.ln().ln() / nf).sqrt() { 0.0 } else { db[k] }).collect();
+    let hits = bm.iter().filter(|m| stat(&|k| m[k] - db[k] + g[k]) >= t).count();
+    hits as f64 / bm.len() as f64
 }
 
 pub fn row(ms: &[Month], rule: &str) -> Row {
@@ -87,7 +188,7 @@ pub fn row(ms: &[Month], rule: &str) -> Row {
         lim: st("Limit"),
         none: st("None"),
         gap: mx(&|h| h.gap),
-        rep: mx(&|h| (h.cvar - h.obj).abs()),
+        rep: mx(&|h| (h.cvar + h.pen - h.obj).abs()),
         viol: mx(&|h| h.viol),
         secs: hs.iter().map(|h| h.secs).sum::<f64>() / n,
     }
@@ -135,14 +236,38 @@ pub fn table(ms: &[Month]) -> String {
             r.rule, r.opt, r.lim, r.none, r.gap, r.rep, r.viol, r.secs
         );
     }
-    s += "\n| Comparison | Mean difference | Net of 10 bps | Newey–West t (gross) |\n| --- | ---: | ---: | ---: |\n";
+    s += "\n| Comparison | Mean difference | Net of 10 bps | Newey–West t (gross) | Sharpe difference | Ledoit–Wolf t |\n";
+    s += "| --- | ---: | ---: | ---: | ---: | ---: |\n";
     let turn = |r: &str| rows.iter().find(|w| w.rule == r).map_or(0.0, |w| w.turn);
-    for (x, y) in [("hcvar", "cvar"), ("hmom", "mom"), ("herc", "ew"), ("cvar", "ew"), ("cvar", "vw"), ("hcvar", "vw")]
-    {
+    for (x, y) in [
+        ("hcvar", "cvar"),
+        ("lcvar", "hcvar"),
+        ("rcvar", "hcvar"),
+        ("tcvar", "hcvar"),
+        ("hmom", "mom"),
+        ("herc", "ew"),
+        ("htrack", "track"),
+        ("cvar", "vw"),
+        ("hcvar", "vw"),
+        ("tcvar", "vw"),
+    ] {
         let (m, t) = diff(ms, x, y);
+        let (ds, ts) = sharpe(ms, x, y);
         let net = m - 12.0 * 2.0 * (turn(x) - turn(y)) * C;
-        s += &format!("| {x} − {y} | {:.2}% | {:.2}% | {:.2} |\n", 100.0 * m, 100.0 * net, t);
+        s += &format!("| {x} − {y} | {:.2}% | {:.2}% | {:.2} | {ds:.2} | {ts:.2} |\n", 100.0 * m, 100.0 * net, t);
     }
+    s += "\n| Rule | Tracking error vs vw | Information ratio |\n| --- | ---: | ---: |\n";
+    for r in RULES.iter().filter(|&&r| r != "vw") {
+        let (te, ir) = active(ms, r);
+        s += &format!("| {r} | {:.2}% | {ir:.2} |\n", 100.0 * te);
+    }
+    let others: Vec<&str> = RULES.iter().copied().filter(|&r| r != "vw").collect();
+    s += &format!(
+        "\nHansen SPA p-values, net of 10 bps: some rule beats vw {:.3}; some hypergraph variant (hcvar, lcvar, rcvar, \
+         tcvar) beats cvar {:.3}.\n",
+        spa(ms, &others, "vw"),
+        spa(ms, &["hcvar", "lcvar", "rcvar", "tcvar"], "cvar")
+    );
     let edges = ms.iter().map(|m| m.edges as f64).sum::<f64>() / ms.len() as f64;
     let tails = ms.iter().map(|m| m.tails as f64).sum::<f64>() / ms.len() as f64;
     let nc = ms.iter().map(|m| m.ncut).sum::<f64>() / ms.len() as f64;
@@ -150,6 +275,14 @@ pub fn table(ms: &[Month]) -> String {
     s += &format!(
         "\nHypergraph per formation window, mean: {edges:.0} hyperedges ({tails:.0} tail), Ncut of the clusters {nc:.2}. \
          Universe members that left CRSP during a holding month with no delisting return: {nodl}.\n"
+    );
+    let k = ms.len() as f64;
+    s += &format!(
+        "Learned graph, mean: ν {:.1}, {:.0} iterations, {:.0} edges, {:.1} components (zero Laplacian eigenvalues).\n",
+        ms.iter().map(|m| m.lnu).sum::<f64>() / k,
+        ms.iter().map(|m| m.liters as f64).sum::<f64>() / k,
+        ms.iter().map(|m| m.ledges as f64).sum::<f64>() / k,
+        ms.iter().map(|m| m.lcomps as f64).sum::<f64>() / k,
     );
     s
 }
@@ -170,6 +303,7 @@ mod tests {
             gap: 0.0,
             nodes: -1,
             cvar: 0.0,
+            pen: 0.0,
             viol: 0.0,
             secs: 0.0,
         }
@@ -190,6 +324,10 @@ mod tests {
                 ncut: 0.0,
                 cutnet: 0.0,
                 nodl: 0,
+                lnu: 0.0,
+                liters: 0,
+                lcomps: 0,
+                ledges: 0,
                 h: vec![h("x", r, vec![(i, 1.0)], vec![(i, 1.0)])],
             })
             .collect();
@@ -202,5 +340,44 @@ mod tests {
         assert!((r.cvar - 0.2).abs() < 1e-12);
         let (m, _) = diff(&ms, "x", "x");
         assert_eq!(m, 0.0);
+        // Net: the second month trades 2 dollars (sell 1, buy 2), the third none.
+        let e = net(&ms, "x");
+        assert!((e[0] - 0.1).abs() < 1e-15 && (e[1] - (-0.2 - 2.0 * C)).abs() < 1e-15 && (e[2] - 0.1).abs() < 1e-15);
+    }
+
+    fn months(a: &[f64], b: &[f64]) -> Vec<Month> {
+        a.iter()
+            .zip(b)
+            .enumerate()
+            .map(|(k, (&x, &y))| Month {
+                ym: 200001 + k as u32,
+                rf: 0.0,
+                edges: 0,
+                tails: 0,
+                ncut: 0.0,
+                cutnet: 0.0,
+                nodl: 0,
+                lnu: 0.0,
+                liters: 0,
+                lcomps: 0,
+                ledges: 0,
+                h: vec![h("a", x, vec![(1, 1.0)], vec![(1, 1.0)]), h("b", y, vec![(1, 1.0)], vec![(1, 1.0)])],
+            })
+            .collect()
+    }
+
+    #[test]
+    fn sharpe_test_and_spa_on_known_series() {
+        let mut r = Rng::new(7);
+        let a: Vec<f64> = (0..600).map(|_| 0.02 + 0.04 * (r.unit() - 0.5)).collect();
+        let b: Vec<f64> = (0..600).map(|_| 0.04 * (r.unit() - 0.5)).collect();
+        let ms = months(&a, &b);
+        // Identical series: no difference.
+        assert_eq!(sharpe(&ms, "a", "a"), (0.0, 0.0));
+        // a: monthly Sharpe ≈ 0.02/0.0115 ≈ 1.7, b ≈ 0: a large, significant difference.
+        let (d, t) = sharpe(&ms, "a", "b");
+        assert!(d > 4.0 && t > 10.0, "{d} {t}");
+        assert!(spa(&ms, &["a"], "b") < 0.01);
+        assert!(spa(&ms, &["b"], "a") > 0.5);
     }
 }

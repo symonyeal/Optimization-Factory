@@ -1,9 +1,10 @@
 //! Return hypergraphs of US stocks inside sparse CVaR portfolios.
 //!
 //! Core (no I/O): `hg` builds hyperedges from a return window, `spec` clusters the hypergraph by
-//! Zhou's normalized cut, `model` states the portfolio rules, `bt` runs the monthly backtest and
-//! `stats` summarises it. Shell: `panel` reads the CRSP extract and its binary cache; `main` is the
-//! `hp` program.
+//! Zhou's normalized cut, `learn` learns a sparse k-component graph from heavy-tailed returns,
+//! `model` states the portfolio programs, `track` picks index-tracking representatives, `bt` runs
+//! the monthly backtest and `stats` summarises and tests it. Shell: `panel` reads the Parquet copy
+//! of the CRSP extract; `main` is the `hp` program.
 //!
 //! Legend
 //!   X ...... return window, T × n, row-major X[t n + i]; a missing return is 0
@@ -14,10 +15,12 @@
 
 pub mod bt;
 pub mod hg;
+pub mod learn;
 pub mod model;
 pub mod panel;
 pub mod spec;
 pub mod stats;
+pub mod track;
 
 /// A return window X.
 #[derive(Clone, Debug)]

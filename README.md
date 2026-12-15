@@ -54,6 +54,7 @@ Every algorithm below is written in this repository. The exact ones are tested a
 | `apps/roads` | Shortest paths on city road networks with traffic updates (`route`, [README](apps/roads/README.md)) |
 | `apps/panels` | Minimum supplier panels and certified alternatives under supplier failure (`srl`, GPL-3.0-or-later, [README](apps/panels/README.md)) |
 | `apps/examples` | 38 cases from Gurobi's modeling-examples on `lp` and `hyper`, the `mmi` program and their data (Apache-2.0; [README](apps/examples/README.md)) |
+| `apps/hyperport` | Return hypergraphs of US stocks (co-movement and joint-tail hyperedges, Zhou spectral clusters) inside cardinality-constrained CVaR MILPs, backtested on the CRSP daily file (`hp`, [README](apps/hyperport/README.md)) |
 | `apps/supply` | Minimal disruption sets in battery and solar supply chains, capacity optimization and risk estimates; its own Cargo workspace on HiGHS 1.12 ([README](apps/supply/README.md)) |
 | `apps/vqcc` | MILP, MINLP and combinatorial search for the Verifiable Quantum Circuit Compilation benchmarks ([README](apps/vqcc/README.md)) |
 | `apps/dualization` | Hypergraph dualization and symmetry: Fredman-Khachiyan algorithms, MSc thesis research and Lean 4 proofs (GPL-3.0, [README](apps/dualization/README.md)) |

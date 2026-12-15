@@ -3,7 +3,8 @@
 //! Excess return e_m = r_m − rf_m. Annualised mean 12 ē, volatility √12 s(e), Sharpe ratio their
 //! quotient. CVaR_0.95 of the monthly losses −r (`pf::cv::cvar`). Maximum drawdown of the wealth
 //! Π(1 + r_m). Turnover in month m: ½ Σ_i |w_i(m) − d_i(m − 1)|, d the drifted weights of the
-//! month before (the first month counts from cash, so it is excluded from the mean).
+//! month before (the first month counts from cash, so it is excluded from the mean). The net mean
+//! charges C = 10 basis points per dollar traded on both sides: 12 · 2 · turnover · C a year.
 //!
 //! `diff` gives the annualised mean of e_a − e_b with its Newey–West t statistic (Bartlett kernel,
 //! L = 6 lags; Newey and West 1987).
@@ -11,6 +12,8 @@
 use crate::bt::{Hold, Month, RULES};
 use pf::cv::cvar;
 use std::collections::HashMap;
+
+const C: f64 = 0.001;
 
 /// One rule's row: months, annual mean excess, volatility, Sharpe, monthly CVaR, maximum drawdown,
 /// final wealth, mean turnover and holdings; for MILPs the counts of optimal, limit and fallback
@@ -107,13 +110,14 @@ pub fn table(ms: &[Month]) -> String {
     let (a, b) = (ms.first().map_or(0, |m| m.ym), ms.last().map_or(0, |m| m.ym));
     let mut s =
         format!("Holding months {a} to {b} ({} months). Returns in excess of the T-bill; annualised.\n\n", ms.len());
-    s += "| Rule | Mean | Volatility | Sharpe | Monthly CVaR 95% | Max drawdown | Wealth of $1 | Turnover | Names |\n";
-    s += "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |\n";
+    s += "| Rule | Mean | Mean net of 10 bps | Volatility | Sharpe | Monthly CVaR 95% | Max drawdown | Wealth of $1 | Turnover | Names |\n";
+    s += "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |\n";
     for r in &rows {
         s += &format!(
-            "| {} | {:.2}% | {:.2}% | {:.2} | {:.2}% | {:.1}% | {:.2} | {:.1}% | {:.1} |\n",
+            "| {} | {:.2}% | {:.2}% | {:.2}% | {:.2} | {:.2}% | {:.1}% | {:.2} | {:.1}% | {:.1} |\n",
             r.rule,
             100.0 * r.mu,
+            100.0 * (r.mu - 12.0 * 2.0 * r.turn * C),
             100.0 * r.vol,
             r.sr,
             100.0 * r.cvar,
@@ -131,11 +135,13 @@ pub fn table(ms: &[Month]) -> String {
             r.rule, r.opt, r.lim, r.none, r.gap, r.rep, r.viol, r.secs
         );
     }
-    s += "\n| Comparison | Mean difference | Newey–West t |\n| --- | ---: | ---: |\n";
+    s += "\n| Comparison | Mean difference | Net of 10 bps | Newey–West t (gross) |\n| --- | ---: | ---: | ---: |\n";
+    let turn = |r: &str| rows.iter().find(|w| w.rule == r).map_or(0.0, |w| w.turn);
     for (x, y) in [("hcvar", "cvar"), ("hmom", "mom"), ("herc", "ew"), ("cvar", "ew"), ("cvar", "vw"), ("hcvar", "vw")]
     {
         let (m, t) = diff(ms, x, y);
-        s += &format!("| {x} − {y} | {:.2}% | {:.2} |\n", 100.0 * m, t);
+        let net = m - 12.0 * 2.0 * (turn(x) - turn(y)) * C;
+        s += &format!("| {x} − {y} | {:.2}% | {:.2}% | {:.2} |\n", 100.0 * m, 100.0 * net, t);
     }
     let edges = ms.iter().map(|m| m.edges as f64).sum::<f64>() / ms.len() as f64;
     let tails = ms.iter().map(|m| m.tails as f64).sum::<f64>() / ms.len() as f64;

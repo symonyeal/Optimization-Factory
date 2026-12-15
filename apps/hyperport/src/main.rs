@@ -1,33 +1,20 @@
-//! `hp`: build the cache from the CRSP extract, run the backtest, print the results.
+//! `hp`: run the backtest on the CRSP extract and print the results.
 //!
-//!   hp cache DIR CACHE                     read the extract in DIR, write the binary cache
-//!   hp run CACHE OUT.json [FROM TO]        backtest holding months FROM..=TO (yyyymm), default all
+//!   hp run DIR OUT.json [FROM TO]          backtest holding months FROM..=TO (yyyymm), default all;
+//!                                          DIR holds the Parquet files of scripts/parquet.py
 //!   hp report OUT.json                     the Markdown tables of `stats::table`
 
 use hp::bt::{Cfg, Month, run};
 use hp::{panel, stats};
 use std::path::Path;
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::time::Instant;
 
 fn main() {
     let a: Vec<String> = std::env::args().skip(1).collect();
     let a: Vec<&str> = a.iter().map(String::as_str).collect();
     match a.as_slice() {
-        ["cache", d, f] => {
-            let t = Instant::now();
-            let p = panel::read(Path::new(d));
-            panel::save(&p, Path::new(f));
-            let rows: usize = p.r.iter().map(Vec::len).sum();
-            println!(
-                "{} stocks, {} days, {rows} stock-days, {:.0} s",
-                p.id.len(),
-                p.day.len(),
-                t.elapsed().as_secs_f64()
-            );
-        }
         ["run", f, o, rest @ ..] => {
-            let p = panel::load(Path::new(f));
+            let p = panel::read(Path::new(f));
             let (from, to) = match rest {
                 [x, y] => (x.parse().expect("FROM yyyymm"), y.parse().expect("TO yyyymm")),
                 [] => (0, u32::MAX),
@@ -58,6 +45,6 @@ fn main() {
 }
 
 fn usage() -> ! {
-    eprintln!("usage: hp cache DIR CACHE | hp run CACHE OUT.json [FROM TO] | hp report OUT.json");
+    eprintln!("usage: hp run DIR OUT.json [FROM TO] | hp report OUT.json");
     std::process::exit(2)
 }

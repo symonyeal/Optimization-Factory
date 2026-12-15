@@ -1,5 +1,5 @@
 //! Exact discrete optimization kernels: QUBO search, maximum independent set and
-//! weighted Max-Cut. Definitions are in `docs/METHOD.md` and `docs/SPINGLASS.md`.
+//! weighted Max-Cut and quadratic assignment. See docs/METHOD.md, docs/SPINGLASS.md and docs/QAP.md.
 
 // Unsafe calls are confined to the HiGHS wrappers in branch.
 #![deny(unsafe_code)]
@@ -8,6 +8,7 @@
 pub mod branch;
 pub mod maxcut;
 pub mod mis;
+pub mod qap;
 pub mod qubo;
 pub mod reduce;
 pub mod sdp;

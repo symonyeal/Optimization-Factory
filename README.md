@@ -12,6 +12,7 @@ Every algorithm below is written in this repository. The exact ones are tested a
 
 | Problem | Algorithm | Module |
 | --- | --- | --- |
+| [Quadratic assignment](docs/QAP.md) | Integer Gilmore–Lawler bound, Hungarian dual prices and parallel exact search on QAPLIB matrices | [`qap`](crates/discrete/src/qap.rs) |
 | Weighted Max-Cut, exact | Branch-and-cut over the cycle relaxation, safe dual bound, best-bound node order, parallel workers (Barahona, Jünger and Reinelt 1989; Liers et al. 2004) | `branch` |
 | Max-Cut cuts and heuristics | Exact odd-cycle separation on the doubled graph (Barahona and Mahjoub 1986); heuristics: spanning-tree rounding, relaxation-guided shrinking, local search, simulated annealing | `maxcut` |
 | Max-Cut, dense | Semidefinite bound with odd-clique inequalities by ADMM, certified by a Cholesky bound on λmax; branch-and-bound on vertices (Rendl, Rinaldi and Wiegele 2010; Hrga and Povh 2021) | `sdp` |

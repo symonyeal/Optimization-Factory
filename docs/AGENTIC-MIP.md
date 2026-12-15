@@ -19,6 +19,55 @@ little on the ten compared cases, while DisjPolyhedral reduced nodes more than t
 independent implementation of signed cardinality propagation with failed-literal probing.
 It does not reproduce either study's full system.
 
+## Which comparison answers which question?
+
+The [official benchmark](https://miplib.zib.de/tag_benchmark.html) has 240 cases. Section 5 of the
+[constraint-handler paper](https://arxiv.org/html/2605.09186v1) describes 1,065 instances despite
+using the word benchmark. Its five plugin-only solves cannot be counted as five wins on the 240.
+Appendix B also measures the cost of invoking Python callbacks throughout a tree. Count applications,
+actual reductions and elapsed time separately before moving a root rule deeper into search.
+
+[LLM4MIP](https://llm4mip.github.io/) starts from 217 open instances in a snapshot of the broader
+collection. Of the 52 reported resolutions, 49 are optimal, two infeasible and one unbounded.
+Its 59 primal and 136 dual improvements can overlap. The [technical report, §3](https://arxiv.org/html/2611.38194v1)
+compares incumbents to MIPLIB v36 and dual bounds to ten-hour COPT runs. The homepage verification tab identifies
+20 portable exact certificates. Other outcomes use different evidence, including numerical closure.
+The [attribution table](https://llm4mip.github.io/evidence/) explains which conclusions depend on prior work.
+Reusing a route, schedule or theorem requires an explicit mapping to the input being solved.
+
+The [20-case skill comparison](https://llm4mip.github.io/skill/) gives each skill 150 minutes per
+instance. Against historical prompting, the primal comparison records 10 wins, 9 ties and one loss.
+The dual comparison records 17 wins, one tie and two losses. Its solver comparator combines the best
+recorded bounds from COPT and Gurobi after the runs. Table 3 of the v1 report also lists a separate
+150-minute Gurobi comparison. Keep the controls separate and charge both skill runs when reporting
+combined gaps. The skills were distilled after the full study, so this comparison gives
+limited evidence about transfer to unseen families.
+
+In the factory, keep a separate record for each direction. In minimization a replayed feasible
+solution lowers the upper bound. A valid relaxation raises the lower bound. A bound obtained under
+an extra fixing applies to that branch alone. The [quadratic assignment example](QAP.md) uses the
+same assignment solver for both directions, with different checks on its outputs.
+
+### A paired protocol for solver changes
+
+[minlp-bench](https://github.com/sergey-gusev94/minlp-bench) tests two versions or configurations
+of one solver against MINLPLib. Its 50-case smoke and 200-case development selections and its full
+1,609-case NL collection serve different purposes. They are separate from MIPLIB and QAPLIB.
+The [portfolio adapter](../apps/portfolio/src/ml.rs) reads selected OSiL models. It does not expose
+the full NL harness. For a future factory campaign follow the
+[measurement protocol](https://github.com/sergey-gusev94/minlp-bench/blob/main/PROTOCOL.md#5-measuring-and-deciding).
+
+1. Freeze revisions, input hashes, time limits, thread counts and the expected affected families.
+   Pair fresh runs adjacently in randomized order. Repeat baseline against itself to measure noise.
+2. Record where the detector applies, where it changes a decision and time spent on inactive cases.
+   Keep unaffected families as controls. If both arms time out, compare primal and dual progress.
+3. Classify contradictions, verified finishes, unverified claims, limits and execution errors before
+   timing. A conflict between two claimed optima requires investigation even without a reference.
+4. Check saved points on the original input after timing. The reference harness uses a separate ASL
+   evaluator and distinguishes raw and polished points. Our MPS example shares its importer. When
+   aggregating times, state the shift and timeout rule. The reference uses the ratio of shifted
+   geometric means before subtracting the shift.
+
 ## Run one paired experiment
 
 Use a **linear** instance from the [MIPLIB 2017 benchmark set](https://miplib.zib.de/tag_benchmark.html).

@@ -4,9 +4,9 @@
 //! SCIP (measured: free columns in a convex objective never terminate), so models bound them.
 
 use russcip::prelude::*;
-use russcip::{Status as St, Variable};
+use russcip::{ParamSetting, ProblemCreated, Status as St, Variable};
 
-use crate::{Model, Sol, Status};
+use crate::{Model, Options, Run, Sol, Status};
 
 fn col(s: &mut russcip::Model<russcip::ProblemCreated>, l: f64, u: f64, c: f64, int: bool) -> Variable {
     let v = var().obj(c);
@@ -24,13 +24,59 @@ fn col(s: &mut russcip::Model<russcip::ProblemCreated>, l: f64, u: f64, c: f64, 
     s.add(v)
 }
 
-pub fn solve(m: &Model) -> Sol {
+/// One setting of `Options::set`: an emphasis name, else a parameter set with the type SCIP holds.
+fn param(s: russcip::Model<ProblemCreated>, k: &str, v: &str) -> russcip::Model<ProblemCreated> {
+    let e = || match v {
+        "default" => ParamSetting::Default,
+        "aggressive" => ParamSetting::Aggressive,
+        "fast" => ParamSetting::Fast,
+        "off" => ParamSetting::Off,
+        _ => panic!("SCIP {k} takes default, aggressive, fast or off, not {v}"),
+    };
+    match k {
+        "heuristics" => return s.set_heuristics(e()),
+        "presolving" => return s.set_presolving(e()),
+        "separating" => return s.set_separating(e()),
+        _ => {}
+    }
+    let name = std::ffi::CString::new(k).unwrap();
+    // SAFETY: live SCIP and NUL-terminated name; SCIPgetParam returns null for an unknown name.
+    let t = unsafe {
+        let p = scip_sys::SCIPgetParam(s.scip_ptr(), name.as_ptr());
+        assert!(!p.is_null(), "unknown SCIP parameter {k}");
+        scip_sys::SCIPparamGetType(p) as i64
+    };
+    macro_rules! num {
+        () => {
+            v.parse().unwrap_or_else(|_| panic!("SCIP parameter {k} expects another type than {v}"))
+        };
+    }
+    // SCIP_PARAMTYPE: 0 bool, 1 int, 2 long int, 3 real, 4 char, 5 string.
+    match t {
+        0 => s.set_bool_param(k, num!()),
+        1 => s.set_int_param(k, num!()),
+        2 => s.set_longint_param(k, num!()),
+        3 => s.set_real_param(k, num!()),
+        _ => s.set_str_param(k, v),
+    }
+    .unwrap_or_else(|_| panic!("SCIP parameter {k} rejects {v}"))
+}
+
+pub fn solve(m: &Model, o: &Options<'_>) -> Run {
     let s = russcip::Model::default();
     let s = if std::env::var_os("MILP_LOG").is_some() { s } else { s.hide_output() };
-    let s = match m.feastol {
+    let s = match m.feastol.or(o.mip_tol) {
         Some(t) => s.set_real_param("numerics/feastol", t).expect("numerics/feastol"),
         None => s,
     };
+    let s = s.set_real_param("limits/gap", o.gap).expect("limits/gap");
+    let s = if o.time.is_finite() { s.set_real_param("limits/time", o.time).expect("limits/time") } else { s };
+    let s = match o.absolute {
+        Some(v) => s.set_real_param("limits/absgap", v).expect("limits/absgap"),
+        None => s,
+    };
+    let s = if o.presolve == Some(false) { s.set_presolving(ParamSetting::Off) } else { s };
+    let s = o.set.iter().fold(s, |s, (k, v)| param(s, k, v));
     let mut s = if m.max { s.maximize() } else { s.minimize() };
     let x: Vec<Variable> = (0..m.n()).map(|j| col(&mut s, m.l[j], m.u[j], m.c[j], m.int[j])).collect();
     let mut q: Vec<Vec<(usize, usize, f64)>> = vec![Vec::new(); m.m()];
@@ -56,6 +102,15 @@ pub fn solve(m: &Model) -> Sol {
         let (lo, hi) = if m.max { (0.0, f64::INFINITY) } else { (f64::NEG_INFINITY, 0.0) };
         s.add_cons_quadratic(vec![&z], &mut [-1.0], q1, q2, &mut v, lo, hi, "obj");
     }
+    if let Some(x0) = o.start {
+        assert_eq!(x0.len(), m.n(), "a start gives every column");
+        let z = s.create_orig_sol();
+        for (v, &xj) in x.iter().zip(x0) {
+            z.set_val(v, xj);
+        }
+        // A rejected start (infeasible, or worse than none) is not an error.
+        let _ = s.add_sol(z);
+    }
     let r = s.solve();
     let st = match r.status() {
         St::Optimal => Status::Optimal,
@@ -75,12 +130,17 @@ pub fn solve(m: &Model) -> Sol {
         _ => Status::Error(-1),
     };
     let mut out = Sol { st, obj: f64::NAN, bound: f64::NAN, x: vec![], y: vec![] };
-    if matches!(st, Status::Optimal | Status::Limit)
-        && let Some(b) = r.best_sol()
-    {
-        out.x = x.iter().map(|v| b.val(v)).collect();
-        out.obj = m.obj(&out.x);
+    let mut feasible = false;
+    if matches!(st, Status::Optimal | Status::Limit) {
         out.bound = r.best_bound() + m.c0;
+        if let Some(b) = r.best_sol() {
+            out.x = x.iter().map(|v| b.val(v)).collect();
+            out.obj = m.obj(&out.x);
+            feasible = true;
+        }
     }
-    out
+    let mip = m.int.iter().any(|&b| b);
+    let gap = if feasible { (out.obj - out.bound).abs() / out.obj.abs().max(1e-10) } else { f64::NAN };
+    let code = if matches!(st, Status::Error(_)) { -1 } else { 0 };
+    Run { sol: out, nodes: mip.then_some(r.n_nodes() as i64), gap, code, feasible }
 }

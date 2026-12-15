@@ -1,0 +1,344 @@
+//! `mip`: race a portfolio of HiGHS and SCIP arms on an MPS file, or run a MIPLIB benchmark.
+//! Each arm is a child process of this binary (`mip arm`): HiGHS fixes its thread pool per
+//! process, a killed process frees its memory at once, and one arm's crash leaves the race intact.
+//! docs/MIP.md gives the commands and the benchmark protocol.
+
+use std::collections::{HashMap, HashSet};
+use std::io::{BufRead, Read, Write};
+use std::path::{Path, PathBuf};
+use std::process::{Child, Command, Stdio};
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+
+use lp::Model;
+use mip::{Arm, Grade, Out, Ref, Rule, St, Verdict, grade, join, pick, plan, portfolio, shape, solu, tally};
+
+const USAGE: &str = "usage:
+  mip solve FILE.mps [-t SECONDS] [-k ARMS] [-p PORTFOLIO.json] [-m MB] [-o FILE.sol]
+  mip bench DIR -s FILE.solu [-l LIST] [-t SECONDS] [-k ARMS] [-c CORES] [-p PORTFOLIO.json] [-m MB] -o RESULTS.jsonl
+  mip summary RESULTS.jsonl -s FILE.solu [-t SECONDS]
+  mip features FILE.mps [-p PORTFOLIO.json] [-g FILE.hgr]
+  mip portfolio [-k ARMS]";
+
+/// Command-line flags `-x value` after the positional arguments.
+struct Flags(HashMap<String, String>);
+
+impl Flags {
+    fn parse(a: &[String]) -> Result<(Vec<String>, Flags), String> {
+        let (mut pos, mut f) = (Vec::new(), HashMap::new());
+        let mut i = 0;
+        while i < a.len() {
+            if a[i].starts_with('-') && a[i].len() == 2 {
+                let v = a.get(i + 1).ok_or(format!("{} needs a value", a[i]))?;
+                f.insert(a[i][1..].to_string(), v.clone());
+                i += 2;
+            } else {
+                pos.push(a[i].clone());
+                i += 1;
+            }
+        }
+        Ok((pos, Flags(f)))
+    }
+
+    fn num<T: std::str::FromStr>(&self, k: &str, d: T) -> Result<T, String> {
+        self.0.get(k).map_or(Ok(d), |v| v.parse().map_err(|_| format!("-{k}: invalid value {v}")))
+    }
+
+    fn get(&self, k: &str) -> Option<&str> {
+        self.0.get(k).map(String::as_str)
+    }
+}
+
+fn cores() -> usize {
+    std::thread::available_parallelism().map_or(1, |n| n.get())
+}
+
+/// The rules of `-p`, or none: then every instance gets the default portfolio.
+fn rules(f: &Flags) -> Result<Vec<Rule>, String> {
+    f.get("p").map_or(Ok(vec![]), |p| plan(&read(p)?).map_err(|e| format!("{p}: {e}")))
+}
+
+/// The rule and the first k of its arms for m; the default portfolio when no rule fits.
+fn choose(rules: &[Rule], m: &Model, k: usize) -> (String, Vec<Arm>) {
+    match pick(rules, &shape(m)) {
+        Some(r) => (r.name.clone(), r.arms.iter().take(k).cloned().collect()),
+        None => ("default".into(), portfolio(k)),
+    }
+}
+
+/// An instance file: name.mps, uncompressed (the linked HiGHS reads no gzip).
+fn instance(dir: &Path, name: &str) -> Option<PathBuf> {
+    Some(dir.join(format!("{name}.mps"))).filter(|p| p.exists())
+}
+
+/// The instance name of a file or list entry: its file name without `.gz` and `.mps`.
+fn stem(p: &str) -> String {
+    let f = Path::new(p.trim()).file_name().map_or(p.trim().to_string(), |f| f.to_string_lossy().into_owned());
+    let f = f.strip_suffix(".gz").unwrap_or(&f);
+    f.strip_suffix(".mps").unwrap_or(f).to_string()
+}
+
+/// Race the arms on one file: spawn each, end the race at the first proof or at tau plus a grace
+/// period (the arms stop themselves at tau), and combine the reports.
+fn race(path: &Path, name: &str, m: &Model, arms: &[Arm], tau: f64, mem: Option<f64>) -> (Verdict, Option<Vec<f64>>) {
+    let exe = std::env::current_exe().expect("own path");
+    let t0 = Instant::now();
+    let grace = 5.0 + 0.05 * tau;
+    let mut kids: Vec<(Child, Option<std::thread::JoinHandle<String>>)> = arms
+        .iter()
+        .map(|a| {
+            let mut c = Command::new(&exe);
+            c.arg("arm").arg(path).arg(serde_json::to_string(a).unwrap()).arg(tau.to_string());
+            if let Some(mb) = mem {
+                c.arg(mb.to_string());
+            }
+            let mut ch = c.stdout(Stdio::piped()).stderr(Stdio::null()).spawn().expect("spawn arm");
+            // Drain stdout on its own thread, which ends when the arm exits: a large point would
+            // otherwise fill the pipe and block the arm.
+            let mut so = ch.stdout.take().unwrap();
+            let h = std::thread::spawn(move || {
+                let mut s = String::new();
+                let _ = so.read_to_string(&mut s);
+                s
+            });
+            (ch, Some(h))
+        })
+        .collect();
+    let mut outs: Vec<Option<Out>> = vec![None; arms.len()];
+    let mut over = false;
+    while !over && outs.iter().any(Option::is_none) {
+        std::thread::sleep(Duration::from_millis(20));
+        let secs = t0.elapsed().as_secs_f64();
+        for (i, (ch, h)) in kids.iter_mut().enumerate() {
+            if h.as_ref().is_some_and(|h| h.is_finished()) {
+                let t = h.take().unwrap().join().unwrap_or_default();
+                let _ = ch.wait();
+                let o = serde_json::from_str::<Out>(t.trim())
+                    .map_or(Out::lost(&arms[i].name, St::Error, secs), |o| Out { secs, ..o });
+                over |= o.st.proof();
+                outs[i] = Some(o);
+            }
+        }
+        over |= secs > tau + grace;
+    }
+    let secs = t0.elapsed().as_secs_f64();
+    for ((mut ch, _), (o, a)) in kids.into_iter().zip(outs.iter_mut().zip(arms)) {
+        if o.is_none() {
+            let _ = ch.kill();
+            let _ = ch.wait();
+            *o = Some(Out::lost(&a.name, St::Killed, secs));
+        }
+    }
+    join(name, m, outs.into_iter().map(Option::unwrap).collect(), secs)
+}
+
+fn parse(path: &Path) -> Result<Model, String> {
+    Model::mps(path.to_str().ok_or("non-UTF-8 path")?).map_err(|e| format!("{}: {e}", path.display()))
+}
+
+fn main() {
+    let a: Vec<String> = std::env::args().skip(1).collect();
+    if let Err(e) = cli(&a) {
+        eprintln!("{e}\n{USAGE}");
+        std::process::exit(2);
+    }
+}
+
+fn cli(a: &[String]) -> Result<(), String> {
+    let (cmd, rest) = a.split_first().ok_or("")?;
+    match cmd.as_str() {
+        // Child side of a race: FILE ARM_JSON SECONDS [MB]; prints one Out line.
+        "arm" => {
+            let t0 = Instant::now();
+            let m = parse(Path::new(&rest[0]))?;
+            let arm: Arm = serde_json::from_str(&rest[1]).map_err(|e| e.to_string())?;
+            let tau: f64 = rest[2].parse().map_err(|_| "seconds")?;
+            let mem = rest.get(3).and_then(|v| v.parse().ok());
+            let left = (tau - t0.elapsed().as_secs_f64()).max(0.0);
+            let o = mip::run(&m, &arm, left, mem)?;
+            println!("{}", serde_json::to_string(&o).unwrap());
+            Ok(())
+        }
+        "solve" => {
+            let (pos, f) = Flags::parse(rest)?;
+            let path = Path::new(pos.first().ok_or("missing FILE")?);
+            let rules = rules(&f)?;
+            let m = parse(path)?;
+            let (rule, arms) = choose(&rules, &m, f.num("k", cores())?);
+            let name = stem(&path.to_string_lossy());
+            let (mut v, x) =
+                race(path, &name, &m, &arms, f.num("t", 3600.0)?, f.num::<f64>("m", 0.0).ok().filter(|&v| v > 0.0));
+            v.rule = Some(rule);
+            println!("{}", serde_json::to_string_pretty(&v).unwrap());
+            if let (Some(o), Some(x)) = (f.get("o"), x) {
+                let s: String = x.iter().enumerate().map(|(j, v)| format!("x{j} {v}\n")).collect();
+                std::fs::write(o, format!("=obj= {}\n{s}", v.z.unwrap())).map_err(|e| e.to_string())?;
+            }
+            Ok(())
+        }
+        "bench" => bench(rest),
+        "summary" => {
+            let (pos, f) = Flags::parse(rest)?;
+            let r = solu(&read(f.get("s").ok_or("missing -s")?)?);
+            let rows = load(Path::new(pos.first().ok_or("missing RESULTS")?))?;
+            report(&rows, &r, f.num("t", rows.iter().map(|v| v.secs).fold(0.0, f64::max))?);
+            Ok(())
+        }
+        "features" => {
+            let (pos, f) = Flags::parse(rest)?;
+            let m = parse(Path::new(pos.first().ok_or("missing FILE")?))?;
+            let s = shape(&m);
+            let p = m.clone().probe(0);
+            let mut j = serde_json::to_value(&s).unwrap();
+            let o = j.as_object_mut().unwrap();
+            o.insert("max".into(), m.max.into());
+            o.insert("cardinality_rows".into(), p.rows.into());
+            o.insert("fixed_by_propagation".into(), p.fixed.into());
+            o.insert("conflict".into(), p.conflict.into());
+            if f.get("p").is_some() {
+                o.insert("rule".into(), pick(&rules(&f)?, &s).map_or("default", |r| &r.name).into());
+            }
+            if let Some(g) = f.get("g") {
+                let h = hyper::Hg::new(m.n(), (0..m.m()).map(|i| m.cols(i).collect()));
+                std::fs::write(g, h.hgr()).map_err(|e| format!("{g}: {e}"))?;
+            }
+            println!("{j}");
+            Ok(())
+        }
+        "portfolio" => {
+            let (_, f) = Flags::parse(rest)?;
+            println!("{}", serde_json::to_string_pretty(&portfolio(f.num("k", cores())?)).unwrap());
+            Ok(())
+        }
+        _ => Err(format!("unknown command {cmd}")),
+    }
+}
+
+fn read(p: &str) -> Result<String, String> {
+    std::fs::read_to_string(p).map_err(|e| format!("{p}: {e}"))
+}
+
+fn load(p: &Path) -> Result<Vec<Verdict>, String> {
+    if !p.exists() {
+        return Ok(vec![]);
+    }
+    let f = std::fs::File::open(p).map_err(|e| e.to_string())?;
+    std::io::BufReader::new(f)
+        .lines()
+        .map_while(Result::ok)
+        .filter(|l| !l.trim().is_empty())
+        .map(|l| serde_json::from_str(&l).map_err(|e| format!("{}: {e}", p.display())))
+        .collect()
+}
+
+fn report(rows: &[Verdict], r: &HashMap<String, Ref>, tau: f64) {
+    let g: Vec<(f64, Grade)> =
+        rows.iter().map(|v| (v.secs, grade(v, r.get(&v.name).copied().unwrap_or(Ref::Unknown)))).collect();
+    for (v, (_, g)) in rows.iter().zip(&g) {
+        if *g == Grade::Wrong {
+            println!("WRONG {} {:?} z={:?} zb={:?} reference={:?}", v.name, v.st, v.z, v.zb, r.get(&v.name));
+        }
+    }
+    let mut wins: HashMap<&str, usize> = HashMap::new();
+    for v in rows.iter().filter(|v| v.st.proof()) {
+        *wins.entry(v.winner.as_deref().unwrap_or("(joint)")).or_default() += 1;
+    }
+    let mut wins: Vec<_> = wins.into_iter().collect();
+    wins.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(b.0)));
+    println!("{}", serde_json::to_string(&tally(&g, tau)).unwrap());
+    println!("proofs by arm: {wins:?}");
+    let mut by: HashMap<&str, Vec<(f64, Grade)>> = HashMap::new();
+    for (v, g) in rows.iter().zip(g) {
+        by.entry(v.rule.as_deref().unwrap_or("default")).or_default().push(g);
+    }
+    let mut by: Vec<_> = by.into_iter().collect();
+    by.sort_by(|a, b| a.0.cmp(b.0));
+    for (r, g) in by {
+        println!("rule {r}: {}", serde_json::to_string(&tally(&g, tau)).unwrap());
+    }
+}
+
+/// Run every instance of DIR (or of LIST) not yet in RESULTS, ⌊cores / k⌋ at a time, appending
+/// one Verdict line each; rerunning resumes.
+fn bench(rest: &[String]) -> Result<(), String> {
+    let (pos, f) = Flags::parse(rest)?;
+    let dir = PathBuf::from(pos.first().ok_or("missing DIR")?);
+    let r = solu(&read(f.get("s").ok_or("missing -s")?)?);
+    let out = PathBuf::from(f.get("o").ok_or("missing -o")?);
+    let (c, tau) = (f.num("c", cores())?, f.num("t", 7200.0)?);
+    let rules = rules(&f)?;
+    let k = f.num("k", c.min(4))?;
+    let mem = f.num::<f64>("m", 0.0)?;
+    let mem = (mem > 0.0).then_some(mem);
+    let names: Vec<String> = match f.get("l") {
+        Some(l) => read(l)?.lines().filter(|l| !l.trim().is_empty()).map(stem).collect(),
+        None => {
+            let mut v: Vec<String> = std::fs::read_dir(&dir)
+                .map_err(|e| format!("{}: {e}", dir.display()))?
+                .filter_map(|e| e.ok().map(|e| e.file_name().to_string_lossy().into_owned()))
+                .filter(|n| n.ends_with(".mps"))
+                .map(|n| stem(&n))
+                .collect();
+            v.sort();
+            v.dedup();
+            v
+        }
+    };
+    let done: HashSet<String> = load(&out)?.into_iter().map(|v| v.name).collect();
+    let todo: Vec<String> = names.into_iter().filter(|n| !done.contains(n)).collect();
+    let w = (c / k.max(1)).max(1);
+    eprintln!("{} to run, {} done; up to {k} arms each, {w} at a time, {tau} s", todo.len(), done.len());
+    let file = Arc::new(Mutex::new(
+        std::fs::OpenOptions::new().create(true).append(true).open(&out).map_err(|e| e.to_string())?,
+    ));
+    let next = AtomicUsize::new(0);
+    std::thread::scope(|sc| {
+        for _ in 0..w {
+            sc.spawn(|| {
+                while let Some(name) = todo.get(next.fetch_add(1, Ordering::Relaxed)) {
+                    let Some(path) = instance(&dir, name) else {
+                        eprintln!("{name}: no file in {}", dir.display());
+                        continue;
+                    };
+                    let (v, _) = match parse(&path) {
+                        Ok(m) => {
+                            let (rule, arms) = choose(&rules, &m, k);
+                            let (mut v, x) = race(&path, name, &m, &arms, tau, mem);
+                            v.rule = Some(rule);
+                            (v, x)
+                        }
+                        Err(e) => {
+                            eprintln!("{e}");
+                            (
+                                Verdict {
+                                    name: name.clone(),
+                                    max: false,
+                                    st: St::Error,
+                                    z: None,
+                                    zb: None,
+                                    gap: None,
+                                    secs: 0.0,
+                                    winner: None,
+                                    rule: None,
+                                    arms: vec![],
+                                },
+                                None,
+                            )
+                        }
+                    };
+                    let g = grade(&v, r.get(name).copied().unwrap_or(Ref::Unknown));
+                    eprintln!(
+                        "{name} {g:?} {:?} {:.1}s z={:?} winner={:?} rule={:?}",
+                        v.st, v.secs, v.z, v.winner, v.rule
+                    );
+                    let mut fh = file.lock().unwrap();
+                    writeln!(fh, "{}", serde_json::to_string(&v).unwrap()).unwrap();
+                    fh.flush().unwrap();
+                }
+            });
+        }
+    });
+    report(&load(&out)?, &r, tau);
+    Ok(())
+}

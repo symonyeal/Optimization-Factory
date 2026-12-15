@@ -1,0 +1,17 @@
+[package]
+name = "mip"
+description = "A portfolio MIP solver: HiGHS and SCIP settings race in separate processes, chosen by rules on the constraint hypergraph; MIPLIB benchmark runner"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+hyper.workspace = true
+lp.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+[lints]
+workspace = true

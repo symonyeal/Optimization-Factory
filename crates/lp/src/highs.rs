@@ -134,8 +134,11 @@ impl H {
     }
 }
 
-/// Time in seconds, relative and absolute MIP gaps, integrality tolerance and a full primal start.
-/// None keeps the solver default. A relative gap of 1e-9 is the factory default.
+/// Time in seconds, relative and absolute MIP gaps, integrality tolerance, a full primal start and
+/// backend settings `set` as (name, value) text, the solver's own names: HiGHS options
+/// (`random_seed`, `mip_heuristic_effort`) or SCIP parameters (`randomization/randomseedshift`,
+/// and `heuristics`, `presolving`, `separating` = default | aggressive | fast | off for its
+/// emphasis settings). None keeps the solver default. A relative gap of 1e-9 is the factory default.
 #[derive(Clone, Debug)]
 pub struct Options<'a> {
     pub time: f64,
@@ -144,11 +147,12 @@ pub struct Options<'a> {
     pub mip_tol: Option<f64>,
     pub presolve: Option<bool>,
     pub start: Option<&'a [f64]>,
+    pub set: &'a [(String, String)],
 }
 
 impl Default for Options<'_> {
     fn default() -> Self {
-        Self { time: f64::INFINITY, gap: 1e-9, absolute: None, mip_tol: None, presolve: None, start: None }
+        Self { time: f64::INFINITY, gap: 1e-9, absolute: None, mip_tol: None, presolve: None, start: None, set: &[] }
     }
 }
 
@@ -265,6 +269,12 @@ fn solve(m: &crate::Model, opts: &Options<'_>) -> Run {
         let value = if on { c"on" } else { c"off" };
         // SAFETY: live handle and NUL-terminated option name and value.
         unsafe { highs_sys::Highs_setStringOptionValue(h.0, c"presolve".as_ptr(), value.as_ptr()) };
+    }
+    for (k, v) in opts.set {
+        let (k, v) = (CString::new(k.as_str()).unwrap(), CString::new(v.as_str()).unwrap());
+        // SAFETY: live handle and NUL-terminated option name and value.
+        let rc = unsafe { highs_sys::Highs_setOptionValue(h.0, k.as_ptr(), v.as_ptr()) };
+        assert_eq!(rc, 0, "invalid HiGHS option {k:?} = {v:?}");
     }
     let mip = m.int.iter().any(|&b| b);
     let integ: Vec<i32> = if mip { m.int.iter().map(|&b| b as i32).collect() } else { vec![] };

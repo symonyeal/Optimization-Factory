@@ -5,6 +5,9 @@ The factory currently supports the second workflow through a Rust detector, root
 and a paired HiGHS experiment. The agent works offline. No model service, generated code loader or solver
 callback runs inside the search. Existing calls to `Model::solve`, `highs` and `solve_on` keep their defaults.
 
+The [portfolio solver](MIP.md) is where these rules meet the benchmark: its arm file and `mip features`
+are the inputs an agent tunes, and `mip bench` is the measurement.
+
 ## What to take from the two references
 
 | Source | Decision the agent makes | Factory integration |

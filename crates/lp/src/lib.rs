@@ -226,7 +226,21 @@ impl Model {
     pub fn solve_on(&self, b: Backend) -> Sol {
         match b {
             Backend::Highs => self.highs(&Options::default()).sol,
-            Backend::Scip => scip::solve(self),
+            Backend::Scip => self.scip(&Options::default()).sol,
+        }
+    }
+
+    /// Solve on SCIP with caller-supplied limits and settings; `Run::code` is 0, or -1 on an error.
+    pub fn scip(&self, opts: &Options<'_>) -> Run {
+        assert!(!opts.time.is_nan() && opts.time >= 0. && opts.gap >= 0.);
+        scip::solve(self, opts)
+    }
+
+    /// `highs` or `scip` by backend.
+    pub fn run(&self, b: Backend, opts: &Options<'_>) -> Run {
+        match b {
+            Backend::Highs => self.highs(opts),
+            Backend::Scip => self.scip(opts),
         }
     }
 

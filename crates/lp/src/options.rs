@@ -12,6 +12,7 @@ fn mip_start_and_limit_options() {
         mip_tol: Some(1e-9),
         presolve: Some(false),
         start: Some(&[3.]),
+        set: &[],
     };
     let r = m.highs(&opts);
     assert_eq!((r.code, r.sol.st), (7, Status::Optimal));
@@ -41,4 +42,36 @@ fn no_primal_at_limit() {
     } else {
         assert!(r.sol.x.is_empty() && r.sol.y.is_empty() && r.sol.obj.is_nan());
     }
+}
+
+/// Both backends take settings by name and agree on a MIP; a start is accepted by SCIP.
+#[test]
+fn settings_on_both_backends() {
+    use crate::Backend;
+    let mut m = Model::new(true);
+    let (a, b) = (m.int(0.0, 9.0, 5.0), m.int(0.0, 9.0, 4.0));
+    m.le([(a, 6.0), (b, 4.0)], 24.0);
+    m.le([(a, 1.0), (b, 2.0)], 6.0);
+    let s = |k: &str, v: &str| (k.to_string(), v.to_string());
+    let h = [s("random_seed", "7"), s("mip_heuristic_effort", "0.3")];
+    let c = [
+        s("randomization/randomseedshift", "7"),
+        s("randomization/permutevars", "true"),
+        s("limits/memory", "2048"),
+        s("heuristics", "aggressive"),
+        s("separating", "fast"),
+    ];
+    for (bk, set) in [(Backend::Highs, &h[..]), (Backend::Scip, &c[..])] {
+        let r = m.run(bk, &Options { gap: 1e-4, start: Some(&[0.0, 0.0]), set, ..Options::default() });
+        assert_eq!((r.sol.st, r.sol.obj, r.code), (Status::Optimal, 20.0, if bk == Backend::Scip { 0 } else { 7 }));
+        assert!(r.feasible && r.nodes.is_some() && r.sol.bound >= 20.0 - 1e-9 && r.gap <= 1e-4);
+    }
+}
+
+#[test]
+#[should_panic(expected = "unknown SCIP parameter")]
+fn unknown_scip_parameter() {
+    let mut m = Model::new(false);
+    m.bin(1.0);
+    m.scip(&Options { set: &[("no/such".into(), "1".into())], ..Options::default() });
 }

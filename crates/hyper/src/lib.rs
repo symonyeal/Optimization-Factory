@@ -57,6 +57,37 @@ impl Hg {
         s
     }
 
+    /// Connected components: a label c(v) ∈ 0..k for every vertex, and k. Two vertices share a
+    /// component when a chain of hyperedges joins them; an isolated vertex is a component alone.
+    /// Labels follow the first vertex of each component. Union–find, O(Σ_e δ(e) log n).
+    pub fn components(&self) -> (Vec<usize>, usize) {
+        fn root(p: &mut [usize], mut v: usize) -> usize {
+            while p[v] != v {
+                p[v] = p[p[v]];
+                v = p[v];
+            }
+            v
+        }
+        let mut p: Vec<usize> = (0..self.n).collect();
+        for e in &self.e {
+            for w in e.windows(2) {
+                let (r, s) = (root(&mut p, w[0]), root(&mut p, w[1]));
+                p[r] = s;
+            }
+        }
+        let (mut c, mut k) = (vec![usize::MAX; self.n], 0);
+        let mut lab = vec![0; self.n];
+        for v in 0..self.n {
+            let r = root(&mut p, v);
+            if c[r] == usize::MAX {
+                c[r] = k;
+                k += 1;
+            }
+            lab[v] = c[r];
+        }
+        (lab, k)
+    }
+
     /// Θ f, in O(Σ_e δ(e)). Isolated vertices (d = 0) map to 0.
     pub fn theta(&self, f: &[f64]) -> Vec<f64> {
         let s: Vec<f64> = self.d().iter().map(|&d| if d > 0.0 { d.powf(-0.5) } else { 0.0 }).collect();
@@ -150,6 +181,14 @@ mod tests {
     #[test]
     fn nbr_e_inverts_the_incidence() {
         assert_eq!(g().nbr_e(), vec![vec![0], vec![0], vec![0, 1], vec![1]]);
+    }
+
+    #[test]
+    fn components_follow_chains_of_hyperedges() {
+        assert_eq!(g().components(), (vec![0, 0, 0, 0], 1));
+        // {0, 1}, {3, 4}, {4, 5}; 2 and 6 isolated.
+        let h = Hg::new(7, [vec![0, 1], vec![3, 4], vec![5, 4]]);
+        assert_eq!(h.components(), (vec![0, 0, 1, 2, 2, 2, 3], 4));
     }
 
     #[test]

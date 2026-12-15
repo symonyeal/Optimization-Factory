@@ -166,3 +166,21 @@ checks each SHA-256 digest. The original portfolio results retain their source r
 ## Licence
 
 The [MIT licence](LICENSE) covers the shared crates. [Supplier panels](apps/panels/LICENSE) retains GPL-3.0-or-later. The MIT crates have no dependency on that application. `apps/examples` is Apache-2.0 because its cases derive from Gurobi's Apache-licensed modeling-examples ([NOTICE](apps/examples/NOTICE)). [Hypergraph dualization](apps/dualization/LICENSE) retains GPL-3.0. `apps/supply` and `apps/vqcc` came without a licence file and have none here.
+
+## Projects built on the factory
+
+Each application answers one question with the shared crates. The results are copied from each application's README; the [project pages](https://symonyeal.github.io/) give the full write-ups.
+
+| Project | Question | Factory code used | Result |
+| --- | --- | --- | --- |
+| [Electric Fleet Optimization](apps/fleet/README.md) | When and where should electric vans and buses recharge, and how far is each plan from optimal? | `lp`, `net`: column generation with rounded capacity cuts, Lagrangian bounds | E-n22-k4, E-n23-k3, E-n30-k3 and E-n33-k4 proved optimal; on E-n33-k4 the optimum, 840.15, is shorter than the published 869.89 |
+| [Supply Chain Cuts](apps/supply/README.md) | Which losses of one country's output would cut world battery or solar production by 25%? | Recourse LP, interdiction MILP, minimal cut sets enumerated three independent ways | Five single points of failure in lithium-ion supply, all in China, if plants can switch chemistry |
+| [Resilient Supplier Panels](apps/panels/README.md) | Which USDA food suppliers keep every product covered if any one supplier fails? | `transversal`: branch and bound, Berge, FK-B and MMCS | 30 of 40 baskets have no such panel, because one product has a single approved supplier |
+| [Hypergraph Dualization](apps/dualization/README.md) | MSc thesis: how does symmetry affect the Fredman–Khachiyan dualization algorithms? | `transversal`: FK-A and FK-B; Lean 4 proofs | Frequency bound ε(7) = 3/7 proved, attained by the Fano plane |
+| [Minimal Metabolic Interventions](apps/metabolic/README.md) | Which reaction knockouts block a target function in E. coli, and where does the search spend its time? | `transversal`: MMCS; exact double description | 79.3% of search nodes on the combined-growth search sit in dead subtrees, not repeated states |
+| [Electricity Clearing and Pricing](apps/power/README.md) | How much side payment (uplift) does each electricity pricing rule leave, with the same dispatch? | Unit commitment MILP; marginal, convex-hull and average-incremental-cost prices | FERC staff case: uplift falls from $1,690 under marginal pricing to $365 under convex-hull pricing |
+| [Sparse Portfolio Optimization](apps/portfolio/README.md) | Does picking at most K stocks by optimization beat picking them at random? | `lp`: mean-variance, CVaR, absolute-deviation and index-tracking models | Solver values agree with independent recomputation (CVaR to 4 × 10⁻¹⁷); the investment test waits on CRSP data |
+| [Road routing](apps/roads/README.md) | How fast are shortest paths on city road networks under traffic updates? | `net`: Dijkstra, ALT, customizable contraction hierarchies | See the application README |
+| [Return hypergraphs](apps/hyperport/README.md) | Do co-movement hypergraphs of US stocks improve cardinality-constrained CVaR portfolios? | `hyper`, `lp`: Zhou spectral clusters in CVaR MILPs | See the application README |
+| [VQCC](apps/vqcc/README.md) | MILP, MINLP and combinatorial search for the Verifiable Quantum Circuit Compilation benchmarks | `lp` | See the application README |
+| [Modeling examples](apps/examples/README.md) | 38 cases from Gurobi's modeling-examples, solved on the factory's model layer | `lp`, `hyper` | All 38 cases run in `gate.py` |

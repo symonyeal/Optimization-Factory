@@ -1,6 +1,6 @@
 # Hypergraph portfolios
 
-Does a hypergraph built from stock returns improve a cardinality-constrained CVaR portfolio? `hp` builds, at every month end, a hypergraph of the 100 largest US common stocks from their last 252 daily returns. It uses that hypergraph in three ways, against the traditional rules (1/n, capitalisation weights, minimum CVaR), and holds each portfolio for one month on the CRSP daily file with delisting returns. Nothing here is investment advice.
+Does a hypergraph built from stock returns improve a cardinality-constrained CVaR portfolio? `hp` builds, at every month end, a hypergraph of the 100 largest US common stocks from their last 252 daily returns. It tests sparse portfolios, against the traditional rules (1/n, capitalisation weights, minimum CVaR), and holds each portfolio for one month on the CRSP daily file with delisting returns. Nothing here is investment advice.
 
 ## Hypergraph
 
@@ -23,15 +23,15 @@ Every MILP answer is replayed: CVaR is recomputed from the sorted scenario losse
 
 ## Data
 
-The CRSP extract stays outside the repository; `hp cache DIR CACHE` reads three files from `DIR`:
+The private CRSP extract stays outside the repository. The Parquet converter reads three required files.
 
-- `crsp_daily_returns.csv`: PERMNO, DATE, SHRCD, EXCHCD, PRC, RET, SHROUT, 2000-01-03 to 2024-12-31. The cache holds 14,966 PERMNOs over 6,294 trading days, 31.2 million stock-days counted from each stock's first to last day, gaps and filtered rows included. Only ordinary common shares (SHRCD 10, 11) on NYSE, AMEX and Nasdaq count. RET codes and blanks are missing; a missing return inside a window is 0.
+- `crsp_daily_returns.csv`: PERMNO, DATE, SHRCD, EXCHCD, PRC, VOL, RET, SHROUT, 2000-01-03 to 2024-12-31. The panel holds 14,966 PERMNOs over 6,294 trading days, 31.2 million stock-days counted from each stock's first to last day, gaps and filtered rows included. Only ordinary common shares (SHRCD 10, 11) on NYSE, AMEX and Nasdaq count. RET codes and blanks are missing; a missing return inside a window is 0.
 - `monthly_data.csv`: read only for DLRET. A stock whose daily series ends during a holding month, its last day included, earns its delisting return when CRSP records one for that month or the next. Over the run, 10 holdings left with no recorded delisting return; they earn nothing after their last day, which is optimistic for performance delistings.
 - `tbill.csv`: the monthly T-bill return.
 
-`monthly_dataLin.csv` is not used. It stops at 1,048,576 rows (Excel's row limit), so it covers PERMNOs 10000 to 18337 only, and its SIC codes cannot define industries for the whole universe. Industry hyperedges would need the full file.
+`monthly_dataLin.csv` is optional. It stops at 1,048,576 rows (Excel's row limit), so it covers PERMNOs 10000 to 18337 only, and its SIC codes cannot define industries for the whole universe. The overlap check below uses its dated SIC codes only for validation.
 
-## Results
+## Original seven-rule results
 
 Run `3c72977`, 288 holding months, January 2001 to December 2024, HiGHS 1.16.0. Mean, volatility, Sharpe and the comparisons use returns in excess of the T-bill, annualised. Monthly CVaR, drawdown and wealth use total returns. The net columns charge 10 basis points per dollar traded on both sides. The parameters are the defaults in `bt::Cfg`, committed before the first full run; no other values were tried. A pilot on 2001 checked that the solves finish.
 
@@ -61,19 +61,86 @@ What the numbers support:
 - Smoothing momentum over the hypergraph raised the mean by 0.54% a year, t = 1.33: the same conclusion.
 - As point estimates, every optimised rule earned less than capitalisation weights after costs. `cvar` and `hcvar` did so with higher Sharpe ratios (0.56 and 0.63 against 0.51) and about half the drawdown (28.8% and 25.2% against 48.5%). Neither difference from `vw` is distinguishable from zero (t = −0.59 and −0.26). This is one universe (the largest 100 stocks) over one 24-year period.
 
+## Stage 2
+
+For January 2001 through December 2024 the top-100 run at `da520b6` gave the following paired differences. Means are annual percentage points. The t statistic uses gross returns and Newey-West standard errors. HiGHS reached the 30-second limit for `rcvar` in three months (largest reported gap 1.9%) and `tcvar` in two (0.84%). These estimates depend on the incumbents. Objective gaps do not bound the change in holding returns.
+
+| Comparison | Gross | Net | t |
+| --- | ---: | ---: | ---: |
+| hcvar minus cvar | 0.68 | 0.54 | 1.28 |
+| lcvar minus hcvar | -0.70 | -0.85 | -0.91 |
+| rcvar minus hcvar | -0.50 | -0.45 | -1.21 |
+| tcvar minus hcvar | 0.05 | 0.07 | 0.60 |
+| htrack minus track | 0.68 | 0.28 | 0.69 |
+
+`lcvar` uses components of a learned Student-t graph (Cardoso, Ying and Palomar). It averaged 561 edges, 10.0 components and 1,359 iterations per month. `rcvar` replaces tail caps by shared adverse shocks with budget equal to the square root of the tail-edge count. `tcvar` penalises trades from drifted holdings at 0.001/21 per dollar. Its estimated advantage was small. The Hansen SPA p-value for these three rules and `hcvar` against `cvar` was 0.284 net. The tracking rules choose representatives by p-median on hypergraph or correlation similarity, then minimise active CVaR.
+
+On the same 288 windows, the mean of the in-sample CVaR ratios for iterative hard thresholding (`iht`) relative to the corresponding MILP was 1.0014, with maximum 1.0656. IHT reached the 15,000-step cap in 271 windows. Convergence remains unresolved.
+
+## Stage 3
+
+### Industry without a WRDS export
+
+[Chen and Zimmermann (2022), Open Source Asset Pricing](https://www.openassetpricing.com/) publish [monthly firm signals](https://huggingface.co/datasets/OpenSourceAP/CrossSection/tree/ad1dfba5a6d80c4ce53ce6b8127f5a949dda1e40). Their [IndMom code](https://github.com/OpenSourceAP/CrossSection/blob/master/Signals/pyCode/Predictors/IndMom.py) assigns one weighted momentum value to each two-digit SIC group each month. We group exact equal finite values within the month **before formation**, joining by PERMNO. Singletons and missing values create no edge. This infers anonymous groups. It cannot identify SIC labels, three-digit industries or common ownership. Ties across groups, stale membership, missing source codes and retrospective revisions can cause errors. The lag does not establish historical publication dates.
+
+For holdings from January 2001 through December 2024 the lagged signal matched every screened stock-month. For validation we compare unordered pairs within the same formation date where both local SIC prefixes are 01 through 98. The truncated file limits this check to a selected subset.
+
+| Universe | Matched stock-months | With usable local SIC | Pairs checked | Inferred same | Local same | Both same |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 50 | 14,400 | 4,547 | 35,501 | 3,308 | 3,288 | 3,275 |
+| 100 | 28,800 | 6,964 | 84,505 | 6,845 | 6,890 | 6,783 |
+| 200 | 57,600 | 10,786 | 206,675 | 15,146 | 15,213 | 15,040 |
+
+### Property tests and constraints
+
+Each month we measure Moran's I on the next month's returns, returns less formation beta times the buy-and-hold value-weighted return, and bottom-decile indicators. Each edge contributes clique weights 1/(size - 1). We use 999 seeded node permutations per outcome. Lift subtracts the all-pair mean daily holding correlation from the mean inside edges, counting repeated pairs by incidence. The triple test fits all pair margins on formation-window lower-decile indicators by iterative proportional fitting for up to 200 distinct triples per family. Its likelihood-ratio cutoff of 3.84 is descriptive with sparse cells. Random triples provide a control.
+
+`pcvar` permits two selections per turnover spike or lead-lag edge. Spikes exceed three times the stock's median turnover on a common day, with at least three stocks and at most 20% of the universe in an edge. Each lag edge contains a stock and up to three leaders with absolute lag-one correlation above 3/sqrt(T). Direction is discarded for packing.
+
+`gcvar` copies `cvar` for 36 months, then tests each family with 36 available prior residual p-values, Fisher combination, Wilson-Hilferty approximation and Holm at 5%. Admitted style quintiles have cap ceil(0.3 K), cluster and industry groups have cap m, and tail edges keep the 30% exposure cap. The three (n, K, m) settings are (50, 10, 2), (100, 20, 3) and (200, 40, 6). Label permutations assume exchangeability across stocks. Heterogeneous residuals may violate that assumption, and overlapping windows may invalidate the independence approximation in the Fisher combination. Treat admissions as screening decisions.
+
+| Industry family | Mean edges | Mean residual I | Months p < .05 of 288 | Lift | Admitted of 252 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 50 | 11.16 | 0.196 | 126 | 0.131 | 252 |
+| 100 | 18.40 | 0.199 | 206 | 0.117 | 252 |
+| 200 | 27.52 | 0.190 | 258 | 0.122 | 252 |
+
+Top 100, same months. Means omit undefined statistics. The last column counts admission after warm-up.
+
+| Family | Edges | Residual I | Months p < .05 | Lift | Admitted |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| cluster | 10.0 | 0.145 | 206 | 0.110 | 252 |
+| tail | 121.5 | 0.057 | 173 | 0.041 | 252 |
+| size | 5.0 | -0.005 | 25 | 0.004 | 36 |
+| amihud | 5.0 | 0.001 | 37 | 0.006 | 93 |
+| volatility | 5.0 | 0.037 | 93 | 0.033 | 252 |
+| momentum | 5.0 | 0.031 | 89 | 0.029 | 252 |
+| turnover | 5.0 | 0.025 | 77 | 0.019 | 252 |
+| attention | 36.7 | 0.040 | 61 | 0.019 | 242 |
+| lead-lag | 39.1 | 0.011 | 38 | 0.027 | 121 |
+| industry | 18.4 | 0.199 | 206 | 0.117 | 252 |
+
+Industry had the largest mean residual I among the ten families in all three universes. Co-movement alone cannot establish an improvement in net returns.
+
+### Optimisation pilot and research verdict
+
+`greedy` adds stocks under the cluster and cardinality caps and performs a first-improvement swap pass. The support score is worst singleton CVaR minus minimum uncapped simplex CVaR. Final weights obey the 10% cap. In the `4dce222` pilot for January through March 2001, top 100, all 16 rules produced holdings without fallback. The mean greedy score divided by the cluster-only MILP score was 0.9985. The sampled submodularity ratio and its exponential transform are diagnostics. They provide no matroid approximation certificate.
+
+**Preliminary verdict.** The rolling admission of hyperedge constraints is a candidate research contribution. [Event-driven stock selection](https://link.springer.com/article/10.1007/s10489-026-07407-7) already uses hypergraphs. Priority is unresolved. A performance claim needs the full grid, net-return SPA and Romano-Wolf tests, and robustness to factor residuals, data vintage and gate dependence. The initial three months cannot assess admission.
+
 ## Run
 
-From the workspace root, with the extract in `DATA`:
+From the workspace root, use separate private source, data and result paths. The industry step requires DuckDB with remote Parquet support. Omitting `industry.parquet` leaves nine families.
 
 ```text
-cargo build --release --locked -p hp
-target/release/hp cache DATA G:/Factory/work/hyperport/crsp.bin
-target/release/hp run G:/Factory/work/hyperport/crsp.bin full.json [FROM TO]
-target/release/hp report full.json
+py -3.14 apps/hyperport/scripts/parquet.py SRC DATA
+py -3.14 apps/hyperport/scripts/industry.py DATA
+cargo +1.99.1 build --release --locked -p hp
+target/release/hp properties DATA OUT/properties.json 200101 202412
+target/release/hp run DATA OUT/full.json 200101 202412
+target/release/hp report OUT/full.json
 ```
 
-Months are formed in parallel, one HiGHS thread each. `cargo test -p hp` checks the reader, hyperedges, clustering on a planted hypergraph, the MILP rows and replay, the delisting rule (including a delisting on the month's last day) and the statistics on synthetic data.
+With the optional local SIC file, `py -3.14 apps/hyperport/scripts/coverage.py DATA` reproduces the overlap counts.
 
-## Not included
-
-The stock hypergraph papers in the literature (hypergraph attention networks for stock selection, AAAI 2021; HGTAN; MaGNet, 2025) learn hyperedges or weights by training neural networks or reinforcement-learning policies. Event and text hypergraphs (Hyper-Extract, HyperGraphRAG, TIEM) need filings or news and LLM calls. Both are outside this project. Learning a sparse graph from heavy-tailed returns by convex optimization (Cardoso, Ying and Palomar, NeurIPS 2021; `convexfi/fingraph`) fits its methods and is the natural next hypergraph source.
+Append `n=50 k=10 m=2` or `n=200 k=40 m=6` to the properties and run commands for the other universes. Use distinct outputs. Only aggregate results belong in the repository.

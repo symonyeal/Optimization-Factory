@@ -163,6 +163,64 @@ pub struct Run {
 }
 
 impl crate::Model {
+    /// Read an uncompressed linear MPS through HiGHS. Reject parser warnings,
+    /// quadratic objectives and semi-continuous or semi-integer domains.
+    pub fn mps(path: &str) -> Result<Self, &'static str> {
+        use highs_sys::*;
+        let path = CString::new(path).map_err(|_| "invalid path")?;
+        let h = H::new();
+        // SAFETY: live handle and NUL-terminated filename. Dimensions come from
+        // this same handle, which is not modified between queries and export.
+        let (n, m, nz) = unsafe {
+            if Highs_readModel(h.0, path.as_ptr()) != 0 || Highs_getHessianNumNz(h.0) != 0 {
+                return Err("expected a linear model readable without warnings");
+            }
+            (Highs_getNumCol(h.0), Highs_getNumRow(h.0), Highs_getNumNz(h.0))
+        };
+        if n <= 0 || m <= 0 || nz <= 0 {
+            return Err("empty matrix");
+        }
+        let mut model = Self::new(false);
+        let mut kind = vec![0; n as usize];
+        model.c.resize(n as usize, 0.0);
+        model.l.resize(n as usize, 0.0);
+        model.u.resize(n as usize, 0.0);
+        model.lo.resize(m as usize, 0.0);
+        model.hi.resize(m as usize, 0.0);
+        model.p.resize(m as usize + 1, 0);
+        model.j.resize(nz as usize, 0);
+        model.a.resize(nz as usize, 0.0);
+        let (mut cols, mut rows, mut count, mut sense) = (0, 0, 0, 0);
+        // SAFETY: disjoint buffers of n column, m row, m+1 start and nz matrix entries.
+        let rc = unsafe {
+            Highs_getLp(
+                h.0,
+                ROWWISE,
+                &mut cols,
+                &mut rows,
+                &mut count,
+                &mut sense,
+                &mut model.c0,
+                model.c.as_mut_ptr(),
+                model.l.as_mut_ptr(),
+                model.u.as_mut_ptr(),
+                model.lo.as_mut_ptr(),
+                model.hi.as_mut_ptr(),
+                model.p.as_mut_ptr(),
+                model.j.as_mut_ptr(),
+                model.a.as_mut_ptr(),
+                kind.as_mut_ptr(),
+            )
+        };
+        if rc != 0 || (cols, rows, count) != (n, m, nz) || kind.iter().any(|&k| k != 0 && k != 1) {
+            return Err("unsupported domain or incomplete HiGHS export");
+        }
+        model.p[m as usize] = nz;
+        model.max = sense == -1;
+        model.int = kind.into_iter().map(|k| k == 1).collect();
+        Ok(model)
+    }
+
     /// Solve a linear model or a continuous QP. A start contains one value per column.
     pub fn highs(&self, opts: &Options<'_>) -> Run {
         let (n, m) = (self.n(), self.m());
@@ -296,6 +354,17 @@ fn hessian(m: &crate::Model) -> Option<(Vec<Hi>, Vec<Hi>, Vec<f64>)> {
     p.pop();
     let (i, v) = e.iter().map(|&(_, r, x)| (r as Hi, x)).unzip();
     Some((p, i, v))
+}
+
+#[test]
+fn mixed_mps() {
+    let m = crate::Model::mps("tests/mixed.mps").unwrap();
+    assert!(m.max);
+    assert_eq!(m.int, [true, false]);
+    assert_eq!(m.obj(&[1.0, 2.0]), 10.0);
+    assert_eq!(m.ax(&[1.0, 2.0]), [4.0, 2.0]);
+    assert_eq!(m.viol(&[0.0, 0.0]), 1.0);
+    assert_eq!(m.solve().obj, 10.0);
 }
 
 #[test]

@@ -4,6 +4,8 @@ A Rust solver library for discrete optimization: exact Max-Cut, QUBO and maximum
 
 For Max-Cut, use `qof-auto` to select the cycle LP or the dense SDP bound. Compare against `qof` (cycle LP), `scip` and `highs` under the same budget. See the [solver review](docs/REVIEW.md) for limitations and the [archived quantum experiments](archive/quantum/README.md) for replay instructions.
 
+For linear mixed-integer models, see [Agentic MIP](docs/AGENTIC-MIP.md) for binary probing, a paired MIPLIB experiment and the Hyperport integration points.
+
 ## Algorithms
 
 Every algorithm below is written in this repository. The exact ones are tested against an exact method (enumeration, Floyd–Warshall, a second algorithm or a HiGHS model); the heuristics (local search, annealing, ALNS) are tested to never beat the optimum and to reach it on most small instances; `rng` is pinned to values from an independent Python implementation. [Network algorithms](docs/ALGORITHMS.md) and [Method](docs/METHOD.md) give the oracles and measurements.

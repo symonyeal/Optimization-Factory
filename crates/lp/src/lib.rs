@@ -19,7 +19,9 @@ pub mod ipm;
 pub mod ldl;
 #[cfg(test)]
 mod options;
+mod probe;
 mod scip;
+pub use probe::Probe;
 
 pub use highs::{Options, Run, version};
 

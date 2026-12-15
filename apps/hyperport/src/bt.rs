@@ -67,6 +67,9 @@ pub struct Cfg {
     /// The sweep's structures to run; empty runs all.
     #[serde(default)]
     pub only: Vec<String>,
+    /// The sweep's scores to run; empty runs all.
+    #[serde(default)]
+    pub scores: Vec<String>,
 }
 
 impl Default for Cfg {
@@ -87,6 +90,7 @@ impl Default for Cfg {
             cost: 0.001,
             rho: 0.25,
             only: vec![],
+            scores: vec![],
             scen: String::new(),
         }
     }

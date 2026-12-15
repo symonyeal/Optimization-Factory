@@ -28,6 +28,11 @@
 //!   seas . the return of the window's first 21 days, the calendar month of the holding month a
 //!          year before (Heston and Sadka 2008)
 //!   comp . the z-score of the mean of the three
+//!   msl .. the z-score of the mean of z(mom), z(str) and z(lowvol): str minus the return of the
+//!          window's last 21 days (Jegadeesh 1990), lowvol minus the volatility of its last 63 days
+//!          (Ang et al. 2006). Signs from those sources and equal weights, fixed before any run:
+//!          weights fitted to the ICs did not survive 2013-2024 (README, Sharpe ceiling).
+//! Cfg `scores` restricts the scores.
 //! Each holding also records s21, the volatility of its daily returns over the window's last 21
 //! days, for the volatility-managed overlay of Moreira and Muir (2017), applied in the analysis.
 
@@ -41,7 +46,7 @@ use std::collections::BTreeSet;
 use std::time::Instant;
 
 pub const STRUCTS: [&str; 6] = ["plain", "hyper", "pair", "clique", "zls", "aon"];
-pub const SCORES: [&str; 4] = ["mom", "hi52", "seas", "comp"];
+pub const SCORES: [&str; 5] = ["mom", "hi52", "seas", "comp", "msl"];
 pub const RHOS: [f64; 3] = [0.25, 0.5, 1.0];
 /// Most maximal cliques enumerated in a month; past it the clique structure holds 1/n.
 const CLIQUES: usize = 5000;
@@ -90,7 +95,11 @@ pub fn scores(x: &Win) -> Vec<Vec<f64>> {
     let seas =
         z(&(0..x.n).map(|i| (0..21.min(x.t)).map(|t| 1.0 + x.at(t, i)).product::<f64>() - 1.0).collect::<Vec<_>>());
     let comp = z(&(0..x.n).map(|i| (mom[i] + hi[i] + seas[i]) / 3.0).collect::<Vec<_>>());
-    vec![clip(mom), clip(hi), clip(seas), clip(comp)]
+    let last = |d: usize| x.t.saturating_sub(d)..x.t;
+    let st = z(&(0..x.n).map(|i| 1.0 - last(21).map(|t| 1.0 + x.at(t, i)).product::<f64>()).collect::<Vec<_>>());
+    let lv = z(&(0..x.n).map(|i| -last(63).map(|t| x.at(t, i).powi(2)).sum::<f64>().sqrt()).collect::<Vec<_>>());
+    let msl = z(&(0..x.n).map(|i| (mom[i] + st[i] + lv[i]) / 3.0).collect::<Vec<_>>());
+    vec![clip(mom), clip(hi), clip(seas), clip(comp), clip(msl)]
 }
 
 /// The volatility of w's daily returns over the last 21 days of x.
@@ -147,8 +156,12 @@ pub fn step(p: &Panel, c: &Cfg, tau: usize, tau1: usize) -> Option<Month> {
         }
         let name = if c.scen == "fhs" { format!("f{s}") } else { s.to_string() };
         let s = name.as_str();
-        let names = std::iter::once(format!("{s}/min"))
-            .chain(SCORES.iter().flat_map(|k| RHOS.iter().map(move |r| format!("{s}/{k}/{r}"))));
+        let names = std::iter::once(format!("{s}/min")).chain(
+            SCORES
+                .iter()
+                .filter(|k| c.scores.is_empty() || c.scores.iter().any(|o| o == *k))
+                .flat_map(|k| RHOS.iter().map(move |r| format!("{s}/{k}/{r}"))),
+        );
         let Some(rows) = rows else {
             // Too many cliques: hold 1/n under every objective of the structure.
             h.extend(names.map(|r| f.none(&r, 0.0)));
@@ -159,6 +172,9 @@ pub fn step(p: &Panel, c: &Cfg, tau: usize, tau1: usize) -> Option<Month> {
         let min = if m.st.as_deref() == Some("None") { 0.0 } else { m.cvar };
         h.push(m);
         for (k, mu) in sc.iter().enumerate() {
+            if !c.scores.is_empty() && !c.scores.iter().any(|o| o == SCORES[k]) {
+                continue;
+            }
             for rho in RHOS {
                 h.push(f.scored(&format!("{s}/{}/{rho}", SCORES[k]), spec, mu, (1.0 + rho) * min));
             }
@@ -215,6 +231,15 @@ mod tests {
         // Only stock 0 ends at its high, so its hi52 score is the largest.
         assert!(s[1][0] > s[1][1] && s[1][0] > s[1][2]);
         assert!(s.iter().flatten().all(|v| v.abs() <= 3.0));
+        // msl is a z-score, so it sums to zero.
+        assert!((s[4].iter().sum::<f64>()).abs() < 1e-9);
+        let x2: Vec<f64> = (0..t)
+            .flat_map(|d| [0.0, if d % 2 == 0 { -0.02 } else { 0.02 }, if d >= t - 21 { -0.01 } else { 0.0 }])
+            .collect();
+        let s2 = scores(&Win { t, n: 3, x: x2 });
+        // Stock 0 is flat. Stock 1 alternates: it lost over the momentum days, gained over the last 21
+        // (reversal sells it) and is the most volatile, so it is worst on all three and lowest on msl.
+        assert!(s2[4][1] < s2[4][0] && s2[4][1] < s2[4][2], "{s2:?}");
         assert_eq!(pairs(&[vec![0, 1, 2], vec![1, 2]]), vec![vec![0, 1], vec![0, 2], vec![1, 2]]);
         assert_eq!(rand(&[0, 0, 1], &[0, 0, 1]), 0.0);
         assert!((rand(&[0, 0, 1], &[0, 1, 1]) - 2.0 / 3.0).abs() < 1e-12);

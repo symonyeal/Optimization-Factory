@@ -136,7 +136,9 @@ pub fn step(p: &Panel, c: &Cfg, tau: usize, tau1: usize) -> Option<Month> {
         .map(|&k| {
             let mut g: f64 =
                 (tau + 1..=tau1).map(|d| at(k, d)).filter(|r| r.is_finite()).map(|r| 1.0 + r as f64).product();
-            if p.end(k) <= tau1 {
+            // The series ends within (τ, τ'] (its last day may be τ' itself), and not at the
+            // end of the calendar, where every surviving series stops.
+            if p.end(k) <= tau1 + 1 && p.end(k) < p.day.len() {
                 let m = ym(p.end(k) - 1);
                 match p.dl[k] {
                     Some((dm, v)) if dm == m || dm == next(m) => g *= 1.0 + v as f64,
@@ -296,5 +298,24 @@ mod tests {
         let g0 = (e[17] + 1..=370).map(|d| 1.0 + p.r[0][d] as f64).product::<f64>() * 0.5;
         let rest: f64 = (1..30).map(|k| (e[17] + 1..=e[18]).map(|d| 1.0 + p.r[k][d] as f64).product::<f64>()).sum();
         assert!((m.h[0].ret - ((g0 + rest) / 30.0 - 1.0)).abs() < 1e-12);
+    }
+
+    #[test]
+    fn delisting_on_the_last_day_of_the_month_counts() {
+        // Stock 0 trades through τ' itself and delists there.
+        let mut p = panel();
+        let e = ends(&p.day);
+        let mut r = p.r[0].clone();
+        r.resize(e[18] + 1, 0.001);
+        p.r[0] = r;
+        p.cap[0] = vec![100.0; e[18] + 1];
+        p.dl[0] = Some((p.day[e[18]] / 100, -0.5));
+        let c = Cfg { n: 30, t: 200, k: 5, ub: 0.3, nc: 4, m: 2, th: 0.6, time: 30.0, ..Cfg::default() };
+        let m = step(&p, &c, e[17], e[18]).unwrap();
+        let g = |k: usize| (e[17] + 1..=e[18]).map(|d| 1.0 + p.r[k][d] as f64).product::<f64>();
+        let rest: f64 = (1..30).map(g).sum();
+        assert!((m.h[0].ret - ((g(0) * 0.5 + rest) / 30.0 - 1.0)).abs() < 1e-12);
+        // At the end of the calendar no series is a delisting.
+        assert_eq!(m.nodl, 0);
     }
 }

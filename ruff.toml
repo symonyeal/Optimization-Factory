@@ -1,1 +1,3 @@
 line-length = 120
+# These apps keep their own configuration and gate (gate.py runs each).
+extend-exclude = ["apps/supply", "apps/vqcc", "apps/dualization"]

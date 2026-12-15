@@ -6,15 +6,14 @@ settings, running in its own process. The first arm to prove optimality, infeasi
 ends the race. `mip bench` runs a MIPLIB 2017 set this way on every core, grades each result against
 the official reference values, and can resume after an interruption.
 
-The factory does not reimplement a general MIP solver (decision in the portfolio plan). Its contribution
+The factory does not reimplement a general MIP solver; HiGHS and SCIP stay the engines. Its contribution
 on MIPLIB is the portfolio: arm selection, process control, combination of bounds across arms,
 independent replay of every incumbent, and a grading protocol that counts wrong answers.
 
 ## Why a portfolio
 
 MIP solve times vary widely with the random seed and with variable or constraint order on the same
-instance (performance variability). Engines also differ: on the smoke runs below, HiGHS
-closed some instances in seconds, and SCIP closed others. With k cores free for one instance, running k
+instance (performance variability), and engines differ from one instance to the next. With k cores free for one instance, running k
 different arms and keeping the first proof turns that variability into speed. Process isolation is the
 mechanism:
 
@@ -30,10 +29,11 @@ An arm's dual bound is a bound on the original model's optimum, whatever that ar
 
 - the primal bound is the best z among incumbents that **replay** on the original model: finite,
   integrality violation at most 1e-6, every bound or row side b missed by at most 1e-6 · max(1, |b|)
-  (the relative test SCIP applies; an absolute test rejected a point on mas76 that both engines accept),
+  (an absolute 1e-6 test rejected a point SCIP reported on mas76: row c2, side 157344.61033, missed by
+  1.0e-6, which is 6e-12 relative),
   and the objective recomputed from x equal to the arm's report within 1e-6 · max(1, |z|);
 - the dual bound is the best zb (largest s·zb) among arms that ended at a limit or an optimum;
-- the instance closes when |z − zb| / max(1, |z|) ≤ 1e-4, MIPLIB's gap rule, even when no single arm
+- the instance closes when |z − zb| / max(1, |z|) ≤ 1e-4, even when no single arm
   closed it. The verdict then names no winner, and the summary counts it as `(joint)`.
 
 An incumbent that fails replay, an infeasibility claim beside a replayed incumbent, a dual bound beyond a
@@ -60,9 +60,9 @@ names (HiGHS options; SCIP parameters, plus `heuristics`, `presolving` and `sepa
 | 6 | scip-sepa | SCIP | separating aggressive, seed shift 3 |
 | 7 | scip-pre | SCIP | presolving aggressive, seed shift 4 |
 | 8 | highs-s2 | HiGHS | random_seed 2 |
-| 9+ | scip-perm*i* | SCIP | permutation seed i, seed shift i |
+| 9+ | scip-perm*i*, i = 8, 9, … | SCIP | permutation seed i, seed shift i |
 
-The order is a starting hypothesis. It is not tuned yet. Every arm solves at MIPLIB's relative gap of 1e-4.
+The order is a starting hypothesis. It is not tuned yet. Every arm solves at a relative gap of 1e-4.
 A portfolio file (`-p`) replaces the default: either a list of arms, the same JSON as `mip portfolio`
 prints, or a list of rules ([next section](#rules-on-the-constraint-hypergraph)). This file is the
 interface for agentic tuning ([below](#agentic-tuning)).
@@ -70,7 +70,7 @@ interface for agentic tuning ([below](#agentic-tuning)).
 ## Rules on the constraint hypergraph
 
 `mip features FILE` reads the instance as a hypergraph H: one vertex per column, one hyperedge per row,
-holding the row's columns. It prints the shape of H in one JSON line, in O(nonzeros):
+holding the row's columns. It prints the shape of H in one JSON line:
 
 | Feature | Meaning |
 | --- | --- |
@@ -81,12 +81,12 @@ holding the row's columns. It prints the shape of H in one JSON line, in O(nonze
 | `blocks`, `largest` | connected components of H that hold a row, and the share of all rows in the biggest one. Empty rows belong to no block |
 | `edge_max`, `edge_mean` | row lengths |
 | `degree_max`, `degree_mean` | rows per column |
-| `cardinality_rows`, `fixed_by_propagation`, `conflict` | the `lp::probe` detector of [Agentic MIP](AGENTIC-MIP.md) without trials |
+| `cardinality_rows`, `fixed_by_propagation`, `conflict` | the `lp::probe` detector of [Agentic MIP](AGENTIC-MIP.md) without trials; printed only, not usable in rules |
 
 `-g FILE.hgr` also writes H in hMETIS format, the input of KaHyPar and Mt-KaHyPar, for partitioning
-experiments outside the solver.
+experiments outside the solver. Empty rows are left out of that file.
 
-A rule file is a list of rules. Each names a range for any of the features above, and the arms to race
+A rule file is a list of rules. Each names a closed range for any of the features above except the three probe counts, and the arms to race
 when every range holds. The first matching rule wins. A rule without `when` matches everything, so it
 serves as the fallback; if no rule matches, the default portfolio runs. `-k` still caps the arms per instance.
 
@@ -124,7 +124,7 @@ mip features /data/miplib/pk1.mps -p rules.json -g pk1.hgr
 ```
 
 `-c` sets the core count (default: all logical processors) and `-m` the memory in MB per instance,
-divided among SCIP arms as `limits/memory` (HiGHS has no memory limit). `bench` appends one JSON
+split evenly among its SCIP arms as `limits/memory` (HiGHS takes no memory limit, so it is not covered). `bench` appends one JSON
 verdict per instance to the results file and flushes it at once. A rerun skips instances already in
 the file, so an interrupted run resumes. `miplib.py` writes `sha256.txt` with the hash of every
 uncompressed instance. Keep it beside the results.
@@ -133,7 +133,7 @@ uncompressed instance. Keep it beside the results.
 
 Total arms running = cores. With C cores and k arms per instance, ⌊C/k⌋ instances run at once.
 Larger k gives each instance more diversity but runs fewer instances at a time. For a fixed time
-limit per instance, the solved count is what MIPLIB ranks, and wall time decides how long the campaign takes.
+limit per instance, the solved count is the main measure, and wall time decides how long the campaign takes.
 The OptinAGI study cited in [Agentic MIP](AGENTIC-MIP.md) used 12 vCPUs per instance for two hours.
 A comparable run sets `-k 12 -c 12` per instance stream. Memory, not cores, is usually the limit on
 the large instances. Give each concurrent instance enough RAM (`-m`), or lower ⌊C/k⌋.
@@ -143,9 +143,12 @@ the large instances. Give each concurrent instance enough RAM (`-m`), or lower �
 `mip summary` and the end of `mip bench` print the tally. Every instance gets one grade against its
 `.solu` entry (`=opt=`, `=best=`, `=inf=`, `=unbd=` or `=unkn=`):
 
-- **wrong**: a conflict; an incumbent better than a proven optimum by more than 1e-6 relative; a dual
-  bound beyond a proven optimum or a known solution by more than 1e-4 relative; an infeasible or
-  unbounded claim on an instance with a known solution; a closed value more than 1e-4 from the optimum.
+- **wrong**: a conflict, or a result that contradicts the reference. With t(o) = max(1, |o|):
+  - `=opt= o`: an incumbent better than o by more than 1e-6 · t(o); a dual bound beyond o by more than
+    (1e-4 + 1e-6) · t(o); an infeasible or unbounded claim; an optimal verdict more than 1e-4 from o.
+  - `=best= o`: a dual bound beyond o as above; an infeasible or unbounded claim.
+  - `=inf=`: any incumbent, or an optimal or unbounded claim.
+  - `=unbd=`: an optimal or infeasible claim.
 - **solved**: a proof (optimal, infeasible or unbounded) that is not wrong.
 - **unsolved**: everything else (limit, killed, error).
 
@@ -187,7 +190,7 @@ mip bench bench -s bench/miplib2017-v38.solu -t 60 -k 4 -o smoke.jsonl
 Tally: 13 instances, 2 solved, 11 unsolved, 0 wrong; shifted geometric mean 53.2 s. Both proofs came
 from the HiGHS arm. A first run of the same command graded mas76 wrong: the replay then used an absolute
 1e-6 test and rejected the SCIP point described in [Combining arms](#combining-arms). After the
-change to the relative test, mas76 ends at the limit with an incumbent within 1e-9 of the optimum.
+change to the relative test, mas76 ends at the limit with an incumbent within 1e-9 relative (3.7e-5 absolute) of the optimum.
 Sixty seconds is 1/120 of MIPLIB's two-hour limit, so these counts say nothing about the solved count
 on the full benchmark. The table shows that racing, replay, combination and grading work end to end.
 
@@ -212,6 +215,6 @@ The agentic methods in [Agentic MIP](AGENTIC-MIP.md) fit here at three points. N
   the 240-instance benchmark. Do not tune on the benchmark itself.
 - Share incumbents: restart arms with the best incumbent as a start (`lp::Options::start`) after a
   first round. SCIP and HiGHS both accept a start.
-- Add CP-SAT and a SAT solver as arms for pure binary feasibility instances, as in the OptinAGI study.
+- Add CP-SAT and a SAT solver as arms for pure binary feasibility instances. Both were among the tools of the agent in the OptinAGI study.
 - Write `.sol` files with column names for the official MIPLIB solution checker. The `-o` file now
   uses column indices.

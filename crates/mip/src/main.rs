@@ -80,11 +80,13 @@ fn stem(p: &str) -> String {
 }
 
 /// Race the arms on one file: spawn each, end the race at the first proof or at tau plus a grace
-/// period (the arms stop themselves at tau), and combine the reports.
+/// period (the arms stop themselves at tau), and combine the reports. `mem` MB is the instance's
+/// budget, split evenly among the SCIP arms (HiGHS takes no memory limit).
 fn race(path: &Path, name: &str, m: &Model, arms: &[Arm], tau: f64, mem: Option<f64>) -> (Verdict, Option<Vec<f64>>) {
     let exe = std::env::current_exe().expect("own path");
     let t0 = Instant::now();
     let grace = 5.0 + 0.05 * tau;
+    let mem = mem.map(|mb| mb / arms.iter().filter(|a| a.engine == "scip").count().max(1) as f64);
     let mut kids: Vec<(Child, Option<std::thread::JoinHandle<String>>)> = arms
         .iter()
         .map(|a| {
@@ -168,7 +170,7 @@ fn cli(a: &[String]) -> Result<(), String> {
             let (rule, arms) = choose(&rules, &m, f.num("k", cores())?);
             let name = stem(&path.to_string_lossy());
             let (mut v, x) =
-                race(path, &name, &m, &arms, f.num("t", 3600.0)?, f.num::<f64>("m", 0.0).ok().filter(|&v| v > 0.0));
+                race(path, &name, &m, &arms, f.num("t", 3600.0)?, Some(f.num::<f64>("m", 0.0)?).filter(|&v| v > 0.0));
             v.rule = Some(rule);
             println!("{}", serde_json::to_string_pretty(&v).unwrap());
             if let (Some(o), Some(x)) = (f.get("o"), x) {
@@ -200,7 +202,9 @@ fn cli(a: &[String]) -> Result<(), String> {
                 o.insert("rule".into(), pick(&rules(&f)?, &s).map_or("default", |r| &r.name).into());
             }
             if let Some(g) = f.get("g") {
-                let h = hyper::Hg::new(m.n(), (0..m.m()).map(|i| m.cols(i).collect()));
+                // hMETIS has no empty hyperedge, so empty rows are left out.
+                let e = (0..m.m()).map(|i| m.cols(i).collect::<Vec<_>>()).filter(|e| !e.is_empty());
+                let h = hyper::Hg::new(m.n(), e);
                 std::fs::write(g, h.hgr()).map_err(|e| format!("{g}: {e}"))?;
             }
             println!("{j}");

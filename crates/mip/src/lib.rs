@@ -24,9 +24,9 @@ pub const GAP: f64 = 1e-4;
 /// The largest violation of a replayed incumbent (see `viol`).
 pub const FEAS: f64 = 1e-6;
 
-/// The largest violation by x of m: a bound or row side b missed by v counts v / max(1, |b|), the
-/// relative test SCIP applies, and integrality counts absolutely. An absolute test rejects points
-/// both engines accept: on mas76 a side of 157344.61 missed by 1.0e-6.
+/// The largest violation by x of m: a bound or row side b missed by v counts v / max(1, |b|), and
+/// integrality counts absolutely. An absolute test rejected a point SCIP reported on mas76: a side
+/// of 157344.61 missed by 1.0e-6.
 pub fn viol(m: &Model, x: &[f64]) -> f64 {
     let d = |b: f64, e: f64| if b.is_finite() { e / b.abs().max(1.0) } else { 0.0 };
     let miss = |lo: f64, v: f64, hi: f64| d(lo, lo - v).max(d(hi, v - hi));

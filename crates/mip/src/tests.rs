@@ -160,8 +160,8 @@ fn rules_choose_arms_by_shape() {
 
 #[test]
 fn replay_scales_by_the_side() {
-    // mas76, row c2: x ≥ 157344.61033 met at 157344.610329 (short by 1e-6) is accepted, as SCIP
-    // and HiGHS accept it; short by 1 is not. Integrality stays absolute; a free side never binds.
+    // mas76, row c2: x ≥ 157344.61033 met at 157344.610329 (short by 1e-6) is accepted (SCIP reported
+    // that point); short by 1 is not. Integrality stays absolute; a free side never binds.
     let mut m = Model::new(false);
     let (x, y) = (m.var(0.0, 1e9, 1.0), m.int(0.0, 9.0, 0.0));
     m.ge([(x, 1.0)], 157344.61033);

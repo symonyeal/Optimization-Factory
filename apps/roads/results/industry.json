@@ -18,14 +18,14 @@
       "attempts": [
         {
           "run": 45723327199,
-          "url": "https://github.com/symonyeal/Exact-Routing/actions/runs/45723327199",
+          "url": "https://github.com/symonyeal/Optimization-Factory/releases/tag/roads-runs",
           "producer": "193bff9136611659deb45698097419e464e691ff",
           "stage": "configure",
           "failure": "CMake 4 rejected upstream compatibility below CMake 3.5. Graph conversion did not run."
         },
         {
           "run": 45723904712,
-          "url": "https://github.com/symonyeal/Exact-Routing/actions/runs/45723904712",
+          "url": "https://github.com/symonyeal/Optimization-Factory/releases/tag/roads-runs",
           "producer": "b49c975a75b4e222de40ab840f9bcd0d68b93c2d",
           "stage": "native build",
           "failure": "Native adapter build failed: source/include/storage/tar.hpp:14 could not find microtar.h while compiling osrm.cpp through extractor/files.hpp. The osrm-bench target exited with code 2; graph conversion did not run."
@@ -50,14 +50,14 @@
       "attempts": [
         {
           "run": 45723330794,
-          "url": "https://github.com/symonyeal/Exact-Routing/actions/runs/45723330794",
+          "url": "https://github.com/symonyeal/Optimization-Factory/releases/tag/roads-runs",
           "producer": "193bff9136611659deb45698097419e464e691ff",
           "stage": "Java build",
           "failure": "Road.java:188 failed compilation: int cannot be converted to java.lang.Double. Graph conversion did not run."
         },
         {
           "run": 45723908696,
-          "url": "https://github.com/symonyeal/Exact-Routing/actions/runs/45723908696",
+          "url": "https://github.com/symonyeal/Optimization-Factory/releases/tag/roads-runs",
           "producer": "b49c975a75b4e222de40ab840f9bcd0d68b93c2d",
           "stage": "endpoint mapping audit",
           "failure": "Build succeeded; directed fixture import failed the adapter assertion Original node was split: 1, in Hopper.assign called by originalNodes. No accepted query row was produced."

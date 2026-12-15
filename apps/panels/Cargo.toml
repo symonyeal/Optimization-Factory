@@ -8,7 +8,6 @@ description = "Certified resilient qualified-supplier panels from the USDA AMS Q
 license = "GPL-3.0-or-later"
 authors = ["Saimon Y. Islam"]
 repository = "https://github.com/symonyeal/Optimization-Factory"
-homepage = "https://symonyeal.github.io/Resilient-Supplier-Panels/"
 readme = "README.md"
 
 [dependencies]

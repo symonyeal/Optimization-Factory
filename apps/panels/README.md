@@ -1,6 +1,6 @@
 # Resilient Supplier Panels
 
-Results: [live site](https://symonyeal.github.io/Resilient-Supplier-Panels/), [case study](docs/CASE_STUDY.md), [findings](docs/findings/) (including the [release 0.4 analysis](docs/findings/2026-10-25-open-work.md) and the [seed-1 campaign](docs/findings/2026-10-25-rust-campaign.md)). [Releases](https://github.com/symonyeal/Resilient-Supplier-Panels/releases).
+Results: [site](site/index.html) (opens from the file), [case study](docs/CASE_STUDY.md), [findings](docs/findings/) (including the [release 0.4 analysis](docs/findings/2026-10-25-open-work.md) and the [seed-1 campaign](docs/findings/2026-10-25-rust-campaign.md)). [Releases](https://github.com/symonyeal/Optimization-Factory/releases?q=panels).
 
 Run the commands below from `apps/panels`. The factory gate runs from the workspace root.
 
@@ -52,7 +52,7 @@ flowchart LR
 
 ## Execution
 
-Download `srl` for Windows or Linux from the [latest release](https://github.com/symonyeal/Resilient-Supplier-Panels/releases/latest), or build it with [Rust](https://rustup.rs) from a copy of this repository. The frozen USDA data is built into the program.
+Download `srl` for Windows or Linux from the [latest release](https://github.com/symonyeal/Optimization-Factory/releases/tag/panels-v0.3.0), or build it with [Rust](https://rustup.rs) from a copy of this repository. The frozen USDA data is built into the program.
 
 ```text
 cargo install --locked --path .

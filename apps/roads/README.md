@@ -2,7 +2,7 @@
 
 With fixed traffic, RoutingKit CH answers path requests most cheaply on all ten measured Korean networks, from Sejong (85,647 nodes) to a five-region union (3,329,942 nodes): size means of 1.5–12.5 core-hours per billion requests, against 2.1–20.8 for the runner-up, Rust `fast_paths` CH, and their three-pass ranges never overlap. At one million requests a day it stays cheapest up to a mean of 1.6–21 traffic updates a day; beyond that, engines with cheaper updates take over: Rust CCH, perfect CCH or fixed-order CH in seven cities, and RoutingKit CCH in Incheon (from 6.3), Gyeongbuk (from 9.8) and the union (from 1.6). Partial CCH customization breaks even with full customization at 0.25–1.4% changed arcs, interpolated between measured fractions of 0.1%, 1% and 10%, while the dataset's informative slot transitions change 92–99.8%. Nationwide engine costs were not measured.
 
-[Results page](https://symonyeal.github.io/Exact-Routing/) · [Size and update study](results/scale.md) · [Native-router attempt records](results/industry.json)
+[Results page](site/index.html) · [Size and update study](results/scale.md) · [Native-router attempt records](results/industry.json)
 
 The comparison asks which engine uses the least compute for R requests and K traffic updates per day:
 
@@ -22,7 +22,7 @@ Travel times are `max(1, round(1000 × seconds))` milliseconds. A feasible short
 
 ## Results and limits
 
-[`results/scale.md`](results/scale.md) summarizes scale run [45874016083](https://github.com/symonyeal/Exact-Routing/actions/runs/45874016083) at `82b9712`. Its nationwide shards were stopped before completion: each repeats about an hour of preparation for 200 requests, and the same engine leads at all ten measured sizes. Nationwide Rust memory from [45877107760](https://github.com/symonyeal/Exact-Routing/actions/runs/45877107760) is not reported without matching timing and RoutingKit rows. In Gyeongbuk, Rust CCH appears in the envelope between RoutingKit CCH and Dijkstra in two of three passes only, at over 1,500 updates a day.
+[`results/scale.md`](results/scale.md) summarizes scale run [45874016083](https://github.com/symonyeal/Optimization-Factory/releases/tag/roads-runs) at `82b9712`. Its nationwide shards were stopped before completion: each repeats about an hour of preparation for 200 requests, and the same engine leads at all ten measured sizes. Nationwide Rust memory from [45877107760](https://github.com/symonyeal/Optimization-Factory/releases/tag/roads-runs) is not reported without matching timing and RoutingKit rows. In Gyeongbuk, Rust CCH appears in the envelope between RoutingKit CCH and Dijkstra in two of three passes only, at over 1,500 updates a day.
 
 `scripts/scale.py report` retains per-pass q and u, preparation, memory, checked counts, provenance, the full cost envelope, K*, growth fits and partial-update u(f). K* is entry into CCH among the Rust BASE engines declared in `scale.py`; the full envelope also includes CCH variants and RoutingKit. CCH can later leave the envelope when an engine with lower update cost becomes cheaper. Overlapping per-pass ranges are reported as not distinguishable. The partial-update crossover f* interpolates in log changed-arc fraction; observed and consecutive slot transitions are separate populations.
 
@@ -30,7 +30,7 @@ OSRM CH/MLD and GraphHopper are excluded after two failed integration attempts e
 
 ## Stale traffic
 
-The retained [traffic study](results/traffic.md) re-prices the route chosen on stale weights on the current metric. Across eight cities, mean extra travel time is 3.6–7.5% with the dataset's static road-class speed table, 0.2–0.8% between informative consecutive slots and 0.5–2.0% between observed slots. The integrated nationwide retry [45690498142](https://github.com/symonyeal/Exact-Routing/actions/runs/45690498142) is a separate pilot with one timing pass and 100 requests; the cities have three passes and 1,000 requests each.
+The retained [traffic study](results/traffic.md) re-prices the route chosen on stale weights on the current metric. Across eight cities, mean extra travel time is 3.6–7.5% with the dataset's static road-class speed table, 0.2–0.8% between informative consecutive slots and 0.5–2.0% between observed slots. The integrated nationwide retry [45690498142](https://github.com/symonyeal/Optimization-Factory/releases/tag/roads-runs) is a separate pilot with one timing pass and 100 requests; the cities have three passes and 1,000 requests each.
 
 `default_speed_kmh` is a road-class table, not measured free flow. Four weekday slots are observed; four are derived, including afternoon equal to midday. Slot order follows the dataset and includes the overnight wrap. These request pairs do not represent observed travel demand.
 

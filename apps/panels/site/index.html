@@ -16,7 +16,7 @@
   <a class="skip" href="#lab">Skip to the workspace</a>
   <header class="top"><div class="wrap nav">
     <a class="brand" href="#"><span class="brand-mark" aria-hidden="true">rs<span>p</span></span><span>Resilient<br>Supplier Panels</span></a>
-    <nav aria-label="Main navigation"><a href="#lab">Explore</a><a href="#evidence">Evidence</a><a href="#outcomes">Outcomes</a><a href="#method">Method</a><a href="https://github.com/symonyeal/Resilient-Supplier-Panels">Source <span aria-hidden="true">↗</span></a></nav>
+    <nav aria-label="Main navigation"><a href="#lab">Explore</a><a href="#evidence">Evidence</a><a href="#outcomes">Outcomes</a><a href="#method">Method</a><a href="https://github.com/symonyeal/Optimization-Factory/tree/main/apps/panels">Source <span aria-hidden="true">↗</span></a></nav>
   </div></header>
 
   <main>
@@ -25,7 +25,7 @@
         <p class="eyebrow"><span class="dot"></span> USDA Qualified Bidders List</p>
         <h1 id="hero-title"><span id="h-fail">—</span> of <span id="h-primary">—</span> sampled baskets cannot survive one supplier failure.</h1>
         <p class="lede">Each has a product with a single qualified supplier. No panel fixes that; only a new qualification does.</p>
-        <div class="hero-links"><a class="button primary" href="#lab">Test a panel <span aria-hidden="true">↓</span></a><a class="text-link" href="https://github.com/symonyeal/Resilient-Supplier-Panels/blob/main/docs/CASE_STUDY.md">Case study <span aria-hidden="true">↗</span></a></div>
+        <div class="hero-links"><a class="button primary" href="#lab">Test a panel <span aria-hidden="true">↓</span></a><a class="text-link" href="https://github.com/symonyeal/Optimization-Factory/blob/main/apps/panels/docs/CASE_STUDY.md">Case study <span aria-hidden="true">↗</span></a></div>
         <p class="scope">Scope: qualification only. Not capacity, price or delivery.</p>
       </div>
       <aside class="hero-case" aria-label="Lead case results">
@@ -77,7 +77,7 @@
 
     <section class="evidence-section" id="evidence"><div class="wrap">
       <div class="section-heading"><div><p class="eyebrow">02 / Evidence</p><h2>A single-source product, not panel design, blocks backup coverage.</h2></div><p id="benchmark-summary"></p></div>
-      <div class="evidence-grid"><div class="finding"><span class="finding-number" id="resilient-count">—</span><h3>baskets cannot survive one supplier failure.</h3><p id="finding-note"></p><a class="text-link" href="https://github.com/symonyeal/Resilient-Supplier-Panels/blob/main/docs/findings/2026-10-25-rust-campaign.md">Findings <span aria-hidden="true">↗</span></a></div><div class="benchmark-table"><table><caption id="benchmark-caption"></caption><thead><tr><th scope="col">Method</th><th scope="col">Complete runs</th><th scope="col">Median first panel</th></tr></thead><tbody id="benchmark-rows"></tbody></table><p class="fine" id="benchmark-note"></p></div></div>
+      <div class="evidence-grid"><div class="finding"><span class="finding-number" id="resilient-count">—</span><h3>baskets cannot survive one supplier failure.</h3><p id="finding-note"></p><a class="text-link" href="https://github.com/symonyeal/Optimization-Factory/blob/main/apps/panels/docs/findings/2026-10-25-rust-campaign.md">Findings <span aria-hidden="true">↗</span></a></div><div class="benchmark-table"><table><caption id="benchmark-caption"></caption><thead><tr><th scope="col">Method</th><th scope="col">Complete runs</th><th scope="col">Median first panel</th></tr></thead><tbody id="benchmark-rows"></tbody></table><p class="fine" id="benchmark-note"></p></div></div>
     </div></section>
 
     <section class="wrap outcomes-section" id="outcomes" aria-labelledby="outcomes-title">
@@ -105,17 +105,17 @@
     <section class="wrap method-section" id="method"><div class="section-heading"><div><p class="eyebrow">04 / Method</p><h2>Every panel is checked against the matrix, apart from the solver that found it.</h2></div></div>
       <p>Release 0.4 extends the study to three dated workbooks and 40,000 sampled baskets,
         of which 11,256 have one-supplier backup. Whole-class counts reach 75,180,897,792
-        minimal panels. <a href="https://github.com/symonyeal/Resilient-Supplier-Panels/blob/main/docs/findings/2026-10-25-open-work.md">Qualification gaps, entity scenarios and evidence limits</a>.</p>
+        minimal panels. <a href="https://github.com/symonyeal/Optimization-Factory/blob/main/apps/panels/docs/findings/2026-10-25-open-work.md">Qualification gaps, entity scenarios and evidence limits</a>.</p>
       <ol class="method-steps"><li><span class="step-number">01</span><h3>Freeze</h3><p>Hashed workbook and product mappings.</p></li><li><span class="step-number">02</span><h3>Solve</h3><p>Exact branch and bound for the minimum; Berge, FK-B and MMCS for the alternatives.</p></li><li><span class="step-number">03</span><h3>Verify</h3><p>Matrix witnesses prove minimality; a separate exhaustive search checks completeness.</p></li></ol>
       <div class="assumptions"><div><h3>Shown</h3><p>Each product keeps a qualified supplier under the modelled failures. Minimal: no supplier removable. Minimum: fewest suppliers.</p></div><div><h3>Not shown</h3><p>Capacity, cost, willingness to bid, delivery, shared plants, common ownership. Not a purchasing recommendation.</p></div></div>
-      <details class="provenance"><summary>Provenance</summary><dl id="provenance"></dl><p><a href="cases.json" download>All cases (JSON)</a> · <a href="document-1.0.json" download>Schema 1.0</a> · <a href="https://github.com/symonyeal/Resilient-Supplier-Panels/blob/main/docs/MODEL.md">Model and proofs</a></p></details>
+      <details class="provenance"><summary>Provenance</summary><dl id="provenance"></dl><p><a href="cases.json" download>All cases (JSON)</a> · <a href="document-1.0.json" download>Schema 1.0</a> · <a href="https://github.com/symonyeal/Optimization-Factory/blob/main/apps/panels/docs/MODEL.md">Model and proofs</a></p></details>
     </section>
       <section class="reproduce"><div class="wrap reproduce-inner"><div><p class="eyebrow">05 / Reproduce</p><h2>Four commands reproduce the lead case.</h2><p>Or replace the CSV with your own basket.</p></div><div><pre><code>cargo install --locked --path .
 srl build --basket examples/canned.csv --k 1 -o basket.json
 srl solve basket.json -o solution.json
-srl enum basket.json -o family.json</code></pre><a class="text-link" href="https://github.com/symonyeal/Resilient-Supplier-Panels#reproduce">Installation <span aria-hidden="true">↗</span></a></div></div></section>
+srl enum basket.json -o family.json</code></pre><a class="text-link" href="https://github.com/symonyeal/Optimization-Factory/tree/main/apps/panels#reproduce">Installation <span aria-hidden="true">↗</span></a></div></div></section>
   </main>
-  <footer class="wrap"><p>Resilient Supplier Panels <span>·</span> Saimon Y. Islam</p><p>USDA public data · <a href="https://github.com/symonyeal/Hypergraph-Dualization">MSc thesis algorithms</a> · <a href="https://github.com/symonyeal/Resilient-Supplier-Panels">Source ↗</a></p></footer>
-  <noscript><p class="wrap">Requires JavaScript. Without it: <a href="cases.json">case data</a>, <a href="https://github.com/symonyeal/Resilient-Supplier-Panels/blob/main/docs/CASE_STUDY.md">case study</a>.</p></noscript>
+  <footer class="wrap"><p>Resilient Supplier Panels <span>·</span> Saimon Y. Islam</p><p>USDA public data · <a href="https://github.com/symonyeal/Hypergraph-Dualization">MSc thesis algorithms</a> · <a href="https://github.com/symonyeal/Optimization-Factory/tree/main/apps/panels">Source ↗</a></p></footer>
+  <noscript><p class="wrap">Requires JavaScript. Without it: <a href="cases.json">case data</a>, <a href="https://github.com/symonyeal/Optimization-Factory/blob/main/apps/panels/docs/CASE_STUDY.md">case study</a>.</p></noscript>
 </body>
 </html>

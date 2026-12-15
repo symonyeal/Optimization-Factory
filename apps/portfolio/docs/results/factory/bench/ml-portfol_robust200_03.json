@@ -4,25 +4,25 @@
   "better_primal": false,
   "bundle": {
     "code": {
-      "commit": "63be7c67013d09817c6187345df7f46c7c1eb4da",
+      "commit": "2964751d13004abd5ebbd157d88640d9fec4dc88",
       "dirty": false,
-      "source": "c9b4e3d19cabb15a6f9491364d06700cc7f694a27cc63566bc43344e9959cde3"
+      "source": "c6ff7c1e90e4f917affb83bcfbea5c377bf1c1322c64448897e1987b902a927d"
     },
     "command": [
       "pf",
       "bench",
       "--run",
       "--jobs",
-      "3",
+      "6",
       "--time",
       "60",
-      "--allow-long",
-      "--missing"
+      "--missing",
+      "--allow-long"
     ],
     "host": {
       "arch": "x86_64",
-      "cpu": "AMD64 Family 25 Model 68 Stepping 1, AuthenticAMD",
-      "node": "DESKTOP-5OHCPE2",
+      "cpu": "Intel64 Family 6 Model 186 Stepping 3, GenuineIntel",
+      "node": "windows-i5-1335u",
       "os": "windows",
       "pf": "0.2.0",
       "scip": 10.0
@@ -35,26 +35,26 @@
       "name": "portfol_robust200_03",
       "tl": 60.0
     },
-    "payload": "f109e5d34998ccce1b540afe309e61b81d20a4ac6a8f2123b5f929f87392a887",
+    "payload": "c98767aafc74f3f16741531f43c10c9b5b358a2dc0168c9cf7cbcea55dabc59a",
     "schema": 3
   },
   "c": {
-    "bd": -0.13854788884039176,
+    "bd": -0.13858651046727968,
     "bs": "SCIP getDualbound",
-    "f": -0.11995874803030553,
+    "f": -0.11862763819886556,
     "first": "TimeLimit",
-    "g": 0.15496277774914766,
+    "g": 0.16824807921199086,
     "msg": "TimeLimit",
-    "nd": 57,
+    "nd": 5,
     "ps": true,
-    "rg": 0.15496277774914766,
+    "rg": 0.16824807921199086,
     "rt": -0.13858651046727968,
     "sg": 1.0,
     "sn": "min",
     "st": "limit",
-    "t": 59.7985881
+    "t": 59.8738446
   },
   "db": -0.1291169867,
   "pb": -0.1291145306,
-  "wall": 59.976323
+  "wall": 60.197659
 }

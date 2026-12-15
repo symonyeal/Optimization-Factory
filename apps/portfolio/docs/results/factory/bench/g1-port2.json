@@ -1,24 +1,25 @@
 {
   "bundle": {
     "code": {
-      "commit": "63be7c67013d09817c6187345df7f46c7c1eb4da",
+      "commit": "2964751d13004abd5ebbd157d88640d9fec4dc88",
       "dirty": false,
-      "source": "c9b4e3d19cabb15a6f9491364d06700cc7f694a27cc63566bc43344e9959cde3"
+      "source": "c6ff7c1e90e4f917affb83bcfbea5c377bf1c1322c64448897e1987b902a927d"
     },
     "command": [
       "pf",
       "bench",
       "--run",
       "--jobs",
-      "3",
+      "6",
       "--time",
       "60",
+      "--missing",
       "--allow-long"
     ],
     "host": {
       "arch": "x86_64",
-      "cpu": "AMD64 Family 25 Model 68 Stepping 1, AuthenticAMD",
-      "node": "DESKTOP-5OHCPE2",
+      "cpu": "Intel64 Family 6 Model 186 Stepping 3, GenuineIntel",
+      "node": "windows-i5-1335u",
       "os": "windows",
       "pf": "0.2.0",
       "scip": 10.0
@@ -32,7 +33,7 @@
       "k": 2,
       "tl": 60.0
     },
-    "payload": "1b55aa8976b515e580af1896b5bf4b3cb73a67e516d632607d2c5fb072063f6a",
+    "payload": "f91cf7234edd85827e8c50e15a07acda2399e7af6edfba851fbc17a9660de425",
     "schema": 3
   },
   "half_unit": 0.9165,
@@ -45,5 +46,5 @@
   "n": 2000,
   "pass": false,
   "rectangles": 1995,
-  "wall": 0.285561
+  "wall": 0.7606523
 }

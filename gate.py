@@ -62,4 +62,6 @@ with open(table, encoding="utf-8") as f:
     if "No current benchmark bundles" in f.read():
         sys.exit("No portfolio result matches the current sources and inputs")
 subprocess.run(["git", "diff", "--exit-code", "--", table], check=True)
+for app in ["supply", "vqcc", "dualization"]:
+    subprocess.run([PY, "gate.py"], cwd=f"apps/{app}", check=True)
 print("gate passed")

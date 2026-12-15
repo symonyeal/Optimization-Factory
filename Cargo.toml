@@ -1,6 +1,8 @@
 [workspace]
 resolver = "3"
 members = ["crates/*", "apps/*"]
+# Imported with their own Cargo workspaces and gates, run from their folders by gate.py.
+exclude = ["apps/supply", "apps/vqcc", "apps/dualization"]
 
 [workspace.package]
 version = "0.2.0"

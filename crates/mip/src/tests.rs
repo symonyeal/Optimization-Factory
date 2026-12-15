@@ -214,6 +214,34 @@ fn integer_form_scales_rows_and_rounds_sides() {
     let mut t = m.clone();
     t.le([(x, 1.0 / 3.0)], 1.0);
     assert!(ip::ip(&t).is_err());
+    // A half above 2^30 is a fraction, not decimal noise: it scales by 10, not by 1.
+    let mut h = Model::new(false);
+    let v = h.int(0.0, 1.0, 0.0);
+    h.le([(v, 2_000_000_000.5)], 4e9);
+    assert_eq!(ip::ip(&h).unwrap().rows[0].t, [(0, 20_000_000_005)]);
+    // An objective with no decimal scaling leaves the form for feasibility only.
+    let mut o = m.clone();
+    o.c[0] = 1.0 / 3.0;
+    assert_eq!(ip::ip(&o).unwrap().c, None);
+}
+
+/// min -2a + 3b - c + 5w, a + b >= 1, a + c <= 1, binary, w fixed at 1: optimum 3 at (1, 0, 0, 1).
+/// Negative weights and a fixed column with a cost.
+fn signs() -> Model {
+    let mut m = Model::new(false);
+    let (a, b, c, w) = (m.bin(-2.0), m.bin(3.0), m.bin(-1.0), m.var(1.0, 1.0, 5.0));
+    m.ge([(a, 1.0), (b, 1.0)], 1.0);
+    m.le([(a, 1.0), (c, 1.0), (w, 0.0)], 1.0);
+    m
+}
+
+/// x binary with x >= 1 and x <= 0: propagation empties the domain.
+fn empty() -> Model {
+    let mut m = Model::new(false);
+    let x = m.bin(1.0);
+    m.ge([(x, 1.0)], 1.0);
+    m.le([(x, 1.0)], 0.0);
+    m
 }
 
 #[test]
@@ -236,6 +264,9 @@ fn sat_arm_proves_optima_and_infeasibility() {
     }
     assert!(ip::ip(&h).unwrap().fix.iter().all(Option::is_none));
     assert_eq!(run(&h, &arm, 30.0, None).unwrap().st, St::Infeasible);
+    let o = run(&signs(), &arm, 30.0, None).unwrap();
+    assert_eq!((o.st, o.z, o.x.as_slice()), (St::Optimal, Some(3.0), &[1.0, 0.0, 0.0, 1.0][..]));
+    assert_eq!(run(&empty(), &arm, 30.0, None).unwrap().st, St::Infeasible);
     // General integers are not the SAT arm's, and it takes no settings.
     assert!(run(&knap(), &arm, 30.0, None).is_err());
     assert!(Arm::new("s", "sat", &[("x", "1")]).check().is_err());
@@ -263,4 +294,16 @@ fn cpsat_arm_solves_the_integer_form() {
         assert_eq!((v.st, p.unwrap()), (St::Optimal, x));
     }
     assert!(solve(&knap(), &[("no_such_parameter", "1")]).is_none());
+    let o = solve(&signs(), &[]).unwrap();
+    assert_eq!((o.st, o.z), (St::Optimal, Some(3.0)));
+    assert_eq!(solve(&empty(), &[]).unwrap().st, St::Infeasible);
+    // An objective with no integer scaling: CP-SAT finds a point, claims nothing, and its
+    // incumbent replays on the model.
+    let mut m = knap();
+    m.c[0] = 1.0 / 3.0;
+    let o = solve(&m, &[]).unwrap();
+    assert_eq!((o.st, o.zb), (St::Limit, None));
+    let (v, p) = join("k", &m, vec![o], 1.0);
+    assert_ne!(v.st, St::Conflict);
+    assert!(p.is_some());
 }

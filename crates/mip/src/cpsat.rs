@@ -30,7 +30,7 @@ pub fn cpsat(m: &Model, a: &Arm, tau: f64) -> Result<(Command, String), String> 
         .collect();
     let d = json!({
         "arm": a.name, "tau": tau, "set": a.set, "fix": p.fix, "l": p.l, "u": p.u, "rows": rows,
-        "c": p.c, "f": p.f, "z0": p.z0, "s": p.s,
+        "c": p.c, "f": p.f, "z0": p.z0, "s": p.s, "obj": m.c, "c0": m.c0,
     });
     let mut c = Command::new(std::env::var("MIP_PYTHON").unwrap_or_else(|_| "python".into()));
     c.arg("-c").arg(SCRIPT);

@@ -1,9 +1,11 @@
 //! The integer form of a model, for the arms that take integer data only (CP-SAT, SAT). Bounds are
 //! first tightened by the rows (`tighten`). A fixed column (l = u) becomes a constant moved to the
-//! row sides; every other column must be integer with finite bounds. Each row and the objective are scaled by the least power of ten 10^k,
-//! k <= 6, that makes their coefficients integer. The activity of an integer point is then an
-//! integer, so a side rounds inward without loss: the integer form has the model's feasible set
-//! and optimum, to the decimal precision of the input, and a proof on it is a proof on the model.
+//! row sides; every other column must be integer with finite bounds. Each row and the objective are
+//! scaled by the least power of ten 10^k, k <= 6, that makes their coefficients integer, where a value
+//! within two units in the last place (ulp) of an integer counts as that integer: the error of
+//! reading a decimal into f64 and multiplying by 10^k. The activity of an integer point is then an
+//! integer, so a side rounds inward, after the same ulp tolerance, without loss: the integer form has
+//! the model's feasible set and optimum as f64 holds them, and a proof on it is a proof on the model.
 //!
 //! Legend
 //!   s ..... +1 minimising, -1 maximising          f ..... objective scale, 10^k
@@ -21,7 +23,8 @@ pub struct Row {
 }
 
 /// Columns j with `fix[j] = Some(v)` are constants; the others are integer in [l[j], u[j]].
-/// `c` is None when the objective has no exact scaling: the form then decides feasibility only.
+/// `c` is None when the objective has no exact scaling or its value can overflow i64: the form
+/// then decides feasibility only.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Ip {
     pub fix: Vec<Option<f64>>,
@@ -47,8 +50,9 @@ const PASSES: usize = 20;
 /// inward with a margin that keeps rounding error from cutting an integer value; continuous
 /// bounds stay as given, so rounding error cannot cross them.
 fn tighten(m: &Model, l: &mut [f64], u: &mut [f64]) {
-    let snap = |v: f64, up: bool| {
-        let e = 1e-7 * v.abs().max(1.0);
+    // The rounding error of v is relative to the terms it came from, of magnitude w.
+    let snap = |v: f64, w: f64, up: bool| {
+        let e = 1e-7 * v.abs().max(w).max(1.0);
         if up { (v - e).ceil() } else { (v + e).floor() }
     };
     for _ in 0..PASSES {
@@ -63,6 +67,7 @@ fn tighten(m: &Model, l: &mut [f64], u: &mut [f64]) {
                 (v.iter().filter(|x| x.is_finite()).sum::<f64>(), v.iter().filter(|x| x.is_infinite()).count())
             };
             let ((s_lo, k_lo), (s_hi, k_hi)) = (sum(&lo_t), sum(&hi_t));
+            let w: f64 = lo_t.iter().chain(&hi_t).filter(|x| x.is_finite()).map(|x| x.abs()).sum();
             // The activity of the other terms: finite when no other term is infinite.
             let rest = |s: f64, k: usize, own: f64| match (k, own.is_finite()) {
                 (0, _) => Some(s - own),
@@ -71,11 +76,11 @@ fn tighten(m: &Model, l: &mut [f64], u: &mut [f64]) {
             };
             for (e, &(j, a)) in t.iter().enumerate() {
                 // From hi: a x_j <= hi - rest_lo; from lo: a x_j >= lo - rest_hi.
-                let mut cut = |b: f64, upper: bool| {
+                let mut cut = |b: f64, side: f64, upper: bool| {
                     if !m.int[j] {
                         return;
                     }
-                    let b = snap(b, !upper);
+                    let b = snap(b, (side.abs() + w) / a.abs(), !upper);
                     let now = if upper { &mut u[j] } else { &mut l[j] };
                     if (upper && b < *now - 1e-9) || (!upper && b > *now + 1e-9) {
                         *now = b;
@@ -83,10 +88,10 @@ fn tighten(m: &Model, l: &mut [f64], u: &mut [f64]) {
                     }
                 };
                 if let Some(r) = rest(s_lo, k_lo, lo_t[e]).filter(|_| m.hi[i].is_finite()) {
-                    cut((m.hi[i] - r) / a, a > 0.0);
+                    cut((m.hi[i] - r) / a, m.hi[i], a > 0.0);
                 }
                 if let Some(r) = rest(s_hi, k_hi, hi_t[e]).filter(|_| m.lo[i].is_finite()) {
-                    cut((m.lo[i] - r) / a, a < 0.0);
+                    cut((m.lo[i] - r) / a, m.lo[i], a < 0.0);
                 }
             }
         }
@@ -96,14 +101,24 @@ fn tighten(m: &Model, l: &mut [f64], u: &mut [f64]) {
     }
 }
 
-/// The least 10^k, k <= 6, that makes every v·10^k an integer, to 1e-9 relative.
+/// Two ulp of b: the distance from an integer that counts as decimal noise.
+fn ulp2(b: f64) -> f64 {
+    2.0 * f64::EPSILON * b.abs().max(1.0)
+}
+
+/// The least 10^k, k <= 6, that makes every v·10^k an integer, to two ulp.
 fn scale(v: impl Iterator<Item = f64> + Clone) -> Option<f64> {
     (0..=6).map(|k| 10f64.powi(k)).find(|f| {
         v.clone().all(|a| {
             let b = a * f;
-            b.abs() <= BIG && (b - b.round()).abs() <= 1e-9 * b.abs().max(1.0)
+            b.abs() <= BIG && (b - b.round()).abs() <= ulp2(b)
         })
     })
+}
+
+/// Activity of a row or objective t over the box [l, u] can pass i64 (2^62 with margin).
+fn overflows(t: impl Iterator<Item = (usize, f64)>, l: &[i64], u: &[i64]) -> bool {
+    t.map(|(j, a)| a.abs() * (l[j].abs().max(u[j].abs()) as f64)).sum::<f64>() > 4.6e18
 }
 
 /// The integer form of m, or why it has none.
@@ -143,16 +158,17 @@ pub fn ip(m: &Model) -> Result<Ip, String> {
     let mut rows = Vec::with_capacity(m.m());
     for i in 0..m.m() {
         let (p, q) = (m.p[i] as usize, m.p[i + 1] as usize);
-        let k: f64 = (p..q).filter_map(|r| fix[m.j[r] as usize].map(|v| m.a[r] * v)).sum();
+        let fixed = || (p..q).filter_map(|r| fix[m.j[r] as usize].map(|v| m.a[r] * v));
+        let (k, kw): (f64, f64) = (fixed().sum(), fixed().map(f64::abs).sum());
         let t: Vec<(usize, f64)> =
             (p..q).map(|r| (m.j[r] as usize, m.a[r])).filter(|&(j, a)| fix[j].is_none() && a != 0.0).collect();
         let f = scale(t.iter().map(|e| e.1)).ok_or(format!("row {i} has no integer scaling"))?;
-        let reach: f64 = t.iter().map(|&(j, a)| (a * f).abs() * (l[j].abs().max(u[j].abs()) as f64)).sum();
-        if reach > 4.6e18 {
+        if overflows(t.iter().map(|&(j, a)| (j, a * f)), &l, &u) {
             return Err(format!("row {i} can overflow"));
         }
-        // A side rounds inward; the tolerance absorbs decimal noise such as 0.1 * 10.
+        // A side rounds inward after the ulp tolerance, taken on the magnitudes that formed it.
         let side = |b: f64, up: bool| -> Result<Option<i64>, String> {
+            let e = ulp2(f * (b.abs() + kw));
             let b = (b - k) * f;
             if b.is_infinite() {
                 return Ok(None);
@@ -160,7 +176,6 @@ pub fn ip(m: &Model) -> Result<Ip, String> {
             if b.abs() > BIG {
                 return Err(format!("row {i} has a huge side"));
             }
-            let e = 1e-9 * b.abs().max(1.0);
             Ok(Some(if up { (b - e).ceil() } else { (b + e).floor() } as i64))
         };
         rows.push(Row {
@@ -173,10 +188,10 @@ pub fn ip(m: &Model) -> Result<Ip, String> {
     let z0 = m.c0 + (0..n).filter_map(|j| fix[j].map(|v| m.c[j] * v)).sum::<f64>();
     let free = (0..n).filter(|&j| fix[j].is_none());
     let (c, f) = match scale(free.clone().map(|j| m.c[j])) {
-        Some(f) => {
+        Some(f) if !overflows(free.clone().map(|j| (j, m.c[j] * f)), &l, &u) => {
             (Some((0..n).map(|j| if fix[j].is_none() { (s * m.c[j] * f).round() as i64 } else { 0 }).collect()), f)
         }
-        None => (None, 1.0),
+        _ => (None, 1.0),
     };
     Ok(Ip { fix, l, u, rows, c, f, z0, s })
 }

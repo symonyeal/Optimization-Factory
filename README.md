@@ -29,7 +29,7 @@ Every algorithm below is written in this repository. The exact ones are tested a
 | Minimal transversals (hitting sets) | MMCS enumeration with twin reduction and a size bound (Murakami and Uno 2014); Berge's algorithm; FK-A and FK-B duality tests and dualization (Fredman and Khachiyan 1996) | `transversal` |
 | Hypergraph ranking | Zhou's normalized operator and ranking (Zhou, Huang and Schölkopf 2006) | `hyper` |
 | General LP, MILP, QP | Models are built here and solved by HiGHS (linear, convex QP) or SCIP (nonconvex, MIQP); lexicographic objectives; an independent solution check | `lp` |
-| Linear MIP from MPS, portfolio | Arms (HiGHS, SCIP, CP-SAT or Glucose SAT with settings) race in separate processes; incumbents replayed on the original model, dual bounds combined across arms; MIPLIB benchmark runner and grader | `mip` |
+| Linear MIP from MPS, portfolio | Arms (HiGHS, SCIP, with settings, CP-SAT, or Glucose SAT) race in separate processes; incumbents replayed on the original model, dual bounds combined across arms; MIPLIB benchmark runner and grader | `mip` |
 | Elementary flux modes | Double description in exact integer arithmetic with a combinatorial adjacency test (Fukuda and Prodon 1996) | `apps/metabolic` `dd` |
 | Random numbers for the heuristics and tests | xorshift64* (Vigna 2016) | `rng` |
 

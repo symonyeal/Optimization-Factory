@@ -1,8 +1,8 @@
 //! The SAT arm: a pure binary model as pseudo-Boolean constraints in CNF, solved by Glucose 4.2
 //! through RustSAT. Optimisation is a linear search on the objective: each solution of value v
 //! adds c y <= v - 1, so UNSAT proves the last solution optimal and UNSAT before any solution
-//! proves infeasibility. The OptinAGI study raced CaDiCaL on pure binary feasibility instances;
-//! CaDiCaL does not compile under MSVC, Glucose does.
+//! proves infeasibility. The OptinAGI study gave its agent CaDiCaL; rustsat-cadical 0.7.5 did
+//! not build here under MSVC (no unistd.h), rustsat-glucose did.
 //!
 //! A constraint whose weights sum to at most GTE is encoded by the generalized totalizer, which
 //! propagates fully; a heavier one by a binary adder, O(n log W) clauses with weaker propagation.
@@ -74,27 +74,38 @@ pub fn solve(m: &Model, name: &str, tau: f64) -> Result<Out, String> {
         }
     });
     let mut best: Option<Vec<f64>> = None;
+    // The search ends before the timer is joined, so the interrupter never outlives g.
     let st = loop {
-        match g.solve().map_err(|e| e.to_string())? {
+        let r = match g.solve() {
+            Ok(r) => r,
+            Err(e) => break Err(e.to_string()),
+        };
+        match r {
             SolverResult::Sat => {
                 let y = |j: usize| i64::from(g.lit_val(lit(j)).is_ok_and(|v| v == TernaryVal::True));
                 best = Some(p.point(y));
                 match &c {
-                    None => break St::Limit,
-                    Some(c) if c.is_empty() => break St::Optimal,
+                    None => break Ok(St::Limit),
+                    Some(c) if c.is_empty() => break Ok(St::Optimal),
                     Some(c) => {
                         let v: i64 = c.iter().map(|&(j, a)| a * y(j)).sum();
-                        add(&mut g, &mut vm, PbConstraint::new_ub(terms(c), (v - 1) as isize))?;
+                        if let Err(e) = add(&mut g, &mut vm, PbConstraint::new_ub(terms(c), (v - 1) as isize)) {
+                            break Err(e);
+                        }
+                        if g.n_clauses() > CAP {
+                            break Ok(St::Limit);
+                        }
                     }
                 }
             }
-            SolverResult::Unsat if best.is_some() => break St::Optimal,
-            SolverResult::Unsat => break St::Infeasible,
-            SolverResult::Interrupted => break St::Limit,
+            SolverResult::Unsat if best.is_some() => break Ok(St::Optimal),
+            SolverResult::Unsat => break Ok(St::Infeasible),
+            SolverResult::Interrupted => break Ok(St::Limit),
         }
     };
     let _ = tx.send(());
     let _ = timer.join();
+    let st = st?;
     let z = best.as_ref().map(|x| m.obj(x));
     Ok(Out {
         arm: name.to_string(),

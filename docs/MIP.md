@@ -81,12 +81,15 @@ and HiGHS. Both take integer data, so these arms solve the **integer form** of t
    with finite bounds after step 1; a free continuous column, or an unbounded integer column, means
    no integer form.
 3. Each row and the objective are scaled by the least 10^k, k ≤ 6, that makes their coefficients
-   integer, and the sides round inward.
+   integer, and the sides round inward. A value within two units in the last place of an integer
+   counts as that integer: that is the error of reading a decimal into a double and multiplying by
+   10^k, and nothing larger is absorbed.
 
 Because the activity of an integer point is an integer, the form has the model's feasible set and
-optimum to the decimal precision of the input. A proof on it is a proof on the model. If the
-objective has no such scaling, the form decides feasibility only and the arm reports no optimality
-or dual bound. Incumbents still replay on the original model like any other arm's.
+optimum as doubles hold them. A proof on it is a proof on the model. If the objective has no such
+scaling, or its value could overflow 64-bit integers, the form decides feasibility only and the arm
+reports no optimality or dual bound. Incumbents still replay on the original model like any other
+arm's: each arm reports the model objective of its point, not the scaled one.
 
 | Engine | Arm JSON | Solver | Applies to | Settings |
 | --- | --- | --- | --- | --- |
@@ -95,12 +98,17 @@ or dual bound. Incumbents still replay on the original model like any other arm'
 
 - **CP-SAT** runs as `python -c` with the embedded [cpsat.py](../crates/mip/src/cpsat.py); the race spawns
   Python directly, so a finished race kills it like any arm. The interpreter is `MIP_PYTHON`, else
-  `python`, and it needs `pip install ortools`. An unknown parameter makes the arm fail.
+  `python`, and it needs `pip install ortools`. An unknown parameter makes the arm fail. Point
+  `MIP_PYTHON` at the interpreter itself, not a launcher or venv shim, or a kill may leave CP-SAT
+  running. A parameter such as `relative_gap_limit` makes CP-SAT stop with a gap and still say
+  OPTIMAL; the race then reports a conflict, so leave such limits to `-t`.
 - **SAT** encodes each row as pseudo-Boolean constraints: the generalized totalizer when the weights
   sum to at most 4096, a binary adder otherwise. It minimises by linear search: each solution of value
   v adds the constraint c·y ≤ v − 1, so UNSAT proves the last solution optimal, and UNSAT before any
-  solution proves infeasibility. An encoding past 2·10⁷ clauses is abandoned. CaDiCaL does not compile
-  under MSVC (it needs `unistd.h`); Glucose does.
+  solution proves infeasibility. An encoding past 2·10⁷ clauses is abandoned, and the search stops at
+  a limit once the objective constraints pass it. rustsat-cadical 0.7.5 did not build here under MSVC
+  (its source includes `unistd.h`); rustsat-glucose did.
+- Neither arm reads `-m`; the memory budget is split among SCIP arms only.
 
 An arm whose model has no integer form reports `error` at once and the race continues. Neither engine
 is in the default schedule; a rule routes them, for example
@@ -115,11 +123,12 @@ smoke-set instances without continuous columns:
 | academictimetablesmall | — | 5132 | — | — | 0 (opt) |
 | gen-ip002 | −4783.73 | −4762.79 | no form | no form | −4783.73 (opt) |
 
-Entries are incumbents at the limit; no arm proved optimality. gen-ip002 has no integer form because
-its coefficients carry eight decimals. One run of three instances is evidence that the arms work, not
+Entries are incumbents at the limit; no arm proved optimality. gen-ip002 has no integer form: 41 of
+its columns have only a lower bound (`LI` in the MPS), so their domains are unbounded; its
+coefficients also carry eight decimals, past the k ≤ 6 scaling. One run of three instances is evidence that the arms work, not
 a measure of their value on the benchmark. A check with a 13-pigeon, 12-hole instance, which HiGHS
-refutes at once and CP-SAT without presolve does not, ended the race in 0.16 s with the CP-SAT arm
-killed and no Python process left.
+refutes at once and CP-SAT without presolve does not, ended the race in 0.20 s with the CP-SAT arm
+killed and no Python process running `cp_model` left (rerun 2026-12-15 after the audit fixes).
 
 ## Rules on the constraint hypergraph
 

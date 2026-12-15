@@ -3,6 +3,7 @@ and prints one arm report: {arm, st, z, zb, nodes, secs, x}. The race runs this 
 killed arm leaves no solver behind."""
 
 import json
+import math
 import sys
 import time
 
@@ -35,16 +36,20 @@ st = st.get(r, "error" if r == cp_model.MODEL_INVALID else "limit")
 
 
 def z(v):
-    return d["z0"] + d["s"] * v / d["f"]
+    return d["z0"] + d["s"] * v / d["f"] if math.isfinite(v) else None
+
+
+x = [float(v if v is not None else s.value(y[k])) for k, v in enumerate(d["fix"])] if found else []
 
 
 out = {
     "arm": d["arm"],
     "st": st,
-    "z": z(s.objective_value) if found and c is not None else None,
+    # The model objective of x, so an incumbent replays whether or not c is exact.
+    "z": d["c0"] + sum(a * v for a, v in zip(d["obj"], x)) if found else None,
     "zb": z(s.best_objective_bound) if c is not None and st in ("optimal", "limit") else None,
     "nodes": s.num_branches,
     "secs": time.time() - t0,
-    "x": [float(v if v is not None else s.value(y[k])) for k, v in enumerate(d["fix"])] if found else [],
+    "x": x,
 }
 print(json.dumps(out))

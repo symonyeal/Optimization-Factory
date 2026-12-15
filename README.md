@@ -4,7 +4,7 @@ A Rust solver library for discrete optimization: exact Max-Cut, QUBO and maximum
 
 For Max-Cut, use `qof-auto` to select the cycle LP or the dense SDP bound. Compare against `qof` (cycle LP), `scip` and `highs` under the same budget. See the [solver review](docs/REVIEW.md) for limitations and the [archived quantum experiments](archive/quantum/README.md) for replay instructions.
 
-For linear mixed-integer models, `mip` races HiGHS and SCIP configurations on every core and runs the MIPLIB 2017 benchmark with graded, replayed results ([Portfolio MIP](docs/MIP.md)). [Agentic MIP](docs/AGENTIC-MIP.md) covers binary probing, a paired MIPLIB experiment and the Hyperport integration points.
+For linear mixed-integer models, `mip` races HiGHS, SCIP, CP-SAT and SAT configurations on every core and runs the MIPLIB 2017 benchmark with graded, replayed results ([Portfolio MIP](docs/MIP.md)). [Agentic MIP](docs/AGENTIC-MIP.md) covers binary probing, a paired MIPLIB experiment and the Hyperport integration points.
 
 ## Algorithms
 
@@ -29,7 +29,7 @@ Every algorithm below is written in this repository. The exact ones are tested a
 | Minimal transversals (hitting sets) | MMCS enumeration with twin reduction and a size bound (Murakami and Uno 2014); Berge's algorithm; FK-A and FK-B duality tests and dualization (Fredman and Khachiyan 1996) | `transversal` |
 | Hypergraph ranking | Zhou's normalized operator and ranking (Zhou, Huang and Schölkopf 2006) | `hyper` |
 | General LP, MILP, QP | Models are built here and solved by HiGHS (linear, convex QP) or SCIP (nonconvex, MIQP); lexicographic objectives; an independent solution check | `lp` |
-| Linear MIP from MPS, portfolio | Arms (HiGHS or SCIP with settings) race in separate processes; incumbents replayed on the original model, dual bounds combined across arms; MIPLIB benchmark runner and grader | `mip` |
+| Linear MIP from MPS, portfolio | Arms (HiGHS, SCIP, CP-SAT or Glucose SAT with settings) race in separate processes; incumbents replayed on the original model, dual bounds combined across arms; MIPLIB benchmark runner and grader | `mip` |
 | Elementary flux modes | Double description in exact integer arithmetic with a combinatorial adjacency test (Fukuda and Prodon 1996) | `apps/metabolic` `dd` |
 | Random numbers for the heuristics and tests | xorshift64* (Vigna 2016) | `rng` |
 

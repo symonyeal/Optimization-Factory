@@ -1,12 +1,13 @@
 # Portfolio MIP solver and MIPLIB benchmark
 
 `mip` ([crates/mip](../crates/mip)) solves a linear MIP in MPS format by racing several solver
-configurations, called arms, on the same instance. Each arm is HiGHS 1.16.0 or SCIP 10.0.2 with its own
-settings, running in its own process. The first arm to prove optimality, infeasibility or unboundedness
+configurations, called arms, on the same instance. Each arm is HiGHS 1.16.0, SCIP 10.0.2, CP-SAT
+(OR-Tools 9.15) or the SAT solver Glucose 4.2 with its own settings, running in its own process.
+CP-SAT and Glucose take integer models only ([below](#cp-sat-and-sat-arms)). The first arm to prove optimality, infeasibility or unboundedness
 ends the race. `mip bench` runs a MIPLIB 2017 set this way on every core, grades each result against
 the official reference values, and can resume after an interruption.
 
-The factory does not reimplement a general MIP solver; HiGHS and SCIP stay the engines. Its contribution
+The factory does not reimplement a general MIP solver; existing solvers stay the engines. Its contribution
 on MIPLIB is the portfolio: arm selection, process control, combination of bounds across arms,
 independent replay of every incumbent, and a grading protocol that counts wrong answers.
 
@@ -67,6 +68,59 @@ A portfolio file (`-p`) replaces the default: either a list of arms, the same JS
 prints, or a list of rules ([next section](#rules-on-the-constraint-hypergraph)). This file is the
 interface for agentic tuning ([below](#agentic-tuning)).
 
+## CP-SAT and SAT arms
+
+The OptinAGI study ([Agentic MIP](AGENTIC-MIP.md)) gave its agent CP-SAT and CaDiCaL beside SCIP
+and HiGHS. Both take integer data, so these arms solve the **integer form** of the model
+([ip.rs](../crates/mip/src/ip.rs)):
+
+1. Bounds of integer columns are tightened by activity-based propagation on the rows (at most 20
+   passes), rounded inward. Every feasible point satisfies the new bounds; an empty domain proves the
+   model infeasible, and the form becomes the single row 0 ≥ 1.
+2. A fixed column (l = u) becomes a constant on the row sides. Every other column must be integer
+   with finite bounds after step 1; a free continuous column, or an unbounded integer column, means
+   no integer form.
+3. Each row and the objective are scaled by the least 10^k, k ≤ 6, that makes their coefficients
+   integer, and the sides round inward.
+
+Because the activity of an integer point is an integer, the form has the model's feasible set and
+optimum to the decimal precision of the input. A proof on it is a proof on the model. If the
+objective has no such scaling, the form decides feasibility only and the arm reports no optimality
+or dual bound. Incumbents still replay on the original model like any other arm's.
+
+| Engine | Arm JSON | Solver | Applies to | Settings |
+| --- | --- | --- | --- | --- |
+| `cpsat` | `{"name": "cpsat", "engine": "cpsat"}` | OR-Tools CP-SAT through its Python package | any model with an integer form | CP-SAT parameters by name, e.g. `[["num_workers", "8"]]`; one worker by default |
+| `sat` | `{"name": "sat", "engine": "sat"}` | Glucose 4.2 through RustSAT 0.7.5 | pure binary models with an integer form | none |
+
+- **CP-SAT** runs as `python -c` with the embedded [cpsat.py](../crates/mip/src/cpsat.py); the race spawns
+  Python directly, so a finished race kills it like any arm. The interpreter is `MIP_PYTHON`, else
+  `python`, and it needs `pip install ortools`. An unknown parameter makes the arm fail.
+- **SAT** encodes each row as pseudo-Boolean constraints: the generalized totalizer when the weights
+  sum to at most 4096, a binary adder otherwise. It minimises by linear search: each solution of value
+  v adds the constraint c·y ≤ v − 1, so UNSAT proves the last solution optimal, and UNSAT before any
+  solution proves infeasibility. An encoding past 2·10⁷ clauses is abandoned. CaDiCaL does not compile
+  under MSVC (it needs `unistd.h`); Glucose does.
+
+An arm whose model has no integer form reports `error` at once and the race continues. Neither engine
+is in the default schedule; a rule routes them, for example
+`{"name": "pure-integer", "when": {"continuous": [0, 0]}, "arms": [...]}`.
+
+A 60 s race on this laptop, one core per arm (`scip`, `highs`, `cpsat`, `sat`), on the three
+smoke-set instances without continuous columns:
+
+| Instance | scip | highs | cpsat | sat | Reference |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| qap10 | 454 | 482 | **354** | 542 | 340 (opt) |
+| academictimetablesmall | — | 5132 | — | — | 0 (opt) |
+| gen-ip002 | −4783.73 | −4762.79 | no form | no form | −4783.73 (opt) |
+
+Entries are incumbents at the limit; no arm proved optimality. gen-ip002 has no integer form because
+its coefficients carry eight decimals. One run of three instances is evidence that the arms work, not
+a measure of their value on the benchmark. A check with a 13-pigeon, 12-hole instance, which HiGHS
+refutes at once and CP-SAT without presolve does not, ended the race in 0.16 s with the CP-SAT arm
+killed and no Python process left.
+
 ## Rules on the constraint hypergraph
 
 `mip features FILE` reads the instance as a hypergraph H: one vertex per column, one hyperedge per row,
@@ -101,7 +155,7 @@ serves as the fallback; if no rule matches, the default portfolio runs. `-k` sti
 ]
 ```
 
-Feature names, engines and empty arm lists are checked when the file is read, so a mistyped rule
+Feature names, engines, empty arm lists and settings on a `sat` arm are checked when the file is read, so a mistyped rule
 fails at once instead of silently never matching. Unknown solver settings fail in the arm. Each verdict
 records the rule that chose its arms, and the summary prints a tally per rule. These rules are examples
 of the format, not tuned choices.
@@ -215,6 +269,8 @@ The agentic methods in [Agentic MIP](AGENTIC-MIP.md) fit here at three points. N
   the 240-instance benchmark. Do not tune on the benchmark itself.
 - Share incumbents: restart arms with the best incumbent as a start (`lp::Options::start`) after a
   first round. SCIP and HiGHS both accept a start.
-- Add CP-SAT and a SAT solver as arms for pure binary feasibility instances. Both were among the tools of the agent in the OptinAGI study.
+- Widen the integer form: detect implied integer continuous columns (an objective variable defined by
+  an integer row, for example), so CP-SAT and SAT reach instances such as mas76 and markshare_4_0.
+- Measure CP-SAT with several workers against the same cores spent on SCIP arms.
 - Write `.sol` files with column names for the official MIPLIB solution checker. The `-o` file now
   uses column indices.

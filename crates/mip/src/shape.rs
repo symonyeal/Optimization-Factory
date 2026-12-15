@@ -120,7 +120,7 @@ pub fn plan(text: &str) -> Result<Vec<Rule>, String> {
     for x in &r {
         x.fits(&Shape::default())?;
         for a in &x.arms {
-            a.backend()?;
+            a.check()?;
         }
         if x.arms.is_empty() {
             return Err(format!("rule {}: no arms", x.name));

@@ -1,3 +1,6 @@
+use std::io::Write;
+use std::process::Stdio;
+
 use super::*;
 
 /// max 5a + 4b, 6a + 4b <= 24, a + 2b <= 6, a, b integer in [0, 9]: optimum 20 at (4, 0).
@@ -180,4 +183,84 @@ fn replay_scales_by_the_side() {
     };
     let (v, _) = join("c2", &m, vec![o], 1.0);
     assert_eq!(v.st, St::Limit);
+}
+
+/// max 5a + 4b + 3c, 2a + 3b + c <= 4, 3000a + 2000b + 1000c <= 4500, binary: optimum 8 at (1, 0, 1).
+/// The second row's weights pass sat::GTE, so it takes the binary adder.
+fn pack() -> Model {
+    let mut m = Model::new(true);
+    let (a, b, c) = (m.bin(5.0), m.bin(4.0), m.bin(3.0));
+    m.le([(a, 2.0), (b, 3.0), (c, 1.0)], 4.0);
+    m.le([(a, 3000.0), (b, 2000.0), (c, 1000.0)], 4500.0);
+    m
+}
+
+#[test]
+fn integer_form_scales_rows_and_rounds_sides() {
+    // min -x - y, 0.5x + 0.25y + w <= 3.105, w fixed at 2: the row scales by 100 to 50x + 25y <= 110,
+    // and tightens x <= 3 to x <= 2.
+    let mut m = Model::new(false);
+    let (x, y, w) = (m.int(0.0, 3.0, -1.0), m.int(0.0, 3.0, -1.0), m.var(2.0, 2.0, 0.0));
+    m.le([(x, 0.5), (y, 0.25), (w, 1.0)], 3.105);
+    let p = ip::ip(&m).unwrap();
+    assert_eq!(p.fix, [None, None, Some(2.0)]);
+    assert_eq!((&p.l[..2], &p.u[..2]), (&[0, 0][..], &[2, 3][..]));
+    assert_eq!(p.rows, [ip::Row { lo: None, hi: Some(110), t: vec![(0, 50), (1, 25)] }]);
+    assert_eq!((p.c.as_deref(), p.f, p.z0, p.s), (Some(&[-1, -1, 0][..]), 1.0, 0.0, 1.0));
+    // A free continuous column, and a coefficient with no decimal scaling, have no integer form.
+    let mut c = m.clone();
+    c.var(0.0, 1.0, 0.0);
+    assert!(ip::ip(&c).is_err());
+    let mut t = m.clone();
+    t.le([(x, 1.0 / 3.0)], 1.0);
+    assert!(ip::ip(&t).is_err());
+}
+
+#[test]
+fn sat_arm_proves_optima_and_infeasibility() {
+    let arm = Arm::new("sat", "sat", &[]);
+    let o = run(&pack(), &arm, 30.0, None).unwrap();
+    assert_eq!((o.st, o.z, o.zb), (St::Optimal, Some(8.0), Some(8.0)));
+    assert_eq!(o.x, [1.0, 0.0, 1.0]);
+    let mut m = pack();
+    m.ge([(0, 1.0), (1, 1.0), (2, 1.0)], 3.0);
+    assert_eq!(run(&m, &arm, 30.0, None).unwrap().st, St::Infeasible);
+    // Three pigeons, two holes: propagation fixes nothing, so the search itself proves UNSAT.
+    let mut h = Model::new(false);
+    let x: Vec<Vec<usize>> = (0..3).map(|_| (0..2).map(|_| h.bin(1.0)).collect()).collect();
+    for p in &x {
+        h.ge(p.iter().map(|&j| (j, 1.0)), 1.0);
+    }
+    for k in 0..2 {
+        h.le(x.iter().map(|p| (p[k], 1.0)), 1.0);
+    }
+    assert!(ip::ip(&h).unwrap().fix.iter().all(Option::is_none));
+    assert_eq!(run(&h, &arm, 30.0, None).unwrap().st, St::Infeasible);
+    // General integers are not the SAT arm's, and it takes no settings.
+    assert!(run(&knap(), &arm, 30.0, None).is_err());
+    assert!(Arm::new("s", "sat", &[("x", "1")]).check().is_err());
+}
+
+#[test]
+fn cpsat_arm_solves_the_integer_form() {
+    let py = std::env::var("MIP_PYTHON").unwrap_or_else(|_| "python".into());
+    let ok = std::process::Command::new(&py).args(["-c", "import ortools"]).status().is_ok_and(|s| s.success());
+    if !ok {
+        eprintln!("skipped: {py} cannot import ortools");
+        return;
+    }
+    let solve = |m: &Model, set: &[(&str, &str)]| {
+        let (mut c, d) = cpsat(m, &Arm::new("cp", "cpsat", set), 30.0).unwrap();
+        let mut ch = c.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn().unwrap();
+        ch.stdin.take().unwrap().write_all(d.as_bytes()).unwrap();
+        let t = ch.wait_with_output().unwrap().stdout;
+        serde_json::from_slice::<Out>(&t).ok()
+    };
+    for (m, z, x) in [(knap(), 20.0, vec![4.0, 0.0]), (pack(), 8.0, vec![1.0, 0.0, 1.0])] {
+        let o = solve(&m, &[("num_workers", "2")]).unwrap();
+        assert_eq!((o.st, o.z, o.zb), (St::Optimal, Some(z), Some(z)));
+        let (v, p) = join("k", &m, vec![o], 1.0);
+        assert_eq!((v.st, p.unwrap()), (St::Optimal, x));
+    }
+    assert!(solve(&knap(), &[("no_such_parameter", "1")]).is_none());
 }

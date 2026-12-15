@@ -1,5 +1,6 @@
-//! A portfolio MIP solver. Each of k arms, an engine (HiGHS or SCIP) with its settings, solves the
-//! same instance in its own process; the first proof ends the race. Every arm solves the same
+//! A portfolio MIP solver. Each of k arms, an engine with its settings, solves the same instance in
+//! its own process; the first proof ends the race. Engines: HiGHS and SCIP on any model, CP-SAT on
+//! the integer form of a model (ip.rs), and a SAT solver on pure binary models (sat.rs). Every arm solves the same
 //! original model, so the arms' results combine: the best replayed incumbent is a primal bound and
 //! the best dual bound of any arm is valid, and the instance closes when the two meet within GAP
 //! even if no single arm closed it. docs/MIP.md gives the design and the benchmark protocol.
@@ -16,7 +17,11 @@ use std::collections::HashMap;
 use lp::{Backend, Model, Options, Status};
 use serde::{Deserialize, Serialize};
 
+mod cpsat;
+mod ip;
+mod sat;
 mod shape;
+pub use cpsat::cpsat;
 pub use shape::{Rule, Shape, pick, plan, shape};
 
 /// The relative gap that closes an instance (MIPLIB's benchmark rule).
@@ -39,7 +44,8 @@ pub fn viol(m: &Model, x: &[f64]) -> f64 {
     col.chain(row).fold(0.0, |a, b| if b > a { b } else { a })
 }
 
-/// An engine, `highs` or `scip`, with settings by the solver's own names (see `lp::Options::set`).
+/// An engine with settings by the solver's own names: `highs` and `scip` (see `lp::Options::set`),
+/// `cpsat` (CP-SAT parameters, cpsat.rs) and `sat` (no settings, sat.rs).
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Arm {
     pub name: String,
@@ -54,10 +60,11 @@ impl Arm {
         Arm { name: name.to_string(), engine: engine.to_string(), set }
     }
 
-    pub fn backend(&self) -> Result<Backend, String> {
+    pub fn check(&self) -> Result<(), String> {
         match self.engine.as_str() {
-            "highs" => Ok(Backend::Highs),
-            "scip" => Ok(Backend::Scip),
+            "highs" | "scip" | "cpsat" => Ok(()),
+            "sat" if self.set.is_empty() => Ok(()),
+            "sat" => Err(format!("arm {}: the sat engine takes no settings", self.name)),
             e => Err(format!("arm {}: unknown engine {e}", self.name)),
         }
     }
@@ -147,9 +154,16 @@ impl Out {
     }
 }
 
-/// Solve m with arm a for tau seconds at gap GAP; `mem` caps SCIP's memory in MB.
+/// Solve m with arm a for tau seconds at gap GAP; `mem` caps SCIP's memory in MB. A `cpsat` arm
+/// runs in Python instead, through `cpsat`.
 pub fn run(m: &Model, a: &Arm, tau: f64, mem: Option<f64>) -> Result<Out, String> {
-    let b = a.backend()?;
+    a.check()?;
+    let b = match a.engine.as_str() {
+        "highs" => Backend::Highs,
+        "scip" => Backend::Scip,
+        "sat" => return sat::solve(m, &a.name, tau),
+        _ => return Err(format!("arm {}: a cpsat arm runs through mip::cpsat", a.name)),
+    };
     let mut set = a.set.clone();
     if let (Backend::Scip, Some(mb)) = (b, mem) {
         set.push(("limits/memory".to_string(), mb.to_string()));

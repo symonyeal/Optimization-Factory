@@ -17,6 +17,8 @@ net = { path = "crates/net" }
 discrete = { path = "crates/discrete" }
 lp = { path = "crates/lp" }
 hyper = { path = "crates/hyper" }
+rustsat = { version = "0.7.5", default-features = false }
+rustsat-glucose = "0.7.5"
 transversal = { path = "crates/transversal" }
 rayon = "1.11.0"
 faer = { version = "0.24.4", default-features = false, features = ["std", "rayon", "linalg"] }

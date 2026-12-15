@@ -1,6 +1,7 @@
-//! `mip`: race a portfolio of HiGHS and SCIP arms on an MPS file, or run a MIPLIB benchmark.
-//! Each arm is a child process of this binary (`mip arm`): HiGHS fixes its thread pool per
-//! process, a killed process frees its memory at once, and one arm's crash leaves the race intact.
+//! `mip`: race a portfolio of HiGHS, SCIP, CP-SAT and SAT arms on an MPS file, or run a MIPLIB
+//! benchmark. Each arm is a child process: this binary (`mip arm`), or Python for CP-SAT. HiGHS
+//! fixes its thread pool per process, a killed process frees its memory at once, and one arm's
+//! crash leaves the race intact.
 //! docs/MIP.md gives the commands and the benchmark protocol.
 
 use std::collections::{HashMap, HashSet};
@@ -87,32 +88,60 @@ fn race(path: &Path, name: &str, m: &Model, arms: &[Arm], tau: f64, mem: Option<
     let t0 = Instant::now();
     let grace = 5.0 + 0.05 * tau;
     let mem = mem.map(|mb| mb / arms.iter().filter(|a| a.engine == "scip").count().max(1) as f64);
-    let mut kids: Vec<(Child, Option<std::thread::JoinHandle<String>>)> = arms
-        .iter()
-        .map(|a| {
+    // CP-SAT reads its model on standard input; the other engines are this binary's `arm`.
+    let spawn = |a: &Arm| -> Result<Child, String> {
+        let (mut c, d) = if a.engine == "cpsat" {
+            let (c, d) = mip::cpsat(m, a, tau)?;
+            (c, Some(d))
+        } else {
             let mut c = Command::new(&exe);
             c.arg("arm").arg(path).arg(serde_json::to_string(a).unwrap()).arg(tau.to_string());
             if let Some(mb) = mem {
                 c.arg(mb.to_string());
             }
-            let mut ch = c.stdout(Stdio::piped()).stderr(Stdio::null()).spawn().expect("spawn arm");
-            // Drain stdout on its own thread, which ends when the arm exits: a large point would
-            // otherwise fill the pipe and block the arm.
-            let mut so = ch.stdout.take().unwrap();
-            let h = std::thread::spawn(move || {
-                let mut s = String::new();
-                let _ = so.read_to_string(&mut s);
-                s
-            });
-            (ch, Some(h))
+            (c, None)
+        };
+        let mut ch = c
+            .stdin(if d.is_some() { Stdio::piped() } else { Stdio::null() })
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null())
+            .spawn()
+            .map_err(|e| e.to_string())?;
+        if let (Some(d), Some(mut si)) = (d, ch.stdin.take()) {
+            std::thread::spawn(move || si.write_all(d.as_bytes()));
+        }
+        Ok(ch)
+    };
+    // An arm that cannot start (no integer form for CP-SAT, no interpreter) reports Error at once.
+    let mut outs: Vec<Option<Out>> = vec![None; arms.len()];
+    let mut kids: Vec<Option<(Child, Option<std::thread::JoinHandle<String>>)>> = arms
+        .iter()
+        .zip(&mut outs)
+        .map(|(a, o)| match spawn(a) {
+            Ok(mut ch) => {
+                // Drain stdout on its own thread, which ends when the arm exits: a large point
+                // would otherwise fill the pipe and block the arm.
+                let mut so = ch.stdout.take().unwrap();
+                let h = std::thread::spawn(move || {
+                    let mut s = String::new();
+                    let _ = so.read_to_string(&mut s);
+                    s
+                });
+                Some((ch, Some(h)))
+            }
+            Err(e) => {
+                eprintln!("{name}: arm {}: {e}", a.name);
+                *o = Some(Out::lost(&a.name, St::Error, 0.0));
+                None
+            }
         })
         .collect();
-    let mut outs: Vec<Option<Out>> = vec![None; arms.len()];
     let mut over = false;
     while !over && outs.iter().any(Option::is_none) {
         std::thread::sleep(Duration::from_millis(20));
         let secs = t0.elapsed().as_secs_f64();
-        for (i, (ch, h)) in kids.iter_mut().enumerate() {
+        for (i, k) in kids.iter_mut().enumerate() {
+            let Some((ch, h)) = k else { continue };
             if h.as_ref().is_some_and(|h| h.is_finished()) {
                 let t = h.take().unwrap().join().unwrap_or_default();
                 let _ = ch.wait();
@@ -125,8 +154,8 @@ fn race(path: &Path, name: &str, m: &Model, arms: &[Arm], tau: f64, mem: Option<
         over |= secs > tau + grace;
     }
     let secs = t0.elapsed().as_secs_f64();
-    for ((mut ch, _), (o, a)) in kids.into_iter().zip(outs.iter_mut().zip(arms)) {
-        if o.is_none() {
+    for (k, (o, a)) in kids.into_iter().zip(outs.iter_mut().zip(arms)) {
+        if let Some((mut ch, _)) = k.filter(|_| o.is_none()) {
             let _ = ch.kill();
             let _ = ch.wait();
             *o = Some(Out::lost(&a.name, St::Killed, secs));

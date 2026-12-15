@@ -16,8 +16,9 @@ are the inputs an agent tunes, and `mip bench` is the measurement.
 | [Agentic MIP Research, v1](https://arxiv.org/html/2605.09186v1), §§3–5 | Generate detectors and propagation-only SCIP handlers, test synthetic cases, then refine candidates from diagnostics | Implement a candidate in [lp](../crates/lp/src/probe.rs), retain every original constraint, test the feasible set, and measure incremental work beyond native presolve. |
 
 OptinAGI reports 220 proven outcomes on 240 anonymized, permuted instances with 12 vCPUs, 128 GB and
-two hours each. That experiment includes SCIP, HiGHS, CP-SAT and CaDiCaL. Its solved count is an external
-target. The paper's Table 4 shows why a detector hit alone is weak evidence. Its Cardinality handler changed
+two hours each. That experiment includes SCIP, HiGHS, CP-SAT and CaDiCaL. The
+[portfolio](MIP.md#cp-sat-and-sat-arms) races the same kinds of engine, with Glucose in place of
+CaDiCaL. Its solved count is an external target. The paper's Table 4 shows why a detector hit alone is weak evidence. Its Cardinality handler changed
 little on the ten compared cases, while DisjPolyhedral reduced nodes more than time. The rule here is an
 independent implementation of signed cardinality propagation with failed-literal probing.
 It does not reproduce either study's full system.

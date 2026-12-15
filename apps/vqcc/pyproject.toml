@@ -1,0 +1,19 @@
+[project]
+name = "vqcc"
+version = "0.1.0"
+description = "Combinatorial optimization of kickmix circuits for the Verifiable Quantum Circuit Compilation benchmarks"
+requires-python = ">=3.11"
+dependencies = ["numpy"]
+
+[project.optional-dependencies]
+dev = ["pytest", "ruff"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 120
+
+[tool.ruff.format]
+quote-style = "single"

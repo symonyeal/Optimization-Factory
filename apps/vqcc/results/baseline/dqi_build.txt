@@ -1,0 +1,1 @@
+Wrote runs/dqi_ref.kmb (kmb): 5,725,461 Toffolis, 1893 qubits.

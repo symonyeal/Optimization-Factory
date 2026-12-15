@@ -1,0 +1,23 @@
+	Command being timed: "python3.13 data/verifiers/dqi/verify_submission_dqi.py runs/dqi_ref.kmb --max-workers 1"
+	User time (seconds): 267.85
+	System time (seconds): 11.39
+	Percent of CPU this job got: 83%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 5:34.44
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 7293316
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 40767
+	Minor (reclaiming a frame) page faults: 4763140
+	Voluntary context switches: 42202
+	Involuntary context switches: 6129
+	Swaps: 0
+	File system inputs: 2129688
+	File system outputs: 1730920
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0

@@ -2,6 +2,8 @@
 
 Does a hypergraph built from stock returns improve a cardinality-constrained CVaR portfolio? `hp` builds, at every month end, a hypergraph of the 100 largest US common stocks from their last 252 daily returns. It tests sparse portfolios, against the traditional rules (1/n, capitalisation weights, minimum CVaR), and holds each portfolio for one month on the CRSP daily file with delisting returns. Nothing here is investment advice.
 
+The next stages and their reading list are in [ROADMAP.md](ROADMAP.md).
+
 ## Hypergraph
 
 - **Co-movement hyperedges.** One per stock: the stock and the 5 stocks most correlated with it. This is the k-nearest-neighbour rule of Feng et al., "Hypergraph neural networks" (AAAI 2019), used here without a neural network.

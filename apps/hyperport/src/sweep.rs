@@ -17,6 +17,8 @@
 //! carry no information a pairwise graph lacks, and those three test the rows of E. zls and aon
 //! share E and the start C and differ only in the splitting function, graph-reducible against
 //! not (Ihler, Wagner and Wagner 1993): they test the clusters. Cfg `only` restricts the structures.
+//! With Cfg scen = "fhs" every MILP sees the volatility-filtered scenarios of `garch` and each
+//! structure's name gains the prefix f (fplain, fhyper, ...).
 //!
 //! Objectives: min CVaR ("min"), and for each score s and budget ρ the max sᵀw with CVaR at most
 //! (1 + ρ) times the structure's own minimum (`model`). Scores are cross-sectional z-scores
@@ -143,6 +145,8 @@ pub fn step(p: &Panel, c: &Cfg, tau: usize, tau1: usize) -> Option<Month> {
         if !c.only.is_empty() && !c.only.iter().any(|o| o == s) {
             continue;
         }
+        let name = if c.scen == "fhs" { format!("f{s}") } else { s.to_string() };
+        let s = name.as_str();
         let names = std::iter::once(format!("{s}/min"))
             .chain(SCORES.iter().flat_map(|k| RHOS.iter().map(move |r| format!("{s}/{k}/{r}"))));
         let Some(rows) = rows else {

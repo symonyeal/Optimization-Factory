@@ -289,6 +289,7 @@ mod tests {
             to: x.clone(),
             xh: x.clone(),
             industry: vec![None; n],
+            xs: x.clone(),
             x,
             g: vec![0.0; n],
             nodl: 0,

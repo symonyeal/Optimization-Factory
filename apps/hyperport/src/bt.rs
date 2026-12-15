@@ -31,7 +31,7 @@
 
 use crate::model::{Out, Spec, herc, solve};
 use crate::panel::Panel;
-use crate::{Win, greedy, hg, iht, kg, learn, prop, spec, track};
+use crate::{Win, garch, greedy, hg, iht, kg, learn, prop, spec, track};
 use hyper::Hg;
 use pf::cv::cvar;
 use rayon::prelude::*;
@@ -42,7 +42,7 @@ use std::time::Instant;
 /// n, T, K, β, ū; kn neighbours per co-movement hyperedge; tail hyperedges of at most s·n stocks;
 /// nc clusters (and learned-graph components) with at most m names each; tail exposure θ; ranking
 /// α; seconds per MILP; cost C per dollar traded (tcvar); CVaR budget ρ above the minimum (acvar);
-/// the sweep's structures (`sweep`).
+/// the CVaR scenarios; the sweep's structures (`sweep`).
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Cfg {
     pub n: usize,
@@ -61,6 +61,9 @@ pub struct Cfg {
     pub cost: f64,
     #[serde(default)]
     pub rho: f64,
+    /// CVaR scenarios: "" the window itself, "fhs" volatility-filtered (`garch`).
+    #[serde(default)]
+    pub scen: String,
     /// The sweep's structures to run; empty runs all.
     #[serde(default)]
     pub only: Vec<String>,
@@ -84,6 +87,7 @@ impl Default for Cfg {
             cost: 0.001,
             rho: 0.25,
             only: vec![],
+            scen: String::new(),
         }
     }
 }
@@ -175,12 +179,14 @@ fn top(v: &[f64]) -> Vec<bool> {
 }
 
 /// The formation at τ for the holding month to τ': universe (PERMNOs), window, holding growth,
-/// capitalisation weights, hypergraph, tail hyperedges and clusters.
+/// capitalisation weights, hypergraph, tail hyperedges and clusters, and the CVaR scenarios xs (X,
+/// or X volatility-filtered to the holding period when Cfg scen is "fhs").
 pub struct Form {
     pub ym: u32,
     pub rf: f64,
     pub id: Vec<u32>,
     pub x: Win,
+    pub xs: Win,
     pub dv: Win,
     pub to: Win,
     pub xh: Win,
@@ -274,6 +280,7 @@ pub fn form(p: &Panel, c: &Cfg, tau: usize, tau1: usize) -> Option<Form> {
         rf: p.rf.get(&ym(tau1)).copied().unwrap_or(f64::NAN),
         id: ks.iter().map(|&k| p.id[k]).collect(),
         vw: u.iter().map(|x| x.1 as f64 / f).collect(),
+        xs: if c.scen == "fhs" { garch::fhs(&x, tau1 - tau) } else { x.clone() },
         x,
         g,
         nodl,
@@ -318,7 +325,7 @@ impl Form {
     }
 
     pub(crate) fn milp(&self, rule: &str, s: Spec, t: Instant) -> Hold {
-        match solve(&self.x, &s) {
+        match solve(&self.xs, &s) {
             Some(o) => self.hold(rule, o.w.clone(), Some(o), t.elapsed().as_secs_f64()),
             None => self.none(rule, t.elapsed().as_secs_f64()),
         }

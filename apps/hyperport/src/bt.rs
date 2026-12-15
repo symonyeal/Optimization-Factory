@@ -18,14 +18,17 @@
 //!            δ_i = s_i/√T (the standard error of stock i's mean daily return), Γ = √|E|
 //!   tcvar .. hcvar plus the rebalancing cost κ Σ|w − w⁰|, w⁰ its own drifted holdings, κ = C/21
 //!            (C per dollar traded, spread over a month of trading days); months run in order
+//!   iht .... the cvar program by iterative hard thresholding on smoothed CVaR (Beck 2014, §9.5),
+//!            from the K largest capitalisations: the first-order point against the MILP's optimum
 //!   track .. min CVaR of the return relative to vw over K representatives chosen by the p-median
 //!            model on correlations                 htrack . the same with Zhou's Θ of G as similarity
 //! Momentum is the window's compound return without its last 21 days (12-1 momentum when T = 252).
 
 use crate::model::{Out, Spec, herc, solve};
 use crate::panel::Panel;
-use crate::{Win, hg, learn, spec, track};
+use crate::{Win, hg, iht, learn, spec, track};
 use hyper::Hg;
+use pf::cv::cvar;
 use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
@@ -72,8 +75,8 @@ impl Default for Cfg {
     }
 }
 
-pub const RULES: [&str; 12] =
-    ["ew", "vw", "cvar", "hcvar", "herc", "mom", "hmom", "lcvar", "rcvar", "tcvar", "track", "htrack"];
+pub const RULES: [&str; 13] =
+    ["ew", "vw", "cvar", "iht", "hcvar", "herc", "mom", "hmom", "lcvar", "rcvar", "tcvar", "track", "htrack"];
 
 /// One rule's month: weights at τ and drifted to τ' (PERMNO, weight; nonzero only), the holding
 /// return, and for a MILP its status, objective, bound, gap, nodes, replayed CVaR and extra terms
@@ -262,6 +265,16 @@ impl Form {
         }
     }
 
+    /// The IHT point of the cvar program from the K largest capitalisations: its exact CVaR in
+    /// `cvar` and `obj`, its steps in `nodes`.
+    fn iht(&self, c: &Cfg) -> Hold {
+        let t = Instant::now();
+        let (w, steps) = iht::iht(&self.x, c.b, c.k, c.ub, &self.vw);
+        let cv = cvar(&self.x.loss(&w), c.b);
+        let secs = t.elapsed().as_secs_f64();
+        Hold { st: Some("Iht".into()), obj: cv, cvar: cv, nodes: steps as i64, ..self.hold("iht", w, None, secs) }
+    }
+
     /// index tracking of vw over the p-median representatives of similarity ρ.
     fn track(&self, rule: &str, c: &Cfg, rho: &[f64]) -> Hold {
         let t = Instant::now();
@@ -314,6 +327,7 @@ pub fn step(p: &Panel, c: &Cfg, tau: usize, tau1: usize) -> Option<Month> {
         f.hold("ew", vec![1.0 / n as f64; n], None, 0.0),
         f.hold("vw", f.vw.clone(), None, 0.0),
         f.milp("cvar", base, now()),
+        f.iht(c),
         f.milp("hcvar", Spec { c: Some((&f.cl, c.m)), e: Some((&f.e, c.th)), ..base }, now()),
         f.hold("herc", herc(x, &f.cl, c.b), None, 0.0),
         f.milp("mom", Spec { cand: Some(&am), ..base }, now()),
@@ -427,7 +441,7 @@ mod tests {
             let s: f64 = h.d.iter().map(|x| x.1).sum();
             assert!((s - 1.0).abs() < 1e-9, "{} drifts to {s}", h.rule);
             if let Some(st) = &h.st {
-                assert_eq!(st, "Optimal", "{}", h.rule);
+                assert!(st == "Optimal" || (st == "Iht" && h.rule == "iht"), "{}: {st}", h.rule);
                 assert!(h.viol < 1e-6 && (h.cvar + h.pen - h.obj).abs() < 1e-6, "{} replay", h.rule);
                 assert!(h.w.len() <= c.k);
             }
@@ -446,13 +460,14 @@ mod tests {
         let c = Cfg { n: 20, t: 200, k: 5, ub: 0.3, nc: 4, m: 2, th: 0.6, time: 30.0, ..Cfg::default() };
         let ms = run(&p, &c, 0, u32::MAX, |_, _| ());
         assert_eq!(ms.len(), 10);
+        let tc = RULES.iter().position(|&r| r == "tcvar").unwrap();
         for (j, m) in ms.iter().enumerate() {
             assert_eq!(m.h.iter().map(|h| h.rule.as_str()).collect::<Vec<_>>(), RULES);
-            let h = &m.h[9];
+            let h = &m.h[tc];
             assert!(h.viol < 1e-6 && (h.cvar + h.pen - h.obj).abs() < 1e-6);
             if j > 0 {
                 // The cost term is κ Σ|w − w⁰| with w⁰ the previous month's drifted tcvar weights.
-                let d: HashMap<u32, f64> = ms[j - 1].h[9].d.iter().copied().collect();
+                let d: HashMap<u32, f64> = ms[j - 1].h[tc].d.iter().copied().collect();
                 let w: HashMap<u32, f64> = h.w.iter().copied().collect();
                 let keys: std::collections::BTreeSet<u32> = d.keys().chain(w.keys()).copied().collect();
                 let tv: f64 = keys.iter().map(|k| (w.get(k).unwrap_or(&0.0) - d.get(k).unwrap_or(&0.0)).abs()).sum();

@@ -2,7 +2,7 @@
 //!
 //! Core (no I/O): `hg` builds hyperedges from a return window, `spec` clusters the hypergraph by
 //! Zhou's normalized cut, `learn` learns a sparse k-component graph from heavy-tailed returns,
-//! `model` states the portfolio programs, `track` picks index-tracking representatives, `bt` runs
+//! `model` states the portfolio programs, `iht` is the first-order method on the cvar program, `track` picks index-tracking representatives, `bt` runs
 //! the monthly backtest and `stats` summarises and tests it. Shell: `panel` reads the Parquet copy
 //! of the CRSP extract; `main` is the `hp` program.
 //!
@@ -15,6 +15,7 @@
 
 pub mod bt;
 pub mod hg;
+pub mod iht;
 pub mod learn;
 pub mod model;
 pub mod panel;

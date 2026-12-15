@@ -194,6 +194,28 @@ pub fn row(ms: &[Month], rule: &str) -> Row {
     }
 }
 
+/// IHT against the cvar MILP on the months the MILP proved optimal: the in-sample CVaR ratio
+/// iht/cvar (mean and largest), the months within 10⁻⁶ relative, IHT's mean steps and seconds.
+fn iht(ms: &[Month]) -> String {
+    let p: Vec<(&Hold, &Hold)> = ms
+        .iter()
+        .map(|m| (hold(m, "iht"), hold(m, "cvar")))
+        .filter(|(_, c)| c.st.as_deref() == Some("Optimal"))
+        .collect();
+    let r: Vec<f64> = p.iter().map(|(i, c)| i.cvar / c.cvar).collect();
+    let k = r.len().max(1) as f64;
+    format!(
+        "\nIHT (Beck 2014, §9.5) against the cvar MILP, {} months the MILP proved optimal: in-sample CVaR ratio \
+         mean {:.4}, largest {:.4}; within 10⁻⁶ in {} months; {:.0} steps and {:.2} s a month.\n",
+        r.len(),
+        r.iter().sum::<f64>() / k,
+        r.iter().copied().fold(0.0, f64::max),
+        r.iter().filter(|&&x| x <= 1.0 + 1e-6).count(),
+        p.iter().map(|(i, _)| i.nodes as f64).sum::<f64>() / k,
+        p.iter().map(|(i, _)| i.secs).sum::<f64>() / k,
+    )
+}
+
 /// Annualised mean of e_a − e_b and its Newey–West t statistic.
 pub fn diff(ms: &[Month], a: &str, b: &str) -> (f64, f64) {
     let d: Vec<f64> = excess(ms, a).iter().zip(excess(ms, b)).map(|(x, y)| x - y).collect();
@@ -241,6 +263,7 @@ pub fn table(ms: &[Month]) -> String {
     let turn = |r: &str| rows.iter().find(|w| w.rule == r).map_or(0.0, |w| w.turn);
     for (x, y) in [
         ("hcvar", "cvar"),
+        ("cvar", "iht"),
         ("lcvar", "hcvar"),
         ("rcvar", "hcvar"),
         ("tcvar", "hcvar"),
@@ -268,6 +291,7 @@ pub fn table(ms: &[Month]) -> String {
         spa(ms, &others, "vw"),
         spa(ms, &["hcvar", "lcvar", "rcvar", "tcvar"], "cvar")
     );
+    s += &iht(ms);
     let edges = ms.iter().map(|m| m.edges as f64).sum::<f64>() / ms.len() as f64;
     let tails = ms.iter().map(|m| m.tails as f64).sum::<f64>() / ms.len() as f64;
     let nc = ms.iter().map(|m| m.ncut).sum::<f64>() / ms.len() as f64;

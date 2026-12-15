@@ -128,6 +128,117 @@ Industry had the largest mean residual I among the ten families in all three uni
 
 **Preliminary verdict.** The rolling admission of hyperedge constraints is a candidate research contribution. [Event-driven stock selection](https://link.springer.com/article/10.1007/s10489-026-07407-7) already uses hypergraphs. Priority is unresolved. A performance claim needs the full grid, net-return SPA and Romano-Wolf tests, and robustness to factor residuals, data vintage and gate dependence. The initial three months cannot assess admission.
 
+## Stage 4
+
+### Scores within a CVaR budget
+
+Apart from the momentum preselection of `mom` and `hmom`, none of the rules above uses a return forecast. `acvar` maximises a return score subject to a risk budget (Krokhmal, Palmquist and Uryasev 2002): max μᵀw subject to CVaR(w) ≤ (1 + ρ)·CVaR*, with CVaR* the `cvar` optimum of the month, ρ = 0.25, and the same cardinality and 10% caps. Here μ is the 12-1 momentum z-score clipped to [−3, 3]. `hacvar` adds the `hcvar` rows, uses the momentum smoothed by Zhou's ranking, and takes its budget from the `hcvar` optimum, so its budget is looser than that of `acvar`. ρ and the scores were set before the full run and not varied in it. The run covers 2001 to 2024 on the top 100, with the stage 4 code of `8782fb0`. All 288 solves of each rule were optimal, with the largest replay error 1.2e-14. Mean, volatility and the gross Sharpe ratio use excess returns. Drawdown and wealth use total returns before costs. The net Sharpe ratio and net wealth charge 10 bps.
+
+| Rule | Mean | Net of 10 bps | Volatility | Gross Sharpe | Net Sharpe | Max drawdown | Wealth of $1 | Net wealth |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| vw | 7.63% | 7.60% | 14.88% | 0.51 | 0.51 | 48.5% | 6.98 | 6.92 |
+| cvar | 6.40% | 5.72% | 11.46% | 0.56 | 0.50 | 28.8% | 5.81 | 4.95 |
+| hcvar | 7.09% | 6.26% | 11.23% | 0.63 | 0.56 | 25.2% | 6.89 | 5.66 |
+| acvar | 8.67% | 7.80% | 12.71% | 0.68 | 0.61 | 37.6% | 9.62 | 7.83 |
+| hacvar | 8.67% | 7.69% | 12.67% | 0.68 | 0.61 | 35.9% | 9.64 | 7.64 |
+
+Net of costs, `acvar` gained 0.11 in Sharpe ratio over `cvar` (Ledoit–Wolf t 1.05) and 0.10 over `vw` (t 0.85). Gross, the gains were 0.12 (t 1.15) and 0.17 (t 1.39). Net, `hacvar` minus `acvar` was −0.01 (t −0.16). The drawdown of `acvar` lies between those of `cvar` and `vw`. Its peak was November 2007, against October 2007 for `vw`, and both troughs were February 2009.
+
+### Sweep and held-out selection
+
+`hp sweep` combines structures with objectives and runs every pair on the same month.
+
+- **Structures:**
+  - `plain`: no hypergraph rows.
+  - `hyper`: the `hcvar` rows.
+  - `pair` and `clique`: the two pairwise reductions described below.
+  - `zls` and `aon`: two refined cluster sets.
+  - `fplain` and `fhyper`: `plain` and `hyper` on filtered scenarios.
+- **Objectives:** minimum CVaR, or the largest score within the CVaR budget. The budget is 1 + ρ times the structure's own minimum. The scores are momentum, nearness to the 52-week high, the return over the first 21 days of the window, and the z-score of their mean. Each has ρ ∈ {0.25, 0.5, 1}, so there are 13 objectives in all.
+
+Each net series also has a volatility-managed version (Barroso and Santa-Clara 2015). Its exposure is min(1, c/σ̂). Here σ̂ is the volatility of the new weights over the last 21 days of the formation window, so the overlay uses no holding-month data, and c is the median of σ̂ over the training months. That gives 212 series.
+
+Selection used 2001–2012 only. The highest training net Sharpe belongs to `fhyper` with momentum at ρ = 1 under the volatility overlay. From 2013 to 2024 it earned a net Sharpe ratio of 0.86, against 1.00 for `vw`. The difference is −0.13 with Ledoit–Wolf t −0.84. Its rank among the 212 series by test Sharpe was 51. Across series, the Spearman correlation between training and test Sharpe was 0.21. The deflated Sharpe ratio of the selection is 0.68 when the 212 series count as independent trials. They are correlated, and the ratio depends on the trial count: 0.84 at 13 trials and 0.59 at 1,000. The held-out result carries the conclusion. The same split for the pre-specified rules:
+
+| Rule | Training net Sharpe | Test net Sharpe | Full net Sharpe | Test difference from vw | Ledoit–Wolf t |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| vw | 0.05 | 1.00 | 0.51 | | |
+| cvar (`plain/min`) | 0.20 | 0.75 | 0.50 | −0.25 | −1.13 |
+| hcvar (`hyper/min`) | 0.29 | 0.79 | 0.56 | −0.21 | −0.97 |
+| acvar (`plain/mom/0.25`) | 0.26 | 0.91 | 0.61 | −0.09 | −0.47 |
+
+From 2001 to 2012 the optimised rules beat `vw` on the Sharpe ratio, and from 2013 to 2024 the pre-specified ones did not. Some optimised series did better in the test period, for example `fhyper/mom/0.5` at 1.005 against 0.999 for `vw`, but the training period did not pick them. No setting tried here beats capitalisation weights significantly out of sample.
+
+### Higher-order necessity
+
+Since weights are non-negative, the clique caps imply the hyperedge caps. The two sets of rows coincide exactly when every maximal clique of the 2-section lies inside some hyperedge, that is, when the family is conformal (Gilmore's criterion decides it). The comparisons below test whether the tail hyperedges carry information that their 2-section lacks.
+
+- **`pair`.** It caps w_i + w_j ≤ 2θ/s̄ on every edge of the 2-section, with s̄ the mean hyperedge size. This is the reduction to pairs.
+- **`clique`.** It caps each maximal clique of the 2-section at θ. Its rows depend only on the pairwise graph.
+
+The tail families were conformal in none of the 288 months and α-acyclic in none. The 2-section had a median of 1,909 edges. In 93 months the maximal cliques exceeded the limit of 5,000, and those months are dropped from the `clique` comparisons. The other 195 months had a median of 1,249 maximal cliques. The dropped months are the densest, so the `clique` comparison does not cover them.
+
+The `pair` model is hard for HiGHS:
+
+- In 42 of the 288 months the minimum-CVaR solve found no incumbent within 30 s. Every objective then held 1/n, because each budget derives from that minimum.
+- In another 36 holdings a score solve found no incumbent.
+- Together that is 582 of the 3,744 holdings, and they are dropped.
+- In another 182 holdings, 61 of them minimum-CVaR solves, it stopped at the time limit with an incumbent.
+- These counts depend on machine load, because the solves ran in parallel against a wall-clock limit.
+
+Taking each objective separately over the full sample, net:
+
+| | Objectives where `hyper` has the higher Sharpe, of 13 | Mean Sharpe difference | Largest \|t\| |
+| --- | ---: | ---: | ---: |
+| `hyper` − `pair` | 8 | 0.019 | 1.23 |
+| `hyper` − `pair`, both optimal | 7 | 0.009 | 1.27 |
+| `hyper` − `clique` | 3 | −0.013 | 2.73 |
+| `hyper` − `plain` | 10 | 0.028 | 2.45 |
+
+The hyperedge rows did not beat either pairwise reduction. Against the clique cover, the three differences with |t| > 1.9 all favour `clique`. With 39 tests, unadjusted, that is weak evidence. In many months the binding rows coincide: for minimum CVaR, `hyper` and `clique` chose the same weights in 50 of the 195 months. The t statistics also exclude no difference smaller than about 0.1 in Sharpe ratio, so this is an absence of evidence, not an equivalence.
+
+### Higher-order clusters
+
+Zhou's spectral method equals a spectral method on a weighted clique expansion with the hypergraph's vertex degrees (Agarwal, Branson and Belongie 2006), so the spectral clusters are pairwise. On hyperedges of four or more vertices, no graph on the same vertices reproduces the all-or-nothing splitting function (Ihler, Wagner and Wagner 1993; Veldt, Benson and Kleinberg 2022).
+
+`aon` and `zls` start from the same spectral clusters and refine them by the same best single-vertex moves. `aon` minimises the all-or-nothing normalised cut and `zls` minimises Zhou's.
+
+- Each refinement lowered its own cut: Zhou's from 5.09 to 4.98, all-or-nothing from 4.62 to 4.38.
+- The two partitions differed on 6.9% of vertex pairs.
+- `aon` beat `zls` on 7 of 13 objectives, with mean Sharpe difference 0.005 and largest |t| 1.53.
+
+The non-reducible cut moved the clusters but not the returns.
+
+### Volatility-filtered scenarios
+
+The filtered scenarios follow Barone-Adesi, Giannopoulos and Vosper (1999).
+
+- **Model.** Each stock gets a GARCH(1,1) model with variance targeting, fitted by Gaussian QMLE.
+- **Scenarios.** Each window day's standardised shock is rescaled to the stock's mean forecast variance over the holding month. Shocks from the same day stay together, which keeps the empirical tail dependence.
+- **Run.** Code of `8d712b6`. Of the 7,488 holdings, 7,487 were optimal; one `fplain` holding stopped at the time limit with gap 2.1%.
+
+Filtered scenarios raised the net Sharpe ratio in 15 of 26 paired series. The mean change was 0.014 and the largest t was 1.98.
+
+### Verdict
+
+The positive result is economic and comes from scores, not structure. Maximising momentum within a CVaR budget beat minimum CVaR over 2001–2024, with net Sharpe ratio 0.61 against 0.50. The difference was not significant (t 1.05). From 2013 to 2024 it trailed `vw` by 0.09 (t −0.47). On the question Codex raised, the tests find no evidence that higher-order structure is necessary:
+
+- Hyperedge caps did not beat their pairwise reductions.
+- The non-graph-reducible cut did not beat its graph-reducible control.
+- No tail family was conformal, so the clique rows always differed from the hyperedge rows. They did as well as the hyperedges, or better.
+
+A paper could report this as a negative result for one design: one universe of 100 stocks, one 24-year period, and one way to build hyperedges.
+
+Gaps before submission:
+
+- Romano–Wolf step-down or SPA across all of the stage 4 comparisons: the 39 structure tests, the 39 cluster tests, the 26 scenario tests and the selection.
+- The universes of 50 and 200 stocks.
+- `pair` and the 93 dense months of `clique` solved to optimality, with a longer limit or a warm start.
+- Equivalence bounds or power for the null comparisons.
+- A hyperedge definition that might carry higher-order information, such as co-exceedance triples that pass the stage 3 likelihood-ratio test.
+- Factor-adjusted returns.
+- Costs other than 10 bps.
+
 ## Run
 
 From the workspace root, use separate private source, data and result paths. The industry step requires DuckDB with remote Parquet support. Omitting `industry.parquet` leaves nine families.
@@ -139,6 +250,15 @@ cargo +1.99.1 build --release --locked -p hp
 target/release/hp properties DATA OUT/properties.json 200101 202412
 target/release/hp run DATA OUT/full.json 200101 202412
 target/release/hp report OUT/full.json
+```
+
+The stage 4 sweep runs three sweeps:
+
+```text
+target/release/hp sweep DATA OUT/n100.json 200101 202412 'only=["plain","hyper","pair","clique"]'
+target/release/hp sweep DATA OUT/n100-cut.json 200101 202412 'only=["zls","aon"]'
+target/release/hp sweep DATA OUT/n100-fhs.json 200101 202412 'only=["plain","hyper"]' 'scen="fhs"'
+py -3.14 apps/hyperport/scripts/sweep.py OUT/n100.json OUT/n100-cut.json OUT/n100-fhs.json
 ```
 
 With the optional local SIC file, `py -3.14 apps/hyperport/scripts/coverage.py DATA` reproduces the overlap counts.

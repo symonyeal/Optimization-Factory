@@ -46,6 +46,8 @@ pub struct Spec<'a> {
     pub b: f64,
     pub k: usize,
     pub ub: f64,
+    /// Selection packing rows (e, b): at most b names in e.
+    pub zp: Option<&'a [(Vec<usize>, usize)]>,
     pub cand: Option<&'a [bool]>,
     pub c: Option<(&'a [usize], usize)>,
     pub e: Option<(&'a [Vec<usize>], f64)>,
@@ -58,7 +60,7 @@ pub struct Spec<'a> {
 impl Spec<'_> {
     /// The base program: CVaR at level b, at most k names of weight at most ub.
     pub fn new(b: f64, k: usize, ub: f64, time: f64) -> Spec<'static> {
-        Spec { b, k, ub, cand: None, c: None, e: None, bench: None, w0: None, rob: None, time }
+        Spec { b, k, ub, zp: None, cand: None, c: None, e: None, bench: None, w0: None, rob: None, time }
     }
 }
 
@@ -118,6 +120,9 @@ pub fn solve(x: &Win, s: &Spec) -> Option<Out> {
         m.le([(w[i], 1.0), (z[i], -s.ub)], 0.0);
     }
     m.le(z.iter().map(|&j| (j, 1.0)), s.k as f64);
+    for (e, b) in s.zp.unwrap_or_default() {
+        m.le(e.iter().map(|&i| (z[i], 1.0)), *b as f64);
+    }
     if let Some((c, cap)) = s.c {
         for g in 0..=c.iter().copied().max().unwrap_or(0) {
             m.le((0..n).filter(|&i| c[i] == g).map(|i| (z[i], 1.0)), cap as f64);
@@ -218,6 +223,15 @@ mod tests {
         assert!(o.w.iter().all(|&v| v <= 0.4 + 1e-9));
         // The volatile block carries less weight than the calm one.
         assert!(o.w[8..].iter().sum::<f64>() < o.w[..4].iter().sum::<f64>());
+    }
+
+    #[test]
+    fn packing_limits_selection_even_when_weights_are_small() {
+        let x = win();
+        let base = Spec::new(0.9, 4, 0.4, 60.0);
+        assert!(solve(&x, &base).is_some());
+        let rows = vec![((0..x.n).collect(), 2)];
+        assert!(solve(&x, &Spec { zp: Some(&rows), ..base }).is_none());
     }
 
     #[test]

@@ -2,14 +2,15 @@
 //! `Panel`.
 //!
 //! Inputs, in directory DIR (column names as written by the script):
-//!   daily.parquet    permno, date, shrcd, exchcd, prc, ret, shrout
+//!   daily.parquet    permno, date, shrcd, exchcd, prc, vol, ret, shrout
 //!   monthly.parquet  permno, date, dlret          (read for the delisting return only)
 //!   tbill.parquet    date, rf                     (monthly, decimal)
 //!
 //! A daily row counts only for ordinary common shares (SHRCD 10, 11) on NYSE, AMEX or Nasdaq
 //! (EXCHCD 1, 2, 3); other rows keep their date with a missing return and capitalisation. A blank
 //! return is missing. A negative PRC is CRSP's bid-ask midpoint, so |PRC| is used; the
-//! capitalisation is |PRC| × SHROUT in $1000s. The delisting return of a stock is the last one
+//! capitalisation is |PRC| × SHROUT in $1000s, the dollar volume |PRC| × VOL and the share turnover
+//! VOL / (1000 SHROUT) (VOL in shares, SHROUT in thousands). The delisting return of a stock is the last one
 //! recorded for it, with its month.
 
 use arrow_array::cast::AsArray;
@@ -21,11 +22,12 @@ use std::collections::{BTreeSet, HashMap};
 use std::fs::File;
 use std::path::Path;
 
-/// One stock's daily rows: (yyyymmdd, return, capitalisation).
-type Rows = Vec<(u32, f32, f32)>;
+/// One stock's daily rows: (yyyymmdd, return, capitalisation, dollar volume, turnover).
+type Rows = Vec<(u32, f32, f32, f32, f32)>;
 
-/// Stocks k on the trading-day calendar `day`. Stock k's series starts at day s0[k]; r[k][j] and
-/// cap[k][j] belong to day s0[k] + j and are NaN when missing. `dl[k]` is the delisting return and
+/// Stocks k on the trading-day calendar `day`. Stock k's series starts at day s0[k]; r[k][j],
+/// cap[k][j], dv[k][j] (dollar volume) and to[k][j] (turnover) belong to day s0[k] + j and are NaN
+/// when missing. `dl[k]` is the delisting return and
 /// its month (yyyymm); `rf` maps yyyymm to the monthly T-bill return.
 pub struct Panel {
     pub day: Vec<u32>,
@@ -33,7 +35,11 @@ pub struct Panel {
     pub s0: Vec<usize>,
     pub r: Vec<Vec<f32>>,
     pub cap: Vec<Vec<f32>>,
+    pub dv: Vec<Vec<f32>>,
+    pub to: Vec<Vec<f32>>,
     pub dl: Vec<Option<(u32, f32)>>,
+    /// Optional (signal month, PERMNO) to anonymous industry group.
+    pub industry: HashMap<(u32, u32), u32>,
     pub rf: HashMap<u32, f64>,
 }
 
@@ -92,23 +98,35 @@ fn days(b: &RecordBatch, c: &str) -> Vec<u32> {
 pub fn read(d: &Path) -> Panel {
     let mut rows: HashMap<u32, Rows> = HashMap::new();
     let mut cal = BTreeSet::new();
-    for b in batches(&d.join("daily.parquet"), &["permno", "date", "shrcd", "exchcd", "prc", "ret", "shrout"]) {
+    for b in batches(&d.join("daily.parquet"), &["permno", "date", "shrcd", "exchcd", "prc", "vol", "ret", "shrout"]) {
         let (id, t, sh, ex) = (i32s(&b, "permno"), days(&b, "date"), i16s(&b, "shrcd"), i16s(&b, "exchcd"));
-        let (prc, ret, so) = (f64s(&b, "prc"), f64s(&b, "ret"), f64s(&b, "shrout"));
+        let (prc, vol, ret, so) = (f64s(&b, "prc"), f64s(&b, "vol"), f64s(&b, "ret"), f64s(&b, "shrout"));
         for j in 0..b.num_rows() {
-            let (r, c) = if matches!(sh[j], 10 | 11) && matches!(ex[j], 1..=3) {
-                let c = prc[j].abs() * so[j];
-                (ret[j] as f32, if c > 0.0 { c as f32 } else { f32::NAN })
+            let pos = |v: f64| if v > 0.0 { v as f32 } else { f32::NAN };
+            let (r, c, dv, to) = if matches!(sh[j], 10 | 11) && matches!(ex[j], 1..=3) {
+                let nn = |v: f64| if v >= 0.0 { v as f32 } else { f32::NAN };
+                (ret[j] as f32, pos(prc[j].abs() * so[j]), nn(prc[j].abs() * vol[j]), nn(vol[j] / (1000.0 * so[j])))
             } else {
-                (f32::NAN, f32::NAN)
+                (f32::NAN, f32::NAN, f32::NAN, f32::NAN)
             };
             cal.insert(t[j]);
-            rows.entry(id[j] as u32).or_default().push((t[j], r, c));
+            rows.entry(id[j] as u32).or_default().push((t[j], r, c, dv, to));
         }
     }
     let day: Vec<u32> = cal.into_iter().collect();
     let ix: HashMap<u32, usize> = day.iter().enumerate().map(|(i, &t)| (t, i)).collect();
-    let mut p = Panel { day, id: vec![], s0: vec![], r: vec![], cap: vec![], dl: vec![], rf: HashMap::new() };
+    let mut p = Panel {
+        industry: HashMap::new(),
+        day,
+        id: vec![],
+        s0: vec![],
+        r: vec![],
+        cap: vec![],
+        dv: vec![],
+        to: vec![],
+        dl: vec![],
+        rf: HashMap::new(),
+    };
     let mut rows: Vec<(u32, Rows)> = rows.into_iter().collect();
     rows.sort_by_key(|x| x.0);
     for (id, mut v) in rows {
@@ -117,14 +135,18 @@ pub fn read(d: &Path) -> Panel {
         let e = ix[&v.last().unwrap().0];
         let mut r = vec![f32::NAN; e - a + 1];
         let mut c = vec![f32::NAN; e - a + 1];
-        for (t, x, y) in v {
-            r[ix[&t] - a] = x;
-            c[ix[&t] - a] = y;
+        let mut dv = vec![f32::NAN; e - a + 1];
+        let mut to = vec![f32::NAN; e - a + 1];
+        for (t, x, y, d, o) in v {
+            let j = ix[&t] - a;
+            (r[j], c[j], dv[j], to[j]) = (x, y, d, o);
         }
         p.id.push(id);
         p.s0.push(a);
         p.r.push(r);
         p.cap.push(c);
+        p.dv.push(dv);
+        p.to.push(to);
     }
     // The file is sorted by (permno, date), so the last insert is the latest delisting return.
     let mut dl: HashMap<u32, (u32, f32)> = HashMap::new();
@@ -138,6 +160,18 @@ pub fn read(d: &Path) -> Panel {
     for b in batches(&d.join("tbill.parquet"), &["date", "rf"]) {
         for (t, v) in days(&b, "date").into_iter().zip(f64s(&b, "rf")) {
             p.rf.insert(t / 100, v);
+        }
+    }
+    let file = d.join("industry.parquet");
+    if file.exists() {
+        for b in batches(&file, &["permno", "ym", "grp"]) {
+            let (id, ym, g) = (i32s(&b, "permno"), i32s(&b, "ym"), i32s(&b, "grp"));
+            for j in 0..b.num_rows() {
+                assert!(
+                    g[j] > 0 && p.industry.insert((ym[j] as u32, id[j] as u32), g[j] as u32).is_none(),
+                    "invalid or duplicate industry assignment"
+                );
+            }
         }
     }
     p
@@ -162,6 +196,8 @@ mod tests {
         assert_eq!(p.r[0][0], 0.01);
         assert!(p.r[0][1].is_nan() && p.r[0][2].is_nan());
         assert_eq!(p.cap[0][0], 1000.0);
+        // Dollar volume |−10| × 5 and turnover 5 / (1000 × 100).
+        assert_eq!((p.dv[0][0], p.to[0][0]), (50.0, 5e-5));
         // Stock 2: SHRCD 73 on 01-04 is filtered out.
         assert!(p.r[1][0].is_nan() && p.r[1][1] == 0.03);
         assert_eq!((p.dl[0], p.dl[1]), (None, Some((200001, -0.3))));

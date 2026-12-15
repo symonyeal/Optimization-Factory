@@ -4,10 +4,12 @@
 //!                                          backtest holding months FROM..=TO (yyyymm), default all;
 //!                                          DIR holds the Parquet files of scripts/parquet.py;
 //!                                          KEY=VALUE overrides a field of bt::Cfg (e.g. n=200)
+//!   hp properties DIR OUT.json [FROM TO] [KEY=VALUE ...]   formation tests only
 //!   hp report OUT.json                     the Markdown tables of `stats::table`
 
 use hp::bt::{Cfg, Month, run};
-use hp::{panel, stats};
+use hp::{bt, kg, panel, prop, stats};
+use rayon::prelude::*;
 use std::path::Path;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
@@ -15,7 +17,7 @@ fn main() {
     let a: Vec<String> = std::env::args().skip(1).collect();
     let a: Vec<&str> = a.iter().map(String::as_str).collect();
     match a.as_slice() {
-        ["run", f, o, rest @ ..] => {
+        [mode @ ("run" | "properties"), f, o, rest @ ..] => {
             let p = panel::read(Path::new(f));
             let (kv, span): (Vec<&str>, Vec<&str>) = rest.iter().partition(|s| s.contains('='));
             let (from, to) = match span.as_slice() {
@@ -30,6 +32,28 @@ fn main() {
                 c[k] = serde_json::from_str(v).unwrap_or_else(|_| panic!("{k}: not a number: {v}"));
             }
             let c: Cfg = serde_json::from_value(c).expect("configuration");
+            if *mode == "properties" {
+                let ends = bt::ends(&p.day);
+                let rows: Vec<_> = ends
+                    .par_windows(2)
+                    .filter(|d| (from..=to).contains(&(p.day[d[1]] / 100)))
+                    .filter_map(|d| bt::form(&p, &c, d[0], d[1]))
+                    .map(|f| {
+                        let families = kg::build(&f, &c, &kg::momentum(&f.x));
+                        (f.ym, prop::measure(&f, &families))
+                    })
+                    .collect();
+                let mut history = vec![];
+                let mut months = vec![];
+                for (ym, props) in &rows {
+                    let admitted = prop::admit(&history);
+                    months.push(serde_json::json!({"ym":ym,"props":props,"admitted":admitted}));
+                    history.push(props.as_slice());
+                }
+                let out = serde_json::json!({"cfg":c,"months":months});
+                std::fs::write(o, serde_json::to_vec(&out).unwrap()).expect("write properties");
+                return;
+            }
             let k = AtomicUsize::new(0);
             let ms = run(&p, &c, from, to, |what, ym| {
                 eprintln!("{ym} {what} done ({})", k.fetch_add(1, Ordering::Relaxed) + 1);
@@ -54,6 +78,6 @@ fn main() {
 }
 
 fn usage() -> ! {
-    eprintln!("usage: hp run DIR OUT.json [FROM TO] [KEY=VALUE ...] | hp report OUT.json");
+    eprintln!("usage: hp run|properties DIR OUT.json [FROM TO] [KEY=VALUE ...] | hp report OUT.json");
     std::process::exit(2)
 }

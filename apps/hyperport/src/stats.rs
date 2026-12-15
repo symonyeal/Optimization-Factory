@@ -16,6 +16,10 @@
 //! `spa` is the test of superior predictive ability of Hansen (2005): H0 says no rule of a family
 //! beats a benchmark in mean monthly net excess return. Statistic max(0, max_k √T d̄_k/ω_k); the
 //! consistent p-value recentres each d̄_k at 0 unless d̄_k < −ω_k √(2 ln ln T / T), and resamples the
+//! `romano_wolf` adjusts one-sided net-return tests against cvar by stepdown max-t, using the same
+//! joint stationary bootstrap. Property rows average each month's family diagnostics; stage 2 JSON
+//! has default-empty property fields and remains reportable.
+//!
 //! differences by the stationary bootstrap of Politis and Romano (1994), mean block 6 months,
 //! B = 10 000 draws, fixed seed. Net returns charge C on the dollars traded each month (the first
 //! month, bought from cash, is not charged for any rule).
@@ -23,7 +27,7 @@
 use crate::bt::{Hold, Month, RULES};
 use base::rng::Rng;
 use pf::cv::cvar;
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 
 const C: f64 = 0.001;
 
@@ -116,15 +120,13 @@ pub fn active(ms: &[Month], rule: &str) -> (f64, f64) {
 }
 
 /// Hansen's consistent SPA p-value of the family `rules` against `bench` on net excess returns.
-pub fn spa(ms: &[Month], rules: &[&str], bench: &str) -> f64 {
-    let b = net(ms, bench);
-    let d: Vec<Vec<f64>> = rules.iter().map(|r| net(ms, r).iter().zip(&b).map(|(x, y)| x - y).collect()).collect();
-    let (n, kk) = (b.len(), d.len());
+/// Joint stationary-bootstrap means; each step starts a new block with probability 1/6.
+fn stationary_means(d: &[Vec<f64>], draws: usize, seed: u64) -> Vec<Vec<f64>> {
+    let n = d.first().map_or(0, Vec::len);
+    let kk = d.len();
     let nf = n as f64;
-    let db: Vec<f64> = d.iter().map(|v| v.iter().sum::<f64>() / nf).collect();
-    // Stationary bootstrap: each step starts a new block with probability 1/6.
-    let mut rng = Rng::new(20_051);
-    let bm: Vec<Vec<f64>> = (0..10_000)
+    let mut rng = Rng::new(seed);
+    (0..draws)
         .map(|_| {
             let mut s = vec![0.0; kk];
             let mut i = rng.below(n as u64) as usize;
@@ -136,7 +138,16 @@ pub fn spa(ms: &[Month], rules: &[&str], bench: &str) -> f64 {
             }
             s.iter().map(|x| x / nf).collect()
         })
-        .collect();
+        .collect()
+}
+
+pub fn spa(ms: &[Month], rules: &[&str], bench: &str) -> f64 {
+    let b = net(ms, bench);
+    let d: Vec<Vec<f64>> = rules.iter().map(|r| net(ms, r).iter().zip(&b).map(|(x, y)| x - y).collect()).collect();
+    let (n, kk) = (b.len(), d.len());
+    let nf = n as f64;
+    let db: Vec<f64> = d.iter().map(|v| v.iter().sum::<f64>() / nf).collect();
+    let bm = stationary_means(&d, 10_000, 20_051);
     let om: Vec<f64> = (0..kk)
         .map(|k| (nf * bm.iter().map(|m| (m[k] - db[k]).powi(2)).sum::<f64>() / bm.len() as f64).sqrt())
         .collect();
@@ -146,6 +157,44 @@ pub fn spa(ms: &[Month], rules: &[&str], bench: &str) -> f64 {
         (0..kk).map(|k| if db[k] >= -om[k] * (2.0 * nf.ln().ln() / nf).sqrt() { 0.0 } else { db[k] }).collect();
     let hits = bm.iter().filter(|m| stat(&|k| m[k] - db[k] + g[k]) >= t).count();
     hits as f64 / bm.len() as f64
+}
+
+/// Romano\u{2013}Wolf one-sided stepdown max-t adjusted p-values for net returns versus a benchmark.
+/// The joint stationary bootstrap preserves dependence across rules and adjacent months.
+pub fn romano_wolf(ms: &[Month], rules: &[&str], bench: &str) -> Vec<(String, f64)> {
+    if rules.is_empty() || ms.is_empty() {
+        return Vec::new();
+    }
+    let b = net(ms, bench);
+    let d: Vec<Vec<f64>> = rules.iter().map(|r| net(ms, r).iter().zip(&b).map(|(x, y)| x - y).collect()).collect();
+    let n = b.len();
+    let nf = n as f64;
+    let means: Vec<f64> = d.iter().map(|v| v.iter().sum::<f64>() / nf).collect();
+    let boot = stationary_means(&d, 10_000, 20_051);
+    let se: Vec<f64> = (0..rules.len())
+        .map(|k| (boot.iter().map(|x| (x[k] - means[k]).powi(2)).sum::<f64>() / boot.len() as f64).sqrt())
+        .collect();
+    let observed: Vec<f64> = means.iter().zip(&se).map(|(m, s)| if *s > 0.0 { m / s } else { 0.0 }).collect();
+    let mut order: Vec<usize> = (0..rules.len()).collect();
+    order.sort_by(|&a, &b| observed[b].total_cmp(&observed[a]).then(a.cmp(&b)));
+    let mut adjusted = vec![1.0; rules.len()];
+    let mut previous: f64 = 0.0;
+    for (rank, &k) in order.iter().enumerate() {
+        let remaining = &order[rank..];
+        let hits = boot
+            .iter()
+            .filter(|sample| {
+                remaining.iter().any(|&j| {
+                    let t = if se[j] > 0.0 { (sample[j] - means[j]) / se[j] } else { 0.0 };
+                    t >= observed[k]
+                })
+            })
+            .count();
+        let p = (hits + 1) as f64 / (boot.len() + 1) as f64;
+        previous = previous.max(p);
+        adjusted[k] = previous;
+    }
+    rules.iter().enumerate().map(|(k, r)| ((*r).to_string(), adjusted[k])).collect()
 }
 
 pub fn row(ms: &[Month], rule: &str) -> Row {
@@ -227,9 +276,58 @@ pub fn diff(ms: &[Month], a: &str, b: &str) -> (f64, f64) {
     (12.0 * m, m / (s / n as f64).sqrt())
 }
 
+/// Aggregate per-family hypergraph diagnostics; empty means a stage 2 report without property rows.
+fn property_table(ms: &[Month]) -> String {
+    let mut families: BTreeMap<String, Vec<&crate::prop::Prop>> = BTreeMap::new();
+    for m in ms {
+        for p in &m.props {
+            families.entry(p.name.clone()).or_default().push(p);
+        }
+    }
+    if families.is_empty() {
+        return "\nHypergraph property diagnostics: unavailable in this legacy stage 2 report.\n".into();
+    }
+    let avg = |v: Vec<f64>| v.iter().sum::<f64>() / v.len().max(1) as f64;
+    let mut out = String::from(
+        "\nHypergraph properties by family (month means; Moran outcomes: return, \u{03B2}-residual, crash):\n\n| Family | Edges | Laminar | \u{03B1} | \u{03B2} | I return | p<.05 | I residual | p<.05 | I crash | p<.05 | Triple excess | Triple frac | Random excess | Random frac | Lift | Gate admitted |\n| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |\n",
+    );
+    for (name, ps) in families {
+        let show = |v: Vec<f64>| if v.is_empty() { "\u{2014}".into() } else { format!("{:.3}", avg(v)) };
+        let edges = avg(ps.iter().map(|p| p.edges as f64).collect());
+        let indicator = |b: bool| if b { 1.0 } else { 0.0 };
+        let laminar = avg(ps.iter().map(|p| indicator(p.crossings == 0)).collect());
+        let alpha = avg(ps.iter().map(|p| indicator(p.alpha)).collect());
+        let beta = avg(ps.iter().map(|p| indicator(p.beta)).collect());
+        let stat = |k: usize| show(ps.iter().filter_map(|p| p.i[k]).collect());
+        let sig = |k: usize| show(ps.iter().filter_map(|p| p.p[k].map(|x| if x < 0.05 { 1.0 } else { 0.0 })).collect());
+        let opt = |f: fn(&crate::prop::Prop) -> Option<f64>| show(ps.iter().filter_map(|p| f(p)).collect());
+        let gate = ms.iter().filter(|m| m.admitted.contains(&name)).count() as f64 / ms.len().max(1) as f64;
+        out += &format!(
+            "| {name} | {edges:.1} | {:.3} | {:.3} | {:.3} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {gate:.3} |\n",
+            laminar,
+            alpha,
+            beta,
+            stat(0),
+            sig(0),
+            stat(1),
+            sig(1),
+            stat(2),
+            sig(2),
+            opt(|p| p.excess),
+            opt(|p| p.frac),
+            opt(|p| p.random_excess),
+            opt(|p| p.random_frac),
+            opt(|p| p.lift)
+        );
+    }
+    out
+}
+
 /// The results as Markdown: one table of returns and risk, one of solves, one of paired differences.
 pub fn table(ms: &[Month]) -> String {
-    let rows: Vec<Row> = RULES.iter().map(|r| row(ms, r)).collect();
+    let available: Vec<&str> =
+        RULES.iter().copied().filter(|r| ms.first().is_some_and(|m| m.h.iter().any(|h| h.rule == *r))).collect();
+    let rows: Vec<Row> = available.iter().map(|r| row(ms, r)).collect();
     let (a, b) = (ms.first().map_or(0, |m| m.ym), ms.last().map_or(0, |m| m.ym));
     let mut s =
         format!("Holding months {a} to {b} ({} months). Returns in excess of the T-bill; annualised.\n\n", ms.len());
@@ -263,6 +361,9 @@ pub fn table(ms: &[Month]) -> String {
     let turn = |r: &str| rows.iter().find(|w| w.rule == r).map_or(0.0, |w| w.turn);
     for (x, y) in [
         ("hcvar", "cvar"),
+        ("gcvar", "cvar"),
+        ("pcvar", "cvar"),
+        ("greedy", "hcvar"),
         ("cvar", "iht"),
         ("lcvar", "hcvar"),
         ("rcvar", "hcvar"),
@@ -274,24 +375,56 @@ pub fn table(ms: &[Month]) -> String {
         ("hcvar", "vw"),
         ("tcvar", "vw"),
     ] {
+        if !available.contains(&x) || !available.contains(&y) {
+            continue;
+        }
         let (m, t) = diff(ms, x, y);
         let (ds, ts) = sharpe(ms, x, y);
         let net = m - 12.0 * 2.0 * (turn(x) - turn(y)) * C;
-        s += &format!("| {x} − {y} | {:.2}% | {:.2}% | {:.2} | {ds:.2} | {ts:.2} |\n", 100.0 * m, 100.0 * net, t);
+        s +=
+            &format!("| {x} \u{2212} {y} | {:.2}% | {:.2}% | {:.2} | {ds:.2} | {ts:.2} |\n", 100.0 * m, 100.0 * net, t);
     }
     s += "\n| Rule | Tracking error vs vw | Information ratio |\n| --- | ---: | ---: |\n";
-    for r in RULES.iter().filter(|&&r| r != "vw") {
+    for r in available.iter().copied().filter(|&r| r != "vw") {
         let (te, ir) = active(ms, r);
         s += &format!("| {r} | {:.2}% | {ir:.2} |\n", 100.0 * te);
     }
-    let others: Vec<&str> = RULES.iter().copied().filter(|&r| r != "vw").collect();
+    let others: Vec<&str> = available.iter().copied().filter(|&r| r != "vw").collect();
+    let rw_rules: Vec<&str> = ["hcvar", "lcvar", "rcvar", "tcvar", "pcvar", "gcvar", "greedy"]
+        .into_iter()
+        .filter(|&r| ms.iter().all(|m| m.h.iter().any(|h| h.rule == r)))
+        .collect();
     s += &format!(
-        "\nHansen SPA p-values, net of 10 bps: some rule beats vw {:.3}; some hypergraph variant (hcvar, lcvar, rcvar, \
-         tcvar) beats cvar {:.3}.\n",
+        "\nHansen SPA p-values net of 10 bps. All alternatives against vw {:.3}. {} against cvar {:.3}.\n",
         spa(ms, &others, "vw"),
-        spa(ms, &["hcvar", "lcvar", "rcvar", "tcvar"], "cvar")
+        rw_rules.join(", "),
+        spa(ms, &rw_rules, "cvar")
     );
-    s += &iht(ms);
+    if available.contains(&"iht") && available.contains(&"cvar") {
+        s += &iht(ms);
+    } else {
+        s += "\nIHT comparison: unavailable in this report.\n";
+    }
+    let properties = property_table(ms);
+    s += &properties;
+    if !rw_rules.is_empty() {
+        s += "\nRomano\u{2013}Wolf one-sided stepdown max-t adjusted p-values for net returns against cvar:\n\n| Rule | Adjusted p |\n| --- | ---: |\n";
+        for (r, p) in romano_wolf(ms, &rw_rules, "cvar") {
+            s += &format!("| {r} | {p:.3} |\n");
+        }
+    }
+    let gammas: Vec<f64> = ms.iter().filter_map(|m| m.greedy.gamma).collect();
+    let ratios: Vec<f64> = ms.iter().filter_map(|m| m.greedy.ratio).collect();
+    if !gammas.is_empty() || !ratios.is_empty() {
+        let mean = |v: &[f64]| v.iter().sum::<f64>() / v.len().max(1) as f64;
+        let bounds: Vec<f64> = gammas.iter().map(|g| 1.0 - (-g).exp()).collect();
+        s += &format!(
+            "\nGreedy partition-matroid diagnostic: mean gamma-hat {:.3}, heuristic 1 \u{2212} e^(-gamma-hat) {:.3}, realised ratio to MILP {:.3}.\n",
+            mean(&gammas),
+            mean(&bounds),
+            mean(&ratios)
+        );
+    }
     let edges = ms.iter().map(|m| m.edges as f64).sum::<f64>() / ms.len() as f64;
     let tails = ms.iter().map(|m| m.tails as f64).sum::<f64>() / ms.len() as f64;
     let nc = ms.iter().map(|m| m.ncut).sum::<f64>() / ms.len() as f64;
@@ -352,6 +485,9 @@ mod tests {
                 liters: 0,
                 lcomps: 0,
                 ledges: 0,
+                props: vec![],
+                admitted: vec![],
+                greedy: Default::default(),
                 h: vec![h("x", r, vec![(i, 1.0)], vec![(i, 1.0)])],
             })
             .collect();
@@ -385,9 +521,35 @@ mod tests {
                 liters: 0,
                 lcomps: 0,
                 ledges: 0,
+                props: vec![],
+                admitted: vec![],
+                greedy: Default::default(),
                 h: vec![h("a", x, vec![(1, 1.0)], vec![(1, 1.0)]), h("b", y, vec![(1, 1.0)], vec![(1, 1.0)])],
             })
             .collect()
+    }
+
+    #[test]
+    fn legacy_months_without_stage3_fields_still_report() {
+        let m: Month = serde_json::from_value(serde_json::json!({
+            "ym": 202001,
+            "rf": 0.0,
+            "edges": 0,
+            "tails": 0,
+            "ncut": 0.0,
+            "cutnet": 0.0,
+            "nodl": 0,
+            "lnu": 0.0,
+            "liters": 0,
+            "lcomps": 0,
+            "ledges": 0,
+            "h": []
+        }))
+        .unwrap();
+        assert!(m.props.is_empty());
+        assert!(m.admitted.is_empty());
+        assert!(m.greedy.gamma.is_none());
+        assert!(property_table(&[m]).contains("unavailable in this legacy stage 2 report"));
     }
 
     #[test]
@@ -403,5 +565,8 @@ mod tests {
         assert!(d > 4.0 && t > 10.0, "{d} {t}");
         assert!(spa(&ms, &["a"], "b") < 0.01);
         assert!(spa(&ms, &["b"], "a") > 0.5);
+        let rw = romano_wolf(&ms, &["a", "b"], "b");
+        assert!(rw[0].1 < 0.01, "{rw:?}");
+        assert_eq!(rw[1].1, 1.0, "{rw:?}");
     }
 }

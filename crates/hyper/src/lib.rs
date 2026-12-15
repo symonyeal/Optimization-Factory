@@ -8,6 +8,8 @@
 //!   d(v) ...... Σ_{e ∋ v} w(e), Dv = diag(d)            δ(e) ... |e|, De = diag(δ)
 //!   Θ ......... Dv^{-1/2} H W De^{-1} Hᵀ Dv^{-1/2} (DHG `L_HGNN`); Δ = I − Θ is Zhou's Laplacian (DHG `L_sym`)
 
+pub mod acyclic;
+
 /// A hypergraph on n vertices. Duplicate hyperedges are kept, so they act as one edge of summed
 /// weight in Θ (DHG merges them by `merge_op`, default the mean weight).
 #[derive(Clone, Debug)]

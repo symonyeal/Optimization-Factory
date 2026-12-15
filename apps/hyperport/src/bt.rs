@@ -26,7 +26,7 @@
 
 use crate::model::{Out, Spec, herc, solve};
 use crate::panel::Panel;
-use crate::{Win, hg, iht, learn, spec, track};
+use crate::{Win, greedy, hg, iht, kg, learn, prop, spec, track};
 use hyper::Hg;
 use pf::cv::cvar;
 use rayon::prelude::*;
@@ -75,8 +75,10 @@ impl Default for Cfg {
     }
 }
 
-pub const RULES: [&str; 13] =
-    ["ew", "vw", "cvar", "iht", "hcvar", "herc", "mom", "hmom", "lcvar", "rcvar", "tcvar", "track", "htrack"];
+pub const RULES: [&str; 16] = [
+    "ew", "vw", "cvar", "iht", "hcvar", "herc", "mom", "hmom", "lcvar", "rcvar", "tcvar", "track", "htrack", "pcvar",
+    "greedy", "gcvar",
+];
 
 /// One rule's month: weights at τ and drifted to τ' (PERMNO, weight; nonzero only), the holding
 /// return, and for a MILP its status, objective, bound, gap, nodes, replayed CVaR and extra terms
@@ -119,6 +121,12 @@ pub struct Month {
     pub lcomps: usize,
     #[serde(default)]
     pub ledges: usize,
+    #[serde(default)]
+    pub props: Vec<prop::Prop>,
+    #[serde(default)]
+    pub admitted: Vec<String>,
+    #[serde(default)]
+    pub greedy: greedy::Diag,
     pub h: Vec<Hold>,
 }
 
@@ -150,6 +158,10 @@ pub struct Form {
     pub rf: f64,
     pub id: Vec<u32>,
     pub x: Win,
+    pub dv: Win,
+    pub to: Win,
+    pub xh: Win,
+    pub industry: Vec<Option<usize>>,
     pub g: Vec<f64>,
     pub nodl: usize,
     pub vw: Vec<f64>,
@@ -211,7 +223,30 @@ pub fn form(p: &Panel, c: &Cfg, tau: usize, tau1: usize) -> Option<Form> {
     let seed = p.day[tau] as u64;
     let cl = spec::part(&gh, c.nc, seed);
     let f = u.iter().map(|x| x.1 as f64).sum::<f64>();
+    let window = |a: &[Vec<f32>]| Win {
+        t: c.t,
+        n,
+        x: (t0..=tau).flat_map(|d| ks.iter().map(move |&k| a[k][d - p.s0[k]] as f64)).collect(),
+    };
+    let xh = Win {
+        t: tau1 - tau,
+        n,
+        x: (tau + 1..=tau1)
+            .flat_map(|d| ks.iter().map(move |&k| at(k, d)))
+            .map(|r| if r.is_finite() { r as f64 } else { 0.0 })
+            .collect(),
+    };
+    let m = ym(tau);
+    let lag = if m % 100 == 1 { m - 89 } else { m - 1 };
     Some(Form {
+        dv: window(&p.dv),
+        to: window(&p.to),
+        xh,
+        industry: if p.industry.is_empty() {
+            vec![]
+        } else {
+            ks.iter().map(|&k| p.industry.get(&(lag, p.id[k])).map(|&g| g as usize)).collect()
+        },
         ym: ym(tau1),
         rf: p.rf.get(&ym(tau1)).copied().unwrap_or(f64::NAN),
         id: ks.iter().map(|&k| p.id[k]).collect(),
@@ -290,6 +325,19 @@ impl Form {
         }
     }
 
+    fn constrained(&self, rule: &str, c: &Cfg, groups: &[kg::Family], use_group: impl Fn(&str) -> bool) -> Hold {
+        let mut zp = vec![];
+        let mut e = None;
+        for g in groups.iter().filter(|g| use_group(g.name)) {
+            if let Some(cap) = g.cap {
+                zp.extend(g.e.iter().filter(|h| h.len() > cap).map(|h| (h.clone(), cap)));
+            } else {
+                e = Some((g.e.as_slice(), c.th));
+            }
+        }
+        self.milp(rule, Spec { zp: Some(&zp), e, ..Spec::new(c.b, c.k, c.ub, c.time) }, Instant::now())
+    }
+
     /// tcvar from the drifted holdings `prev` of its previous month (PERMNO, weight).
     fn tcvar(&self, c: &Cfg, prev: &[(u32, f64)]) -> Hold {
         let d: HashMap<u32, f64> = prev.iter().copied().collect();
@@ -304,11 +352,13 @@ impl Form {
     }
 }
 
-/// The month formed at τ and held to τ', every rule but tcvar; None when fewer than n stocks qualify.
+/// The month formed at τ and held to τ', every rule but tcvar and gcvar; None when fewer than n stocks qualify.
 pub fn step(p: &Panel, c: &Cfg, tau: usize, tau1: usize) -> Option<Month> {
     let f = form(p, c, tau, tau1)?;
     let (x, n) = (&f.x, f.x.n);
-    let mo: Vec<f64> = (0..n).map(|i| (0..c.t - 21).map(|t| 1.0 + x.at(t, i)).product::<f64>() - 1.0).collect();
+    let mo = kg::momentum(x);
+    let families = kg::build(&f, c, &mo);
+    let props = prop::measure(&f, &families);
     let sm = f.gh.rank(&z(&mo), c.alpha);
     let lg = learn::learn(x, c.nc, f.seed);
     let sd: Vec<f64> = (0..n)
@@ -323,7 +373,7 @@ pub fn step(p: &Panel, c: &Cfg, tau: usize, tau1: usize) -> Option<Month> {
     let theta = spec::theta(&f.gh);
     let th: Vec<f64> = (0..n * n).map(|q| theta[(q / n, q % n)]).collect();
     let now = Instant::now;
-    let h = vec![
+    let mut h = vec![
         f.hold("ew", vec![1.0 / n as f64; n], None, 0.0),
         f.hold("vw", f.vw.clone(), None, 0.0),
         f.milp("cvar", base, now()),
@@ -345,7 +395,18 @@ pub fn step(p: &Panel, c: &Cfg, tau: usize, tau1: usize) -> Option<Month> {
         f.track("track", c, &hg::corr(x)),
         f.track("htrack", c, &th),
     ];
+    h.push(f.constrained("pcvar", c, &families, |g| matches!(g, "attention" | "lead-lag")));
+    let start = now();
+    let (o, greedy) = greedy::run(&f, c);
+    let secs = start.elapsed().as_secs_f64();
+    h.push(match o {
+        Some(o) => Hold { st: Some("Greedy".into()), ..f.hold("greedy", o.w.clone(), Some(o), secs) },
+        None => f.none("greedy", secs),
+    });
     Some(Month {
+        greedy,
+        props,
+        admitted: vec![],
         ym: f.ym,
         rf: f.rf,
         edges: f.gh.e.len(),
@@ -379,6 +440,7 @@ pub fn run(p: &Panel, c: &Cfg, from: u32, to: u32, done: impl Fn(&str, u32) + Sy
         .collect();
     v.sort_by_key(|x| x.0);
     let mut prev: Vec<(u32, f64)> = vec![];
+    let mut history = vec![];
     for (j, m) in &mut v {
         let (a, b) = span[*j];
         let f = form(p, c, a, b).expect("formed in the parallel pass");
@@ -387,6 +449,17 @@ pub fn run(p: &Panel, c: &Cfg, from: u32, to: u32, done: impl Fn(&str, u32) + Sy
         let at = RULES.iter().position(|&r| r == "tcvar").unwrap();
         m.h.insert(at, h);
         done("tcvar", m.ym);
+        m.admitted = prop::admit(&history);
+        let gc = if m.admitted.is_empty() {
+            let base = m.h.iter().find(|h| h.rule == "cvar").unwrap();
+            Hold { rule: "gcvar".into(), secs: 0.0, ..base.clone() }
+        } else {
+            let groups = kg::build(&f, c, &kg::momentum(&f.x));
+            f.constrained("gcvar", c, &groups, |g| m.admitted.iter().any(|r| r == g))
+        };
+        m.h.push(gc);
+        history.push(m.props.as_slice());
+        done("gcvar", m.ym);
     }
     v.into_iter().map(|x| x.1).collect()
 }
@@ -416,7 +489,37 @@ mod tests {
         let dm = day[370] / 100;
         let mut dl = vec![None; ns];
         dl[0] = Some((dm, -0.5));
-        Panel { day, id: (1..=ns as u32).collect(), s0: vec![0; ns], r: rr, cap, dl, rf: HashMap::new() }
+        let dv = rr.iter().map(|r| vec![100.0; r.len()]).collect();
+        let mut to: Vec<_> = rr.iter().map(|r| vec![0.01; r.len()]).collect();
+        for a in &mut to[12..15] {
+            for d in [80, 180, 280] {
+                a[d] = 0.05;
+            }
+        }
+        Panel {
+            day,
+            dv,
+            to,
+            industry: HashMap::new(),
+            id: (1..=ns as u32).collect(),
+            s0: vec![0; ns],
+            r: rr,
+            cap,
+            dl,
+            rf: HashMap::new(),
+        }
+    }
+
+    #[test]
+    fn industry_lags_formation_and_skips_missing() {
+        let mut p = panel();
+        let e = ends(&p.day);
+        let c = Cfg { n: 20, t: 200, nc: 4, ..Cfg::default() };
+        p.industry.insert((200012, 30), 7);
+        p.industry.insert((200101, 30), 8);
+        let f = form(&p, &c, e[12], e[13]).unwrap();
+        assert_eq!(f.industry[0], Some(7));
+        assert!(f.industry[1..].iter().all(Option::is_none));
     }
 
     #[test]
@@ -433,15 +536,20 @@ mod tests {
         // among the top 20 only if included: caps rise with k, so the universe is stocks 10..30.
         let m = step(&p, &c, e[17], e[18]).unwrap();
         assert_eq!(m.nodl, 0);
-        // tcvar is added by run, month by month.
-        assert_eq!(m.h.len(), RULES.len() - 1);
+        assert!(m.props.iter().any(|p| p.name == "attention" && p.edges == 1));
+        // tcvar and gcvar are added by run, month by month.
+        assert_eq!(m.h.len(), RULES.len() - 2);
         for h in &m.h {
             let s: f64 = h.w.iter().map(|x| x.1).sum();
             assert!((s - 1.0).abs() < 1e-9, "{} sums to {s}", h.rule);
             let s: f64 = h.d.iter().map(|x| x.1).sum();
             assert!((s - 1.0).abs() < 1e-9, "{} drifts to {s}", h.rule);
             if let Some(st) = &h.st {
-                assert!(st == "Optimal" || (st == "Iht" && h.rule == "iht"), "{}: {st}", h.rule);
+                assert!(
+                    st == "Optimal" || (st == "Greedy" && h.rule == "greedy") || (st == "Iht" && h.rule == "iht"),
+                    "{}: {st}",
+                    h.rule
+                );
                 assert!(h.viol < 1e-6 && (h.cvar + h.pen - h.obj).abs() < 1e-6, "{} replay", h.rule);
                 assert!(h.w.len() <= c.k);
             }
@@ -463,6 +571,8 @@ mod tests {
         let tc = RULES.iter().position(|&r| r == "tcvar").unwrap();
         for (j, m) in ms.iter().enumerate() {
             assert_eq!(m.h.iter().map(|h| h.rule.as_str()).collect::<Vec<_>>(), RULES);
+            assert!(m.admitted.is_empty());
+            assert_eq!(m.h.last().unwrap().w, m.h.iter().find(|h| h.rule == "cvar").unwrap().w);
             let h = &m.h[tc];
             assert!(h.viol < 1e-6 && (h.cvar + h.pen - h.obj).abs() < 1e-6);
             if j > 0 {
@@ -495,6 +605,8 @@ mod tests {
         let e = ends(&p.day);
         let mut r = p.r[0].clone();
         r.resize(e[18] + 1, 0.001);
+        p.to[0].resize(r.len(), 0.01);
+        p.dv[0].resize(r.len(), 100.0);
         p.r[0] = r;
         p.cap[0] = vec![100.0; e[18] + 1];
         p.dl[0] = Some((p.day[e[18]] / 100, -0.5));

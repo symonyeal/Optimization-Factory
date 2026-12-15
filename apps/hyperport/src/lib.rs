@@ -14,11 +14,14 @@
 //!   c ...... cluster of each stock, c_i ∈ 0..k
 
 pub mod bt;
+pub mod greedy;
 pub mod hg;
 pub mod iht;
+pub mod kg;
 pub mod learn;
 pub mod model;
 pub mod panel;
+pub mod prop;
 pub mod spec;
 pub mod stats;
 pub mod track;

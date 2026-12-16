@@ -241,16 +241,9 @@ impl crate::Model {
     }
 }
 
-/// A linear model, or a continuous QP, solved by HiGHS with caller-supplied limits.
-///
-/// A QP's objective is first scaled by 2^k so that its largest Hessian entry lies in [1, 2):
-/// HiGHS 1.12's QP solver cycled without progress on a covariance Hessian with entries 7e-8 to
-/// 1e-3 (measured on the portfolio case) and converged once scaled. A power of two scales exactly,
-/// so the objective and duals are unscaled without rounding.
-fn solve(m: &crate::Model, opts: &Options<'_>) -> Run {
-    use crate::{Sol, Status};
-    let h = H::new();
-    if let Some(t) = m.feastol {
+/// Apply model defaults, then caller overrides in their original order.
+fn configure(h: &H, feastol: Option<f64>, opts: &Options<'_>) {
+    if let Some(t) = feastol {
         h.real("primal_feasibility_tolerance", t);
         h.real("mip_feasibility_tolerance", t);
     }
@@ -276,6 +269,18 @@ fn solve(m: &crate::Model, opts: &Options<'_>) -> Run {
         let rc = unsafe { highs_sys::Highs_setOptionValue(h.0, k.as_ptr(), v.as_ptr()) };
         assert_eq!(rc, 0, "invalid HiGHS option {k:?} = {v:?}");
     }
+}
+
+/// A linear model, or a continuous QP, solved by HiGHS with caller-supplied limits.
+///
+/// A QP's objective is first scaled by 2^k so that its largest Hessian entry lies in [1, 2):
+/// HiGHS 1.12's QP solver cycled without progress on a covariance Hessian with entries 7e-8 to
+/// 1e-3 (measured on the portfolio case) and converged once scaled. A power of two scales exactly,
+/// so the objective and duals are unscaled without rounding.
+fn solve(m: &crate::Model, opts: &Options<'_>) -> Run {
+    use crate::{Sol, Status};
+    let h = H::new();
+    configure(&h, m.feastol, opts);
     let mip = m.int.iter().any(|&b| b);
     let integ: Vec<i32> = if mip { m.int.iter().map(|&b| b as i32).collect() } else { vec![] };
     let mut q = hessian(m);

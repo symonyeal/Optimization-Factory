@@ -1,14 +1,12 @@
 //! Evaluation: underperformance probabilities, hit rate, terminal-wealth metrics, inference.
 //!
-//! Primary metric (specification sec. 8; docs/PLAN.md): the share of start dates at which a
-//! strategy's buy-and-hold wealth over H falls below B1's, and below B5's. Inference: the
+//! Compare wealth on aligned start dates. Inference uses the
 //! stationary bootstrap (Politis and Romano, 1994) for differences over overlapping windows, and
 //! the HAC test of Ledoit and Wolf (2008, sec. 3.1) for a difference of Sharpe ratios.
 //!
-//! The set T of top wealth creators uses data after every selection date; it enters here and
-//! nowhere in selection (a test asserts that the selection modules never name it).
+//! Top wealth creators are known only after the evaluation period. Exclude them from selection.
 
-use crate::cv::cvar;
+use crate::risk::cvar;
 use rand::Rng;
 
 // Legend

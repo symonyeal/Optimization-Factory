@@ -23,6 +23,16 @@ use std::collections::BTreeMap;
 // I, R, rf : beginning-of-month value, return and T-bill return, month by month to the end
 // W        : wealth creation per stock or per firm; pc : PERMCO of each stock
 
+/// Wealth prod(1 + r) after each period.
+pub fn cum(r: &[f64]) -> Vec<f64> {
+    r.iter()
+        .scan(1.0, |a, x| {
+            *a *= 1.0 + x;
+            Some(*a)
+        })
+        .collect()
+}
+
 /// True where DLSTCD dc is a performance delisting on exchange ex, by the sources' ranges.
 pub fn perf(dc: i64, ex: i64) -> bool {
     let na = matches!(ex, 1 | 2) && (dc == 500 || (520..=584).contains(&dc));
@@ -118,7 +128,6 @@ pub fn top(w: &[f64]) -> Result<Vec<usize>, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::panel::cum;
 
     #[test]
     fn delisting_combination_and_shumway_fill() {

@@ -112,7 +112,7 @@ mod tests {
     use super::*;
     use crate::model::{Spec, solve};
     use base::rng::Rng;
-    use pf::cv::cvar;
+    use finance::risk::cvar;
 
     /// The capped-simplex projection onto a support s, by bisection.
     fn on(v: &[f64], s: &[usize], ub: f64) -> Vec<f64> {

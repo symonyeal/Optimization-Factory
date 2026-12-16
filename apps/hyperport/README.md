@@ -21,7 +21,7 @@ The next stages and their reading list are in [ROADMAP.md](ROADMAP.md).
 | `mom` | `cvar` over the top half of stocks by 12-1 momentum |
 | `hmom` | `cvar` over the top half by momentum smoothed over the hypergraph by Zhou's ranking, f = (1 − α)(I − αΘ)⁻¹y, α = 0.5 |
 
-Every MILP answer is replayed: CVaR is recomputed from the sorted scenario losses (`pf::cv::cvar`, from `apps/portfolio`) and compared with the solver's objective, and `lp::Model::viol` measures the largest bound, row or integrality violation.
+Every MILP answer is replayed: CVaR is recomputed from the sorted scenario losses (`finance::risk::cvar`, from `crates/finance`) and compared with the solver's objective, and `lp::Model::viol` measures the largest bound, row or integrality violation.
 
 ## Data
 

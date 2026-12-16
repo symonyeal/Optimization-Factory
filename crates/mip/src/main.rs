@@ -180,65 +180,11 @@ fn cli(a: &[String]) -> Result<(), String> {
     let (cmd, rest) = a.split_first().ok_or("")?;
     match cmd.as_str() {
         // Child side of a race: FILE ARM_JSON SECONDS [MB]; prints one Out line.
-        "arm" => {
-            let t0 = Instant::now();
-            let m = parse(Path::new(&rest[0]))?;
-            let arm: Arm = serde_json::from_str(&rest[1]).map_err(|e| e.to_string())?;
-            let tau: f64 = rest[2].parse().map_err(|_| "seconds")?;
-            let mem = rest.get(3).and_then(|v| v.parse().ok());
-            let left = (tau - t0.elapsed().as_secs_f64()).max(0.0);
-            let o = mip::run(&m, &arm, left, mem)?;
-            println!("{}", serde_json::to_string(&o).unwrap());
-            Ok(())
-        }
-        "solve" => {
-            let (pos, f) = Flags::parse(rest)?;
-            let path = Path::new(pos.first().ok_or("missing FILE")?);
-            let rules = rules(&f)?;
-            let m = parse(path)?;
-            let (rule, arms) = choose(&rules, &m, f.num("k", cores())?);
-            let name = stem(&path.to_string_lossy());
-            let (mut v, x) =
-                race(path, &name, &m, &arms, f.num("t", 3600.0)?, Some(f.num::<f64>("m", 0.0)?).filter(|&v| v > 0.0));
-            v.rule = Some(rule);
-            println!("{}", serde_json::to_string_pretty(&v).unwrap());
-            if let (Some(o), Some(x)) = (f.get("o"), x) {
-                let s: String = x.iter().enumerate().map(|(j, v)| format!("x{j} {v}\n")).collect();
-                std::fs::write(o, format!("=obj= {}\n{s}", v.z.unwrap())).map_err(|e| e.to_string())?;
-            }
-            Ok(())
-        }
+        "arm" => arm(rest),
+        "solve" => solve(rest),
         "bench" => bench(rest),
-        "summary" => {
-            let (pos, f) = Flags::parse(rest)?;
-            let r = solu(&read(f.get("s").ok_or("missing -s")?)?);
-            let rows = load(Path::new(pos.first().ok_or("missing RESULTS")?))?;
-            report(&rows, &r, f.num("t", rows.iter().map(|v| v.secs).fold(0.0, f64::max))?);
-            Ok(())
-        }
-        "features" => {
-            let (pos, f) = Flags::parse(rest)?;
-            let m = parse(Path::new(pos.first().ok_or("missing FILE")?))?;
-            let s = shape(&m);
-            let p = m.clone().probe(0);
-            let mut j = serde_json::to_value(&s).unwrap();
-            let o = j.as_object_mut().unwrap();
-            o.insert("max".into(), m.max.into());
-            o.insert("cardinality_rows".into(), p.rows.into());
-            o.insert("fixed_by_propagation".into(), p.fixed.into());
-            o.insert("conflict".into(), p.conflict.into());
-            if f.get("p").is_some() {
-                o.insert("rule".into(), pick(&rules(&f)?, &s).map_or("default", |r| &r.name).into());
-            }
-            if let Some(g) = f.get("g") {
-                // hMETIS has no empty hyperedge, so empty rows are left out.
-                let e = (0..m.m()).map(|i| m.cols(i).collect::<Vec<_>>()).filter(|e| !e.is_empty());
-                let h = hyper::Hg::new(m.n(), e);
-                std::fs::write(g, h.hgr()).map_err(|e| format!("{g}: {e}"))?;
-            }
-            println!("{j}");
-            Ok(())
-        }
+        "summary" => summary(rest),
+        "features" => features(rest),
         "portfolio" => {
             let (_, f) = Flags::parse(rest)?;
             println!("{}", serde_json::to_string_pretty(&portfolio(f.num("k", cores())?)).unwrap());
@@ -248,21 +194,97 @@ fn cli(a: &[String]) -> Result<(), String> {
     }
 }
 
+fn arm(rest: &[String]) -> Result<(), String> {
+    let t0 = Instant::now();
+    let [path, json, seconds, tail @ ..] = rest else {
+        return Err("expected FILE ARM_JSON SECONDS [MB]".into());
+    };
+    let mem = match tail {
+        [] => None,
+        [mb] => Some(mb.parse().map_err(|_| "invalid MB")?),
+        _ => return Err("unexpected arm arguments".into()),
+    };
+    let tau: f64 = seconds.parse().map_err(|_| "seconds")?;
+    let arm: Arm = serde_json::from_str(json).map_err(|e| e.to_string())?;
+    let m = parse(Path::new(path))?;
+    let left = (tau - t0.elapsed().as_secs_f64()).max(0.0);
+    let o = mip::run(&m, &arm, left, mem)?;
+    println!("{}", serde_json::to_string(&o).unwrap());
+    Ok(())
+}
+
+fn solve(rest: &[String]) -> Result<(), String> {
+    let (pos, f) = Flags::parse(rest)?;
+    let path = Path::new(pos.first().ok_or("missing FILE")?);
+    let rules = rules(&f)?;
+    let m = parse(path)?;
+    let (rule, arms) = choose(&rules, &m, f.num("k", cores())?);
+    let name = stem(&path.to_string_lossy());
+    let (mut v, x) =
+        race(path, &name, &m, &arms, f.num("t", 3600.0)?, Some(f.num::<f64>("m", 0.0)?).filter(|&v| v > 0.0));
+    v.rule = Some(rule);
+    println!("{}", serde_json::to_string_pretty(&v).unwrap());
+    if let (Some(o), Some(x)) = (f.get("o"), x) {
+        let s: String = x.iter().enumerate().map(|(j, v)| format!("x{j} {v}\n")).collect();
+        std::fs::write(o, format!("=obj= {}\n{s}", v.z.unwrap())).map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
+
+fn summary(rest: &[String]) -> Result<(), String> {
+    let (pos, f) = Flags::parse(rest)?;
+    let r = solu(&read(f.get("s").ok_or("missing -s")?)?);
+    let rows = load(Path::new(pos.first().ok_or("missing RESULTS")?))?;
+    report(&rows, &r, f.num("t", rows.iter().map(|v| v.secs).fold(0.0, f64::max))?);
+    Ok(())
+}
+
+fn features(rest: &[String]) -> Result<(), String> {
+    let (pos, f) = Flags::parse(rest)?;
+    let m = parse(Path::new(pos.first().ok_or("missing FILE")?))?;
+    let s = shape(&m);
+    let p = m.clone().probe(0);
+    let mut j = serde_json::to_value(&s).unwrap();
+    let o = j.as_object_mut().unwrap();
+    o.insert("max".into(), m.max.into());
+    o.insert("cardinality_rows".into(), p.rows.into());
+    o.insert("fixed_by_propagation".into(), p.fixed.into());
+    o.insert("conflict".into(), p.conflict.into());
+    if f.get("p").is_some() {
+        o.insert("rule".into(), pick(&rules(&f)?, &s).map_or("default", |r| &r.name).into());
+    }
+    if let Some(g) = f.get("g") {
+        // hMETIS has no empty hyperedge, so empty rows are left out.
+        let e = (0..m.m()).map(|i| m.cols(i).collect::<Vec<_>>()).filter(|e| !e.is_empty());
+        let h = hyper::Hg::new(m.n(), e);
+        std::fs::write(g, h.hgr()).map_err(|e| format!("{g}: {e}"))?;
+    }
+    println!("{j}");
+    Ok(())
+}
+
 fn read(p: &str) -> Result<String, String> {
     std::fs::read_to_string(p).map_err(|e| format!("{p}: {e}"))
 }
 
 fn load(p: &Path) -> Result<Vec<Verdict>, String> {
-    if !p.exists() {
-        return Ok(vec![]);
+    let f = match std::fs::File::open(p) {
+        Ok(f) => f,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(vec![]),
+        Err(e) => return Err(format!("{}: {e}", p.display())),
+    };
+    verdicts(std::io::BufReader::new(f)).map_err(|e| format!("{}: {e}", p.display()))
+}
+
+fn verdicts(reader: impl BufRead) -> Result<Vec<Verdict>, String> {
+    let mut rows = Vec::new();
+    for (i, line) in reader.lines().enumerate() {
+        let line = line.map_err(|e| format!("line {}: {e}", i + 1))?;
+        if !line.trim().is_empty() {
+            rows.push(serde_json::from_str(&line).map_err(|e| format!("line {}: {e}", i + 1))?);
+        }
     }
-    let f = std::fs::File::open(p).map_err(|e| e.to_string())?;
-    std::io::BufReader::new(f)
-        .lines()
-        .map_while(Result::ok)
-        .filter(|l| !l.trim().is_empty())
-        .map(|l| serde_json::from_str(&l).map_err(|e| format!("{}: {e}", p.display())))
-        .collect()
+    Ok(rows)
 }
 
 fn report(rows: &[Verdict], r: &HashMap<String, Ref>, tau: f64) {
@@ -374,4 +396,17 @@ fn bench(rest: &[String]) -> Result<(), String> {
     });
     report(&load(&out)?, &r, tau);
     Ok(())
+}
+
+#[test]
+fn incomplete_arm_is_an_error() {
+    assert!(cli(&["arm".into()]).is_err());
+    assert!(arm(&["file".into(), "{}".into()]).is_err());
+}
+
+#[test]
+fn unreadable_results_are_not_an_empty_run() {
+    assert!(verdicts(&b"\n  \n"[..]).unwrap().is_empty());
+    assert!(matches!(verdicts(&b"\n\xff\n"[..]), Err(e) if e.starts_with("line 2:")));
+    assert!(verdicts(&b"{\n"[..]).is_err());
 }

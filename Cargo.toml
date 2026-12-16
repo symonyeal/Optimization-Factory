@@ -12,6 +12,7 @@ license = "MIT"
 publish = false
 
 [workspace.dependencies]
+finance = { path = "crates/finance", default-features = false }
 base = { path = "crates/base" }
 net = { path = "crates/net" }
 discrete = { path = "crates/discrete" }

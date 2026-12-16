@@ -50,6 +50,7 @@ pub fn identity(r: &Path) -> Value {
             "../../Cargo.lock",
             "../../.cargo/config.toml",
             "../../crates/lp",
+            "../../crates/finance",
             ":!docs/results",
             ":!*.md",
         ],

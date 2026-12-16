@@ -27,7 +27,7 @@
 //!   CVaR expression becomes the row α + 1/((1 − β) T) Σ_t u_t ≤ c. The row holds exactly when
 //!   CVaR_β(w) ≤ c, since CVaR is the minimum of that expression over α.
 //!
-//! Every answer is replayed: its CVaR recomputed from the sorted losses at w (`pf::cv::cvar`, the
+//! Every answer is replayed: its CVaR recomputed from the sorted losses at w (`finance::risk::cvar`, the
 //! sorting route of the same theorem), the extra terms recomputed directly at w (the robust term
 //! by sorting, the primal side of the duality) and compared with the solver's objective, and its
 //! largest violation of a bound, row or integrality (`lp::Model::viol`). The replayed objective is
@@ -38,8 +38,8 @@
 //! across clusters each cluster portfolio is weighted ∝ 1/CVaR of that portfolio.
 
 use crate::Win;
+use finance::risk::cvar;
 use lp::{Model, Options, Status};
-use pf::cv::cvar;
 
 /// The robust term's data: hyperedges, δ, Γ.
 pub type Rob<'a> = (&'a [Vec<usize>], &'a [f64], f64);

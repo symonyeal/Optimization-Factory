@@ -216,15 +216,7 @@ impl P {
     }
 }
 
-/// Wealth prod(1 + r) after each period.
-pub fn cum(r: &[f64]) -> Vec<f64> {
-    r.iter()
-        .scan(1.0, |a, x| {
-            *a *= 1.0 + x;
-            Some(*a)
-        })
-        .collect()
-}
+pub use finance::wealth::cum;
 
 /// A panel from CRSP rows and the T-bill series; returns (panel, number of Shumway fills).
 pub fn panel(c: &Crsp, rf: &Rf, fill: bool) -> Result<(P, usize), String> {

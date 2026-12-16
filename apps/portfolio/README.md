@@ -43,6 +43,8 @@ Cardinality-constrained models:
 
 Run from the `apps/portfolio` directory. The factory supplies sparse model construction, the HiGHS solve and SCIP runtime. Portfolio certificates retain the presolve retry and the nonlinear SCIP adapter.
 
+For analysis without a solver, depend on [finance](../../crates/finance). It owns loss CVaR, compounded returns, delisting adjustments and wealth creation. Enable `estimation` for covariance and regression or `evaluation` for bootstrap and Sharpe inference. Existing `pf::cv::cvar`, `pf::panel::cum`, `pf::est`, `pf::ev` and `pf::wc` paths remain available.
+
 One Rust crate, `pf`, with HiGHS and SCIP as its solvers. No commercial solver is required.
 
 - Building HiGHS needs CMake and a C++ compiler; SCIP's bindings need libclang. The build downloads SCIP's prebuilt library.

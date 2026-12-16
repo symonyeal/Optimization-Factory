@@ -136,6 +136,21 @@ fn pinned_panel_baseline_records_pass_result_admission() {
 }
 
 #[test]
+fn finance_changes_invalidate_the_portfolio_digest() {
+    let d = dir("finance-source");
+    let app = d.join("apps/portfolio");
+    let lib = d.join("crates/finance");
+    std::fs::create_dir_all(&app).unwrap();
+    std::fs::create_dir_all(lib.join("src")).unwrap();
+    let empty = source(&app);
+    std::fs::write(lib.join("Cargo.toml"), "[package]").unwrap();
+    let manifest = source(&app);
+    assert_ne!(empty, manifest);
+    std::fs::write(lib.join("src/risk.rs"), "// changed").unwrap();
+    assert_ne!(manifest, source(&app));
+}
+
+#[test]
 fn source_digest_tracks_the_tree() {
     assert_eq!(source(&root()), env!("PF_SOURCE"));
     assert_ne!(source(&root()), source(&root().join("src")));

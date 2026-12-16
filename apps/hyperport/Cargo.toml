@@ -11,7 +11,7 @@ publish.workspace = true
 base.workspace = true
 hyper.workspace = true
 lp.workspace = true
-pf = { path = "../portfolio" }
+finance.workspace = true
 faer.workspace = true
 rayon.workspace = true
 serde.workspace = true

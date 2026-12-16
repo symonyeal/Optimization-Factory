@@ -1,0 +1,20 @@
+[package]
+name = "finance"
+description = "Portfolio risk, wealth, return estimators and performance evaluation"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[features]
+estimation = ["dep:nalgebra"]
+evaluation = ["dep:rand", "dep:libm"]
+
+[dependencies]
+nalgebra = { version = "0.35", default-features = false, features = ["std"], optional = true }
+rand = { version = "0.9", optional = true }
+libm = { version = "0.2", optional = true }
+
+[lints]
+workspace = true

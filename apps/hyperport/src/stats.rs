@@ -1,7 +1,7 @@
 //! Summary statistics of the backtest, per rule, from the monthly holding returns.
 //!
 //! Excess return e_m = r_m − rf_m. Annualised mean 12 ē, volatility √12 s(e), Sharpe ratio their
-//! quotient. CVaR_0.95 of the monthly losses −r (`pf::cv::cvar`). Maximum drawdown of the wealth
+//! quotient. CVaR_0.95 of the monthly losses −r (`finance::risk::cvar`). Maximum drawdown of the wealth
 //! Π(1 + r_m). Turnover in month m: ½ Σ_i |w_i(m) − d_i(m − 1)|, d the drifted weights of the
 //! month before (the first month counts from cash, so it is excluded from the mean). The net mean
 //! charges C = 10 basis points per dollar traded on both sides: 12 · 2 · turnover · C a year.
@@ -26,7 +26,7 @@
 
 use crate::bt::{Hold, Month, RULES};
 use base::rng::Rng;
-use pf::cv::cvar;
+use finance::risk::cvar;
 use std::collections::{BTreeMap, HashMap};
 
 const C: f64 = 0.001;

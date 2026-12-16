@@ -1,7 +1,9 @@
 use sha2::{Digest, Sha256};
 use std::path::Path;
 
-/// Files besides `src/**/*.rs` that decide a result; build.rs embeds the digest of the same set.
+/// Source trees shared by the build script and runtime certificate checks.
+pub const SOURCES: &[&str] = &["src", "../../crates/lp/src", "../../crates/finance/src"];
+
 pub const CODE: &[&str] = &[
     "Cargo.toml",
     "build.rs",
@@ -9,6 +11,7 @@ pub const CODE: &[&str] = &[
     "../../Cargo.lock",
     "../../.cargo/config.toml",
     "../../crates/lp/Cargo.toml",
+    "../../crates/finance/Cargo.toml",
     "../../crates/lp/build.rs",
     "data/orlib/SHA256",
 ];
@@ -30,8 +33,9 @@ fn rs(r: &Path, rel: &str, out: &mut Vec<String>) {
 /// Digest over (path, sha256 with LF line ends) of every source and configuration file.
 pub fn source(r: &Path) -> String {
     let mut f = Vec::new();
-    rs(r, "src", &mut f);
-    rs(r, "../../crates/lp/src", &mut f);
+    for path in SOURCES {
+        rs(r, path, &mut f);
+    }
     f.extend(CODE.iter().filter(|p| r.join(p).exists()).map(|p| p.to_string()));
     f.sort();
     let mut h = Sha256::new();

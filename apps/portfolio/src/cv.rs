@@ -15,13 +15,13 @@ use crate::crt::Sol;
 use crate::est::{mom, rr};
 use crate::lp::Lp;
 use crate::x::{Xk, ret};
+pub use finance::risk::cvar;
 use nalgebra::DMatrix;
 
 // Legend
 // r      : scenario returns (S, N), each scenario with probability 1/S
 // b      : CVaR level beta in (0, 1); al : VaR variable alpha (free)
 // u      : tail excess u_s = max(0, loss_s - alpha)
-// L      : scenario losses, sorted ascending in `cvar`; m : tail mass in scenarios
 
 /// Solve F3; f is the CVaR recomputed from the sorted losses.
 pub fn cv(r: &DMatrix<f64>, x: Xk, b: f64, rho: Option<f64>, tl: Option<f64>, gp: f64) -> Result<Sol, String> {
@@ -50,38 +50,4 @@ pub fn cv(r: &DMatrix<f64>, x: Xk, b: f64, rho: Option<f64>, tl: Option<f64>, gp
 /// Scenario losses -r_s'w.
 pub fn losses(r: &DMatrix<f64>, w: &[f64]) -> Vec<f64> {
     (0..r.nrows()).map(|k| -(0..w.len()).map(|i| r[(k, i)] * w[i]).sum::<f64>()).collect()
-}
-
-/// beta-CVaR of equally weighted losses L, from the sorted losses.
-pub fn cvar(l: &[f64], b: f64) -> f64 {
-    assert!(0.0 < b && b < 1.0, "b must lie in (0, 1)");
-    let mut l = l.to_vec();
-    l.sort_by(f64::total_cmp);
-    let s = l.len();
-    let m = (1.0 - b) * s as f64;
-    let k = m.floor() as usize;
-    let tt: f64 = l[s - k..].iter().sum();
-    let fr = m - k as f64; // fractional atom at the beta-quantile
-    let atom = if fr > 0.0 { l[s - k - 1] * fr } else { 0.0 };
-    (tt + atom) / m
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn cvar_by_sorting_hand_case() {
-        // losses 1..10, b = 0.75: mass 2.5 = 10 + 9 + 0.5 * 8
-        let l: Vec<f64> = (1..=10).map(f64::from).collect();
-        assert!((cvar(&l, 0.75) - 23.0 / 2.5).abs() < 1e-15);
-        assert_eq!(cvar(&l, 0.9), 10.0);
-    }
-
-    #[test]
-    fn tiny_fractional_tail_atom_is_kept() {
-        let l = [0.0, 1.0, 2.0];
-        let b = 1.0 - 0.1 / 3.0;
-        assert!((cvar(&l, b) - 2.0).abs() < 1e-12);
-    }
 }

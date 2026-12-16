@@ -6,7 +6,10 @@ import subprocess
 import sys
 
 PY = sys.executable
-TARGET = os.path.abspath(os.path.join("evidence", "rust-target"))
+# Let Windows builds use a short target path for nested HiGHS projects.
+TARGET = os.path.abspath(
+    os.environ.get("CARGO_TARGET_DIR") or os.path.join("evidence", "rust-target")
+)
 EXE = ".exe" if os.name == "nt" else ""
 CUT_RISK = os.path.join(TARGET, "release", "cut-risk" + EXE)
 SUPPLY = os.path.join(TARGET, "release", "supply" + EXE)

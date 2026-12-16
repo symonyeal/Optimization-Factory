@@ -3,9 +3,9 @@
   "S": 290,
   "bundle": {
     "code": {
-      "commit": "d5e8a29a2bb1e4b00949f0990c3a12d996d67e25",
+      "commit": "898e9e8cdeb71b5ff858e9604ca3b308c3c95cea",
       "dirty": false,
-      "source": "f100f277f096cfd252a75c1dc1c385e65e615282f3f1a9d879a89992c4f0527c"
+      "source": "2aee5032b7d8fb2293f63e3ba2ac301cae48c37eab45177ffc6532016af22420"
     },
     "command": [
       "pf",
@@ -35,25 +35,25 @@
       "k": 1,
       "tl": 60.0
     },
-    "payload": "c2842025ca00f4fb1babf998e2a7458d5e5f9356b00eb091c1b1552f20a6357c",
+    "payload": "dfa901a6b9bb09d4e246bd8428d3c9cddd5041e33bbc3b1edf4c8c381fea048e",
     "schema": 3
   },
   "c": {
-    "bd": 0.006004955304477606,
+    "bd": 0.00603016710646121,
     "bs": "SCIP getDualbound",
     "f": 0.005742903075698633,
     "first": "TimeLimit",
-    "g": 0.04563062014538592,
+    "g": 0.05002069980566946,
     "msg": "TimeLimit",
-    "nd": 3792,
+    "nd": 2666,
     "ps": true,
-    "rg": 0.04563062014538597,
+    "rg": 0.05002069980566944,
     "rt": 0.006920047173794674,
     "sg": 466.8240364136776,
     "sn": "max",
     "st": "limit",
-    "t": 59.3704996
+    "t": 59.6854579
   },
   "f": 0.005742903073624735,
-  "wall": 59.4504059
+  "wall": 59.7864695
 }

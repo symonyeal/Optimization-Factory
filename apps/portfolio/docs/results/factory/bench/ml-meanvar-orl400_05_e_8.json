@@ -4,9 +4,9 @@
   "better_primal": false,
   "bundle": {
     "code": {
-      "commit": "d5e8a29a2bb1e4b00949f0990c3a12d996d67e25",
+      "commit": "898e9e8cdeb71b5ff858e9604ca3b308c3c95cea",
       "dirty": false,
-      "source": "f100f277f096cfd252a75c1dc1c385e65e615282f3f1a9d879a89992c4f0527c"
+      "source": "2aee5032b7d8fb2293f63e3ba2ac301cae48c37eab45177ffc6532016af22420"
     },
     "command": [
       "pf",
@@ -34,26 +34,26 @@
       "name": "meanvar-orl400_05_e_8",
       "tl": 60.0
     },
-    "payload": "8db7381dc69fa3a814980c318ff1cc1a6b7aa26abb09f3dbaf3fce8139a9c4da",
+    "payload": "b556eabe670b9ecfc64fb0eca113511f0f4301056465576f590e26634237a534",
     "schema": 3
   },
   "c": {
-    "bd": -1e-9,
+    "bd": null,
     "bs": "SCIP getDualbound",
     "f": null,
     "first": "TimeLimit",
     "g": null,
     "msg": "TimeLimit",
-    "nd": 1,
+    "nd": 0,
     "ps": true,
     "rg": null,
-    "rt": -1e-9,
+    "rt": null,
     "sg": 1.0,
     "sn": "min",
     "st": "limit",
-    "t": 59.4757881
+    "t": 59.4299895
   },
   "db": 99.48264501,
   "pb": 99.48264828,
-  "wall": 60.0581187
+  "wall": 60.1441391
 }

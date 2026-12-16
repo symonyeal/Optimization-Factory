@@ -4,9 +4,9 @@
   "better_primal": false,
   "bundle": {
     "code": {
-      "commit": "d5e8a29a2bb1e4b00949f0990c3a12d996d67e25",
+      "commit": "898e9e8cdeb71b5ff858e9604ca3b308c3c95cea",
       "dirty": false,
-      "source": "f100f277f096cfd252a75c1dc1c385e65e615282f3f1a9d879a89992c4f0527c"
+      "source": "2aee5032b7d8fb2293f63e3ba2ac301cae48c37eab45177ffc6532016af22420"
     },
     "command": [
       "pf",
@@ -34,7 +34,7 @@
       "name": "portfol_classical200_2",
       "tl": 60.0
     },
-    "payload": "c773d0562d3581bfd32dace02f95a1f0083ccf7d96372122f77151a1beffc37f",
+    "payload": "1d50b49249d383c7007ca88d83dc1f22120702019353fd45bc760bae3339de1e",
     "schema": 3
   },
   "c": {
@@ -44,16 +44,16 @@
     "first": "TimeLimit",
     "g": 0.3533886689577283,
     "msg": "TimeLimit",
-    "nd": 116,
+    "nd": 69,
     "ps": true,
     "rg": 0.3533886689577283,
     "rt": -0.12462985495697874,
     "sg": 1.0,
     "sn": "min",
     "st": "limit",
-    "t": 59.5270405
+    "t": 59.4562315
   },
   "db": -0.1161948686,
   "pb": -0.1100882336,
-  "wall": 59.6252329
+  "wall": 59.5974014
 }

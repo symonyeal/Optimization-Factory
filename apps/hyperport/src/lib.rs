@@ -14,6 +14,7 @@
 //!   c ...... cluster of each stock, c_i ∈ 0..k
 
 pub mod bt;
+mod formation;
 pub mod garch;
 pub mod greedy;
 pub mod hg;

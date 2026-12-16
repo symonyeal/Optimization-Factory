@@ -10,12 +10,12 @@
 //! indtrack7 and indtrack8 carry one stock series beyond the N their headers declare; the loader
 //! refuses it unless the caller passes tail, and then reports the dropped values.
 
+pub use crate::storage::{root, set_root};
 use nalgebra::{DMatrix, DVector};
 use sha2::{Digest, Sha256};
 use std::collections::BTreeMap;
 use std::io::Read;
 use std::path::{Path, PathBuf};
-use std::sync::OnceLock;
 
 // Legend
 // N, T   : assets; time periods (indtrack: levels at t = 0..T)
@@ -27,19 +27,6 @@ use std::sync::OnceLock;
 // sha    : SHA-256 of the raw file bytes
 
 pub const FF: &str = "https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/ftp/F-F_Research_Data_Factors_CSV.zip";
-
-static ROOT: OnceLock<PathBuf> = OnceLock::new();
-
-/// Set the immutable runtime resource root before starting workers.
-pub fn set_root(p: &Path) -> Result<(), String> {
-    let p = p.canonicalize().map_err(|e| format!("{}: {e}", p.display()))?;
-    ROOT.set(p).map_err(|_| "runtime root already configured".to_string())
-}
-
-/// Runtime resource root, defaulting to the working directory rather than the build checkout.
-pub fn root() -> PathBuf {
-    ROOT.get().cloned().unwrap_or_else(|| std::env::current_dir().expect("working directory unavailable"))
-}
 
 pub fn orlib_dir() -> PathBuf {
     root().join("data").join("orlib")
@@ -253,7 +240,7 @@ pub fn indtrack(k: usize, path: Option<&Path>, tail: bool) -> Result<Indtrack, S
 /// Fetch the French factors zip with the system curl (Schannel on Windows); returns its SHA.
 pub fn fetch(dst: &Path) -> Result<String, String> {
     std::fs::create_dir_all(dst.parent().unwrap()).map_err(|e| e.to_string())?;
-    let _lease = crate::bd::lease(dst)?;
+    let _lease = crate::storage::lease(dst)?;
     let pending = dst.with_extension("pending.zip");
     curl(FF, &pending)?;
     accept_rf(&pending, dst)

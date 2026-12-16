@@ -4,6 +4,7 @@
 //! (data, documents, bench, report, site, the CLI) reads inputs and writes outputs.
 
 pub mod audit;
+mod basket;
 pub mod bench;
 pub use transversal::word as bits;
 pub mod catalog;

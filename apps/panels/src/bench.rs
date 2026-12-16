@@ -8,18 +8,16 @@
 use std::collections::{BTreeSet, HashSet};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
-use crate::audit::{self, Matrix, Snapshot, round};
+use crate::audit::{self, Snapshot, round};
+pub use crate::basket::{Basket, CLASSES, SIZES, baskets};
 use crate::certify::{self, Completeness};
 use crate::instance::{Instance, decode, encode, hypergraph};
 use crate::json::{Map, Value, json};
-use crate::pyrand::Random;
 use crate::run::{Clock, Method, Status, Stop};
 use crate::solve::{self, Minimum};
 use crate::thesis::{Mbf, berge, fka, fkb};
 use crate::{mmcs, quotient};
 
-pub const SIZES: [usize; 5] = [3, 5, 8, 12, 20];
-pub use crate::catalog::CLASSES;
 pub const ROUTES: [&str; 4] = ["berge", "fkb", "cuts", "mmcs"];
 
 /// Limits of a campaign (docs/BENCHMARKS.md); they change only there, before a run.
@@ -57,57 +55,6 @@ impl Limits {
                "repeat_below_s": self.repeat_below_s, "repeats": self.repeats,
                "berge_sets": self.berge_sets})
     }
-}
-
-pub type Basket = (&'static str, &'static str, usize, Vec<String>);
-
-/// [(class, rule, s, P)] for one seed, drawn as bench.baskets drew them.
-pub fn baskets(M: &Matrix, seed: u64) -> Vec<Basket> {
-    let mut rng = Random::new(seed);
-    let mut out = Vec::new();
-    for c in CLASSES {
-        let prods: Vec<String> = M.iter().filter(|(_, (cl, _))| cl == c).map(|(p, _)| p.clone()).collect();
-        let starts: Vec<String> = prods.iter().filter(|p| M[*p].1.len() >= 2).cloned().collect();
-        for s in SIZES {
-            if prods.len() < s {
-                continue;
-            }
-            let mut P = rng.sample(&prods, s);
-            P.sort();
-            out.push((c, "uniform", s, P));
-            if starts.is_empty() {
-                continue;
-            }
-            let mut P = vec![rng.choice(&starts).clone()];
-            while P.len() < s {
-                // greedy Jaccard to the union
-                let U: BTreeSet<&String> = P.iter().flat_map(|p| &M[p].1).collect();
-                let mut rest: Vec<&String> = prods.iter().filter(|q| !P.contains(q)).collect();
-                rng.shuffle(&mut rest);
-                let jac = |q: &String| {
-                    let E = &M[q].1;
-                    let both = E.iter().filter(|v| U.contains(v)).count();
-                    both as f64 / (E.len() + U.len() - both) as f64
-                };
-                let mut best = rest[0];
-                for q in &rest[1..] {
-                    if jac(q) > jac(best) {
-                        best = q;
-                    }
-                }
-                P.push(best.clone());
-            }
-            P.sort();
-            out.push((c, "overlap", s, P));
-        }
-        let scarce: Vec<String> = prods.iter().filter(|p| M[*p].1.len() <= 2).cloned().collect();
-        if scarce.len() >= 3 {
-            let mut P = rng.sample(&scarce, 3);
-            P.sort();
-            out.push((c, "scarce", 3, P));
-        }
-    }
-    out
 }
 
 /// Runs a route to exhaustion or a stop; `emit` returns false to stop the stream. Berge

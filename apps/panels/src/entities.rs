@@ -11,7 +11,7 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use crate::audit::{self, Matrix, Snapshot};
-use crate::bench;
+use crate::basket;
 use crate::catalog::CLASSES;
 use crate::catalog::csv;
 use crate::certify;
@@ -222,7 +222,7 @@ pub fn report(s: &Snapshot, pairs: &[Pair], G: &BTreeMap<String, Vec<String>>, A
     let all: HashMap<&String, &String> = pairs.iter().map(|p| (&p.1, &p.0)).collect();
     let same: HashMap<&String, &String> = pairs.iter().filter(|p| p.2 == "same").map(|p| (&p.1, &p.0)).collect();
     let feasible = |I: &Instance| certify::infeasibility(I).is_none();
-    let primary = |seed| bench::baskets(&M, seed).into_iter().filter(|b| b.1 != "scarce").map(|b| b.3);
+    let primary = |seed| basket::baskets(&M, seed).into_iter().filter(|b| b.1 != "scarce").map(|b| b.3);
     let mut flips = json!({"all_candidates": 0, "same_only": 0});
     let mut flipped = Vec::new();
     for P in primary(1) {

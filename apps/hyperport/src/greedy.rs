@@ -10,7 +10,7 @@
 //!   β ... CVaR level                c ... largest singleton CVaR
 //!   γ ... sampled submodularity ratio
 use crate::Win;
-use crate::bt::{Cfg, Form};
+use crate::formation::{Cfg, Form};
 use crate::model::{Out, Spec, solve};
 use base::rng::Rng;
 use lp::{Model, Options, Status};

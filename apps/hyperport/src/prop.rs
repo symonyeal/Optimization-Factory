@@ -7,7 +7,7 @@
 //! to all pair margins; random triples are a control. The gate combines only
 //! prior-month residual-outcome p-values.
 
-use crate::bt::Form;
+use crate::formation::Form;
 use crate::kg::Family;
 use base::rng::Rng;
 use hyper::acyclic;

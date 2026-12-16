@@ -5,7 +5,7 @@
 
 use crate::{
     Win,
-    bt::{Cfg, Form},
+    formation::{Cfg, Form},
 };
 use std::collections::BTreeMap;
 

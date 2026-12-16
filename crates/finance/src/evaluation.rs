@@ -6,7 +6,7 @@
 //!
 //! Top wealth creators are known only after the evaluation period. Exclude them from selection.
 
-use crate::risk::cvar;
+use crate::risk::{ConfidenceLevel, LossSeries};
 use rand::Rng;
 
 // Legend
@@ -76,10 +76,8 @@ pub fn sharpe(r: &[f64]) -> Result<f64, String> {
 /// beta-CVaR of the terminal-wealth loss 1 - W, equal weights.
 pub fn cvw(w: &[f64], b: f64) -> Result<f64, String> {
     vector(w)?;
-    if !(0.0 < b && b < 1.0) {
-        return Err("CVaR beta must be between zero and one".into());
-    }
-    Ok(cvar(&w.iter().map(|x| 1.0 - x).collect::<Vec<_>>(), b))
+    let level = ConfidenceLevel::new(b)?;
+    Ok(LossSeries::new(w.iter().map(|x| 1.0 - x).collect())?.cvar(level))
 }
 
 /// Indices of one stationary-bootstrap resample of 0..n-1 (Politis and Romano, 1994).

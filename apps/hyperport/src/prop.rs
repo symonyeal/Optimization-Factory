@@ -44,7 +44,7 @@ pub struct Prop {
 /// the value-weighted market, and an exact bottom-decile crash rank. Random
 /// streams are seeded from the month and family position so the tests repeat.
 pub fn measure(f: &Form, families: &[Family]) -> Vec<Prop> {
-    let n = f.id.len();
+    let n = f.history.id.len();
     assert_eq!(f.g.len(), n);
     assert_eq!(f.xh.n, n);
     assert_eq!(f.xh.x.len(), f.xh.t * n);
@@ -59,8 +59,8 @@ pub fn measure(f: &Form, families: &[Family]) -> Vec<Prop> {
             let mut rng = Rng::new((f.ym as u64).wrapping_mul(0x9E37_79B9).wrapping_add(k as u64 + 1));
             let i = outcomes.map(|y| moran(&family.e, y));
             let p = std::array::from_fn(|j| i[j].map(|obs| permutation_p(&family.e, outcomes[j], obs, &mut rng)));
-            let (excess, frac) = triple_test(&f.x, &family.e, &mut rng);
-            let (random_excess, random_frac) = random_control(&f.x, &mut rng);
+            let (excess, frac) = triple_test(&f.history.x, &family.e, &mut rng);
+            let (random_excess, random_frac) = random_control(&f.history.x, &mut rng);
             Prop {
                 name: family.name.to_owned(),
                 edges: family.e.len(),
@@ -81,16 +81,16 @@ pub fn measure(f: &Form, families: &[Family]) -> Vec<Prop> {
 
 /// Market-model residual from window betas and the holding-period value-weighted market return.
 fn residual(f: &Form) -> Vec<f64> {
-    let (t, n) = (f.x.t, f.id.len());
-    let market: Vec<f64> = (0..t).map(|d| (0..n).map(|i| f.x.at(d, i) * f.vw[i]).sum()).collect();
+    let (t, n) = (f.history.x.t, f.history.id.len());
+    let market: Vec<f64> = (0..t).map(|d| (0..n).map(|i| f.history.x.at(d, i) * f.history.vw[i]).sum()).collect();
     let mean = market.iter().sum::<f64>() / t as f64;
     let var = market.iter().map(|x| (x - mean).powi(2)).sum::<f64>();
-    let market_next: f64 = (0..n).map(|i| f.vw[i] * (f.g[i] - 1.0)).sum();
+    let market_next: f64 = (0..n).map(|i| f.history.vw[i] * (f.g[i] - 1.0)).sum();
     (0..n)
         .map(|i| {
-            let mi = (0..t).map(|d| f.x.at(d, i)).sum::<f64>() / t as f64;
+            let mi = (0..t).map(|d| f.history.x.at(d, i)).sum::<f64>() / t as f64;
             let beta = if var > 0.0 {
-                (0..t).map(|d| (f.x.at(d, i) - mi) * (market[d] - mean)).sum::<f64>() / var
+                (0..t).map(|d| (f.history.x.at(d, i) - mi) * (market[d] - mean)).sum::<f64>() / var
             } else {
                 0.0
             };

@@ -15,6 +15,7 @@ use crate::crt::Sol;
 use crate::est::{mom, rr};
 use crate::lp::Lp;
 use crate::x::{Xk, ret};
+use finance::risk::ConfidenceLevel;
 pub use finance::risk::cvar;
 use nalgebra::DMatrix;
 
@@ -27,10 +28,8 @@ use nalgebra::DMatrix;
 pub fn cv(r: &DMatrix<f64>, x: Xk, b: f64, rho: Option<f64>, tl: Option<f64>, gp: f64) -> Result<Sol, String> {
     rr(r)?;
     x.dimension(r.ncols())?;
-    if !(0.0 < b && b < 1.0) {
-        return Err("b must lie in (0, 1)".into());
-    }
     let (s, n) = r.shape();
+    let weight = ConfidenceLevel::new(b)?.excess_weight(s)?;
     let mut p = Lp::default();
     let cols = x.set(&mut p);
     if let Some(rho) = rho {
@@ -38,7 +37,7 @@ pub fn cv(r: &DMatrix<f64>, x: Xk, b: f64, rho: Option<f64>, tl: Option<f64>, gp
     }
     let al = p.col(1.0, f64::NEG_INFINITY, f64::INFINITY, false);
     for k in 0..s {
-        let u = p.col(1.0 / ((1.0 - b) * s as f64), 0.0, f64::INFINITY, false);
+        let u = p.col(weight, 0.0, f64::INFINITY, false);
         let mut row: Vec<_> = (0..n).map(|i| (cols.w.start + i, r[(k, i)])).collect();
         row.extend([(al, 1.0), (u, 1.0)]); // r_s'w + al + u_s >= 0
         p.row(row, 0.0, f64::INFINITY);

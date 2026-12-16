@@ -38,7 +38,7 @@
 //! across clusters each cluster portfolio is weighted ∝ 1/CVaR of that portfolio.
 
 use crate::Win;
-use finance::risk::cvar;
+use finance::risk::{ConfidenceLevel, LossSeries, cvar};
 use lp::{Model, Options, Status};
 
 /// The robust term's data: hyperedges, δ, Γ.
@@ -94,16 +94,17 @@ pub struct Out {
     pub viol: f64,
 }
 
-/// OUTPUT None when HiGHS returns no feasible point (infeasible, or the limit hit first).
+/// None for invalid tail inputs, no feasible point or a nonfinite replay.
 pub fn solve(x: &Win, s: &Spec) -> Option<Out> {
     let (t, n) = (x.t, x.n);
+    let level = ConfidenceLevel::new(s.b).ok()?;
+    let q = level.excess_weight(t).ok()?;
     let mut m = Model::new(false);
     let w: Vec<usize> = (0..n).map(|i| m.var(0.0, s.ub, s.mu.map_or(0.0, |(mu, _)| -mu[i]))).collect();
     // CVaR's weight in the objective: 1, or 0 when it is the budget row instead.
     let r = if s.mu.is_some() { 0.0 } else { 1.0 };
     let z: Vec<usize> = (0..n).map(|i| m.int(0.0, if s.cand.is_none_or(|a| a[i]) { 1.0 } else { 0.0 }, 0.0)).collect();
     let al = m.var(-lp::INF, lp::INF, r);
-    let q = 1.0 / ((1.0 - s.b) * t as f64);
     let mut us = Vec::with_capacity(t);
     for k in 0..t {
         let u = m.var(0.0, lp::INF, r * q);
@@ -163,7 +164,7 @@ pub fn solve(x: &Win, s: &Spec) -> Option<Out> {
         + s.rob.map_or(0.0, |(e, d, g)| worst(e, d, g, &wv))
         - s.mu.map_or(0.0, |(mu, _)| mu.iter().zip(&wv).map(|(a, b)| a * b).sum::<f64>());
     Some(Out {
-        cvar: cvar(&loss, s.b),
+        cvar: LossSeries::new(loss).ok()?.cvar(level),
         pen,
         w: wv,
         st: r.sol.st,

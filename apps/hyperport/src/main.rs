@@ -14,25 +14,34 @@ use rayon::prelude::*;
 use std::path::Path;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
+fn configuration(fields: &[&str]) -> Result<Cfg, String> {
+    let mut cfg = serde_json::to_value(Cfg::default()).unwrap();
+    for field in fields {
+        let (k, v) = field.split_once('=').ok_or("expected KEY=VALUE")?;
+        let slot = cfg.get_mut(k).ok_or_else(|| format!("unknown configuration field {k}"))?;
+        *slot = serde_json::from_str(v).map_err(|e| format!("{k}: {e}"))?;
+    }
+    let cfg: Cfg = serde_json::from_value(cfg).map_err(|e| e.to_string())?;
+    cfg.validate()?;
+    Ok(cfg)
+}
+
 fn main() {
     let a: Vec<String> = std::env::args().skip(1).collect();
     let a: Vec<&str> = a.iter().map(String::as_str).collect();
     match a.as_slice() {
         [mode @ ("run" | "properties" | "sweep"), f, o, rest @ ..] => {
-            let p = panel::read(Path::new(f));
             let (kv, span): (Vec<&str>, Vec<&str>) = rest.iter().partition(|s| s.contains('='));
             let (from, to) = match span.as_slice() {
                 [x, y] => (x.parse().expect("FROM yyyymm"), y.parse().expect("TO yyyymm")),
                 [] => (0, u32::MAX),
                 _ => usage(),
             };
-            let mut c = serde_json::to_value(Cfg::default()).unwrap();
-            for s in kv {
-                let (k, v) = s.split_once('=').unwrap();
-                assert!(c.get(k).is_some(), "no configuration field {k}");
-                c[k] = serde_json::from_str(v).unwrap_or_else(|_| panic!("{k}: not a number: {v}"));
-            }
-            let c: Cfg = serde_json::from_value(c).expect("configuration");
+            let c = configuration(&kv).unwrap_or_else(|e| {
+                eprintln!("configuration: {e}");
+                std::process::exit(2)
+            });
+            let p = panel::read(Path::new(f));
             if *mode == "properties" {
                 let ends = bt::ends(&p.day);
                 let rows: Vec<_> = ends
@@ -40,7 +49,7 @@ fn main() {
                     .filter(|d| (from..=to).contains(&(p.day[d[1]] / 100)))
                     .filter_map(|d| bt::form(&p, &c, d[0], d[1]))
                     .map(|f| {
-                        let families = kg::build(&f, &c, &kg::momentum(&f.x));
+                        let families = kg::build(&f.history, &c, &kg::momentum(&f.history.x));
                         (f.ym, prop::measure(&f, &families))
                     })
                     .collect();
@@ -89,4 +98,12 @@ fn main() {
 fn usage() -> ! {
     eprintln!("usage: hp run|properties|sweep DIR OUT.json [FROM TO] [KEY=VALUE ...] | hp report OUT.json");
     std::process::exit(2)
+}
+
+#[test]
+fn invalid_overrides_fail_before_loading_the_panel() {
+    for arg in ["b=1", "b=0", "n=0", "t=1", "nc=101", "scen=\"fhz\"", "unknown=1"] {
+        assert!(configuration(&[arg]).is_err(), "{arg}");
+    }
+    assert!(configuration(&["b=0.95", "scen=\"fhs\""]).is_ok());
 }

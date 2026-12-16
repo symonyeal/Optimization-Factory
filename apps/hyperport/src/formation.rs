@@ -4,6 +4,16 @@ use crate::{Win, garch, hg, panel::Panel, spec};
 use hyper::Hg;
 use serde::{Deserialize, Serialize};
 
+/// Return scenarios used by the solver. Keep the original JSON spellings.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Scenarios {
+    #[default]
+    #[serde(rename = "")]
+    Historical,
+    #[serde(rename = "fhs")]
+    Filtered,
+}
+
 /// n, T, K, β, ū; kn neighbours per co-movement hyperedge; tail hyperedges of at most s·n stocks;
 /// nc clusters (and learned-graph components) with at most m names each; tail exposure θ; ranking
 /// α; seconds per MILP; cost C per dollar traded (tcvar); CVaR budget ρ above the minimum (acvar);
@@ -28,7 +38,7 @@ pub struct Cfg {
     pub rho: f64,
     /// CVaR scenarios: "" the window itself, "fhs" volatility-filtered (`garch`).
     #[serde(default)]
-    pub scen: String,
+    pub scen: Scenarios,
     /// The sweep's structures to run; empty runs all.
     #[serde(default)]
     pub only: Vec<String>,
@@ -56,35 +66,53 @@ impl Default for Cfg {
             rho: 0.25,
             only: vec![],
             scores: vec![],
-            scen: String::new(),
+            scen: Scenarios::Historical,
         }
     }
 }
 
-/// The formation at τ for the holding month to τ': universe (PERMNOs), window, holding growth,
-/// capitalisation weights, hypergraph, tail hyperedges and clusters, and the CVaR scenarios xs (X,
-/// or X volatility-filtered to the holding period when Cfg scen is "fhs").
-pub struct Form {
-    pub ym: u32,
-    pub rf: f64,
-    pub id: Vec<u32>,
-    pub x: Win,
-    pub xs: Win,
-    pub dv: Win,
-    pub to: Win,
-    pub xh: Win,
-    pub industry: Vec<Option<usize>>,
-    pub g: Vec<f64>,
-    pub nodl: usize,
-    pub vw: Vec<f64>,
-    pub gh: Hg,
-    pub e: Vec<Vec<usize>>,
-    pub cl: Vec<usize>,
-    pub seed: u64,
+impl Cfg {
+    /// Check before reading the panel or launching parallel work.
+    pub fn validate(&self) -> Result<(), &'static str> {
+        finance::risk::ConfidenceLevel::new(self.b)?;
+        if self.n == 0 || self.t < 2 || !(1..=self.n).contains(&self.nc) {
+            return Err("require n > 0, t >= 2 and 1 <= nc <= n");
+        }
+        Ok(())
+    }
 }
 
-/// None when fewer than n stocks qualify.
+/// Inputs available at selection. The holding period is excluded from this record.
+pub struct History {
+    pub(crate) id: Vec<u32>,
+    pub x: Win,
+    pub(crate) xs: Win,
+    pub(crate) dv: Win,
+    pub(crate) to: Win,
+    pub(crate) industry: Vec<Option<usize>>,
+    pub(crate) vw: Vec<f64>,
+    pub(crate) gh: Hg,
+    pub(crate) e: Vec<Vec<usize>>,
+    pub(crate) cl: Vec<usize>,
+    pub(crate) seed: u64,
+}
+
+/// A backtest joins the selection history to the realized holding month.
+pub struct Form {
+    pub history: History,
+    pub ym: u32,
+    pub(crate) rf: f64,
+    pub(crate) xh: Win,
+    pub(crate) g: Vec<f64>,
+    pub(crate) nodl: usize,
+}
+
+/// None for an invalid configuration, invalid dates or too few qualifying stocks.
 pub fn form(p: &Panel, c: &Cfg, tau: usize, tau1: usize) -> Option<Form> {
+    c.validate().ok()?;
+    if tau >= tau1 || tau1 >= p.day.len() {
+        return None;
+    }
     let t0 = (tau + 1).checked_sub(c.t)?;
     let at = |k: usize, d: usize| -> f32 { if d >= p.s0[k] && d < p.end(k) { p.r[k][d - p.s0[k]] } else { f32::NAN } };
     let mut u: Vec<(usize, f32)> = (0..p.id.len())
@@ -150,26 +178,22 @@ pub fn form(p: &Panel, c: &Cfg, tau: usize, tau1: usize) -> Option<Form> {
     };
     let m = ym(tau);
     let lag = if m % 100 == 1 { m - 89 } else { m - 1 };
-    Some(Form {
+    let history = History {
         dv: window(&p.dv),
         to: window(&p.to),
-        xh,
         industry: if p.industry.is_empty() {
             vec![]
         } else {
             ks.iter().map(|&k| p.industry.get(&(lag, p.id[k])).map(|&g| g as usize)).collect()
         },
-        ym: ym(tau1),
-        rf: p.rf.get(&ym(tau1)).copied().unwrap_or(f64::NAN),
         id: ks.iter().map(|&k| p.id[k]).collect(),
         vw: u.iter().map(|x| x.1 as f64 / f).collect(),
-        xs: if c.scen == "fhs" { garch::fhs(&x, tau1 - tau) } else { x.clone() },
+        xs: if c.scen == Scenarios::Filtered { garch::fhs(&x, tau1 - tau) } else { x.clone() },
         x,
-        g,
-        nodl,
         gh,
         e,
         cl,
         seed,
-    })
+    };
+    Some(Form { history, ym: ym(tau1), rf: p.rf.get(&ym(tau1)).copied().unwrap_or(f64::NAN), xh, g, nodl })
 }

@@ -10,10 +10,10 @@
 //!   β ... CVaR level                c ... largest singleton CVaR
 //!   γ ... sampled submodularity ratio
 use crate::Win;
-use crate::formation::{Cfg, Form};
+use crate::formation::{Cfg, History};
 use crate::model::{Out, Spec, solve};
 use base::rng::Rng;
-use finance::risk::cvar;
+use finance::risk::{ConfidenceLevel, LossSeries};
 use lp::{Model, Options, Status};
 use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
@@ -38,11 +38,13 @@ fn risk(x: &Win, a: &[usize], b: f64, ub: f64, time: f64) -> Option<(f64, Vec<f6
     if a.is_empty() {
         return None;
     }
+    let level = ConfidenceLevel::new(b).ok()?;
+    let weight = level.excess_weight(x.t).ok()?;
     let mut m = Model::new(false);
     let w: Vec<usize> = a.iter().map(|_| m.var(0.0, ub, 0.0)).collect();
     let al = m.var(-lp::INF, lp::INF, 1.0);
     for t in 0..x.t {
-        let u = m.var(0.0, lp::INF, 1.0 / ((1.0 - b) * x.t as f64));
+        let u = m.var(0.0, lp::INF, weight);
         m.ge(w.iter().enumerate().map(|(j, &v)| (v, x.at(t, a[j]))).chain([(al, 1.0), (u, 1.0)]), 0.0);
     }
     m.eq(w.iter().map(|&j| (j, 1.0)), 1.0);
@@ -55,7 +57,7 @@ fn risk(x: &Win, a: &[usize], b: f64, ub: f64, time: f64) -> Option<(f64, Vec<f6
     for (j, &i) in a.iter().enumerate() {
         v[i] = r.sol.x[w[j]].max(0.0);
     }
-    let replay = cvar(&x.loss(&v), b);
+    let replay = LossSeries::new(x.loss(&v)).ok()?.cvar(level);
     ((replay - r.sol.obj).abs() <= 1e-7 * (1.0 + replay.abs())).then_some((replay, v, viol))
 }
 
@@ -158,7 +160,7 @@ fn gamma(
 }
 
 /// Run matroid greedy, a first-improvement swap pass, the capped LP, and diagnostic MILP.
-pub fn run(f: &Form, c: &Cfg) -> (Option<Out>, Diag) {
+pub fn run(f: &History, c: &Cfg) -> (Option<Out>, Diag) {
     let (x, cl) = (&f.x, &f.cl);
     let mut cache = Cache::new();
     let one: Vec<f64> = (0..x.n).map(|i| risk(x, &[i], c.b, 1.0, c.time).map_or(f64::INFINITY, |q| q.0)).collect();
@@ -281,18 +283,13 @@ mod tests {
                 })
                 .collect(),
         };
-        let f = Form {
-            ym: 200101,
-            rf: 0.0,
+        let f = History {
             id: (0..n as u32).collect(),
             dv: x.clone(),
             to: x.clone(),
-            xh: x.clone(),
             industry: vec![None; n],
             xs: x.clone(),
             x,
-            g: vec![0.0; n],
-            nodl: 0,
             vw: vec![1.0 / n as f64; n],
             gh: hyper::Hg::new(n, vec![]),
             e: vec![],

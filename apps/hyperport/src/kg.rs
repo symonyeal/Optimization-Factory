@@ -5,7 +5,7 @@
 
 use crate::{
     Win,
-    formation::{Cfg, Form},
+    formation::{Cfg, History},
 };
 use std::collections::BTreeMap;
 
@@ -87,7 +87,7 @@ pub fn momentum(x: &Win) -> Vec<f64> {
     (0..x.n).map(|i| (0..x.t.saturating_sub(21)).map(|t| 1.0 + x.at(t, i)).product::<f64>() - 1.0).collect()
 }
 
-pub fn build(f: &Form, c: &Cfg, mo: &[f64]) -> Vec<Family> {
+pub fn build(f: &History, c: &Cfg, mo: &[f64]) -> Vec<Family> {
     let x = &f.x;
     let mut ill = vec![];
     let mut vol = vec![];

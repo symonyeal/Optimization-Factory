@@ -29,7 +29,7 @@
 //!            model on correlations                 htrack . the same with Zhou's Θ of G as similarity
 //! Momentum is the window's compound return without its last 21 days (12-1 momentum when T = 252).
 
-pub use crate::formation::{Cfg, Form, form};
+pub use crate::formation::{Cfg, Form, History, Scenarios, form};
 use crate::model::{Out, Spec, herc, solve};
 use crate::panel::Panel;
 use crate::{greedy, hg, iht, kg, learn, prop, spec, track};
@@ -130,7 +130,8 @@ impl Form {
     pub(crate) fn hold(&self, rule: &str, w: Vec<f64>, o: Option<Out>, secs: f64) -> Hold {
         let n = w.len();
         let ret: f64 = (0..n).map(|i| w[i] * (self.g[i] - 1.0)).sum();
-        let pick = |v: &dyn Fn(usize) -> f64| (0..n).filter(|&i| w[i] > 1e-9).map(|i| (self.id[i], v(i))).collect();
+        let pick =
+            |v: &dyn Fn(usize) -> f64| (0..n).filter(|&i| w[i] > 1e-9).map(|i| (self.history.id[i], v(i))).collect();
         let (st, obj, bound, gap, nodes, cvar, pen, viol) = o.map_or((None, 0.0, 0.0, 0.0, -1, 0.0, 0.0, 0.0), |o| {
             (Some(format!("{:?}", o.st)), o.obj, o.bound, o.gap, o.nodes, o.cvar, o.pen, o.viol)
         });
@@ -154,12 +155,12 @@ impl Form {
 
     /// No feasible point within the limit: hold 1/n and record it.
     pub(crate) fn none(&self, rule: &str, secs: f64) -> Hold {
-        let n = self.x.n;
+        let n = self.history.x.n;
         Hold { st: Some("None".into()), ..self.hold(rule, vec![1.0 / n as f64; n], None, secs) }
     }
 
     pub(crate) fn milp(&self, rule: &str, s: Spec, t: Instant) -> Hold {
-        match solve(&self.xs, &s) {
+        match solve(&self.history.xs, &s) {
             Some(o) => self.hold(rule, o.w.clone(), Some(o), t.elapsed().as_secs_f64()),
             None => self.none(rule, t.elapsed().as_secs_f64()),
         }
@@ -169,8 +170,8 @@ impl Form {
     /// `cvar` and `obj`, its steps in `nodes`.
     fn iht(&self, c: &Cfg) -> Hold {
         let t = Instant::now();
-        let (w, steps) = iht::iht(&self.x, c.b, c.k, c.ub, &self.vw);
-        let cv = cvar(&self.x.loss(&w), c.b);
+        let (w, steps) = iht::iht(&self.history.x, c.b, c.k, c.ub, &self.history.vw);
+        let cv = cvar(&self.history.x.loss(&w), c.b);
         let secs = t.elapsed().as_secs_f64();
         Hold { st: Some("Iht".into()), obj: cv, cvar: cv, nodes: steps as i64, ..self.hold("iht", w, None, secs) }
     }
@@ -187,12 +188,12 @@ impl Form {
     /// index tracking of vw over the p-median representatives of similarity ρ.
     fn track(&self, rule: &str, c: &Cfg, rho: &[f64]) -> Hold {
         let t = Instant::now();
-        let n = self.x.n;
+        let n = self.history.x.n;
         match track::reps(rho, n, c.k, c.time) {
             Some(r) => {
                 let mut a = vec![false; n];
                 r.iter().for_each(|&i| a[i] = true);
-                let s = Spec { cand: Some(&a), bench: Some(&self.vw), ..Spec::new(c.b, c.k, c.ub, c.time) };
+                let s = Spec { cand: Some(&a), bench: Some(&self.history.vw), ..Spec::new(c.b, c.k, c.ub, c.time) };
                 self.milp(rule, s, t)
             }
             None => self.none(rule, t.elapsed().as_secs_f64()),
@@ -215,10 +216,10 @@ impl Form {
     /// tcvar from the drifted holdings `prev` of its previous month (PERMNO, weight).
     fn tcvar(&self, c: &Cfg, prev: &[(u32, f64)]) -> Hold {
         let d: HashMap<u32, f64> = prev.iter().copied().collect();
-        let w0: Vec<f64> = self.id.iter().map(|k| d.get(k).copied().unwrap_or(0.0)).collect();
+        let w0: Vec<f64> = self.history.id.iter().map(|k| d.get(k).copied().unwrap_or(0.0)).collect();
         let s = Spec {
-            c: Some((&self.cl, c.m)),
-            e: Some((&self.e, c.th)),
+            c: Some((&self.history.cl, c.m)),
+            e: Some((&self.history.e, c.th)),
             w0: Some((&w0, c.cost / 21.0)),
             ..Spec::new(c.b, c.k, c.ub, c.time)
         };
@@ -229,14 +230,15 @@ impl Form {
 /// The month formed at τ and held to τ', every rule but tcvar and gcvar; None when fewer than n stocks qualify.
 pub fn step(p: &Panel, c: &Cfg, tau: usize, tau1: usize) -> Option<Month> {
     let f = form(p, c, tau, tau1)?;
-    let (x, n) = (&f.x, f.x.n);
+    let hist = &f.history;
+    let (x, n) = (&hist.x, hist.x.n);
     let mo = kg::momentum(x);
-    let families = kg::build(&f, c, &mo);
+    let families = kg::build(hist, c, &mo);
     let props = prop::measure(&f, &families);
-    let sm = f.gh.rank(&z(&mo), c.alpha);
+    let sm = hist.gh.rank(&z(&mo), c.alpha);
     let clip = |v: Vec<f64>| v.into_iter().map(|a| a.clamp(-3.0, 3.0)).collect::<Vec<_>>();
     let (mu, hmu) = (clip(z(&mo)), clip(z(&sm)));
-    let lg = learn::learn(x, c.nc, f.seed);
+    let lg = learn::learn(x, c.nc, hist.seed);
     let sd: Vec<f64> = (0..n)
         .map(|i| {
             let v = x.col(i);
@@ -246,24 +248,24 @@ pub fn step(p: &Panel, c: &Cfg, tau: usize, tau1: usize) -> Option<Month> {
         .collect();
     let base = Spec::new(c.b, c.k, c.ub, c.time);
     let (am, ah) = (top(&mo), top(&sm));
-    let theta = spec::theta(&f.gh);
+    let theta = spec::theta(&hist.gh);
     let th: Vec<f64> = (0..n * n).map(|q| theta[(q / n, q % n)]).collect();
     let now = Instant::now;
     let mut h = vec![
         f.hold("ew", vec![1.0 / n as f64; n], None, 0.0),
-        f.hold("vw", f.vw.clone(), None, 0.0),
+        f.hold("vw", hist.vw.clone(), None, 0.0),
         f.milp("cvar", base, now()),
         f.iht(c),
-        f.milp("hcvar", Spec { c: Some((&f.cl, c.m)), e: Some((&f.e, c.th)), ..base }, now()),
-        f.hold("herc", herc(x, &f.cl, c.b), None, 0.0),
+        f.milp("hcvar", Spec { c: Some((&hist.cl, c.m)), e: Some((&hist.e, c.th)), ..base }, now()),
+        f.hold("herc", herc(x, &hist.cl, c.b), None, 0.0),
         f.milp("mom", Spec { cand: Some(&am), ..base }, now()),
         f.milp("hmom", Spec { cand: Some(&ah), ..base }, now()),
-        f.milp("lcvar", Spec { c: Some((&lg.c, c.m)), e: Some((&f.e, c.th)), ..base }, now()),
+        f.milp("lcvar", Spec { c: Some((&lg.c, c.m)), e: Some((&hist.e, c.th)), ..base }, now()),
         f.milp(
             "rcvar",
             Spec {
-                c: Some((&f.cl, c.m)),
-                rob: (!f.e.is_empty()).then_some((&f.e[..], &sd[..], (f.e.len() as f64).sqrt())),
+                c: Some((&hist.cl, c.m)),
+                rob: (!hist.e.is_empty()).then_some((&hist.e[..], &sd[..], (hist.e.len() as f64).sqrt())),
                 ..base
             },
             now(),
@@ -273,7 +275,7 @@ pub fn step(p: &Panel, c: &Cfg, tau: usize, tau1: usize) -> Option<Month> {
     ];
     h.push(f.constrained("pcvar", c, &families, |g| matches!(g, "attention" | "lead-lag")));
     let start = now();
-    let (o, greedy) = greedy::run(&f, c);
+    let (o, greedy) = greedy::run(hist, c);
     let secs = start.elapsed().as_secs_f64();
     h.push(match o {
         Some(o) => Hold { st: Some("Greedy".into()), ..f.hold("greedy", o.w.clone(), Some(o), secs) },
@@ -286,17 +288,17 @@ pub fn step(p: &Panel, c: &Cfg, tau: usize, tau1: usize) -> Option<Month> {
     };
     let (ba, bh) = (budget("cvar"), budget("hcvar"));
     h.push(f.scored("acvar", base, &mu, ba));
-    h.push(f.scored("hacvar", Spec { c: Some((&f.cl, c.m)), e: Some((&f.e, c.th)), ..base }, &hmu, bh));
+    h.push(f.scored("hacvar", Spec { c: Some((&hist.cl, c.m)), e: Some((&hist.e, c.th)), ..base }, &hmu, bh));
     Some(Month {
         greedy,
         props,
         admitted: vec![],
         ym: f.ym,
         rf: f.rf,
-        edges: f.gh.e.len(),
-        tails: f.e.len(),
-        ncut: spec::ncut(&f.gh, &f.cl),
-        cutnet: spec::cutnet(&f.gh, &f.cl),
+        edges: hist.gh.e.len(),
+        tails: hist.e.len(),
+        ncut: spec::ncut(&hist.gh, &hist.cl),
+        cutnet: spec::cutnet(&hist.gh, &hist.cl),
         nodl: f.nodl,
         lnu: lg.nu,
         liters: lg.iters,
@@ -338,7 +340,7 @@ pub fn run(p: &Panel, c: &Cfg, from: u32, to: u32, done: impl Fn(&str, u32) + Sy
             let base = m.h.iter().find(|h| h.rule == "cvar").unwrap();
             Hold { rule: "gcvar".into(), secs: 0.0, ..base.clone() }
         } else {
-            let groups = kg::build(&f, c, &kg::momentum(&f.x));
+            let groups = kg::build(&f.history, c, &kg::momentum(&f.history.x));
             f.constrained("gcvar", c, &groups, |g| m.admitted.iter().any(|r| r == g))
         };
         m.h.push(gc);
@@ -395,6 +397,35 @@ mod tests {
     }
 
     #[test]
+    fn unknown_scenarios_are_rejected_instead_of_using_raw_returns() {
+        let mut v = serde_json::to_value(Cfg::default()).unwrap();
+        assert_eq!(v["scen"], "");
+        v["scen"] = "fhs".into();
+        assert!(serde_json::from_value::<Cfg>(v.clone()).is_ok());
+        v["scen"] = "fhz".into();
+        assert!(serde_json::from_value::<Cfg>(v).is_err());
+    }
+
+    #[test]
+    fn changing_future_returns_leaves_selection_inputs_unchanged() {
+        let mut p = panel();
+        let c = Cfg { n: 20, t: 200, nc: 4, ..Cfg::default() };
+        let e = ends(&p.day);
+        let (t, u) = (e[12], e[13]);
+        let a = form(&p, &c, t, u).unwrap();
+        for r in &mut p.r {
+            r[t + 1..=u].fill(0.25);
+        }
+        let b = form(&p, &c, t, u).unwrap();
+        assert_ne!(a.g, b.g);
+        assert_eq!(a.history.id, b.history.id);
+        assert_eq!(a.history.x.x, b.history.x.x);
+        assert_eq!(a.history.xs.x, b.history.xs.x);
+        assert_eq!(a.history.cl, b.history.cl);
+        assert_eq!(a.history.e, b.history.e);
+    }
+
+    #[test]
     fn industry_lags_formation_and_skips_missing() {
         let mut p = panel();
         let e = ends(&p.day);
@@ -402,8 +433,8 @@ mod tests {
         p.industry.insert((200012, 30), 7);
         p.industry.insert((200101, 30), 8);
         let f = form(&p, &c, e[12], e[13]).unwrap();
-        assert_eq!(f.industry[0], Some(7));
-        assert!(f.industry[1..].iter().all(Option::is_none));
+        assert_eq!(f.history.industry[0], Some(7));
+        assert!(f.history.industry[1..].iter().all(Option::is_none));
     }
 
     #[test]

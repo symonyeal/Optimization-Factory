@@ -131,30 +131,31 @@ fn rand(a: &[usize], b: &[usize]) -> f64 {
 /// The month formed at τ and held to τ'.
 pub fn step(p: &Panel, c: &Cfg, tau: usize, tau1: usize) -> Option<Month> {
     let f: Form = form(p, c, tau, tau1)?;
-    let n = f.x.n;
+    let hist = &f.history;
+    let n = hist.x.n;
     let base = Spec::new(c.b, c.k, c.ub, c.time);
-    let pr = pairs(&f.e);
-    let sbar = f.e.iter().map(Vec::len).sum::<usize>() as f64 / f.e.len().max(1) as f64;
-    let cq = hyper::acyclic::cliques(&f.e, CLIQUES);
-    let zls = spec::refine(&f.gh, &f.cl, spec::clique, MOVES);
-    let aon = spec::refine(&f.gh, &f.cl, spec::aon, MOVES);
-    let tails = Some((&f.e[..], c.th));
+    let pr = pairs(&hist.e);
+    let sbar = hist.e.iter().map(Vec::len).sum::<usize>() as f64 / hist.e.len().max(1) as f64;
+    let cq = hyper::acyclic::cliques(&hist.e, CLIQUES);
+    let zls = spec::refine(&hist.gh, &hist.cl, spec::clique, MOVES);
+    let aon = spec::refine(&hist.gh, &hist.cl, spec::aon, MOVES);
+    let tails = Some((&hist.e[..], c.th));
     // Each structure's clusters and rows; None when its rows could not be built.
     let structs: [(Option<&[usize]>, Option<Rows>); 6] = [
         (None, Some(None)),
-        (Some(&f.cl), Some(tails)),
-        (Some(&f.cl), Some(Some((&pr, 2.0 * c.th / sbar.max(2.0))))),
-        (Some(&f.cl), cq.as_deref().map(|q| Some((q, c.th)))),
+        (Some(&hist.cl), Some(tails)),
+        (Some(&hist.cl), Some(Some((&pr, 2.0 * c.th / sbar.max(2.0))))),
+        (Some(&hist.cl), cq.as_deref().map(|q| Some((q, c.th)))),
         (Some(&zls), Some(tails)),
         (Some(&aon), Some(tails)),
     ];
-    let sc = scores(&f.x);
-    let mut h = vec![f.hold("vw", f.vw.clone(), None, 0.0), f.hold("ew", vec![1.0 / n as f64; n], None, 0.0)];
+    let sc = scores(&hist.x);
+    let mut h = vec![f.hold("vw", hist.vw.clone(), None, 0.0), f.hold("ew", vec![1.0 / n as f64; n], None, 0.0)];
     for (s, (cl, rows)) in STRUCTS.iter().zip(structs) {
         if !c.only.is_empty() && !c.only.iter().any(|o| o == s) {
             continue;
         }
-        let name = if c.scen == "fhs" { format!("f{s}") } else { s.to_string() };
+        let name = if c.scen == crate::formation::Scenarios::Filtered { format!("f{s}") } else { s.to_string() };
         let s = name.as_str();
         let names = std::iter::once(format!("{s}/min")).chain(
             SCORES
@@ -180,21 +181,21 @@ pub fn step(p: &Panel, c: &Cfg, tau: usize, tau1: usize) -> Option<Month> {
             }
         }
     }
-    let s21 = h.iter().map(|g| s21(&f.x, &g.w, &f.id)).collect();
+    let s21 = h.iter().map(|g| s21(&hist.x, &g.w, &hist.id)).collect();
     Some(Month {
         ym: f.ym,
         rf: f.rf,
-        tails: f.e.len(),
-        conformal: hyper::acyclic::conformal(&f.e),
-        alpha: hyper::acyclic::alpha(&f.e),
+        tails: hist.e.len(),
+        conformal: hyper::acyclic::conformal(&hist.e),
+        alpha: hyper::acyclic::alpha(&hist.e),
         cliques: cq.as_ref().map(Vec::len),
         pairs: pr.len(),
         ncut: [
-            spec::ncut(&f.gh, &f.cl),
-            spec::ncut(&f.gh, &zls),
-            spec::ncut_by(&f.gh, &f.cl, spec::aon),
-            spec::ncut_by(&f.gh, &aon, spec::aon),
-            spec::ncut_by(&f.gh, &zls, spec::aon),
+            spec::ncut(&hist.gh, &hist.cl),
+            spec::ncut(&hist.gh, &zls),
+            spec::ncut_by(&hist.gh, &hist.cl, spec::aon),
+            spec::ncut_by(&hist.gh, &aon, spec::aon),
+            spec::ncut_by(&hist.gh, &zls, spec::aon),
         ],
         rand: rand(&zls, &aon),
         h,

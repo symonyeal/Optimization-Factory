@@ -45,6 +45,11 @@ Run from the `apps/portfolio` directory. The factory supplies sparse model const
 
 For analysis without a solver, depend on [finance](../../crates/finance). It owns loss CVaR, compounded returns, delisting adjustments and wealth creation. Enable `estimation` for covariance and regression or `evaluation` for bootstrap and Sharpe inference. Existing `pf::cv::cvar`, `pf::panel::cum`, `pf::est`, `pf::ev` and `pf::wc` paths remain available.
 
+For new analysis, build a `finance::risk::LossSeries` with `LossSeries::new(losses)?`
+and reuse it across levels with `series.cvar(ConfidenceLevel::new(0.95)?)`.
+The constructors reject empty or nonfinite data and confidence outside the open unit interval.
+The one-shot `cvar` function expects valid input and panics on invalid data.
+
 One Rust crate, `pf`, with HiGHS and SCIP as its solvers. No commercial solver is required.
 
 - Building HiGHS needs CMake and a C++ compiler; SCIP's bindings need libclang. The build downloads SCIP's prebuilt library.

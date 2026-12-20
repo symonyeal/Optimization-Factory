@@ -1,9 +1,9 @@
 {
   "bundle": {
     "code": {
-      "commit": "898e9e8cdeb71b5ff858e9604ca3b308c3c95cea",
+      "commit": "1c449bb4f791e36b039237d700661d1a412697c3",
       "dirty": false,
-      "source": "2aee5032b7d8fb2293f63e3ba2ac301cae48c37eab45177ffc6532016af22420"
+      "source": "35c13660afbd1b1dd7e9030dcf8a981e291e7643513a9e6213412d486aef29b3"
     },
     "command": [
       "pf",
@@ -17,8 +17,8 @@
     ],
     "host": {
       "arch": "x86_64",
-      "cpu": "Intel64 Family 6 Model 186 Stepping 3, GenuineIntel",
-      "node": "windows-i5-1335u",
+      "cpu": "AMD64 Family 25 Model 68 Stepping 1, AuthenticAMD",
+      "node": "DESKTOP-5OHCPE2",
       "os": "windows",
       "pf": "0.2.0",
       "scip": 10.0
@@ -32,7 +32,7 @@
       "k": 3,
       "tl": 60.0
     },
-    "payload": "166c4c1dec018b6c485849d381d1e85d222c000efbb85df1c5640f374a1fb23c",
+    "payload": "4e7f283092e6d888e3ad1872b67705d59c535b0dcaf776bb0c0cbf40a8e5d284",
     "schema": 3
   },
   "half_unit": 0.891,
@@ -45,5 +45,5 @@
   "n": 2000,
   "pass": false,
   "rectangles": 1957,
-  "wall": 0.4203921
+  "wall": 0.2739135
 }

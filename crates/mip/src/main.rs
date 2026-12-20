@@ -16,8 +16,8 @@ use lp::Model;
 use mip::{Arm, Grade, Out, Ref, Rule, St, Verdict, grade, join, pick, plan, portfolio, shape, solu, tally};
 
 const USAGE: &str = "usage:
-  mip solve FILE.mps [-t SECONDS] [-k ARMS] [-p PORTFOLIO.json] [-m MB] [-o FILE.sol]
-  mip bench DIR -s FILE.solu [-l LIST] [-t SECONDS] [-k ARMS] [-c CORES] [-p PORTFOLIO.json] [-m MB] -o RESULTS.jsonl
+  mip solve FILE.mps [-t SECONDS] [-k ARMS] [-p PORTFOLIO.json] [-m MB] [-r 0|1] [-o FILE.sol]
+  mip bench DIR -s FILE.solu [-l LIST] [-t SECONDS] [-k ARMS] [-c CORES] [-p PORTFOLIO.json] [-m MB] [-r 0|1] -o RESULTS.jsonl
   mip summary RESULTS.jsonl -s FILE.solu [-t SECONDS]
   mip features FILE.mps [-p PORTFOLIO.json] [-g FILE.hgr]
   mip portfolio [-k ARMS]";
@@ -60,6 +60,15 @@ fn cores() -> usize {
     std::thread::available_parallelism().map_or(1, |n| n.get())
 }
 
+/// `-r`: whether a race reruns SCIP with the whole budget after memory stops (default 1).
+fn rerun(f: &Flags) -> Result<bool, String> {
+    match f.get("r") {
+        None | Some("1") => Ok(true),
+        Some("0") => Ok(false),
+        Some(v) => Err(format!("-r: expected 0 or 1, not {v}")),
+    }
+}
+
 /// The rules of `-p`, or none: then every instance gets the default portfolio.
 fn rules(f: &Flags) -> Result<Vec<Rule>, String> {
     f.get("p").map_or(Ok(vec![]), |p| plan(&read(p)?).map_err(|e| format!("{p}: {e}")))
@@ -90,6 +99,8 @@ fn stem(p: &str) -> String {
 /// SCIP arms (HiGHS takes no memory limit). When every SCIP arm has stopped at its memory limit
 /// with at least a tenth of the time left, the first SCIP arm runs again, once, with the whole
 /// budget: the share was too small for this model, and the stopped arms no longer hold memory.
+/// `rerun` false (`-r 0`) turns that rerun off.
+#[allow(clippy::too_many_arguments)]
 fn race(
     path: &Path,
     name: &str,
@@ -97,6 +108,7 @@ fn race(
     arms: &[Arm],
     tau: f64,
     mem: Option<f64>,
+    rerun: bool,
     t0: Instant,
 ) -> (Verdict, Option<Vec<f64>>) {
     let exe = std::env::current_exe().expect("own path");
@@ -162,7 +174,7 @@ fn race(
     let mut arms = arms.to_vec();
     let mut outs: Vec<Option<Out>> = vec![None; arms.len()];
     let mut kids: Vec<Kid> = arms.iter().zip(&mut outs).map(|(a, o)| start(a, share, o)).collect();
-    let mut again = mem.filter(|_| share != mem);
+    let mut again = mem.filter(|_| rerun && share != mem);
     let mut over = false;
     while !over && outs.iter().any(Option::is_none) {
         let left = tau - cleanup - t0.elapsed().as_secs_f64();
@@ -286,8 +298,8 @@ fn solve(rest: &[String]) -> Result<(), String> {
     let m = parse(path)?;
     let (rule, arms) = choose(&rules, &m, f.num("k", cores())?);
     let name = stem(&path.to_string_lossy());
-    let (mut v, x) =
-        race(path, &name, &m, &arms, f.cap(3600.0)?, Some(f.num::<f64>("m", 0.0)?).filter(|&v| v > 0.0), t0);
+    let mem = Some(f.num::<f64>("m", 0.0)?).filter(|&v| v > 0.0);
+    let (mut v, x) = race(path, &name, &m, &arms, f.cap(3600.0)?, mem, rerun(&f)?, t0);
     v.rule = Some(rule);
     println!("{}", serde_json::to_string_pretty(&v).unwrap());
     if let (Some(o), Some(x)) = (f.get("o"), x) {
@@ -395,6 +407,7 @@ fn bench(rest: &[String]) -> Result<(), String> {
     let k = f.num("k", c.min(4))?;
     let mem = f.num::<f64>("m", 0.0)?;
     let mem = (mem > 0.0).then_some(mem);
+    let again = rerun(&f)?;
     let names: Vec<String> = match f.get("l") {
         Some(l) => read(l)?.lines().filter(|l| !l.trim().is_empty()).map(stem).collect(),
         None => {
@@ -429,7 +442,7 @@ fn bench(rest: &[String]) -> Result<(), String> {
                     let (v, _) = match parse(&path) {
                         Ok(m) => {
                             let (rule, arms) = choose(&rules, &m, k);
-                            let (mut v, x) = race(&path, name, &m, &arms, tau, mem, t0);
+                            let (mut v, x) = race(&path, name, &m, &arms, tau, mem, again, t0);
                             v.rule = Some(rule);
                             (v, x)
                         }
@@ -479,4 +492,12 @@ fn unreadable_results_are_not_an_empty_run() {
     assert!(verdicts(&b"\n  \n"[..]).unwrap().is_empty());
     assert!(matches!(verdicts(&b"\n\xff\n"[..]), Err(e) if e.starts_with("line 2:")));
     assert!(verdicts(&b"{\n"[..]).is_err());
+}
+
+#[test]
+fn rerun_switch_takes_only_zero_or_one() {
+    let f = |v: &str| Flags::parse(&["-r".into(), v.into()]).map(|(_, f)| rerun(&f)).unwrap();
+    assert_eq!((f("0"), f("1")), (Ok(false), Ok(true)));
+    assert!(f("yes").is_err());
+    assert_eq!(rerun(&Flags::parse(&[]).unwrap().1), Ok(true));
 }

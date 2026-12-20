@@ -198,7 +198,7 @@ split evenly among its SCIP arms as `limits/memory` (HiGHS takes no memory limit
 SCIP counts its own allocations plus an estimate for its LP solver. On large models the share can
 run out before presolve ends. When every SCIP arm has stopped at its memory limit and at least a
 tenth of the time remains, the race runs the first SCIP arm again, once, with the whole `-m` budget,
-as `<arm>-mem`. Each arm's report names the limit that stopped it (`stop`: time, memory, nodes, gap
+as `<arm>-mem`; `-r 0` turns this off. Each arm's report names the limit that stopped it (`stop`: time, memory, nodes, gap
 and so on). `mip summary` lists the instances where a memory limit stopped an arm. `bench` appends one JSON
 verdict per instance to the results file and flushes it at once. A rerun skips instances already in
 the file, so an interrupted run resumes. `miplib.py` writes `sha256.txt` with the hash of every

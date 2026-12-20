@@ -1,0 +1,244 @@
+# Where the portfolio gets stuck on MIPLIB 2017
+
+This analysis covers the 80 instances that the 17 December baseline did not solve or graded wrong. It
+describes what each one lacked and how its arms ended, and it names a feature to test for each
+pattern. It is diagnostic only. None of these instances may be used to tune settings (MIP.md,
+Benchmark protocol); every feature named here is tested on the development collection first.
+
+**Inputs**
+
+- **The baseline run**, `full-7200.jsonl`. Frozen engine 309a53c, 240 instances, the default
+  portfolio (`scip`, `highs`, `scip-heur`, `scip-perm2`), single-threaded arms, 7200 s, 5000 MB
+  per instance split evenly across the three SCIP arms (1667 MB each, `race` in main.rs), 4
+  instances at a time on 16 logical processors.
+- **Mittelmann's 12-thread table of 20 November 2026.** It uses perturbed `p_` instances on another
+  CPU. It says only which solvers closed each instance. An entry counts as closed when it gives a
+  time; timeout, abort and fail entries count as open. It is not a matched comparison.
+- **Static features of each MPS**, read through highspy 1.15: sizes, variable types, simplified
+  MIPLIB row classes, coefficient ranges, duplicate columns, connected components over columns
+  that appear in a row, and objective integrality.
+
+Scripts and outputs are in `G:\Factory\work\miplib\stuck` on the benchmark machine (README there).
+
+## What each instance lacked
+
+The "lacked" column comes from substituting the reference value (`timeouts-2026-12-18.csv`). It
+shows whether the incumbent, the bound, or both fall short of the optimum at the 1e-4 rule.
+
+"SCIP stopped early" means all three SCIP arms ended before 3600 s, so HiGHS was the only arm still
+running. A dash means no Mittelmann solver in that category closed the instance.
+
+| Lacked | SCIP stopped early | Count | Closed by open 12-thread solver | Closed by COPT or optverse only | Closed by none |
+| --- | --- | ---: | ---: | ---: | ---: |
+| incumbent | yes | 4 | – | 4 | – |
+| incumbent | no | 6 | 4 | 2 | – |
+| bound | yes | 1 | – | 1 | – |
+| bound | no | 20 | 14 | 5 | 1 |
+| both | yes | 16 | 6 | 4 | 6 |
+| both | no | 25 | 16 | 8 | 1 |
+| infeasibility proof | yes | 1 | – | – | 1 |
+| infeasibility proof | no | 1 | 1 | – | – |
+| bound on best known | yes | 1 | – | – | 1 |
+| reader rejected the model | – | 2 | 1 | 1 | – |
+| graded wrong | – | 3 | 3 | – | – |
+| **total** | 23 yes | **80** | **45** | **25** | **10** |
+
+- "Open 12-thread solver" means HiGHS, SCIP or FiberSCIP in Mittelmann's table.
+- At least one HiGHS column closed 29 of the 80.
+- COPT closed 66 of the 80.
+
+## Findings and features to test
+
+### 1. SCIP stopped early on 23 large models
+
+On all 23 instances, every SCIP arm ended before 3600 s:
+
+- On 16 of them, every arm ended by 105 s.
+- On the other 7, arms ran to between 248 s and 3237 s.
+
+Across the 240 instances, 27 have more than 1.2 M nonzeros. On 20 of those 27, SCIP stopped early.
+Six of the 27 were solved, among them k1mushroom, neos-3402294-bobin and ns1644855.
+
+**Cause.** Memory is the likely cause but is not confirmed. The arms report `limit`, and `lp::scip`
+maps SCIP's time and memory stops both to `limit`. The only other limit set was the 1667 MB memory
+share. Size alone does not predict the stop: co-100, with 2.0 M nonzeros, kept SCIP running for
+7202 s.
+
+**Feature: memory-aware arm planning.**
+
+1. Record SCIP's own stop status in each arm record.
+2. On development models above 1 M nonzeros, compare two settings with the same total memory and
+   core count:
+   - three SCIP arms sharing the budget;
+   - one SCIP arm with the whole budget, its freed cores going to another method (finding 2) or
+     to another instance.
+
+### 2. Zero nodes in two hours (6 models)
+
+The six models are:
+
+| Model | Nonzeros |
+| --- | --- |
+| gfd-schedulen180f7d50m30k18 | 1.2 M |
+| neos-5104907-jarama | 2.1 M |
+| ns1760995 | 1.9 M |
+| s100 | 1.8 M |
+| savsched1 | 1.8 M |
+| supportcase19 | 4.3 M |
+
+On each, HiGHS reported 0 nodes after 7200 s and every SCIP arm had stopped at node 0.
+
+- s100 and savsched1 still found incumbents.
+- The record does not show where the time went: presolve, root LP, cuts or heuristics.
+- An open solver at 12 threads closed ns1760995 and savsched1.
+
+**Feature:** record HiGHS's root-LP time and status. If the root LP turns out to dominate, add a
+root-LP arm using interior point with crossover (IPX, or HiPO from HiGHS 1.12) instead of dual
+simplex.
+
+### 3. Thirteen limit instances ended without a point
+
+Of the 77 limit verdicts, 13 have no replayed point:
+
+- **Lacking an incumbent (4):** cryptanalysiskb128n5obj16, neos-1354092 (set partitioning),
+  peg-solitaire-a3 and gfd-schedulen180f7d50m30k18.
+- **Bound on best known (1):** supportcase22.
+- **Lacking both incumbent and bound (6):** neos-3656078-kumeu, neos-5104907-jarama,
+  neos-5114902-kasavu, ns1760995, square47 and supportcase19.
+- **Reference status infeasible (2):** cryptanalysiskb128n5obj14 and neos-3402454-bohle. Here a
+  missing point is correct, and what is lacking is the infeasibility proof.
+
+The other instances lacking only the incumbent hold a point that is not good enough:
+
+- academictimetablesmall, whose root bound is already optimal;
+- highschool1-aigio;
+- neos-1171737;
+- neos-4647030-tutaki;
+- radiationm40-10-02;
+- supportcase12.
+
+With `-k 4` the default portfolio contains no CP-SAT or SAT arm. This holds for the default rules
+only; a `-p` rules file could add one.
+
+**Feature: a primal arm.**
+
+- Let the rule table put CP-SAT, or the SAT arm, in place of `scip-perm2` on all-integer models.
+- Add a feasibility-first heuristic arm, Feasibility Jump or Local-MIP (both MIT licensed), whose
+  point is replayed like any other.
+
+### 4. Integral objectives close to closing (5 instances)
+
+Thirty unsolved instances have integral objective coefficients on integer columns only. Twenty-three
+of them have both a point and a bound. Rounding each bound up to the next integer closes none of the
+23.
+
+Five of the 23 are within three units of closing:
+
+| Instance | Incumbent | Bound | Bound rounded up |
+| --- | ---: | ---: | ---: |
+| chromaticindex1024-7 | 4 | 3 | 3 |
+| neos-5052403-cygnet | 182 | 181 | 181 |
+| seymour | 423 | 419.55 | 420 |
+| sorrell3 | −16 | −19 | −19 |
+| supportcase10 | 7 | 4 | 4 |
+
+The analysis assumes a lattice step of 1; it did not check the gcd of the objective coefficients.
+
+**Feature: lattice-step proofs.** When the gap is a few units, run CP-SAT or SAT on the feasibility
+model with `objective ≤ z − 1` added. Campaign 3 tried a lattice cut on synthetic models without an
+unrestricted proof, so this needs testing on real development instances.
+
+neos-5052403-cygnet also splits into 6 independent components, the largest holding 17 % of the
+columns. Solving them separately is a candidate test, with no measured benefit yet.
+
+### 5. Open solvers at 12 threads closed most bound-limited failures
+
+Of the 21 instances lacking only the bound, open 12-thread solvers closed 14. Of the 41 lacking
+both, they closed 22. Our HiGHS arm runs on one thread. This analysis cannot separate the effects of
+threads, solver version and the perturbed instances.
+
+**Feature: thread reallocation.**
+
+- Once a race is still undecided at a set fraction of the limit, stop the arms whose bound and
+  incumbent have not moved.
+- Give their cores to the leading arm.
+- Compare against the plain race on the development set at the same total core count.
+
+### 6. Reader rejections and wrong grades (5 instances)
+
+- **Reader:** momentum1 and var-smallemery-m6j6 are rejected because HiGHS drops small coefficients
+  when it reads them.
+- **Replay:** neos-4954672-berkel and rocII-5-11 grade as conflicts. One SCIP point violated rows by
+  9.4e-6 on the first and by 1.0e-6 on the second, under a replay tolerance of 1e-6.
+- **binkar10_1:** graded wrong because the HiGHS incumbent is 0.82 above the optimum. Its dual
+  bound also lies above the optimum.
+
+**Features:**
+
+- An exact MPS reader in `lp`.
+- Point repair before rejection: fix the integer columns, re-solve the LP at a tighter feasibility
+  tolerance, and replay the result.
+
+binkar10_1 stays wrong under the 1e-9 closure (campaign report). It needs the certification step in
+[ROADMAP.md](ROADMAP.md).
+
+## Static features: solved versus unsolved
+
+The table compares 160 solved instances with 80 unsolved or wrong ones. No significance tests were
+run. Row classes follow the MIPLIB 2017 classification, simplified.
+
+"Knapsack-type" rows cover four classes:
+
+- knapsack: binary rows with general coefficients;
+- equation knapsack;
+- integer knapsack: integer rows without continuous columns;
+- invariant knapsack: binary rows of ones.
+
+The third row of the table combines the mixed-binary, variable-bound and continuous row classes.
+
+| Feature | Solved | Unsolved |
+| --- | ---: | ---: |
+| nonzeros (median) | 64 000 | 298 000 |
+| MPS size (median) | 2.9 MB | 22.1 MB |
+| MPS over 50 MB | 5 % | 28 % |
+| knapsack-type rows (median share) | 2.9 % | 11.8 % |
+| mixed-binary, variable-bound and continuous rows (median share) | 24.8 % | 3.3 % |
+| general integers present | 28 % | 36 % |
+| integral objective | 39 % | 38 % |
+| coefficient range of 10⁶ or more | 9 % | 5 % |
+| duplicate columns present | 20 % | 12 % |
+| decomposes (largest component under 90 % of columns) | 2 % | 4 % |
+
+Solved count per decile of nonzeros (24 instances each):
+
+| Nonzeros | Solved |
+| --- | ---: |
+| 123 – 3 138 | 18 |
+| 3 408 – 11 408 | 20 |
+| 11 751 – 27 203 | 20 |
+| 27 383 – 56 400 | 20 |
+| 57 301 – 109 706 | 20 |
+| 110 790 – 200 055 | 18 |
+| 200 601 – 335 643 | 10 |
+| 338 324 – 549 920 | 17 |
+| 549 920 – 1 318 607 | 12 |
+| 1 440 672 – 27 329 856 | 5 |
+
+Size is the strongest contrast. The rows are also mixed differently: unsolved models have a larger
+median share of knapsack-type rows and a smaller share of mixed-binary rows. But the row mix is
+confounded with size, and the solve rates by dominant row class are close together (0.50 to 0.81).
+Any arm rule built on the row mix therefore needs its own test.
+
+## Order of work
+
+| Order | Feature | Instances showing the pattern (overlapping, not predicted solves) | Effort |
+| ---: | --- | ---: | --- |
+| 1 | SCIP stop-status record and memory-aware arm planning | 23 | S |
+| 2 | Primal arm (CP-SAT or SAT by rule, then FJ or Local-MIP) | 13 without a point; 10 lacking only the incumbent | S–M |
+| 3 | Root-LP timing, then a root-LP arm if the root dominates | 6 | S |
+| 4 | Exact MPS reader and point repair | 4 | S |
+| 5 | Thread reallocation | 62 lacking the bound; 36 of them closed by open solvers | M |
+| 6 | Lattice-step proofs; component split for neos-5052403-cygnet | 5 | M |
+
+Each feature follows the protocol in MIP.md: one change per variant, the development collection only,
+and zero wrong grades.

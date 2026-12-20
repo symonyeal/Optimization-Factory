@@ -289,6 +289,10 @@ met the external deadline. This small comparison leaves the default arm order un
 
 ## Next steps
 
+[Where the portfolio gets stuck](MIP-FAILURES.md) sorts the 80 unsolved or wrong baseline instances
+into failure classes and orders the features below and new ones (memory-aware arm planning, a primal
+arm, a root-LP arm, point repair) by the failures each addresses.
+
 - Tune the default arm order on a development subset of the 1,065-instance collection, then confirm on
   the 240-instance benchmark. Do not tune on the benchmark itself.
 - Share incumbents: restart arms with the best incumbent as a start (`lp::Options::start`) after a

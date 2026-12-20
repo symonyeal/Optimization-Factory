@@ -4,7 +4,7 @@ A Rust solver library for discrete optimization: exact Max-Cut, QUBO and maximum
 
 For Max-Cut, use `qof-auto` to select the cycle LP or the dense SDP bound. Compare against `qof` (cycle LP), `scip` and `highs` under the same budget. See the [solver review](docs/REVIEW.md) for limitations and the [archived quantum experiments](archive/quantum/README.md) for replay instructions.
 
-For linear mixed-integer models, `mip` races HiGHS, SCIP, CP-SAT and SAT configurations on every core and runs the MIPLIB 2017 benchmark with graded, replayed results ([Portfolio MIP](docs/MIP.md)). [Agentic MIP](docs/AGENTIC-MIP.md) covers binary probing, a paired MIPLIB experiment and the Hyperport integration points.
+For linear mixed-integer models, `mip` races HiGHS, SCIP, CP-SAT and SAT configurations on every core and runs the MIPLIB 2017 benchmark with graded, replayed results ([Portfolio MIP](docs/MIP.md)). [Agentic MIP](docs/AGENTIC-MIP.md) covers binary probing, a paired MIPLIB experiment and the Hyperport integration points. The [roadmap](docs/ROADMAP.md) assesses the factory and ranks the external methods to adopt next.
 
 ## Algorithms
 

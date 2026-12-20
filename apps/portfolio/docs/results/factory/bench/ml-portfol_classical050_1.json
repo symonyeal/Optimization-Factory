@@ -4,9 +4,9 @@
   "better_primal": false,
   "bundle": {
     "code": {
-      "commit": "1c449bb4f791e36b039237d700661d1a412697c3",
+      "commit": "f77e57d616ad7e131a62cb7c9f4b5bd0888510ef",
       "dirty": false,
-      "source": "35c13660afbd1b1dd7e9030dcf8a981e291e7643513a9e6213412d486aef29b3"
+      "source": "f36814c6b2814dab17411503f7d60924f038ea64aa7955bd2a62a25e851d10d1"
     },
     "command": [
       "pf",
@@ -34,26 +34,26 @@
       "name": "portfol_classical050_1",
       "tl": 60.0
     },
-    "payload": "e33879514be1d49bef13776a64e4ed313172f1b1295e4ed65beacbd825f6d83d",
+    "payload": "4999d28cd9f37460e076b34008d1c7ef8cca982727edf079edfc9158d395c95e",
     "schema": 3
   },
   "c": {
-    "bd": -0.09533946674556863,
+    "bd": -0.09529596587475848,
     "bs": "SCIP getDualbound",
     "f": -0.09476012824928733,
     "first": "TimeLimit",
-    "g": 0.006113736937514788,
+    "g": 0.00565467391582164,
     "msg": "TimeLimit",
-    "nd": 29832,
+    "nd": 56977,
     "ps": true,
-    "rg": 0.006113736937514788,
+    "rg": 0.00565467391582164,
     "rt": -0.09777420668167543,
     "sg": 1.0,
     "sn": "min",
     "st": "limit",
-    "t": 59.0953278
+    "t": 59.3221618
   },
   "db": -0.09476011805,
   "pb": -0.09476011791,
-  "wall": 59.1433091
+  "wall": 59.3833929
 }

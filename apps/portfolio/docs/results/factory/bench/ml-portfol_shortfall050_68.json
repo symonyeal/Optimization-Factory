@@ -4,9 +4,9 @@
   "better_primal": false,
   "bundle": {
     "code": {
-      "commit": "1c449bb4f791e36b039237d700661d1a412697c3",
+      "commit": "f77e57d616ad7e131a62cb7c9f4b5bd0888510ef",
       "dirty": false,
-      "source": "35c13660afbd1b1dd7e9030dcf8a981e291e7643513a9e6213412d486aef29b3"
+      "source": "f36814c6b2814dab17411503f7d60924f038ea64aa7955bd2a62a25e851d10d1"
     },
     "command": [
       "pf",
@@ -34,7 +34,7 @@
       "name": "portfol_shortfall050_68",
       "tl": 60.0
     },
-    "payload": "5f706c700c549d467436e33e53419f4e18bec656b95e80ba04933bb4d4a4625c",
+    "payload": "fd735c66269c79ef6af659073eba1f7dfc2de502dad5add86f88d922a77b676f",
     "schema": 3
   },
   "c": {
@@ -51,9 +51,9 @@
     "sg": 1.0,
     "sn": "min",
     "st": "opt",
-    "t": 10.038147
+    "t": 7.4534355
   },
   "db": -1.097203744,
   "pb": -1.097203743,
-  "wall": 10.0729822
+  "wall": 7.4818355
 }

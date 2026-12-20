@@ -2,9 +2,9 @@
   "N": 89,
   "bundle": {
     "code": {
-      "commit": "1c449bb4f791e36b039237d700661d1a412697c3",
+      "commit": "f77e57d616ad7e131a62cb7c9f4b5bd0888510ef",
       "dirty": false,
-      "source": "35c13660afbd1b1dd7e9030dcf8a981e291e7643513a9e6213412d486aef29b3"
+      "source": "f36814c6b2814dab17411503f7d60924f038ea64aa7955bd2a62a25e851d10d1"
     },
     "command": [
       "pf",
@@ -36,7 +36,7 @@
       "p": false,
       "tl": 60.0
     },
-    "payload": "915ff12d0232c6006e0551c46a86cdc7870c3e9b0342fec5aa463169484c78df",
+    "payload": "4141d5ce395504b7accb0412d98c6d64feef02fc108980f213f409ac8181a15f",
     "schema": 3
   },
   "c": {
@@ -53,8 +53,8 @@
     "sg": 815.138142012198,
     "sn": "min",
     "st": "opt",
-    "t": 1.7945791
+    "t": 1.3850226
   },
   "f": -0.00335830496849224,
-  "wall": 1.8364207000000001
+  "wall": 1.4179892
 }

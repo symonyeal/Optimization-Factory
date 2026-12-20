@@ -94,15 +94,17 @@ and the engine, versions and input hashes that produced them. Commercial solvers
 
 ### First experiment
 
-**Memory-aware arm planning.** Write SCIP's own stop reason into each arm record. On the
-development models with more than 1 M nonzeros, compare two settings at the same total memory and
-core count:
+**Memory-aware arm planning.** Started 2026-12-19 (f77e57d). Each arm record now names the limit
+that stopped it, and a race whose SCIP arms all stop on memory reruns the first one with the whole
+budget. The rerun rule has no fitted parameter. Its diagnosis used benchmark models (MIP-FAILURES,
+finding 1), so its effect must be measured on the development models. On the development models
+with more than 1 M nonzeros, compare three settings at the same total memory and core count:
 
-- three SCIP arms sharing the budget;
+- three SCIP arms sharing the budget, as in the baseline;
+- the same, with the rerun;
 - one SCIP arm given the whole budget, with the freed cores running a root-LP arm.
 
 Admission requires 0 wrong grades and, in addition, either more proofs or more models whose root
 LP completes.
 
 **Leakage rule:** do not use any of the 240 benchmark instances.
-- **leakage rule:** do not use any of the 240 benchmark instances.

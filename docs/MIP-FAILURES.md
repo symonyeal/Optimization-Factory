@@ -59,19 +59,32 @@ On all 23 instances, every SCIP arm ended before 3600 s:
 Across the 240 instances, 27 have more than 1.2 M nonzeros. On 20 of those 27, SCIP stopped early.
 Six of the 27 were solved, among them k1mushroom, neos-3402294-bobin and ns1644855.
 
-**Cause.** Memory is the likely cause but is not confirmed. The arms report `limit`, and `lp::scip`
-maps SCIP's time and memory stops both to `limit`. The only other limit set was the 1667 MB memory
-share. Size alone does not predict the stop: co-100, with 2.0 M nonzeros, kept SCIP running for
-7202 s.
+**Cause: memory, confirmed 2026-12-19.** The baseline arms reported only `limit`. The first SCIP
+arm was rerun alone on the 33 baseline models where every SCIP arm stopped before 3600 s: the 23
+above and 10 that HiGHS solved. At the 1667 MB share it stops neos-848589 with SCIP status
+`MemoryLimit` at 2 s, before presolve. SCIP counts its own allocations plus an estimate for its LP
+solver. With the whole 5000 MB and 600 s, the same arm:
+
+- ran to the 600 s time limit on 25 models and solved fiball and k1mushroom;
+- still stopped on memory on 6, all within 100 s: neos-2075418-temuka, neos-3402454-bohle,
+  neos-5114902-kasavu, square41, square47 and supportcase19.
+
+When the 27 ended, SCIP's measure was 1630 to 4818 MB (SCIP's MB of 2^20 bytes), above the
+1667 MB share on 26. The exception, neos-4647030-tutaki, ran 2849 s in the baseline before its
+stop. Whether they stay within 5000 MB for two hours was not measured. Size alone does not predict
+the stop: co-100, with 2.0 M nonzeros, kept SCIP running for 7202 s. The probe and its records are
+in the work folder `miplib/stops`.
 
 **Feature: memory-aware arm planning.**
 
-1. Record SCIP's own stop status in each arm record.
-2. On development models above 1 M nonzeros, compare two settings with the same total memory and
-   core count:
-   - three SCIP arms sharing the budget;
-   - one SCIP arm with the whole budget, its freed cores going to another method (finding 2) or
-     to another instance.
+1. Done (f77e57d): each arm record names the limit that stopped it (`stop`), and `mip summary`
+   lists memory stops.
+2. Done (f77e57d): when every SCIP arm stops at its memory share with a tenth of the time left, the
+   race reruns the first SCIP arm once with the whole budget.
+3. Open: on development models above 1 M nonzeros, compare the rerun against one SCIP arm with the
+   whole budget from the start, its freed cores going to another method (finding 2) or to another
+   instance, at the same total memory and core count.
+4. Open: the six models above need more than 5000 MB or a smaller SCIP footprint.
 
 ### 2. Zero nodes in two hours (6 models)
 

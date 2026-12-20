@@ -115,5 +115,6 @@ pub fn solve(m: &Model, name: &str, tau: f64) -> Result<Out, String> {
         nodes: None,
         secs: t0.elapsed().as_secs_f64(),
         x: best.unwrap_or_default(),
+        stop: String::new(),
     })
 }

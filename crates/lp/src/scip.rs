@@ -119,7 +119,12 @@ pub fn solve(m: &Model, o: &Options<'_>) -> Run {
     }
     let r = s.solve();
     if trace {
-        let record = format!("{} scip {:?}", std::process::id(), r.status());
+        // SAFETY: live SCIP; the getters only read its memory statistics.
+        let (used, total, extern_) = unsafe {
+            let p = r.scip_ptr();
+            (scip_sys::SCIPgetMemUsed(p), scip_sys::SCIPgetMemTotal(p), scip_sys::SCIPgetMemExternEstim(p))
+        };
+        let record = format!("{} scip {:?} mem {used} {total} {extern_}", std::process::id(), r.status());
         eprintln!("{record}");
     }
     let st = match r.status() {
@@ -140,6 +145,17 @@ pub fn solve(m: &Model, o: &Options<'_>) -> Run {
         | St::RestartLimit => Status::Limit,
         _ => Status::Error(-1),
     };
+    let stop = match r.status() {
+        St::NodeLimit | St::TotalNodeLimit | St::StallNodeLimit => "nodes",
+        St::TimeLimit => "time",
+        St::MemoryLimit => "memory",
+        St::GapLimit => "gap",
+        St::SolutionLimit | St::BestSolutionLimit => "solutions",
+        St::PrimalLimit | St::DualLimit => "bound",
+        St::RestartLimit => "restarts",
+        St::UserInterrupt | St::Terminate => "interrupt",
+        _ => "",
+    };
     let mut out = Sol { st, obj: f64::NAN, bound: f64::NAN, x: vec![], y: vec![] };
     let mut feasible = false;
     if matches!(st, Status::Optimal | Status::Limit) {
@@ -153,7 +169,7 @@ pub fn solve(m: &Model, o: &Options<'_>) -> Run {
     let mip = m.int.iter().any(|&b| b);
     let gap = if feasible { (out.obj - out.bound).abs() / out.obj.abs().max(1e-10) } else { f64::NAN };
     let code = if matches!(st, Status::Error(_)) { -1 } else { 0 };
-    Run { sol: out, nodes: mip.then_some(r.n_nodes() as i64), gap, code, feasible }
+    Run { sol: out, nodes: mip.then_some(r.n_nodes() as i64), gap, code, feasible, stop }
 }
 
 /// Bounded callback stream. Coordinates are those of the original objective.

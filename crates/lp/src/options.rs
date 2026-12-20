@@ -35,7 +35,7 @@ fn no_primal_at_limit() {
     let j = m.var(0., 4., 1.);
     m.ge([(j, 1.)], 1.);
     let r = m.highs(&Options { time: 0., presolve: Some(false), ..Default::default() });
-    assert_eq!(r.sol.st, Status::Limit);
+    assert_eq!((r.sol.st, r.stop), (Status::Limit, "time"));
     assert!(r.sol.bound.is_nan());
     if r.feasible {
         assert!(r.sol.x[0] >= 1.);
@@ -65,7 +65,19 @@ fn settings_on_both_backends() {
         let r = m.run(bk, &Options { gap: 1e-4, start: Some(&[0.0, 0.0]), set, ..Options::default() });
         assert_eq!((r.sol.st, r.sol.obj, r.code), (Status::Optimal, 20.0, if bk == Backend::Scip { 0 } else { 7 }));
         assert!(r.feasible && r.nodes.is_some() && r.sol.bound >= 20.0 - 1e-9 && r.gap <= 1e-4);
+        assert_eq!(r.stop, "");
     }
+}
+
+/// SCIP names the limit that stopped it: a memory limit below its own footprint ends the solve
+/// before any search, as Limit.
+#[test]
+fn scip_names_its_memory_limit() {
+    let mut m = Model::new(true);
+    let (a, b) = (m.int(0.0, 9.0, 5.0), m.int(0.0, 9.0, 4.0));
+    m.le([(a, 6.0), (b, 4.0)], 24.0);
+    let r = m.scip(&Options { set: &[("limits/memory".into(), "1".into())], ..Options::default() });
+    assert_eq!((r.sol.st, r.stop, r.feasible), (Status::Limit, "memory", false));
 }
 
 #[test]

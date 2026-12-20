@@ -13,7 +13,7 @@ fn knap() -> Model {
 }
 
 fn out(arm: &str, st: St, z: Option<f64>, zb: Option<f64>, x: &[f64]) -> Out {
-    Out { arm: arm.into(), st, z, zb, nodes: None, secs: 1.0, x: x.to_vec() }
+    Out { arm: arm.into(), st, z, zb, nodes: None, secs: 1.0, x: x.to_vec(), stop: String::new() }
 }
 
 #[test]
@@ -180,6 +180,7 @@ fn replay_scales_by_the_side() {
         nodes: None,
         secs: 1.0,
         x: vec![157344.610329, 0.0],
+        stop: String::new(),
     };
     let (v, _) = join("c2", &m, vec![o], 1.0);
     assert_eq!(v.st, St::Limit);

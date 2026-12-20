@@ -137,7 +137,8 @@ impl St {
     }
 }
 
-/// One arm's report: status, incumbent value z with its point x, dual bound zb, nodes and solve seconds.
+/// One arm's report: status, incumbent value z with its point x, dual bound zb, nodes, solve
+/// seconds, and the engine limit that stopped it (`lp::Run::stop`; empty when none did).
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Out {
     pub arm: String,
@@ -148,11 +149,13 @@ pub struct Out {
     pub secs: f64,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub x: Vec<f64>,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub stop: String,
 }
 
 impl Out {
     pub fn lost(arm: &str, st: St, secs: f64) -> Out {
-        Out { arm: arm.to_string(), st, z: None, zb: None, nodes: None, secs, x: vec![] }
+        Out { arm: arm.to_string(), st, z: None, zb: None, nodes: None, secs, x: vec![], stop: String::new() }
     }
 }
 
@@ -201,6 +204,7 @@ pub fn run(m: &Model, a: &Arm, tau: f64, mem: Option<f64>) -> Result<Out, String
         nodes: r.nodes,
         secs: t0.elapsed().as_secs_f64(),
         x: if r.feasible { r.sol.x } else { vec![] },
+        stop: r.stop.to_string(),
     })
 }
 

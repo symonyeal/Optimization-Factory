@@ -86,8 +86,10 @@ fn stem(p: &str) -> String {
 }
 
 /// Race the arms on one file: spawn each, end the race at a replayed proof or the shared
-/// deadline, and combine the reports. `mem` MB is the instance's
-/// budget, split evenly among the SCIP arms (HiGHS takes no memory limit).
+/// deadline, and combine the reports. `mem` MB is the instance's budget, split evenly among the
+/// SCIP arms (HiGHS takes no memory limit). When every SCIP arm has stopped at its memory limit
+/// with at least a tenth of the time left, the first SCIP arm runs again, once, with the whole
+/// budget: the share was too small for this model, and the stopped arms no longer hold memory.
 fn race(
     path: &Path,
     name: &str,
@@ -101,9 +103,9 @@ fn race(
     // Allow one reporting interval for the worker and another for termination.
     let cleanup = (tau * 0.2).min(0.05);
     let reserve = cleanup + (tau * 0.25).min(0.25);
-    let mem = mem.map(|mb| mb / arms.iter().filter(|a| a.engine == "scip").count().max(1) as f64);
+    let share = mem.map(|mb| mb / arms.iter().filter(|a| a.engine == "scip").count().max(1) as f64);
     // CP-SAT reads its model on standard input; the other engines are this binary's `arm`.
-    let spawn = |a: &Arm| -> Result<Child, String> {
+    let spawn = |a: &Arm, mem: Option<f64>| -> Result<Child, String> {
         let tau = tau - t0.elapsed().as_secs_f64() - reserve;
         if tau <= 0.0 {
             return Err("deadline before worker launch".into());
@@ -135,12 +137,10 @@ fn race(
         }
         Ok(ch)
     };
+    type Kid = Option<(Child, Option<std::thread::JoinHandle<String>>)>;
     // An arm that cannot start (no integer form for CP-SAT, no interpreter) reports Error at once.
-    let mut outs: Vec<Option<Out>> = vec![None; arms.len()];
-    let mut kids: Vec<Option<(Child, Option<std::thread::JoinHandle<String>>)>> = arms
-        .iter()
-        .zip(&mut outs)
-        .map(|(a, o)| match spawn(a) {
+    let start = |a: &Arm, mem: Option<f64>, o: &mut Option<Out>| -> Kid {
+        match spawn(a, mem) {
             Ok(mut ch) => {
                 // Drain stdout on its own thread, which ends when the arm exits: a large point
                 // would otherwise fill the pipe and block the arm.
@@ -157,8 +157,12 @@ fn race(
                 *o = Some(Out::lost(&a.name, St::Error, 0.0));
                 None
             }
-        })
-        .collect();
+        }
+    };
+    let mut arms = arms.to_vec();
+    let mut outs: Vec<Option<Out>> = vec![None; arms.len()];
+    let mut kids: Vec<Kid> = arms.iter().zip(&mut outs).map(|(a, o)| start(a, share, o)).collect();
+    let mut again = mem.filter(|_| share != mem);
     let mut over = false;
     while !over && outs.iter().any(Option::is_none) {
         let left = tau - cleanup - t0.elapsed().as_secs_f64();
@@ -186,9 +190,22 @@ fn race(
             over = join(name, m, outs.iter().flatten().cloned().collect(), secs).0.st.proof();
         }
         over |= secs >= tau - cleanup;
+        let scip = || arms.iter().zip(&outs).filter(|(a, _)| a.engine == "scip");
+        let short = scip().next().is_some()
+            && scip().all(|(_, o)| o.as_ref().is_some_and(|o| o.stop == "memory"))
+            && tau - secs >= 0.1 * tau;
+        if let (false, true, Some(mb)) = (over, short, again) {
+            let mut a = scip().next().unwrap().0.clone();
+            a.name += "-mem";
+            let mut o = None;
+            kids.push(start(&a, Some(mb), &mut o));
+            arms.push(a);
+            outs.push(o);
+            again = None;
+        }
     }
     let secs = t0.elapsed().as_secs_f64();
-    for (k, (o, a)) in kids.into_iter().zip(outs.iter_mut().zip(arms)) {
+    for (k, (o, a)) in kids.into_iter().zip(outs.iter_mut().zip(&arms)) {
         if let Some((mut ch, _)) = k.filter(|_| o.is_none()) {
             if std::env::var_os("MIP_TRACE").is_some() {
                 let record = format!("{} stop", ch.id());
@@ -352,6 +369,9 @@ fn report(rows: &[Verdict], r: &HashMap<String, Ref>, tau: f64) {
     wins.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(b.0)));
     println!("{}", serde_json::to_string(&tally(&g, tau)).unwrap());
     println!("proofs by arm: {wins:?}");
+    let short: Vec<&str> =
+        rows.iter().filter(|v| v.arms.iter().any(|a| a.stop == "memory")).map(|v| v.name.as_str()).collect();
+    println!("memory limit stopped an arm on {} instances: {short:?}", short.len());
     let mut by: HashMap<&str, Vec<(f64, Grade)>> = HashMap::new();
     for (v, g) in rows.iter().zip(g) {
         by.entry(v.rule.as_deref().unwrap_or("default")).or_default().push(g);

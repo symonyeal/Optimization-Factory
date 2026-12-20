@@ -156,7 +156,9 @@ impl Default for Options<'_> {
     }
 }
 
-/// HiGHS model status code (-1 for a rejected setup), primal availability and MIP statistics.
+/// HiGHS model status code (-1 for a rejected setup), primal availability, MIP statistics, and
+/// `stop`, the limit that ended the solve in the engine's words: time, memory, nodes, gap,
+/// iterations, solutions, bound, target, restarts or interrupt; empty when the engine finished.
 #[derive(Debug)]
 pub struct Run {
     pub sol: crate::Sol,
@@ -164,6 +166,7 @@ pub struct Run {
     pub gap: f64,
     pub code: i32,
     pub feasible: bool,
+    pub stop: &'static str,
 }
 
 impl crate::Model {
@@ -302,14 +305,14 @@ fn solve(m: &crate::Model, opts: &Options<'_>) -> Run {
     let mut s = Sol { st: Status::Error(2), obj: f64::NAN, bound: f64::NAN, x: vec![], y: vec![] };
     let qr = q.as_ref().map(|(a, b, c)| (&a[..], &b[..], &c[..]));
     if !h.pass(sense, m.c0 * w, &c, &m.l, &m.u, &m.lo, &m.hi, &m.p, &m.j, &m.a, &integ, qr) {
-        return Run { sol: s, nodes: None, gap: f64::NAN, code: -1, feasible: false };
+        return Run { sol: s, nodes: None, gap: f64::NAN, code: -1, feasible: false, stop: "" };
     }
     if let Some(x) = opts.start {
         assert_eq!(x.len(), m.n(), "a start gives every column");
         let null = std::ptr::null();
         // SAFETY: the model is loaded and x has exactly n entries. All other vectors are optional.
         if unsafe { highs_sys::Highs_setSolution(h.0, x.as_ptr(), null, null, null) } < 0 {
-            return Run { sol: s, nodes: None, gap: f64::NAN, code: -1, feasible: false };
+            return Run { sol: s, nodes: None, gap: f64::NAN, code: -1, feasible: false, stop: "" };
         }
     }
     let ms = h.run();
@@ -346,7 +349,17 @@ fn solve(m: &crate::Model, opts: &Options<'_>) -> Run {
         && unsafe { highs_sys::Highs_getInt64InfoValue(h.0, c"mip_node_count".as_ptr(), &mut count) } == 0
         && count >= 0)
         .then_some(count);
-    Run { sol: s, code: ms, feasible, nodes, gap: if mip { h.info("mip_gap") } else { f64::NAN } }
+    let stop = match ms {
+        11 => "bound",
+        12 => "target",
+        13 => "time",
+        14 => "iterations",
+        16 => "solutions",
+        17 | 19 => "interrupt",
+        18 => "memory",
+        _ => "",
+    };
+    Run { sol: s, code: ms, feasible, nodes, gap: if mip { h.info("mip_gap") } else { f64::NAN }, stop }
 }
 
 /// Q₀ as HiGHS's lower-triangular Hessian: v x_j x_k adds 2v to Q_jj when j = k, else v to

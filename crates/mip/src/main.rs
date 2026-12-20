@@ -46,6 +46,11 @@ impl Flags {
         self.0.get(k).map_or(Ok(d), |v| v.parse().map_err(|_| format!("-{k}: invalid value {v}")))
     }
 
+    fn cap(&self, default: f64) -> Result<f64, String> {
+        let t = self.num("t", default)?;
+        if t.is_finite() && t > 0.0 { Ok(t) } else { Err("expected positive finite time limit".into()) }
+    }
+
     fn get(&self, k: &str) -> Option<&str> {
         self.0.get(k).map(String::as_str)
     }
@@ -80,16 +85,29 @@ fn stem(p: &str) -> String {
     f.strip_suffix(".mps").unwrap_or(f).to_string()
 }
 
-/// Race the arms on one file: spawn each, end the race at the first proof or at tau plus a grace
-/// period (the arms stop themselves at tau), and combine the reports. `mem` MB is the instance's
+/// Race the arms on one file: spawn each, end the race at a replayed proof or the shared
+/// deadline, and combine the reports. `mem` MB is the instance's
 /// budget, split evenly among the SCIP arms (HiGHS takes no memory limit).
-fn race(path: &Path, name: &str, m: &Model, arms: &[Arm], tau: f64, mem: Option<f64>) -> (Verdict, Option<Vec<f64>>) {
+fn race(
+    path: &Path,
+    name: &str,
+    m: &Model,
+    arms: &[Arm],
+    tau: f64,
+    mem: Option<f64>,
+    t0: Instant,
+) -> (Verdict, Option<Vec<f64>>) {
     let exe = std::env::current_exe().expect("own path");
-    let t0 = Instant::now();
-    let grace = 5.0 + 0.05 * tau;
+    // Allow one reporting interval for the worker and another for termination.
+    let cleanup = (tau * 0.2).min(0.05);
+    let reserve = cleanup + (tau * 0.25).min(0.25);
     let mem = mem.map(|mb| mb / arms.iter().filter(|a| a.engine == "scip").count().max(1) as f64);
     // CP-SAT reads its model on standard input; the other engines are this binary's `arm`.
     let spawn = |a: &Arm| -> Result<Child, String> {
+        let tau = tau - t0.elapsed().as_secs_f64() - reserve;
+        if tau <= 0.0 {
+            return Err("deadline before worker launch".into());
+        }
         let (mut c, d) = if a.engine == "cpsat" {
             let (c, d) = mip::cpsat(m, a, tau)?;
             (c, Some(d))
@@ -101,12 +119,17 @@ fn race(path: &Path, name: &str, m: &Model, arms: &[Arm], tau: f64, mem: Option<
             }
             (c, None)
         };
+        let trace = std::env::var_os("MIP_TRACE").is_some();
         let mut ch = c
             .stdin(if d.is_some() { Stdio::piped() } else { Stdio::null() })
             .stdout(Stdio::piped())
-            .stderr(Stdio::null())
+            .stderr(if trace { Stdio::inherit() } else { Stdio::null() })
             .spawn()
             .map_err(|e| e.to_string())?;
+        if trace {
+            let record = format!("{} spawn {} {mem:?}", ch.id(), serde_json::to_string(a).unwrap());
+            eprintln!("{record}");
+        }
         if let (Some(d), Some(mut si)) = (d, ch.stdin.take()) {
             std::thread::spawn(move || si.write_all(d.as_bytes()));
         }
@@ -138,30 +161,51 @@ fn race(path: &Path, name: &str, m: &Model, arms: &[Arm], tau: f64, mem: Option<
         .collect();
     let mut over = false;
     while !over && outs.iter().any(Option::is_none) {
-        std::thread::sleep(Duration::from_millis(20));
+        let left = tau - cleanup - t0.elapsed().as_secs_f64();
+        std::thread::sleep(Duration::from_secs_f64(left.clamp(0.0, 0.02)));
         let secs = t0.elapsed().as_secs_f64();
+        let mut proof = false;
         for (i, k) in kids.iter_mut().enumerate() {
             let Some((ch, h)) = k else { continue };
-            if h.as_ref().is_some_and(|h| h.is_finished()) {
+            if h.as_ref().is_some_and(|h| h.is_finished()) && ch.try_wait().ok().flatten().is_some() {
                 let t = h.take().unwrap().join().unwrap_or_default();
-                let _ = ch.wait();
+                let status = ch.wait();
+                if std::env::var_os("MIP_TRACE").is_some() {
+                    let record = format!("{} exit {status:?}", ch.id());
+                    eprintln!("{record}");
+                }
                 let o = serde_json::from_str::<Out>(t.trim())
+                    .ok()
+                    .filter(|o| o.arm == arms[i].name && status.is_ok_and(|s| s.success()))
                     .map_or(Out::lost(&arms[i].name, St::Error, secs), |o| Out { secs, ..o });
-                over |= o.st.proof();
+                proof |= o.st.proof();
                 outs[i] = Some(o);
             }
         }
-        over |= secs > tau + grace;
+        if proof {
+            over = join(name, m, outs.iter().flatten().cloned().collect(), secs).0.st.proof();
+        }
+        over |= secs >= tau - cleanup;
     }
     let secs = t0.elapsed().as_secs_f64();
     for (k, (o, a)) in kids.into_iter().zip(outs.iter_mut().zip(arms)) {
         if let Some((mut ch, _)) = k.filter(|_| o.is_none()) {
+            if std::env::var_os("MIP_TRACE").is_some() {
+                let record = format!("{} stop", ch.id());
+                eprintln!("{record}");
+            }
             let _ = ch.kill();
-            let _ = ch.wait();
+            let status = ch.wait();
+            if std::env::var_os("MIP_TRACE").is_some() {
+                let record = format!("{} cancelled {status:?}", ch.id());
+                eprintln!("{record}");
+            }
             *o = Some(Out::lost(&a.name, St::Killed, secs));
         }
     }
-    join(name, m, outs.into_iter().map(Option::unwrap).collect(), secs)
+    let (mut v, x) = join(name, m, outs.into_iter().map(Option::unwrap).collect(), secs);
+    v.secs = t0.elapsed().as_secs_f64();
+    (v, x)
 }
 
 fn parse(path: &Path) -> Result<Model, String> {
@@ -207,6 +251,10 @@ fn arm(rest: &[String]) -> Result<(), String> {
     let tau: f64 = seconds.parse().map_err(|_| "seconds")?;
     let arm: Arm = serde_json::from_str(json).map_err(|e| e.to_string())?;
     let m = parse(Path::new(path))?;
+    if std::env::var_os("MIP_TRACE").is_some() {
+        let record = format!("{} read {}", std::process::id(), t0.elapsed().as_secs_f64());
+        eprintln!("{record}");
+    }
     let left = (tau - t0.elapsed().as_secs_f64()).max(0.0);
     let o = mip::run(&m, &arm, left, mem)?;
     println!("{}", serde_json::to_string(&o).unwrap());
@@ -217,11 +265,12 @@ fn solve(rest: &[String]) -> Result<(), String> {
     let (pos, f) = Flags::parse(rest)?;
     let path = Path::new(pos.first().ok_or("missing FILE")?);
     let rules = rules(&f)?;
+    let t0 = Instant::now();
     let m = parse(path)?;
     let (rule, arms) = choose(&rules, &m, f.num("k", cores())?);
     let name = stem(&path.to_string_lossy());
     let (mut v, x) =
-        race(path, &name, &m, &arms, f.num("t", 3600.0)?, Some(f.num::<f64>("m", 0.0)?).filter(|&v| v > 0.0));
+        race(path, &name, &m, &arms, f.cap(3600.0)?, Some(f.num::<f64>("m", 0.0)?).filter(|&v| v > 0.0), t0);
     v.rule = Some(rule);
     println!("{}", serde_json::to_string_pretty(&v).unwrap());
     if let (Some(o), Some(x)) = (f.get("o"), x) {
@@ -321,7 +370,7 @@ fn bench(rest: &[String]) -> Result<(), String> {
     let dir = PathBuf::from(pos.first().ok_or("missing DIR")?);
     let r = solu(&read(f.get("s").ok_or("missing -s")?)?);
     let out = PathBuf::from(f.get("o").ok_or("missing -o")?);
-    let (c, tau) = (f.num("c", cores())?, f.num("t", 7200.0)?);
+    let (c, tau) = (f.num("c", cores())?, f.cap(7200.0)?);
     let rules = rules(&f)?;
     let k = f.num("k", c.min(4))?;
     let mem = f.num::<f64>("m", 0.0)?;
@@ -356,10 +405,11 @@ fn bench(rest: &[String]) -> Result<(), String> {
                         eprintln!("{name}: no file in {}", dir.display());
                         continue;
                     };
+                    let t0 = Instant::now();
                     let (v, _) = match parse(&path) {
                         Ok(m) => {
                             let (rule, arms) = choose(&rules, &m, k);
-                            let (mut v, x) = race(&path, name, &m, &arms, tau, mem);
+                            let (mut v, x) = race(&path, name, &m, &arms, tau, mem, t0);
                             v.rule = Some(rule);
                             (v, x)
                         }
@@ -373,7 +423,7 @@ fn bench(rest: &[String]) -> Result<(), String> {
                                     z: None,
                                     zb: None,
                                     gap: None,
-                                    secs: 0.0,
+                                    secs: t0.elapsed().as_secs_f64(),
                                     winner: None,
                                     rule: None,
                                     arms: vec![],

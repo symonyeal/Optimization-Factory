@@ -307,3 +307,62 @@ fn cpsat_arm_solves_the_integer_form() {
     assert_ne!(v.st, St::Conflict);
     assert!(p.is_some());
 }
+#[test]
+fn conservative_closure() {
+    let mut m = Model::new(false);
+    let z = 6742.200023999964;
+    m.c0 = z;
+    m.bin(1.0);
+    let (v, _) = join("gap", &m, vec![out("h", St::Optimal, Some(z), Some(6741.539581721627), &[0.0])], 1.0);
+    assert_eq!(v.st, St::Limit);
+    assert_eq!(grade(&v, Ref::Opt(6741.38002393972)), Grade::Unsolved);
+    for z in [0.0, -1.0, 1.0] {
+        m.c0 = z;
+        for max in [false, true] {
+            m.max = max;
+            let a = out("ok", St::Limit, Some(z), Some(z + if max { 1.0 } else { -1.0 }), &[0.0]);
+            let b = out("bad", St::Limit, Some(z), Some(z), &[0.1]);
+            let (v, x) = join("open", &m, vec![a, b], 1.0);
+            assert_eq!((v.st, v.arms[1].st), (St::Limit, St::Conflict));
+            assert_eq!(x.unwrap(), [0.0]);
+            let b = z + if max { -1e-5 } else { 1e-5 };
+            for a in [
+                out("a", St::Optimal, Some(z), Some(z), &[]),
+                out("a", St::Limit, Some(z), Some(b), &[0.0]),
+                out("a", St::Optimal, Some(z), Some(f64::NAN), &[0.0]),
+            ] {
+                assert_eq!(join("bad", &m, vec![a], 1.0).0.st, St::Conflict);
+            }
+        }
+    }
+}
+
+#[test]
+fn false_proofs() {
+    let m = knap();
+    let (mut v, _) =
+        join("k", &m, vec![out("a", St::Infeasible, None, None, &[]), out("b", St::Unbounded, None, None, &[])], 1.0);
+    assert_eq!(v.st, St::Conflict);
+    v.st = St::Optimal;
+    assert_eq!(grade(&v, Ref::Opt(20.0)), Grade::Wrong);
+}
+
+#[test]
+fn contradictory_reports_block_proofs() {
+    let mut m = Model::new(false);
+    m.bin(1.0);
+    for proof in [out("p", St::Infeasible, None, None, &[]), out("p", St::Optimal, Some(1.0), Some(1.0), &[1.0])] {
+        for z in [None, Some(1.0)] {
+            let a = out("a", St::Limit, z, Some(0.0), &[0.0]);
+            for pair in [vec![a.clone(), proof.clone()], vec![proof.clone(), a]] {
+                assert_eq!(join("x", &m, pair, 1.0).0.st, St::Conflict);
+            }
+        }
+    }
+}
+
+#[test]
+fn unbounded_with_a_finite_dual_bound() {
+    let a = out("a", St::Unbounded, None, Some(0.0), &[]);
+    assert_eq!(join("k", &knap(), vec![a], 1.0).0.st, St::Conflict);
+}

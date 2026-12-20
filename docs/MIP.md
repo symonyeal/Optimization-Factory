@@ -34,16 +34,23 @@ An arm's dual bound is a bound on the original model's optimum, whatever that ar
   1.0e-6, which is 6e-12 relative),
   and the objective recomputed from x equal to the arm's report within 1e-6 · max(1, |z|);
 - the dual bound is the best zb (largest s·zb) among arms that ended at a limit or an optimum;
-- the instance closes when |z − zb| / max(1, |z|) ≤ 1e-4, even when no single arm
+- the instance closes when |z − zb| / max(1, |z|) ≤ 1e-9, even when no single arm
   closed it. The verdict then names no winner, and the summary counts it as `(joint)`.
 
-An incumbent that fails replay, an infeasibility claim beside a replayed incumbent, a dual bound beyond a
-replayed incumbent, or an optimality claim that does not survive the combination makes the verdict a
-`conflict`. A conflict always grades as wrong.
+An infeasible limit point marks that arm as `conflict` and excludes its point and bound.
+A feasible vector with a missing or inconsistent value, a failed proof replay, incompatible proof claims or a dual bound crossing a replayed point by more
+than the feasibility tolerance makes the verdict a conflict. A verdict conflict grades as wrong.
+An open numerical gap remains unsolved. Numerical closure does not certify an exact optimum.
 
-The race stops when an arm finishes with a proof. Otherwise each arm stops itself at the time limit,
-and the parent kills any arm still running after the limit plus a grace period of 5 s + 5% of the limit.
-A killed arm contributes nothing, so its bounds are lost.
+The parent checks completed reports together before stopping on a proof. The instance clock starts
+before the parent reads the model. Worker budgets reserve up to 250 ms for reporting and 50 ms
+for cleanup. The parent requests termination before the deadline. A killed arm contributes no
+bounds. Parsing, process creation, polling, cleanup and replay can exceed the requested limit.
+
+Set `MIP_TRACE=1` for diagnostic stderr records keyed by process ID. Capture receipt times on
+one monotonic clock and drain stderr continuously. SCIP emits up to 512 progress events per arm.
+Concurrent writes can interleave. Treat malformed records and absent events as missing. A point
+event precedes validation. Only replay on the original model can validate that point.
 
 ## Default arms
 
@@ -63,7 +70,7 @@ names (HiGHS options; SCIP parameters, plus `heuristics`, `presolving` and `sepa
 | 8 | highs-s2 | HiGHS | random_seed 2 |
 | 9+ | scip-perm*i*, i = 8, 9, … | SCIP | permutation seed i, seed shift i |
 
-The order is a starting hypothesis. It is not tuned yet. Every arm solves at a relative gap of 1e-4.
+The order is a starting hypothesis. It is not tuned yet. Native MIP arms request relative gap 1e-9 and absolute gap zero by default.
 A portfolio file (`-p`) replaces the default: either a list of arms, the same JSON as `mip portfolio`
 prints, or a list of rules ([next section](#rules-on-the-constraint-hypergraph)). This file is the
 interface for agentic tuning ([below](#agentic-tuning)).
@@ -206,9 +213,9 @@ the large instances. Give each concurrent instance enough RAM (`-m`), or lower �
 `mip summary` and the end of `mip bench` print the tally. Every instance gets one grade against its
 `.solu` entry (`=opt=`, `=best=`, `=inf=`, `=unbd=` or `=unkn=`):
 
-- **wrong**: a conflict, or a result that contradicts the reference. With t(o) = max(1, |o|):
+- **wrong**: a conflict, an optimal verdict missing a finite point value or bound or exceeding a relative gap of 1e-4, or a result that contradicts the reference. With t(o) = max(1, |o|):
   - `=opt= o`: an incumbent better than o by more than 1e-6 · t(o); a dual bound beyond o by more than
-    (1e-4 + 1e-6) · t(o); an infeasible or unbounded claim; an optimal verdict more than 1e-4 from o.
+    (1e-4 + 1e-6) · t(o); an infeasible or unbounded claim; an optimal verdict with |z − o| above 1e-4 · t(z).
   - `=best= o`: a dual bound beyond o as above; an infeasible or unbounded claim.
   - `=inf=`: any incumbent, or an optimal or unbounded claim.
   - `=unbd=`: an optimal or infeasible claim.
@@ -216,7 +223,7 @@ the large instances. Give each concurrent instance enough RAM (`-m`), or lower �
 - **unsolved**: everything else (limit, killed, error).
 
 The time measure is the shifted geometric mean, shift 10 s. An unsolved or wrong instance counts at
-the time limit. Times are wall seconds per instance from spawning the arms to the verdict, including MPS
+the time limit. Times are wall seconds per instance from the parent read through the verdict, including MPS
 parsing in each arm. The summary also counts proofs by winning arm, which feeds arm selection.
 
 Report the CPU, cores, k, time limit, memory, the `.solu` version, the factory commit and `sha256.txt`
@@ -271,6 +278,14 @@ The agentic methods in [Agentic MIP](AGENTIC-MIP.md) fit here at three points. N
 3. **Reformulation and inference.** A detector or propagator such as `lp::probe` runs before the arms
    start. It must keep every original row, and incumbents still replay on the original model. The probe
    stays opt-in until a paired run shows a net gain.
+
+## Allocation check
+
+On six held-out development families outside the benchmark, the first four arms and the first
+two each returned six limits and zero wrong grades at five seconds. Both had 5000 MB for SCIP
+and ran one instance at a time. Four arms returned five replayed incumbents and two arms
+returned four. The smaller portfolio used less CPU time. Neither configuration consistently
+met the external deadline. This small comparison leaves the default arm order unchanged.
 
 ## Next steps
 

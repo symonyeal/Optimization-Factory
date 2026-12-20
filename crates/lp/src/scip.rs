@@ -111,11 +111,22 @@ pub fn solve(m: &Model, o: &Options<'_>) -> Run {
         // A rejected start (infeasible, or worse than none) is not an error.
         let _ = s.add_sol(z);
     }
+    let trace = std::env::var_os("MIP_TRACE").is_some();
+    if trace {
+        s.add(eventhdlr(Progress { left: 512, c0: m.c0 }).name("timeline"));
+        let record = format!("{} solve", std::process::id());
+        eprintln!("{record}");
+    }
     let r = s.solve();
+    if trace {
+        let record = format!("{} scip {:?}", std::process::id(), r.status());
+        eprintln!("{record}");
+    }
     let st = match r.status() {
         St::Optimal => Status::Optimal,
         St::Infeasible => Status::Infeasible,
-        St::Unbounded | St::Inforunbd => Status::Unbounded,
+        St::Unbounded => Status::Unbounded,
+        St::Inforunbd => Status::Error(-1),
         St::NodeLimit
         | St::TotalNodeLimit
         | St::StallNodeLimit
@@ -143,4 +154,68 @@ pub fn solve(m: &Model, o: &Options<'_>) -> Run {
     let gap = if feasible { (out.obj - out.bound).abs() / out.obj.abs().max(1e-10) } else { f64::NAN };
     let code = if matches!(st, Status::Error(_)) { -1 } else { 0 };
     Run { sol: out, nodes: mip.then_some(r.n_nodes() as i64), gap, code, feasible }
+}
+
+/// Bounded callback stream. Coordinates are those of the original objective.
+struct Progress {
+    left: usize,
+    c0: f64,
+}
+
+impl russcip::Eventhdlr for Progress {
+    fn get_type(&self) -> russcip::EventMask {
+        use russcip::EventMask as E;
+        E::NODE_FOCUSED
+            | E::NODE_SOLVED
+            | E::FIRST_LP_SOLVED
+            | E::BEST_SOL_FOUND
+            | E::DUAL_BOUND_IMPROVED
+            | E::PRESOLVE_ROUND
+    }
+
+    fn execute(&mut self, m: russcip::Model<russcip::Solving>, _: russcip::SCIPEventhdlr, e: russcip::Event) {
+        use russcip::EventMask as E;
+        if self.left == 0 {
+            return;
+        }
+        let kind = e.event_type();
+        let pid = std::process::id();
+        if kind == E::PRESOLVE_ROUND {
+            let record = format!("{pid} presolve");
+            eprintln!("{record}");
+        } else if kind == E::BEST_SOL_FOUND {
+            if let Some(x) = m.best_sol() {
+                let record = format!("{pid} point {}", x.obj_val() + self.c0);
+                eprintln!("{record}");
+            }
+        } else if kind == E::DUAL_BOUND_IMPROVED {
+            let record = format!("{pid} bound {}", m.best_bound() + self.c0);
+            eprintln!("{record}");
+        } else {
+            // SAFETY: node and LP callbacks execute synchronously during solving.
+            let depth = unsafe { scip_sys::SCIPgetDepth(m.scip_ptr()) };
+            if depth != 0 {
+                return;
+            }
+            let tag = if kind == E::NODE_FOCUSED {
+                "root"
+            } else if kind == E::FIRST_LP_SOLVED {
+                "root_lp"
+            } else {
+                "root_end"
+            };
+            // SAFETY: the first LP event has a current LP. Transform back before adding the external offset.
+            let value = if kind == E::FIRST_LP_SOLVED {
+                unsafe { scip_sys::SCIPretransformObj(m.scip_ptr(), scip_sys::SCIPgetLPObjval(m.scip_ptr())) }
+            } else {
+                m.best_bound()
+            };
+            // SAFETY: SCIP owns the live solving context throughout this callback.
+            let (runs, pre) =
+                unsafe { (scip_sys::SCIPgetNRuns(m.scip_ptr()), scip_sys::SCIPgetPresolvingTime(m.scip_ptr())) };
+            let record = format!("{pid} {tag} {} {} {runs} {pre}", value + self.c0, m.n_nodes());
+            eprintln!("{record}");
+        }
+        self.left -= 1;
+    }
 }

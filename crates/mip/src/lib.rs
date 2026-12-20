@@ -2,7 +2,7 @@
 //! its own process; the first proof ends the race. Engines: HiGHS and SCIP on any model, CP-SAT on
 //! the integer form of a model (ip.rs), and a SAT solver on pure binary models (sat.rs). Every arm solves the same
 //! original model, so the arms' results combine: the best replayed incumbent is a primal bound and
-//! the best dual bound of any arm is valid, and the instance closes when the two meet within GAP
+//! the best dual bound of any arm is valid, and the instance closes when the two meet within CLOSE
 //! even if no single arm closed it. docs/MIP.md gives the design and the benchmark protocol.
 //!
 //! Legend
@@ -10,7 +10,7 @@
 //!   z ...... objective of a replayed incumbent     zb ..... dual bound (a lower bound when minimising)
 //!   s ...... +1 minimising, -1 maximising, so s z is minimised and s zb <= s z
 //!   tau .... seconds per instance; every arm runs at most tau
-//!   gap .... |z - zb| / max(1, |z|); an instance closes at gap <= GAP
+//!   gap .... |z - zb| / max(1, |z|); an instance closes at gap <= CLOSE
 
 use std::collections::HashMap;
 
@@ -24,8 +24,10 @@ mod shape;
 pub use cpsat::cpsat;
 pub use shape::{Rule, Shape, pick, plan, shape};
 
-/// The relative gap that closes an instance (MIPLIB's benchmark rule).
+/// The relative gap used in scoring (MIPLIB's benchmark rule).
 pub const GAP: f64 = 1e-4;
+/// Numerical search tolerance, separate from historical scoring.
+const CLOSE: f64 = 1e-9;
 /// The largest violation of a replayed incumbent (see `viol`).
 pub const FEAS: f64 = 1e-6;
 
@@ -40,7 +42,7 @@ pub fn viol(m: &Model, x: &[f64]) -> f64 {
         r.max(miss(m.l[j], x[j], m.u[j]))
     });
     let ax = m.ax(x);
-    let row = (0..m.m()).map(|i| miss(m.lo[i], ax[i], m.hi[i]));
+    let row = (0..m.m()).map(|i| if ax[i].is_finite() { miss(m.lo[i], ax[i], m.hi[i]) } else { f64::INFINITY });
     col.chain(row).fold(0.0, |a, b| if b > a { b } else { a })
 }
 
@@ -154,7 +156,7 @@ impl Out {
     }
 }
 
-/// Solve m with arm a for tau seconds at gap GAP; `mem` caps SCIP's memory in MB. A `cpsat` arm
+/// Solve m with arm a for tau seconds at gap CLOSE; `mem` caps SCIP's memory in MB. A `cpsat` arm
 /// runs in Python instead, through `cpsat`.
 pub fn run(m: &Model, a: &Arm, tau: f64, mem: Option<f64>) -> Result<Out, String> {
     a.check()?;
@@ -169,7 +171,19 @@ pub fn run(m: &Model, a: &Arm, tau: f64, mem: Option<f64>) -> Result<Out, String
         set.push(("limits/memory".to_string(), mb.to_string()));
     }
     let t0 = std::time::Instant::now();
-    let r = m.run(b, &Options { time: tau, gap: GAP, set: &set, ..Options::default() });
+    let r = m.run(b, &Options { time: tau, gap: CLOSE, absolute: Some(0.0), set: &set, ..Options::default() });
+    if std::env::var_os("MIP_TRACE").is_some() {
+        let record = format!(
+            "{} result {} {:?} {} {} {:?}",
+            std::process::id(),
+            r.code,
+            r.sol.st,
+            r.sol.obj,
+            r.sol.bound,
+            r.nodes
+        );
+        eprintln!("{record}");
+    }
     let st = match r.sol.st {
         Status::Optimal => St::Optimal,
         Status::Infeasible => St::Infeasible,
@@ -218,15 +232,60 @@ pub fn gap(z: f64, zb: f64) -> f64 {
 pub fn join(name: &str, m: &Model, mut outs: Vec<Out>, secs: f64) -> (Verdict, Option<Vec<f64>>) {
     let s = if m.max { -1.0 } else { 1.0 };
     let mut best: Option<(f64, Vec<f64>)> = None;
+    let mut conflict = false;
     for o in &mut outs {
-        if o.x.is_empty() {
+        let proof = o.st.proof();
+        let invalid = o.zb.is_some_and(|b| !b.is_finite())
+            || o.st == St::Conflict
+            || (o.st == St::Unbounded && o.zb.is_some())
+            || (o.st == St::Optimal && o.zb.is_none())
+            || (o.st == St::Infeasible && (o.z.is_some() || !o.x.is_empty()));
+        if invalid {
+            conflict = true;
+            o.st = St::Conflict;
+            o.x.clear();
             continue;
         }
-        let ok = o.x.len() == m.n() && o.x.iter().all(|v| v.is_finite()) && viol(m, &o.x) <= FEAS;
-        let z = m.obj(&o.x);
-        if !ok || o.z.is_none_or(|r| (r - z).abs() > FEAS * z.abs().max(1.0)) {
-            o.st = St::Conflict;
+        if o.x.is_empty() && o.z.is_none() && o.st != St::Optimal {
             continue;
+        }
+        let valid = o.x.len() == m.n() && o.x.iter().all(|v| v.is_finite());
+        let z = if valid { m.obj(&o.x) } else { f64::NAN };
+        let feasible = valid && viol(m, &o.x) <= FEAS;
+        if !z.is_finite() || o.z.is_none_or(|r| !r.is_finite() || (r - z).abs() > FEAS * z.abs().max(1.0)) || !feasible
+        {
+            if valid && std::env::var_os("MIP_TRACE").is_some() {
+                let pid = std::process::id();
+                let tag = &o.arm;
+                for (j, &v) in o.x.iter().enumerate() {
+                    let d = if m.int[j] { (v - v.round()).abs() } else { 0.0 };
+                    if d > FEAS
+                        || v < m.l[j] - FEAS * m.l[j].abs().max(1.0)
+                        || v > m.u[j] + FEAS * m.u[j].abs().max(1.0)
+                    {
+                        let record = format!("{pid} reject {tag} col {j} {v} {} {} {d} {z}", m.l[j], m.u[j]);
+                        eprintln!("{record}");
+                        break;
+                    }
+                }
+                for (i, v) in m.ax(&o.x).into_iter().enumerate() {
+                    let d = (m.lo[i] - v).max(v - m.hi[i]);
+                    if d > FEAS * (if v < m.lo[i] { m.lo[i] } else { m.hi[i] }).abs().max(1.0) {
+                        let record = format!("{pid} reject {tag} row {i} {v} {} {} {d} {z}", m.lo[i], m.hi[i]);
+                        eprintln!("{record}");
+                        break;
+                    }
+                }
+            }
+            // A feasible vector can refute a competing proof even when its reported cost is wrong.
+            conflict |= proof || feasible;
+            o.st = St::Conflict;
+            o.x.clear();
+            continue;
+        }
+        if std::env::var_os("MIP_TRACE").is_some() {
+            let record = format!("{} replay {} {z}", std::process::id(), o.arm);
+            eprintln!("{record}");
         }
         o.z = Some(z);
         if best.as_ref().is_none_or(|(b, _)| s * z < s * b) {
@@ -245,23 +304,22 @@ pub fn join(name: &str, m: &Model, mut outs: Vec<Out>, secs: f64) -> (Verdict, O
     let z = best.as_ref().map(|b| b.0);
     let first = |t: St| outs.iter().filter(|o| o.st == t).min_by(|a, b| a.secs.total_cmp(&b.secs));
     let g = z.zip(zb).map(|(z, zb)| gap(z, zb));
-    let crossed = z.zip(zb).is_some_and(|(z, zb)| s * zb > s * z + FEAS * z.abs().max(1.0) + GAP * z.abs().max(1.0));
-    let (st, winner) = if outs.iter().any(|o| o.st == St::Conflict) || crossed {
-        (St::Conflict, None)
-    } else if let Some(o) = first(St::Infeasible) {
-        if z.is_some() { (St::Conflict, None) } else { (St::Infeasible, Some(o.arm.clone())) }
-    } else if let Some(o) = first(St::Unbounded) {
-        (St::Unbounded, Some(o.arm.clone()))
-    } else if g.is_some_and(|g| g <= GAP) {
-        (St::Optimal, first(St::Optimal).map(|o| o.arm.clone()))
-    } else if first(St::Optimal).is_some() {
-        // An optimality claim whose incumbent or bound did not survive the combination.
-        (St::Conflict, None)
-    } else if outs.iter().all(|o| o.st == St::Error) {
-        (St::Error, None)
-    } else {
-        (St::Limit, None)
-    };
+    let crossed = z.zip(zb).is_some_and(|(z, zb)| s * zb > s * z + FEAS * z.abs().max(1.0));
+    let (st, winner) =
+        if conflict || crossed || (first(St::Unbounded).is_some() && (first(St::Infeasible).is_some() || zb.is_some()))
+        {
+            (St::Conflict, None)
+        } else if let Some(o) = first(St::Infeasible) {
+            if z.is_some() { (St::Conflict, None) } else { (St::Infeasible, Some(o.arm.clone())) }
+        } else if let Some(o) = first(St::Unbounded) {
+            (St::Unbounded, Some(o.arm.clone()))
+        } else if g.is_some_and(|g| g <= CLOSE) {
+            (St::Optimal, first(St::Optimal).map(|o| o.arm.clone()))
+        } else if outs.iter().all(|o| o.st == St::Error) {
+            (St::Error, None)
+        } else {
+            (St::Limit, None)
+        };
     let v = Verdict { name: name.to_string(), max: m.max, st, z, zb, gap: g, secs, winner, rule: None, arms: outs };
     (v, best.map(|b| b.1))
 }
@@ -315,6 +373,8 @@ pub fn grade(v: &Verdict, r: Ref) -> Grade {
     let tol = |o: f64| FEAS * o.abs().max(1.0);
     let beyond_dual = |o: f64| v.zb.is_some_and(|b| s * b > s * o + tol(o) + GAP * o.abs().max(1.0));
     let wrong = v.st == St::Conflict
+        || (v.st == St::Optimal
+            && v.z.zip(v.zb).is_none_or(|(z, b)| !z.is_finite() || !b.is_finite() || gap(z, b) > GAP))
         || match r {
             Ref::Opt(o) => {
                 v.z.is_some_and(|z| s * z < s * o - tol(o))

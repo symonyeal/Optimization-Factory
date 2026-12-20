@@ -176,7 +176,13 @@ impl crate::Model {
         // SAFETY: live handle and NUL-terminated filename. Dimensions come from
         // this same handle, which is not modified between queries and export.
         let (n, m, nz) = unsafe {
-            if Highs_readModel(h.0, path.as_ptr()) != 0 || Highs_getHessianNumNz(h.0) != 0 {
+            let rc = Highs_readModel(h.0, path.as_ptr());
+            if rc > 0 {
+                return Err(
+                    "unsupported MPS: HiGHS reader warning, possible coefficient loss (MILP_LOG=1 for details)",
+                );
+            }
+            if rc < 0 || Highs_getHessianNumNz(h.0) != 0 {
                 return Err("expected a linear model readable without warnings");
             }
             (Highs_getNumCol(h.0), Highs_getNumRow(h.0), Highs_getNumNz(h.0))

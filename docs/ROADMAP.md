@@ -94,8 +94,11 @@ and the engine, versions and input hashes that produced them. Commercial solvers
 
 ### First experiment
 
-**Memory-aware arm planning.** Started 2026-12-19 (f77e57d). Each arm record now names the limit
-that stopped it, and a race whose SCIP arms all stop on memory reruns the first one with the whole
+**Memory-aware arm planning.** Measured 2026-12-20, one run per setting: the rerun passes (6
+solved against 4, 0 wrong, on 79 development models) and stays on. The third setting ran HiGHS
+seeds in place of the missing root-LP arm, and root-LP completion was not recorded; details in
+MIP-FAILURES, finding 1. Started 2026-12-19 (f77e57d). Each arm record now names the limit that
+stopped it, and a race whose SCIP arms all stop on memory reruns the first one with the whole
 budget. The rerun rule has no fitted parameter. Its diagnosis used benchmark models (MIP-FAILURES,
 finding 1), so its effect must be measured on the development models. On the development models
 with more than 1 M nonzeros, compare three settings at the same total memory and core count:

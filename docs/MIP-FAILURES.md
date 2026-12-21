@@ -81,10 +81,44 @@ in the work folder `miplib/stops`.
    lists memory stops.
 2. Done (f77e57d): when every SCIP arm stops at its memory share with a tenth of the time left, the
    race reruns the first SCIP arm once with the whole budget.
-3. Open: on development models above 1 M nonzeros, compare the rerun against one SCIP arm with the
-   whole budget from the start, its freed cores going to another method (finding 2) or to another
-   instance, at the same total memory and core count.
+3. Done (2026-12-20, binary 5e4d6c3): on the 79 collection-only models above 1 M nonzeros where the
+   first SCIP arm stops on memory at 1667 MB within 60 s, three settings ran at `-t 480 -m 5000`,
+   4 arms and 5000 MB per model, 16 processes on the machine at a time:
+
+   | Setting | Solved | Wrong | Incumbent at the end | Shifted geometric mean |
+   | --- | --- | --- | --- | --- |
+   | A: default arms, `-r 0` | 4 | 0 | 7 | 425.7 s |
+   | B: default arms with the rerun | 6 | 0 | 11 | 408.8 s |
+   | C: one SCIP arm with 5000 MB, three HiGHS arms | 6 | 0 | 7 | 418.7 s |
+
+   Solved counts one infeasibility proof (neos-5157194-moruya, by HiGHS in all three). B and C add
+   the same two optimality proofs, supportcase43 and neos-5129192-manaia, both found by SCIP with
+   the whole budget. B's status and incumbent are never worse than A's; it also ends with an
+   incumbent on mining, scpn2 and the two proved models. An arm killed at the deadline reports no
+   incumbent or bound, so the incumbent column is a lower bound on what each setting found. On
+   nb10tb this costs B the dual bound A kept: the HiGHS arm stopped itself in A and was killed in
+   B. C ends with no incumbent on four models where A and B have one: on square31 and zeil it came
+   from scip-heur, which C drops; on fhnw-schedule-pairb400 and sorrell4 it came from the first
+   SCIP arm, which C keeps but which was killed at the deadline. The rerun started on 74 of the
+   79: it hit the deadline on 40, stopped on memory again on 29, failed on 3 and solved 2. In C
+   the single SCIP arm also stopped on memory on 26 models, so 5000 MB is short for a third of this
+   set. B passes the admission rule (0 wrong, two more proofs) and stays the default. Each setting
+   ran once, with one seed; the shifted geometric means differ by about 4 % with no noise
+   estimate. The comparison was not run as the roadmap wrote it: root-LP completion was not
+   recorded, and C gave its freed cores to HiGHS seeds, since the root-LP arm does not exist yet.
+   Two of the 79 passed the 60 s screen limit (63 and 65 s) before their memory stop.
 4. Open: the six models above need more than 5000 MB or a smaller SCIP footprint.
+
+**Found during the comparison.**
+
+- neos-3230376-yser and neos-3230516-zala are `=unbd=` in the reference. SCIP ends presolve with
+  `Inforunbd` and HiGHS with model status 9 (infeasible or unbounded); both map to `error`. In C
+  every arm errs, so the race reports `error`; in A and B the memory-stopped arms make it `limit`.
+  Both were traced in setting C alone. The race needs an infeasible-or-unbounded status and a
+  check that tells the two apart.
+- supportcase31 (`=best=`): in C the SCIP child overflows its main-thread stack (exit 0xC00000FD)
+  at 79 s; B's rerun ends in `error` at 51 s, untraced. The SCIP arms of A and B stopped on memory
+  at about 16 s, before reaching it. A larger stack for SCIP is the likely fix, not yet tested.
 
 ### 2. Zero nodes in two hours (6 models)
 

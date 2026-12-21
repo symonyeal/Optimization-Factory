@@ -5,7 +5,7 @@
 //! docs/MIP.md gives the commands and the benchmark protocol.
 
 use std::collections::{HashMap, HashSet};
-use std::io::{BufRead, Read, Write};
+use std::io::{BufRead, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -161,12 +161,18 @@ fn race(
         match spawn(a, mem) {
             Ok(mut ch) => {
                 // Drain stdout on its own thread, which ends when the arm exits: a large point
-                // would otherwise fill the pipe and block the arm.
-                let mut so = ch.stdout.take().unwrap();
+                // would otherwise fill the pipe and block the arm. Keep the last complete line:
+                // the final report, or the latest streamed point of an arm that did not finish.
+                let mut so = std::io::BufReader::new(ch.stdout.take().unwrap());
                 let h = std::thread::spawn(move || {
-                    let mut s = String::new();
-                    let _ = so.read_to_string(&mut s);
-                    s
+                    let (mut last, mut line) = (String::new(), String::new());
+                    while so.read_line(&mut line).is_ok_and(|k| k > 0) {
+                        if line.ends_with('\n') {
+                            std::mem::swap(&mut last, &mut line);
+                        }
+                        line.clear();
+                    }
+                    last
                 });
                 Some((ch, Some(h)))
             }
@@ -196,10 +202,11 @@ fn race(
                     let record = format!("{} exit {status:?}", ch.id());
                     eprintln!("{record}");
                 }
-                let o = serde_json::from_str::<Out>(t.trim())
-                    .ok()
-                    .filter(|o| o.arm == arms[i].name && status.is_ok_and(|s| s.success()))
-                    .map_or(Out::lost(&arms[i].name, St::Error, secs), |o| Out { secs, ..o });
+                let o = match (reported(&t, &arms[i].name), status.is_ok_and(|s| s.success())) {
+                    (Some(o), true) => Out { secs, ..o },
+                    (o, false) => kept(o, &arms[i].name, St::Error, secs),
+                    (None, true) => Out::lost(&arms[i].name, St::Error, secs),
+                };
                 proof |= o.st.proof();
                 outs[i] = Some(o);
             }
@@ -224,7 +231,7 @@ fn race(
     }
     let secs = t0.elapsed().as_secs_f64();
     for (k, (o, a)) in kids.into_iter().zip(outs.iter_mut().zip(&arms)) {
-        if let Some((mut ch, _)) = k.filter(|_| o.is_none()) {
+        if let Some((mut ch, h)) = k.filter(|_| o.is_none()) {
             if std::env::var_os("MIP_TRACE").is_some() {
                 let record = format!("{} stop", ch.id());
                 eprintln!("{record}");
@@ -235,12 +242,26 @@ fn race(
                 let record = format!("{} cancelled {status:?}", ch.id());
                 eprintln!("{record}");
             }
-            *o = Some(Out::lost(&a.name, St::Killed, secs));
+            // The pipe closes with the process, so the reader ends.
+            let t = h.and_then(|h| h.join().ok()).unwrap_or_default();
+            *o = Some(kept(reported(&t, &a.name), &a.name, St::Killed, secs));
         }
     }
     let (mut v, x) = join(name, m, outs.into_iter().map(Option::unwrap).collect(), secs);
     v.secs = t0.elapsed().as_secs_f64();
     (v, x)
+}
+
+/// Arm `name`'s report in line t, if t is one.
+fn reported(t: &str, name: &str) -> Option<Out> {
+    serde_json::from_str::<Out>(t.trim()).ok().filter(|o| o.arm == name)
+}
+
+/// The outcome st of an arm that did not finish: its last streamed point, if any, without a bound.
+/// The race replays the point like any other.
+fn kept(o: Option<Out>, name: &str, st: St, secs: f64) -> Out {
+    let lost = Out::lost(name, st, secs);
+    o.filter(|o| o.st == St::Limit && o.zb.is_none()).map_or(lost.clone(), |o| Out { z: o.z, x: o.x, ..lost })
 }
 
 fn parse(path: &Path) -> Result<Model, String> {
@@ -263,7 +284,7 @@ fn main() {
 fn cli(a: &[String]) -> Result<(), String> {
     let (cmd, rest) = a.split_first().ok_or("")?;
     match cmd.as_str() {
-        // Child side of a race: FILE ARM_JSON SECONDS [MB]; prints one Out line.
+        // Child side of a race: FILE ARM_JSON SECONDS [MB]; prints Out lines, the final report last.
         "arm" => arm(rest),
         "solve" => solve(rest),
         "bench" => bench(rest),
@@ -296,10 +317,41 @@ fn arm(rest: &[String]) -> Result<(), String> {
         eprintln!("{record}");
     }
     let left = (tau - t0.elapsed().as_secs_f64()).max(0.0);
-    let o = mip::run(&m, &arm, left, mem)?;
+    // The engine hands each improving point to `slot`; a writer prints the latest as a limit report
+    // every STREAM seconds, so a race that kills this arm at its deadline keeps the last point printed.
+    // The final report is the last line. A closed pipe (the race has ended) drops a point silently.
+    let slot: Arc<Mutex<Option<Vec<f64>>>> = Arc::default();
+    let put = slot.clone();
+    let point: lp::Point =
+        Arc::new(move |x: &[f64]| *put.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = Some(x.to_vec()));
+    let done = std::sync::atomic::AtomicBool::new(false);
+    let o = std::thread::scope(|s| {
+        let w = s.spawn(|| {
+            loop {
+                std::thread::park_timeout(Duration::from_secs_f64(STREAM));
+                if done.load(Ordering::Acquire) {
+                    break;
+                }
+                let p = slot.lock().unwrap_or_else(std::sync::PoisonError::into_inner).take();
+                if let Some(x) = p {
+                    let z = Some(m.obj(&x));
+                    let o = Out { z, x, secs: t0.elapsed().as_secs_f64(), ..Out::lost(&arm.name, St::Limit, 0.0) };
+                    let _ = writeln!(std::io::stdout().lock(), "{}", serde_json::to_string(&o).unwrap());
+                }
+            }
+        });
+        // An engine panic (a rejected setting) becomes this arm's error, after the writer stops.
+        let o = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| mip::run(&m, &arm, left, mem, Some(point))));
+        done.store(true, Ordering::Release);
+        w.thread().unpark();
+        o.map_err(|_| format!("arm {}: the engine panicked", arm.name))?
+    })?;
     println!("{}", serde_json::to_string(&o).unwrap());
     Ok(())
 }
+
+/// Seconds between an arm's streamed points.
+const STREAM: f64 = 0.5;
 
 fn solve(rest: &[String]) -> Result<(), String> {
     let (pos, f) = Flags::parse(rest)?;
@@ -512,4 +564,18 @@ fn rerun_switch_takes_only_zero_or_one() {
     assert_eq!((f("0"), f("1")), (Ok(false), Ok(true)));
     assert!(f("yes").is_err());
     assert_eq!(rerun(&Flags::parse(&[]).unwrap().1), Ok(true));
+}
+
+#[test]
+fn an_unfinished_arm_keeps_its_streamed_point_only() {
+    let line = |o: &Out| serde_json::to_string(o).unwrap();
+    let streamed = Out { z: Some(3.0), x: vec![1.0, 2.0], ..Out::lost("a", St::Limit, 1.0) };
+    let k = kept(reported(&line(&streamed), "a"), "a", St::Killed, 9.0);
+    assert_eq!((k.st, k.z, k.x, k.zb, k.secs), (St::Killed, Some(3.0), vec![1.0, 2.0], None, 9.0));
+    // Another arm's line, a cut line, or a report with a bound keeps nothing.
+    assert!(reported(&line(&streamed), "b").is_none());
+    assert!(reported(&line(&streamed)[..10], "a").is_none());
+    let finished = Out { zb: Some(2.0), ..streamed };
+    let k = kept(reported(&line(&finished), "a"), "a", St::Error, 9.0);
+    assert_eq!((k.st, k.z, k.x.len()), (St::Error, None, 0));
 }

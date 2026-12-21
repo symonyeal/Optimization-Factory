@@ -25,7 +25,7 @@ fn every_default_arm_solves() {
     names.dedup();
     assert_eq!(names.len(), 10);
     for a in &arms {
-        let o = run(&m, a, 30.0, Some(1024.0)).unwrap();
+        let o = run(&m, a, 30.0, Some(1024.0), None).unwrap();
         assert_eq!((o.st, o.z), (St::Optimal, Some(20.0)), "{}", a.name);
         assert_eq!(o.x, [4.0, 0.0], "{}", a.name);
     }
@@ -249,12 +249,12 @@ fn empty() -> Model {
 #[test]
 fn sat_arm_proves_optima_and_infeasibility() {
     let arm = Arm::new("sat", "sat", &[]);
-    let o = run(&pack(), &arm, 30.0, None).unwrap();
+    let o = run(&pack(), &arm, 30.0, None, None).unwrap();
     assert_eq!((o.st, o.z, o.zb), (St::Optimal, Some(8.0), Some(8.0)));
     assert_eq!(o.x, [1.0, 0.0, 1.0]);
     let mut m = pack();
     m.ge([(0, 1.0), (1, 1.0), (2, 1.0)], 3.0);
-    assert_eq!(run(&m, &arm, 30.0, None).unwrap().st, St::Infeasible);
+    assert_eq!(run(&m, &arm, 30.0, None, None).unwrap().st, St::Infeasible);
     // Three pigeons, two holes: propagation fixes nothing, so the search itself proves UNSAT.
     let mut h = Model::new(false);
     let x: Vec<Vec<usize>> = (0..3).map(|_| (0..2).map(|_| h.bin(1.0)).collect()).collect();
@@ -265,12 +265,12 @@ fn sat_arm_proves_optima_and_infeasibility() {
         h.le(x.iter().map(|p| (p[k], 1.0)), 1.0);
     }
     assert!(ip::ip(&h).unwrap().fix.iter().all(Option::is_none));
-    assert_eq!(run(&h, &arm, 30.0, None).unwrap().st, St::Infeasible);
-    let o = run(&signs(), &arm, 30.0, None).unwrap();
+    assert_eq!(run(&h, &arm, 30.0, None, None).unwrap().st, St::Infeasible);
+    let o = run(&signs(), &arm, 30.0, None, None).unwrap();
     assert_eq!((o.st, o.z, o.x.as_slice()), (St::Optimal, Some(3.0), &[1.0, 0.0, 0.0, 1.0][..]));
-    assert_eq!(run(&empty(), &arm, 30.0, None).unwrap().st, St::Infeasible);
+    assert_eq!(run(&empty(), &arm, 30.0, None, None).unwrap().st, St::Infeasible);
     // General integers are not the SAT arm's, and it takes no settings.
-    assert!(run(&knap(), &arm, 30.0, None).is_err());
+    assert!(run(&knap(), &arm, 30.0, None, None).is_err());
     assert!(Arm::new("s", "sat", &[("x", "1")]).check().is_err());
 }
 
@@ -398,7 +398,7 @@ fn unbounded_needs_point_and_ray() {
     for (b, st, engine) in [(Backend::Highs, Status::InfOrUnbd, "highs"), (Backend::Scip, Status::Unbounded, "scip")] {
         assert_eq!(m.run(b, &Options { time: 30.0, ..Options::default() }).sol.st, st, "{b:?}");
         let arm = portfolio(10).into_iter().find(|a| a.engine == engine).unwrap();
-        let o = run(&m, &arm, 30.0, None).unwrap();
+        let o = run(&m, &arm, 30.0, None, None).unwrap();
         assert_eq!((o.st, o.ray.len()), (St::Unbounded, 1), "{b:?}");
         assert_eq!(join("u", &m, vec![o.clone()], 1.0).0.st, St::Unbounded, "{b:?}");
         let bad = Out { ray: vec![-1.0], ..o };
@@ -463,7 +463,7 @@ fn an_unproven_claim_with_a_bad_point_is_only_a_limit() {
 fn jump_arm_finds_points_that_replay() {
     let arm = |set: &[(&str, &str)]| Arm::new("j", "jump", set);
     for (m, z) in [(knap(), 20.0), (pack(), 8.0), (signs(), 3.0)] {
-        let o = run(&m, &arm(&[]), 0.5, None).unwrap();
+        let o = run(&m, &arm(&[]), 0.5, None, None).unwrap();
         assert_eq!((o.st, o.z, o.zb), (St::Limit, Some(z), None));
         assert!(viol(&m, &o.x) <= FEAS);
     }
@@ -472,19 +472,19 @@ fn jump_arm_finds_points_that_replay() {
     let mut m = Model::new(false);
     let (x, y) = (m.int(0.0, 10.0, 1.0), m.var(0.0, 2.5, 1.0));
     m.eq([(x, 1.0), (y, 2.0)], 7.0);
-    let o = run(&m, &arm(&[("seed", "3")]), 0.5, None).unwrap();
+    let o = run(&m, &arm(&[("seed", "3")]), 0.5, None, None).unwrap();
     assert!(o.z.is_some_and(|z| z <= 7.0) && viol(&m, &o.x) <= FEAS);
     // Without an objective the first point ends the search.
     let mut f = knap();
     f.c = vec![0.0; 2];
-    assert!(run(&f, &arm(&[]), 5.0, None).unwrap().secs < 1.0);
+    assert!(run(&f, &arm(&[]), 5.0, None, None).unwrap().secs < 1.0);
     // An infeasible model gives no point and runs to the deadline.
-    let o = run(&empty(), &arm(&[]), 0.2, None).unwrap();
+    let o = run(&empty(), &arm(&[]), 0.2, None, None).unwrap();
     assert_eq!((o.st, o.z, o.x.len()), (St::Limit, None, 0));
     // Settings and model classes the engine refuses.
     assert!(arm(&[("heur", "1")]).check().is_err());
-    assert!(run(&knap(), &arm(&[("seed", "x")]), 0.1, None).is_err());
+    assert!(run(&knap(), &arm(&[("seed", "x")]), 0.1, None, None).is_err());
     let mut q = knap();
     q.qobj(0, 1, 1.0);
-    assert!(run(&q, &arm(&[]), 0.1, None).is_err());
+    assert!(run(&q, &arm(&[]), 0.1, None, None).is_err());
 }

@@ -139,7 +139,10 @@ impl H {
 /// (`random_seed`, `mip_heuristic_effort`) or SCIP parameters (`randomization/randomseedshift`,
 /// and `heuristics`, `presolving`, `separating` = default | aggressive | fast | off for its
 /// emphasis settings). None keeps the solver default. A relative gap of 1e-9 is the factory default.
-#[derive(Clone, Debug)]
+/// `point`, when given, receives each improving point of a MIP over the model's own columns as the
+/// engine finds it (HiGHS's improving-solution callback, SCIP's best-solution event), so a caller
+/// that may lose the engine before it returns keeps its incumbents. The engine waits while it runs.
+#[derive(Clone)]
 pub struct Options<'a> {
     pub time: f64,
     pub gap: f64,
@@ -148,11 +151,39 @@ pub struct Options<'a> {
     pub presolve: Option<bool>,
     pub start: Option<&'a [f64]>,
     pub set: &'a [(String, String)],
+    pub point: Option<Point>,
+}
+
+/// A receiver of improving points; see [`Options`].
+pub type Point = std::sync::Arc<dyn Fn(&[f64]) + Send + Sync>;
+
+impl std::fmt::Debug for Options<'_> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Options")
+            .field("time", &self.time)
+            .field("gap", &self.gap)
+            .field("absolute", &self.absolute)
+            .field("mip_tol", &self.mip_tol)
+            .field("presolve", &self.presolve)
+            .field("start", &self.start)
+            .field("set", &self.set)
+            .field("point", &self.point.is_some())
+            .finish()
+    }
 }
 
 impl Default for Options<'_> {
     fn default() -> Self {
-        Self { time: f64::INFINITY, gap: 1e-9, absolute: None, mip_tol: None, presolve: None, start: None, set: &[] }
+        Self {
+            time: f64::INFINITY,
+            gap: 1e-9,
+            absolute: None,
+            mip_tol: None,
+            presolve: None,
+            start: None,
+            set: &[],
+            point: None,
+        }
     }
 }
 
@@ -313,6 +344,31 @@ fn solve(m: &crate::Model, opts: &Options<'_>) -> Run {
         // SAFETY: the model is loaded and x has exactly n entries. All other vectors are optional.
         if unsafe { highs_sys::Highs_setSolution(h.0, x.as_ptr(), null, null, null) } < 0 {
             return Run { sol: s, nodes: None, gap: f64::NAN, code: -1, feasible: false, stop: "" };
+        }
+    }
+    if let Some(f) = opts.point.as_ref().filter(|_| mip) {
+        /// Passes HiGHS's improving point, in the columns of the model it was given, to f.
+        unsafe extern "C" fn improving(
+            _: std::ffi::c_int,
+            _: *const std::ffi::c_char,
+            out: *const highs_sys::HighsCallbackDataOut,
+            _: *mut highs_sys::HighsCallbackDataIn,
+            f: *mut c_void,
+        ) {
+            // SAFETY: f is the &Point registered below, alive for the whole run; HiGHS passes
+            // its output record and a solution of mip_solution_size entries, or null.
+            unsafe {
+                let (f, o) = (&*(f as *const Point), &*out);
+                if !o.mip_solution.is_null() {
+                    f(std::slice::from_raw_parts(o.mip_solution, o.mip_solution_size as usize));
+                }
+            }
+        }
+        // SAFETY: live handle; f outlives h.run() below, the only call that fires the callback.
+        // A failed registration only leaves the run without streamed points.
+        unsafe {
+            highs_sys::Highs_setCallback(h.0, Some(improving), f as *const Point as *mut c_void);
+            highs_sys::Highs_startCallback(h.0, highs_sys::kHighsCallbackMipImprovingSolution);
         }
     }
     let ms = h.run();

@@ -177,9 +177,10 @@ impl Out {
     }
 }
 
-/// Solve m with arm a for tau seconds at gap CLOSE; `mem` caps SCIP's memory in MB. A `cpsat` arm
-/// runs in Python instead, through `cpsat`.
-pub fn run(m: &Model, a: &Arm, tau: f64, mem: Option<f64>) -> Result<Out, String> {
+/// Solve m with arm a for tau seconds at gap CLOSE; `mem` caps SCIP's memory in MB, and a HiGHS or
+/// SCIP arm passes each improving point to `point` as it finds it. A `cpsat` arm runs in Python
+/// instead, through `cpsat`.
+pub fn run(m: &Model, a: &Arm, tau: f64, mem: Option<f64>, point: Option<lp::Point>) -> Result<Out, String> {
     a.check()?;
     let b = match a.engine.as_str() {
         "highs" => Backend::Highs,
@@ -193,7 +194,7 @@ pub fn run(m: &Model, a: &Arm, tau: f64, mem: Option<f64>) -> Result<Out, String
         set.push(("limits/memory".to_string(), mb.to_string()));
     }
     let t0 = std::time::Instant::now();
-    let r = m.run(b, &Options { time: tau, gap: CLOSE, absolute: Some(0.0), set: &set, ..Options::default() });
+    let r = m.run(b, &Options { time: tau, gap: CLOSE, absolute: Some(0.0), set: &set, point, ..Options::default() });
     if std::env::var_os("MIP_TRACE").is_some() {
         let record = format!(
             "{} result {} {:?} {} {} {:?}",

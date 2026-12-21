@@ -13,12 +13,34 @@ fn mip_start_and_limit_options() {
         presolve: Some(false),
         start: Some(&[3.]),
         set: &[],
+        point: None,
     };
     let r = m.highs(&opts);
     assert_eq!((r.code, r.sol.st), (7, Status::Optimal));
     assert!(r.feasible && r.nodes.is_some());
     assert_eq!((r.sol.obj, r.sol.bound, r.gap), (3., 3., 0.));
     assert_eq!(r.sol.x, [1.]);
+}
+
+#[test]
+fn point_receives_the_improving_points() {
+    use std::sync::{Arc, Mutex};
+    // max 5a + 4b + 3c + 2d over a + 2b + 2c + d <= 4, binary: optimum 11 at (1, 1, 0, 1).
+    let mut m = Model::new(true);
+    let j: Vec<usize> = [5., 4., 3., 2.].iter().map(|&c| m.int(0., 1., c)).collect();
+    m.le(j.iter().copied().zip([1., 2., 2., 1.]), 4.);
+    // With presolve on, the engines find points in their transformed space and pass them back.
+    for (b, presolve) in [super::Backend::Highs, super::Backend::Scip].into_iter().flat_map(|b| [(b, false), (b, true)])
+    {
+        let seen = Arc::new(Mutex::new(Vec::<Vec<f64>>::new()));
+        let log = seen.clone();
+        let f: super::Point = Arc::new(move |x: &[f64]| log.lock().unwrap().push(x.to_vec()));
+        let r = m.run(b, &Options { presolve: Some(presolve), point: Some(f), ..Options::default() });
+        assert_eq!(r.sol.st, Status::Optimal, "{b:?}");
+        let seen = seen.lock().unwrap();
+        assert!(!seen.is_empty() && seen.iter().all(|x| x.len() == 4), "{b:?}: {seen:?}");
+        assert!((m.obj(seen.last().unwrap()) - 11.).abs() < 1e-9, "{b:?}: {seen:?}");
+    }
 }
 
 #[test]

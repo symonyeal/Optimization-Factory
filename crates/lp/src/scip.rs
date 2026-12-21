@@ -111,6 +111,10 @@ pub fn solve(m: &Model, o: &Options<'_>) -> Run {
         // A rejected start (infeasible, or worse than none) is not an error.
         let _ = s.add_sol(z);
     }
+    if let Some(f) = o.point.clone().filter(|_| m.int.iter().any(|&b| b)) {
+        let x = x.iter().map(Variable::inner).collect();
+        s.add(eventhdlr(Points { x, f }).name("points"));
+    }
     let trace = std::env::var_os("MIP_TRACE").is_some();
     if trace {
         s.add(eventhdlr(Progress { left: 512, c0: m.c0 }).name("timeline"));
@@ -170,6 +174,27 @@ pub fn solve(m: &Model, o: &Options<'_>) -> Run {
     let gap = if feasible { (out.obj - out.bound).abs() / out.obj.abs().max(1e-10) } else { f64::NAN };
     let code = if matches!(st, Status::Error(_)) { -1 } else { 0 };
     Run { sol: out, nodes: mip.then_some(r.n_nodes() as i64), gap, code, feasible, stop }
+}
+
+/// Passes each new best solution, as values of the model's columns x, to f.
+struct Points {
+    x: Vec<*mut scip_sys::SCIP_VAR>,
+    f: crate::Point,
+}
+
+impl russcip::Eventhdlr for Points {
+    fn get_type(&self) -> russcip::EventMask {
+        russcip::EventMask::BEST_SOL_FOUND
+    }
+
+    fn execute(&mut self, m: russcip::Model<russcip::Solving>, _: russcip::SCIPEventhdlr, _: russcip::Event) {
+        if let Some(b) = m.best_sol() {
+            // SAFETY: SCIP owns the live solution and the original variables throughout this callback.
+            let v: Vec<f64> =
+                self.x.iter().map(|&j| unsafe { scip_sys::SCIPgetSolVal(m.scip_ptr(), b.inner(), j) }).collect();
+            (self.f)(&v);
+        }
+    }
 }
 
 /// Bounded callback stream. Coordinates are those of the original objective.

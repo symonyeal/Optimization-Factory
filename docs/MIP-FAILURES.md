@@ -203,6 +203,12 @@ the second race HiGHS was still killed on 30 and the SCIP rerun on 20. Developme
 between 2026-12-19 and 2026-12-21 lost such incumbents (shown on the 79 large models); the full
 benchmark ran before that change, with a grace of 5 s plus 5% of the limit.
 
+A traced 120 s race on shs1023 showed why: SCIP built its model for 0.8 s off its own clock and then
+ran 2.5 s past its limit in the root phase, and HiGHS never reported. Since 2026-12-21 HiGHS and SCIP
+arms stream their best point to the race every 0.5 s, so a killed arm keeps its last printed point
+(docs/MIP.md).
+How many points this recovers on the 79 models is not measured yet.
+
 ### 4. Integral objectives close to closing (5 instances)
 
 Thirty unsolved instances have integral objective coefficients on integer columns only. Twenty-three

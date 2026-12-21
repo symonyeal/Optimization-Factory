@@ -23,7 +23,7 @@ mod probe;
 mod scip;
 pub use probe::Probe;
 
-pub use highs::{Options, Run, version};
+pub use highs::{Options, Point, Run, version};
 
 pub const INF: f64 = f64::INFINITY;
 

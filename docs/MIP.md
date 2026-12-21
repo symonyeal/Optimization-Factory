@@ -63,8 +63,19 @@ before the parent reads the model. Worker budgets reserve 250 ms plus the parent
 at most a quarter of the limit, for reporting, and 50 ms for cleanup. Engines overran their own
 limit by 0.9 to 11.5 s on three large models. In a 480 s race on 79 large development models,
 250 ms alone let every arm that ran to the deadline be killed (HiGHS on 72 models, the SCIP rerun on
-43); with the read time added, HiGHS was still killed on 30 and the SCIP rerun on 20. The parent requests termination before the deadline. A killed arm contributes no
-bounds. Parsing, process creation, polling, cleanup and replay can exceed the requested limit.
+43); with the read time added, HiGHS was still killed on 30 and the SCIP rerun on 20. The overrun is
+engine time: in a traced 120 s race on shs1023 (2026-12-21), SCIP built its model for 0.8 s before
+its clock started and then ran 2.5 s past its own limit in the root phase; HiGHS, which emits no
+trace, never reported. So HiGHS and SCIP arms also stream their points: the engine hands each
+improving point to the arm (HiGHS's improving-solution callback, SCIP's best-solution event), and
+every 0.5 s the arm prints the best point found since its last print as a `limit` report, before its
+final report. The parent kills unfinished arms 50 ms before the deadline and keeps each arm's last
+complete line of output. An arm killed at the deadline, or one that exits with an error, contributes
+its last printed point, replayed like any other, and no bound; a point found in its last 0.5 s is
+lost. An engine panic (a rejected setting) ends the arm with an error at once. Checked 2026-12-21
+on a1c1s1, 20 s race, arms whose engine limit was set past the deadline: both were killed, and the
+race replayed the SCIP point (13780.39, presolve on) and the HiGHS point (12237.99). Parsing, process creation, polling, cleanup and replay can exceed the
+requested limit.
 
 Set `MIP_TRACE=1` for diagnostic stderr records keyed by process ID. Capture receipt times on
 one monotonic clock and drain stderr continuously. SCIP emits up to 512 progress events per arm.

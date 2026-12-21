@@ -4,19 +4,17 @@
   "better_primal": false,
   "bundle": {
     "code": {
-      "commit": "982ab287e37dea5ac46e46fc8a4b4adeeff871de",
+      "commit": "4972e1aa4c765246a424b2015193ae7a88773c86",
       "dirty": false,
-      "source": "a8e3bbab294b3fa2f0eb424d1abead0f65f16bce5a70d248df788a5cfa609970"
+      "source": "b005eb7fa4b0f8e3c8fc31c7a3885eea0b3ce5fe95b2ad121ced9a441aa1ac7b"
     },
     "command": [
       "pf",
       "bench",
       "--run",
+      "--allow-long",
       "--jobs",
-      "3",
-      "--time",
-      "60",
-      "--allow-long"
+      "3"
     ],
     "host": {
       "arch": "x86_64",
@@ -34,26 +32,26 @@
       "name": "portfol_shortfall100_04",
       "tl": 60.0
     },
-    "payload": "abe9859b289598041a7e66bdfc2724656ea7c7ffc68b5085a956374be4b1255c",
+    "payload": "a79ecdf8938af6573396d955ea905b773a8fb970f3c6f160fefc80a753eb71ad",
     "schema": 3
   },
   "c": {
-    "bd": -1.1295511021639637,
+    "bd": -1.1295971231398734,
     "bs": "SCIP getDualbound",
     "f": -1.1178789499774595,
     "first": "TimeLimit",
-    "g": 0.010441338202798743,
+    "g": 0.010482506323828836,
     "msg": "TimeLimit",
-    "nd": 1681,
+    "nd": 1426,
     "ps": true,
-    "rg": 0.010441338202798743,
+    "rg": 0.010482506323828836,
     "rt": -1.1337366907492041,
     "sg": 1.0,
     "sn": "min",
     "st": "limit",
-    "t": 59.8959141
+    "t": 59.1674144
   },
   "db": -1.117880091,
   "pb": -1.117878946,
-  "wall": 59.9678213
+  "wall": 59.2562323
 }

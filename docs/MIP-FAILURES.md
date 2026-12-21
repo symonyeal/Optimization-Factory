@@ -116,9 +116,13 @@ in the work folder `miplib/stops`.
   `error`. In C every arm erred, so the race reported `error`; in A and B the memory-stopped arms
   made it `limit`. Both were traced in setting C alone. Changed 2026-12-20: such an arm now solves
   the objective-0 model; in setting C alone, yser ends `unbounded` at 53 s and zala at 100 s, each
-  from a HiGHS arm's feasible point that the race replayed. The verdict still trusts the engine's
-  claim that no optimum exists; a wrong claim on a bounded model would now end the race with a
-  wrong `unbounded`. A checked recession ray would remove that trust.
+  from a HiGHS arm's feasible point that the race replayed. That verdict still trusted the
+  engine's claim that no optimum exists, so a second change the same day made an unbounded
+  verdict also need an improving recession direction, found by a cone LP and checked by the race
+  (docs/MIP.md); an engine's claim without one leaves only an incumbent. In two runs in setting C
+  alone, -t 300 (the first before the row-relative tolerance), yser ended `unbounded` at 41 and
+  52 s and zala at 65 and 85 s, each from a HiGHS arm. The time is mostly the objective-0 solve
+  and varies between runs; the ray check does not shorten it.
 - supportcase31 (`=best=`): the SCIP child overflowed its main-thread stack (exit 0xC00000FD), at
   79 s in C's 480 s run and at 28 s in the traced rerun; B's rerun ended in `error` at 51 s,
   untraced. The SCIP arms of A and B stopped on memory at about 16 s, before reaching it. Changed

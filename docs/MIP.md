@@ -4,11 +4,21 @@
 configurations, called arms, on the same instance. Each arm is HiGHS 1.16.0, SCIP 10.0.2, CP-SAT
 (OR-Tools 9.15) or the SAT solver Glucose 4.2 with its own settings, running in its own process.
 CP-SAT and Glucose take integer models only ([below](#cp-sat-and-sat-arms)). The first arm to prove optimality, infeasibility or unboundedness
-ends the race. When HiGHS or SCIP reports only that no optimum exists (infeasible or unbounded),
-the arm solves the model again with objective 0 in its remaining time: a feasible point, which the
-race replays, proves it unbounded, and infeasibility proves it infeasible. This relies on the
-engine's first claim being right: a wrong one on a bounded model would end the race with a wrong
-`unbounded`, which the reference grading would count. `-o` writes no file for an unbounded verdict. Each command runs
+ends the race. An unbounded verdict needs two checked pieces of evidence: a feasible point, which
+the race replays like any incumbent, and an improving recession direction d of the continuous
+relaxation. HiGHS finds d from the cone LP: minimize the objective over d, with each row side and
+bound made homogeneous and each free component of d boxed to [-1, 1]; a negative optimum gives d.
+In one probe on neos-3230376-yser the cone LP took 0.7 s and the relaxation's own simplex ray
+311 s. The race checks d itself: scaled to max|d| = 1, a component may cross a finite bound by
+1e-9, a row activity may cross 0 on a finite side by 1e-9 times the sum of its terms' absolute
+values, and the objective must improve by more than 1e-6 · max(1, max|c|). With rational data an
+exact point and direction prove the MIP unbounded (Meyer 1974); the race's check is in floating
+point, so it certifies the claim only up to these tolerances. When HiGHS or SCIP reports only that no optimum exists (infeasible or
+unbounded), or reports unbounded without a point, the arm solves the model with objective 0 in its
+remaining time to find the point; an infeasible objective-0 model proves the first kind
+infeasible. A claim without a checked direction keeps its point as an incumbent and the race goes
+on. Models with quadratic objectives or rows never get an unbounded verdict. `-o` writes no file
+for an unbounded verdict. Each command runs
 on a thread with a 1 GiB stack reservation, as SCIP overflowed the 1 MiB Windows default on
 supportcase31. `mip bench` runs a MIPLIB 2017 set this way on every core, grades each result against
 the official reference values, and can resume after an interruption.

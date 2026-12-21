@@ -151,11 +151,25 @@ pub struct Out {
     pub x: Vec<f64>,
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub stop: String,
+    /// With `Unbounded`: an improving recession direction of the continuous relaxation, checked
+    /// by `join` with `recedes`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub ray: Vec<f64>,
 }
 
 impl Out {
     pub fn lost(arm: &str, st: St, secs: f64) -> Out {
-        Out { arm: arm.to_string(), st, z: None, zb: None, nodes: None, secs, x: vec![], stop: String::new() }
+        Out {
+            arm: arm.to_string(),
+            st,
+            z: None,
+            zb: None,
+            nodes: None,
+            secs,
+            x: vec![],
+            stop: String::new(),
+            ray: vec![],
+        }
     }
 }
 
@@ -187,15 +201,14 @@ pub fn run(m: &Model, a: &Arm, tau: f64, mem: Option<f64>) -> Result<Out, String
         );
         eprintln!("{record}");
     }
-    if r.sol.st == Status::InfOrUnbd {
-        return Ok(decide(m, b, &a.name, &set, tau, t0));
+    if matches!(r.sol.st, Status::InfOrUnbd | Status::Unbounded) {
+        return Ok(no_optimum(m, b, &a.name, &set, r, tau, t0));
     }
     let st = match r.sol.st {
         Status::Optimal => St::Optimal,
         Status::Infeasible => St::Infeasible,
-        Status::Unbounded => St::Unbounded,
         Status::Limit => St::Limit,
-        Status::InfOrUnbd | Status::Error(_) => St::Error,
+        Status::InfOrUnbd | Status::Unbounded | Status::Error(_) => St::Error,
     };
     // SCIP reports a missing bound as ±1e20, its infinity.
     let fin = |v: f64| (v.abs() < 1e20).then_some(v);
@@ -208,28 +221,102 @@ pub fn run(m: &Model, a: &Arm, tau: f64, mem: Option<f64>) -> Result<Out, String
         secs: t0.elapsed().as_secs_f64(),
         x: if r.feasible { r.sol.x } else { vec![] },
         stop: r.stop.to_string(),
+        ray: vec![],
     })
 }
 
-/// m has no optimum, by engine b: solve its feasibility problem (objective 0) in the time left of
-/// tau. A feasible point x proves m unbounded and is reported for `join` to replay; infeasibility
-/// proves m infeasible; anything else leaves the arm an error.
-fn decide(m: &Model, b: Backend, arm: &str, set: &[(String, String)], tau: f64, t0: std::time::Instant) -> Out {
-    let m0 = Model { c0: 0.0, c: vec![0.0; m.n()], qc: vec![], ..m.clone() };
-    let time = (tau - t0.elapsed().as_secs_f64()).max(0.0);
-    let r = m0.run(b, &Options { time, gap: CLOSE, absolute: Some(0.0), set, ..Options::default() });
+/// Engine b's run r found m unbounded or without optimum (`InfOrUnbd`). An unbounded verdict needs
+/// a feasible point x and an improving recession direction d of the continuous relaxation, both
+/// checked by `join`: with rational data an exact pair proves the MIP unbounded (Meyer 1974), and
+/// `recedes` checks d in floating point. x is r's
+/// point, else one of the objective-0 model solved in the time left of tau; d comes from `cone`.
+/// Without d, x stays an incumbent (`Limit`). An infeasible objective-0 model proves an
+/// `InfOrUnbd` model infeasible; anything else is an error.
+fn no_optimum(
+    m: &Model,
+    b: Backend,
+    arm: &str,
+    set: &[(String, String)],
+    r: lp::Run,
+    tau: f64,
+    t0: std::time::Instant,
+) -> Out {
+    let left = || (tau - t0.elapsed().as_secs_f64()).max(0.0);
     let mut o = Out::lost(arm, St::Error, 0.0);
-    if r.feasible && r.sol.x.len() == m.n() {
-        o.st = St::Unbounded;
-        o.z = Some(m.obj(&r.sol.x));
-        o.x = r.sol.x;
-    } else if r.sol.st == Status::Infeasible {
-        o.st = St::Infeasible;
-    }
     o.nodes = r.nodes;
     o.stop = r.stop.to_string();
+    let x = if r.feasible && r.sol.x.len() == m.n() {
+        Some(r.sol.x)
+    } else {
+        let m0 = Model { c0: 0.0, c: vec![0.0; m.n()], qc: vec![], ..m.clone() };
+        let r0 = m0.run(b, &Options { time: left(), gap: CLOSE, absolute: Some(0.0), set, ..Options::default() });
+        o.stop = r0.stop.to_string();
+        if r.sol.st == Status::InfOrUnbd && r0.sol.st == Status::Infeasible {
+            o.st = St::Infeasible;
+        }
+        (r0.feasible && r0.sol.x.len() == m.n()).then_some(r0.sol.x)
+    };
+    if let Some(x) = x {
+        o.z = Some(m.obj(&x));
+        o.x = x;
+        let linear = m.qc.is_empty() && m.qa.is_empty();
+        o.ray = if linear { cone(m, left()).unwrap_or_default() } else { vec![] };
+        o.st = if o.ray.is_empty() { St::Limit } else { St::Unbounded };
+    }
     o.secs = t0.elapsed().as_secs_f64();
     o
+}
+
+/// An improving recession direction of the continuous relaxation of m, from the cone LP
+///   min s c'd  s.t.  a_i'd >= 0 (finite lo_i),  a_i'd <= 0 (finite hi_i),
+///                    d_j >= 0 (finite l_j) else >= -1,  d_j <= 0 (finite u_j) else <= 1,
+/// with s = -1 when maximizing, solved by HiGHS in `time` seconds. d = 0 is feasible, so the LP
+/// has an optimum; a negative one gives the direction, which `join` checks with `recedes`.
+fn cone(m: &Model, time: f64) -> Option<Vec<f64>> {
+    let side = |b: f64, v: f64| if b.is_finite() { 0.0 } else { v };
+    let s = if m.max { -1.0 } else { 1.0 };
+    let k = Model {
+        max: false,
+        c0: 0.0,
+        c: m.c.iter().map(|c| s * c).collect(),
+        l: m.l.iter().map(|&b| side(b, -1.0)).collect(),
+        u: m.u.iter().map(|&b| side(b, 1.0)).collect(),
+        int: vec![false; m.n()],
+        lo: m.lo.iter().map(|&b| side(b, f64::NEG_INFINITY)).collect(),
+        hi: m.hi.iter().map(|&b| side(b, f64::INFINITY)).collect(),
+        ..m.clone()
+    };
+    let r = k.run(Backend::Highs, &Options { time, ..Options::default() });
+    (r.sol.st == Status::Optimal && r.sol.obj < 0.0 && r.sol.x.len() == m.n()).then_some(r.sol.x)
+}
+
+/// Relative slack of a ray's cone test in `recedes`.
+const RAY: f64 = 1e-9;
+
+/// d is an improving recession direction of the continuous relaxation of m, up to rounding.
+/// Scaled to max|d| = 1: a component may cross a finite bound by RAY; a row activity a_i'd may
+/// cross 0 on a finite side by RAY · sum_j |a_ij d_j|, so a row of tiny coefficients gets no
+/// absolute slack; and s c'd < -FEAS · max(1, max|c|). This is a floating-point check, not an
+/// exact rational one. Models with a quadratic objective or rows are refused.
+pub fn recedes(m: &Model, d: &[f64]) -> bool {
+    let top = d.iter().fold(0.0, |a: f64, v| a.max(v.abs()));
+    if d.len() != m.n() || !top.is_finite() || top == 0.0 || !m.qc.is_empty() || !m.qa.is_empty() {
+        return false;
+    }
+    let d: Vec<f64> = d.iter().map(|v| v / top).collect();
+    let s = if m.max { -1.0 } else { 1.0 };
+    let cd: f64 = m.c.iter().zip(&d).map(|(c, d)| c * d).sum();
+    let cmax = m.c.iter().fold(1.0, |a: f64, v| a.max(v.abs()));
+    let within = |lo: f64, v: f64, hi: f64, e: f64| (lo.is_infinite() || v >= -e) && (hi.is_infinite() || v <= e);
+    let row = |i: usize| {
+        let k = m.p[i] as usize..m.p[i + 1] as usize;
+        let (v, w) = k.fold((0.0, 0.0), |(v, w), k| {
+            let t = m.a[k] * d[m.j[k] as usize];
+            (v + t, w + t.abs())
+        });
+        within(m.lo[i], v, m.hi[i], RAY * w)
+    };
+    s * cd < -FEAS * cmax && (0..m.n()).all(|j| within(m.l[j], d[j], m.u[j], RAY)) && (0..m.m()).all(row)
 }
 
 /// An instance's outcome: combined status and bounds, the arm that decided it (None when the
@@ -256,13 +343,13 @@ pub fn gap(z: f64, zb: f64) -> f64 {
 
 /// Combine the arms' reports on m, taken `secs` of wall time. An incumbent counts only if x
 /// replays on m within FEAS and to its reported value; an arm whose incumbent fails becomes a
-/// Conflict. OUTPUT the verdict and the best point.
+/// Conflict. An unbounded claim also needs a ray that passes `recedes`, else it counts as a limit.
+/// OUTPUT the verdict and the best point.
 pub fn join(name: &str, m: &Model, mut outs: Vec<Out>, secs: f64) -> (Verdict, Option<Vec<f64>>) {
     let s = if m.max { -1.0 } else { 1.0 };
     let mut best: Option<(f64, Vec<f64>)> = None;
     let mut conflict = false;
     for o in &mut outs {
-        let proof = o.st.proof();
         let invalid = o.zb.is_some_and(|b| !b.is_finite())
             || o.st == St::Conflict
             || (o.st == St::Unbounded && o.zb.is_some())
@@ -272,8 +359,15 @@ pub fn join(name: &str, m: &Model, mut outs: Vec<Out>, secs: f64) -> (Verdict, O
             conflict = true;
             o.st = St::Conflict;
             o.x.clear();
+            o.ray.clear();
             continue;
         }
+        // An unbounded claim stands only with a checked ray; without one its point is an incumbent.
+        if o.st == St::Unbounded && !recedes(m, &o.ray) {
+            o.st = St::Limit;
+        }
+        o.ray.clear();
+        let proof = o.st.proof();
         if o.x.is_empty() && o.z.is_none() && o.st != St::Optimal {
             continue;
         }

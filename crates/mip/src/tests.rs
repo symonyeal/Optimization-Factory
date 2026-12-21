@@ -13,7 +13,7 @@ fn knap() -> Model {
 }
 
 fn out(arm: &str, st: St, z: Option<f64>, zb: Option<f64>, x: &[f64]) -> Out {
-    Out { arm: arm.into(), st, z, zb, nodes: None, secs: 1.0, x: x.to_vec(), stop: String::new() }
+    Out { arm: arm.into(), st, z, zb, nodes: None, secs: 1.0, x: x.to_vec(), stop: String::new(), ray: vec![] }
 }
 
 #[test]
@@ -181,6 +181,7 @@ fn replay_scales_by_the_side() {
         secs: 1.0,
         x: vec![157344.610329, 0.0],
         stop: String::new(),
+        ray: vec![],
     };
     let (v, _) = join("c2", &m, vec![o], 1.0);
     assert_eq!(v.st, St::Limit);
@@ -343,7 +344,9 @@ fn false_proofs() {
     let m = knap();
     let (mut v, _) =
         join("k", &m, vec![out("a", St::Infeasible, None, None, &[]), out("b", St::Unbounded, None, None, &[])], 1.0);
-    assert_eq!(v.st, St::Conflict);
+    // An unbounded claim without a ray is not a proof, so the infeasible claim stands alone.
+    assert_eq!(v.st, St::Infeasible);
+    assert_eq!(grade(&v, Ref::Opt(20.0)), Grade::Wrong);
     v.st = St::Optimal;
     assert_eq!(grade(&v, Ref::Opt(20.0)), Grade::Wrong);
 }
@@ -368,32 +371,90 @@ fn unbounded_with_a_finite_dual_bound() {
     assert_eq!(join("k", &knap(), vec![a], 1.0).0.st, St::Conflict);
 }
 
-#[test]
-fn feasibility_decides_no_optimum() {
-    // min -a, a integer, a >= 1: unbounded. Adding a <= 0 makes it infeasible.
+/// min -a, a integer, a >= 1: unbounded along d = (1).
+fn ray_model() -> Model {
     let mut m = Model::new(false);
     let a = m.int(0.0, f64::INFINITY, -1.0);
     m.ge([(a, 1.0)], 1.0);
-    for b in [Backend::Highs, Backend::Scip] {
-        let o = decide(&m, b, "d", &[], 30.0, std::time::Instant::now());
-        assert_eq!(o.st, St::Unbounded, "{b:?}");
-        let (v, _) = join("u", &m, vec![o], 1.0);
-        assert_eq!(v.st, St::Unbounded, "{b:?}");
-    }
-    m.le([(a, 1.0)], 0.0);
-    for b in [Backend::Highs, Backend::Scip] {
-        assert_eq!(decide(&m, b, "d", &[], 30.0, std::time::Instant::now()).st, St::Infeasible, "{b:?}");
+    m
+}
+
+#[test]
+fn recedes_checks_cone_and_objective() {
+    let m = ray_model();
+    assert!(recedes(&m, &[2.0]));
+    assert!(!recedes(&m, &[-1.0]), "leaves a >= 0 and worsens the objective");
+    assert!(!recedes(&m, &[0.0]) && !recedes(&m, &[]) && !recedes(&m, &[f64::NAN]));
+    let mut k = knap();
+    assert!(!recedes(&k, &[1.0, 0.0]), "6a + 4b <= 24 refuses a growing");
+    k.max = false;
+    assert!(!recedes(&k, &[-1.0, 0.0]), "a >= 0 refuses a falling");
+}
+
+#[test]
+fn unbounded_needs_point_and_ray() {
+    // HiGHS answers with model status 9, SCIP with Unbounded; both arms must prove it the same way.
+    let m = ray_model();
+    for (b, st, engine) in [(Backend::Highs, Status::InfOrUnbd, "highs"), (Backend::Scip, Status::Unbounded, "scip")] {
+        assert_eq!(m.run(b, &Options { time: 30.0, ..Options::default() }).sol.st, st, "{b:?}");
+        let arm = portfolio(10).into_iter().find(|a| a.engine == engine).unwrap();
+        let o = run(&m, &arm, 30.0, None).unwrap();
+        assert_eq!((o.st, o.ray.len()), (St::Unbounded, 1), "{b:?}");
+        assert_eq!(join("u", &m, vec![o.clone()], 1.0).0.st, St::Unbounded, "{b:?}");
+        let bad = Out { ray: vec![-1.0], ..o };
+        assert_eq!(join("u", &m, vec![bad], 1.0).0.st, St::Limit, "{b:?}");
     }
 }
 
 #[test]
-fn highs_no_optimum_goes_through_decide() {
-    // HiGHS answers this unbounded MIP with model status 9; the arm must still report Unbounded.
+fn a_false_no_optimum_claim_proves_nothing() {
+    // An engine wrongly reports "infeasible or unbounded" on a bounded model: the arm finds a
+    // feasible point but no ray, so it reports an incumbent, not a proof.
+    let fake = |st| lp::Run {
+        sol: lp::Sol { st, obj: f64::NAN, bound: f64::NAN, x: vec![], y: vec![] },
+        nodes: None,
+        gap: f64::NAN,
+        code: 0,
+        feasible: false,
+        stop: "",
+    };
+    let t0 = std::time::Instant::now();
+    for b in [Backend::Highs, Backend::Scip] {
+        let o = no_optimum(&knap(), b, "f", &[], fake(Status::InfOrUnbd), 30.0, t0);
+        assert_eq!((o.st, o.ray.is_empty()), (St::Limit, true), "{b:?}");
+        assert_eq!(join("k", &knap(), vec![o], 1.0).0.st, St::Limit, "{b:?}");
+        let mut m = ray_model();
+        m.le([(0, 1.0)], 0.0);
+        assert_eq!(no_optimum(&m, b, "f", &[], fake(Status::InfOrUnbd), 30.0, t0).st, St::Infeasible, "{b:?}");
+        assert_eq!(no_optimum(&m, b, "f", &[], fake(Status::Unbounded), 30.0, t0).st, St::Error, "{b:?}");
+    }
+}
+
+#[test]
+fn a_tiny_row_refuses_a_false_ray() {
+    // min -x, x integer, x >= 0, 1e-7 x <= 1: bounded (x = 1e7). d = (1) misses the row by 1e-7,
+    // inside an absolute 1e-6 slack but all of the row's activity.
     let mut m = Model::new(false);
-    let a = m.int(0.0, f64::INFINITY, -1.0);
-    m.ge([(a, 1.0)], 1.0);
-    let r = m.run(Backend::Highs, &Options { time: 30.0, ..Options::default() });
-    assert_eq!(r.sol.st, Status::InfOrUnbd);
-    let arm = portfolio(10).into_iter().find(|a| a.engine == "highs").unwrap();
-    assert_eq!(run(&m, &arm, 30.0, None).unwrap().st, St::Unbounded);
+    let x = m.int(0.0, f64::INFINITY, -1.0);
+    m.le([(x, 1e-7)], 1.0);
+    assert!(!recedes(&m, &[1.0]));
+    let o = Out { ray: vec![1.0], ..out("f", St::Unbounded, Some(0.0), None, &[0.0]) };
+    assert_eq!(join("t", &m, vec![o], 1.0).0.st, St::Limit);
+}
+
+#[test]
+fn a_checked_ray_contradicts_other_proofs() {
+    let m = ray_model();
+    let u = Out { ray: vec![1.0], ..out("u", St::Unbounded, Some(-1.0), None, &[1.0]) };
+    for p in [out("p", St::Infeasible, None, None, &[]), out("p", St::Optimal, Some(-1.0), Some(-1.0), &[1.0])] {
+        assert_eq!(join("c", &m, vec![u.clone(), p], 1.0).0.st, St::Conflict);
+    }
+}
+
+#[test]
+fn an_unproven_claim_with_a_bad_point_is_only_a_limit() {
+    // No ray, and x = 0 violates a >= 1: the arm is a limit whose incumbent fails, not a conflict.
+    let m = ray_model();
+    let o = out("u", St::Unbounded, Some(0.0), None, &[0.0]);
+    assert_eq!(join("b", &m, vec![o], 1.0).0.st, St::Limit);
 }

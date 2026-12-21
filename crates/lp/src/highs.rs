@@ -319,6 +319,7 @@ fn solve(m: &crate::Model, opts: &Options<'_>) -> Run {
     s.st = match ms {
         7 => Status::Optimal,
         8 => Status::Infeasible,
+        9 => Status::InfOrUnbd,
         10 => Status::Unbounded,
         11..=14 | 16 => Status::Limit,
         _ => Status::Error(ms),

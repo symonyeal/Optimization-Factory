@@ -111,14 +111,20 @@ in the work folder `miplib/stops`.
 
 **Found during the comparison.**
 
-- neos-3230376-yser and neos-3230516-zala are `=unbd=` in the reference. SCIP ends presolve with
-  `Inforunbd` and HiGHS with model status 9 (infeasible or unbounded); both map to `error`. In C
-  every arm errs, so the race reports `error`; in A and B the memory-stopped arms make it `limit`.
-  Both were traced in setting C alone. The race needs an infeasible-or-unbounded status and a
-  check that tells the two apart.
-- supportcase31 (`=best=`): in C the SCIP child overflows its main-thread stack (exit 0xC00000FD)
-  at 79 s; B's rerun ends in `error` at 51 s, untraced. The SCIP arms of A and B stopped on memory
-  at about 16 s, before reaching it. A larger stack for SCIP is the likely fix, not yet tested.
+- neos-3230376-yser and neos-3230516-zala are `=unbd=` in the reference. SCIP ended presolve with
+  `Inforunbd` and HiGHS with model status 9 (infeasible or unbounded); both were mapped to
+  `error`. In C every arm erred, so the race reported `error`; in A and B the memory-stopped arms
+  made it `limit`. Both were traced in setting C alone. Changed 2026-12-20: such an arm now solves
+  the objective-0 model; in setting C alone, yser ends `unbounded` at 53 s and zala at 100 s, each
+  from a HiGHS arm's feasible point that the race replayed. The verdict still trusts the engine's
+  claim that no optimum exists; a wrong claim on a bounded model would now end the race with a
+  wrong `unbounded`. A checked recession ray would remove that trust.
+- supportcase31 (`=best=`): the SCIP child overflowed its main-thread stack (exit 0xC00000FD), at
+  79 s in C's 480 s run and at 28 s in the traced rerun; B's rerun ended in `error` at 51 s,
+  untraced. The SCIP arms of A and B stopped on memory at about 16 s, before reaching it. Changed
+  2026-12-20 to a 1 GiB stack reservation: in one 150 s run in setting C alone the SCIP arm did not
+  overflow and was still running at the deadline, with root bound -3721177.8. Longer runs are
+  untested.
 
 ### 2. Zero nodes in two hours (6 models)
 

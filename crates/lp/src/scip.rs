@@ -131,7 +131,7 @@ pub fn solve(m: &Model, o: &Options<'_>) -> Run {
         St::Optimal => Status::Optimal,
         St::Infeasible => Status::Infeasible,
         St::Unbounded => Status::Unbounded,
-        St::Inforunbd => Status::Error(-1),
+        St::Inforunbd => Status::InfOrUnbd,
         St::NodeLimit
         | St::TotalNodeLimit
         | St::StallNodeLimit

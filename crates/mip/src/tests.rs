@@ -367,3 +367,33 @@ fn unbounded_with_a_finite_dual_bound() {
     let a = out("a", St::Unbounded, None, Some(0.0), &[]);
     assert_eq!(join("k", &knap(), vec![a], 1.0).0.st, St::Conflict);
 }
+
+#[test]
+fn feasibility_decides_no_optimum() {
+    // min -a, a integer, a >= 1: unbounded. Adding a <= 0 makes it infeasible.
+    let mut m = Model::new(false);
+    let a = m.int(0.0, f64::INFINITY, -1.0);
+    m.ge([(a, 1.0)], 1.0);
+    for b in [Backend::Highs, Backend::Scip] {
+        let o = decide(&m, b, "d", &[], 30.0, std::time::Instant::now());
+        assert_eq!(o.st, St::Unbounded, "{b:?}");
+        let (v, _) = join("u", &m, vec![o], 1.0);
+        assert_eq!(v.st, St::Unbounded, "{b:?}");
+    }
+    m.le([(a, 1.0)], 0.0);
+    for b in [Backend::Highs, Backend::Scip] {
+        assert_eq!(decide(&m, b, "d", &[], 30.0, std::time::Instant::now()).st, St::Infeasible, "{b:?}");
+    }
+}
+
+#[test]
+fn highs_no_optimum_goes_through_decide() {
+    // HiGHS answers this unbounded MIP with model status 9; the arm must still report Unbounded.
+    let mut m = Model::new(false);
+    let a = m.int(0.0, f64::INFINITY, -1.0);
+    m.ge([(a, 1.0)], 1.0);
+    let r = m.run(Backend::Highs, &Options { time: 30.0, ..Options::default() });
+    assert_eq!(r.sol.st, Status::InfOrUnbd);
+    let arm = portfolio(10).into_iter().find(|a| a.engine == "highs").unwrap();
+    assert_eq!(run(&m, &arm, 30.0, None).unwrap().st, St::Unbounded);
+}

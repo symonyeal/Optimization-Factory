@@ -241,9 +241,14 @@ fn parse(path: &Path) -> Result<Model, String> {
     Model::mps(path.to_str().ok_or("non-UTF-8 path")?).map_err(|e| format!("{}: {e}", path.display()))
 }
 
+/// Stack reserved for the command thread. SCIP recurses deeply on some models (supportcase31
+/// overflows the 1 MiB Windows main-thread stack); the reservation costs address space only.
+const STACK: usize = 1 << 30;
+
 fn main() {
     let a: Vec<String> = std::env::args().skip(1).collect();
-    if let Err(e) = cli(&a) {
+    let r = std::thread::Builder::new().stack_size(STACK).spawn(move || cli(&a)).expect("command thread");
+    if let Err(e) = r.join().unwrap_or_else(|p| std::panic::resume_unwind(p)) {
         eprintln!("{e}\n{USAGE}");
         std::process::exit(2);
     }
@@ -302,7 +307,8 @@ fn solve(rest: &[String]) -> Result<(), String> {
     let (mut v, x) = race(path, &name, &m, &arms, f.cap(3600.0)?, mem, rerun(&f)?, t0);
     v.rule = Some(rule);
     println!("{}", serde_json::to_string_pretty(&v).unwrap());
-    if let (Some(o), Some(x)) = (f.get("o"), x) {
+    // An unbounded verdict's point is only a feasibility witness, not a solution.
+    if let (Some(o), Some(x), false) = (f.get("o"), x, v.st == St::Unbounded) {
         let s: String = x.iter().enumerate().map(|(j, v)| format!("x{j} {v}\n")).collect();
         std::fs::write(o, format!("=obj= {}\n{s}", v.z.unwrap())).map_err(|e| e.to_string())?;
     }

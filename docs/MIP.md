@@ -4,7 +4,13 @@
 configurations, called arms, on the same instance. Each arm is HiGHS 1.16.0, SCIP 10.0.2, CP-SAT
 (OR-Tools 9.15) or the SAT solver Glucose 4.2 with its own settings, running in its own process.
 CP-SAT and Glucose take integer models only ([below](#cp-sat-and-sat-arms)). The first arm to prove optimality, infeasibility or unboundedness
-ends the race. `mip bench` runs a MIPLIB 2017 set this way on every core, grades each result against
+ends the race. When HiGHS or SCIP reports only that no optimum exists (infeasible or unbounded),
+the arm solves the model again with objective 0 in its remaining time: a feasible point, which the
+race replays, proves it unbounded, and infeasibility proves it infeasible. This relies on the
+engine's first claim being right: a wrong one on a bounded model would end the race with a wrong
+`unbounded`, which the reference grading would count. `-o` writes no file for an unbounded verdict. Each command runs
+on a thread with a 1 GiB stack reservation, as SCIP overflowed the 1 MiB Windows default on
+supportcase31. `mip bench` runs a MIPLIB 2017 set this way on every core, grades each result against
 the official reference values, and can resume after an interruption.
 
 The factory does not reimplement a general MIP solver; existing solvers stay the engines. Its contribution

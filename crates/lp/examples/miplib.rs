@@ -48,7 +48,7 @@ fn main() -> Result<(), String> {
         if conflict && (s.st == Status::Unbounded || baseline.as_ref().is_some_and(|a| a.st == Status::Unbounded)) {
             return Err("unbounded model contradicts propagation conflict".into());
         }
-        if matches!(s.st, Status::Error(_)) {
+        if matches!(s.st, Status::Error(_) | Status::InfOrUnbd) {
             return Err("solver error".into());
         }
         if let Some(a) = &baseline

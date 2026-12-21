@@ -40,6 +40,9 @@ pub enum Status {
     Optimal,
     Infeasible,
     Unbounded,
+    /// No optimum exists, but the engine did not say whether the model is infeasible or unbounded
+    /// (SCIP `Inforunbd`, HiGHS model status 9).
+    InfOrUnbd,
     /// A time, iteration or solution limit stopped the search; `x` holds the incumbent, if any.
     Limit,
     /// Any other outcome (load, presolve or solve error, interrupt): the HiGHS model status, or

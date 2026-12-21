@@ -187,12 +187,15 @@ pub fn run(m: &Model, a: &Arm, tau: f64, mem: Option<f64>) -> Result<Out, String
         );
         eprintln!("{record}");
     }
+    if r.sol.st == Status::InfOrUnbd {
+        return Ok(decide(m, b, &a.name, &set, tau, t0));
+    }
     let st = match r.sol.st {
         Status::Optimal => St::Optimal,
         Status::Infeasible => St::Infeasible,
         Status::Unbounded => St::Unbounded,
         Status::Limit => St::Limit,
-        Status::Error(_) => St::Error,
+        Status::InfOrUnbd | Status::Error(_) => St::Error,
     };
     // SCIP reports a missing bound as ±1e20, its infinity.
     let fin = |v: f64| (v.abs() < 1e20).then_some(v);
@@ -206,6 +209,27 @@ pub fn run(m: &Model, a: &Arm, tau: f64, mem: Option<f64>) -> Result<Out, String
         x: if r.feasible { r.sol.x } else { vec![] },
         stop: r.stop.to_string(),
     })
+}
+
+/// m has no optimum, by engine b: solve its feasibility problem (objective 0) in the time left of
+/// tau. A feasible point x proves m unbounded and is reported for `join` to replay; infeasibility
+/// proves m infeasible; anything else leaves the arm an error.
+fn decide(m: &Model, b: Backend, arm: &str, set: &[(String, String)], tau: f64, t0: std::time::Instant) -> Out {
+    let m0 = Model { c0: 0.0, c: vec![0.0; m.n()], qc: vec![], ..m.clone() };
+    let time = (tau - t0.elapsed().as_secs_f64()).max(0.0);
+    let r = m0.run(b, &Options { time, gap: CLOSE, absolute: Some(0.0), set, ..Options::default() });
+    let mut o = Out::lost(arm, St::Error, 0.0);
+    if r.feasible && r.sol.x.len() == m.n() {
+        o.st = St::Unbounded;
+        o.z = Some(m.obj(&r.sol.x));
+        o.x = r.sol.x;
+    } else if r.sol.st == Status::Infeasible {
+        o.st = St::Infeasible;
+    }
+    o.nodes = r.nodes;
+    o.stop = r.stop.to_string();
+    o.secs = t0.elapsed().as_secs_f64();
+    o
 }
 
 /// An instance's outcome: combined status and bounds, the arm that decided it (None when the

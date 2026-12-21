@@ -112,9 +112,15 @@ fn race(
     t0: Instant,
 ) -> (Verdict, Option<Vec<f64>>) {
     let exe = std::env::current_exe().expect("own path");
-    // Allow one reporting interval for the worker and another for termination.
+    // Allow one interval for termination and one for the worker to stop and report. Engines
+    // overrun their own limit by 0.9 to 11.5 s on three development models of 2 to 21 s read time
+    // (2026-12-21), so the reporting interval is 0.25 s plus the parent's read time, at most a
+    // quarter of tau. With 0.25 s alone every arm that ran to a 480 s deadline on 79 large models
+    // was killed and its incumbent lost (HiGHS 72, SCIP rerun 43); with this interval 30 and 20
+    // still were, so it does not bound every overrun.
+    let read = t0.elapsed().as_secs_f64();
     let cleanup = (tau * 0.2).min(0.05);
-    let reserve = cleanup + (tau * 0.25).min(0.25);
+    let reserve = cleanup + (tau * 0.25).min(0.25 + read);
     let share = mem.map(|mb| mb / arms.iter().filter(|a| a.engine == "scip").count().max(1) as f64);
     // CP-SAT reads its model on standard input; the other engines are this binary's `arm`.
     let spawn = |a: &Arm, mem: Option<f64>| -> Result<Child, String> {

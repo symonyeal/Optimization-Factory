@@ -183,6 +183,26 @@ only; a `-p` rules file could add one.
 - Add a feasibility-first heuristic arm, Feasibility Jump or Local-MIP (both MIT licensed), whose
   point is replayed like any other.
 
+Done 2026-12-21: the `jump` engine (docs/MIP.md), a weighted local search after Feasibility Jump.
+Alone at 120 s on 68 collection models that had no point after a 480 s default race, it found a
+replayed point on 33, mostly far from the reference value (relative distance 0.05 to above 50). That
+default race ran with the short reserve described below; with it fixed, the default arms find a
+point on 27 of the 68, and 14 of jump's 33 are on models where they find none. In a paired 480 s race
+on the 79 large development models (`-k 4 -m 5000`), jump in place of `scip-perm2` found points on 52
+models against 38. In that race jump held the best incumbent on 25 models and was the only arm with a
+point on 14, but the race solved 7 against 8. The one difference is neos-5129192-manaia: in the
+default race scip-mem proved it at 280 s; with jump, scip and scip-heur ran to 224 and 219 s before
+stopping on memory, and scip-mem was killed at the deadline. One model in one run, with different
+SCIP arms on each side, so the cause is not isolated. By the rule registered before the run (no
+fewer solved), jump stays out of the default portfolio; a rules file can add it.
+
+The first paired race found that the race reserve of about 0.3 s (2026-12-19) was shorter than the
+engines' overrun of their own limit, so every HiGHS and SCIP arm that ran to the deadline was killed
+and its incumbent lost (HiGHS on 72 of 79 models). The reserve now adds the parent's read time; in
+the second race HiGHS was still killed on 30 and the SCIP rerun on 20. Development comparisons run
+between 2026-12-19 and 2026-12-21 lost such incumbents (shown on the 79 large models); the full
+benchmark ran before that change, with a grace of 5 s plus 5% of the limit.
+
 ### 4. Integral objectives close to closing (5 instances)
 
 Thirty unsolved instances have integral objective coefficients on integer columns only. Twenty-three

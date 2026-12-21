@@ -458,3 +458,33 @@ fn an_unproven_claim_with_a_bad_point_is_only_a_limit() {
     let o = out("u", St::Unbounded, Some(0.0), None, &[0.0]);
     assert_eq!(join("b", &m, vec![o], 1.0).0.st, St::Limit);
 }
+
+#[test]
+fn jump_arm_finds_points_that_replay() {
+    let arm = |set: &[(&str, &str)]| Arm::new("j", "jump", set);
+    for (m, z) in [(knap(), 20.0), (pack(), 8.0), (signs(), 3.0)] {
+        let o = run(&m, &arm(&[]), 0.5, None).unwrap();
+        assert_eq!((o.st, o.z, o.zb), (St::Limit, Some(z), None));
+        assert!(viol(&m, &o.x) <= FEAS);
+    }
+    // min x + y, x + 2y = 7, x integer in [0, 10], y in [0, 2.5]: an equality with a continuous
+    // column, and an objective off the lattice. Optimum 4.5 at (2, 2.5).
+    let mut m = Model::new(false);
+    let (x, y) = (m.int(0.0, 10.0, 1.0), m.var(0.0, 2.5, 1.0));
+    m.eq([(x, 1.0), (y, 2.0)], 7.0);
+    let o = run(&m, &arm(&[("seed", "3")]), 0.5, None).unwrap();
+    assert!(o.z.is_some_and(|z| z <= 7.0) && viol(&m, &o.x) <= FEAS);
+    // Without an objective the first point ends the search.
+    let mut f = knap();
+    f.c = vec![0.0; 2];
+    assert!(run(&f, &arm(&[]), 5.0, None).unwrap().secs < 1.0);
+    // An infeasible model gives no point and runs to the deadline.
+    let o = run(&empty(), &arm(&[]), 0.2, None).unwrap();
+    assert_eq!((o.st, o.z, o.x.len()), (St::Limit, None, 0));
+    // Settings and model classes the engine refuses.
+    assert!(arm(&[("heur", "1")]).check().is_err());
+    assert!(run(&knap(), &arm(&[("seed", "x")]), 0.1, None).is_err());
+    let mut q = knap();
+    q.qobj(0, 1, 1.0);
+    assert!(run(&q, &arm(&[]), 0.1, None).is_err());
+}

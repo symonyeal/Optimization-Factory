@@ -1,6 +1,7 @@
 //! A portfolio MIP solver. Each of k arms, an engine with its settings, solves the same instance in
 //! its own process; the first proof ends the race. Engines: HiGHS and SCIP on any model, CP-SAT on
-//! the integer form of a model (ip.rs), and a SAT solver on pure binary models (sat.rs). Every arm solves the same
+//! the integer form of a model (ip.rs), a SAT solver on pure binary models (sat.rs), and a local
+//! search for points on linear models (jump.rs). Every arm solves the same
 //! original model, so the arms' results combine: the best replayed incumbent is a primal bound and
 //! the best dual bound of any arm is valid, and the instance closes when the two meet within CLOSE
 //! even if no single arm closed it. docs/MIP.md gives the design and the benchmark protocol.
@@ -19,6 +20,7 @@ use serde::{Deserialize, Serialize};
 
 mod cpsat;
 mod ip;
+mod jump;
 mod sat;
 mod shape;
 pub use cpsat::cpsat;
@@ -47,7 +49,7 @@ pub fn viol(m: &Model, x: &[f64]) -> f64 {
 }
 
 /// An engine with settings by the solver's own names: `highs` and `scip` (see `lp::Options::set`),
-/// `cpsat` (CP-SAT parameters, cpsat.rs) and `sat` (no settings, sat.rs).
+/// `cpsat` (CP-SAT parameters, cpsat.rs), `sat` (no settings, sat.rs) and `jump` (`seed`, jump.rs).
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Arm {
     pub name: String,
@@ -67,6 +69,8 @@ impl Arm {
             "highs" | "scip" | "cpsat" => Ok(()),
             "sat" if self.set.is_empty() => Ok(()),
             "sat" => Err(format!("arm {}: the sat engine takes no settings", self.name)),
+            "jump" if self.set.iter().all(|(k, _)| k == "seed") => Ok(()),
+            "jump" => Err(format!("arm {}: the jump engine takes only a seed", self.name)),
             e => Err(format!("arm {}: unknown engine {e}", self.name)),
         }
     }
@@ -181,6 +185,7 @@ pub fn run(m: &Model, a: &Arm, tau: f64, mem: Option<f64>) -> Result<Out, String
         "highs" => Backend::Highs,
         "scip" => Backend::Scip,
         "sat" => return sat::solve(m, &a.name, tau),
+        "jump" => return jump::solve(m, &a.name, &a.set, tau),
         _ => return Err(format!("arm {}: a cpsat arm runs through mip::cpsat", a.name)),
     };
     let mut set = a.set.clone();

@@ -59,8 +59,11 @@ than the feasibility tolerance makes the verdict a conflict. A verdict conflict 
 An open numerical gap remains unsolved. Numerical closure does not certify an exact optimum.
 
 The parent checks completed reports together before stopping on a proof. The instance clock starts
-before the parent reads the model. Worker budgets reserve up to 250 ms for reporting and 50 ms
-for cleanup. The parent requests termination before the deadline. A killed arm contributes no
+before the parent reads the model. Worker budgets reserve 250 ms plus the parent's read time,
+at most a quarter of the limit, for reporting, and 50 ms for cleanup. Engines overran their own
+limit by 0.9 to 11.5 s on three large models. In a 480 s race on 79 large development models,
+250 ms alone let every arm that ran to the deadline be killed (HiGHS on 72 models, the SCIP rerun on
+43); with the read time added, HiGHS was still killed on 30 and the SCIP rerun on 20. The parent requests termination before the deadline. A killed arm contributes no
 bounds. Parsing, process creation, polling, cleanup and replay can exceed the requested limit.
 
 Set `MIP_TRACE=1` for diagnostic stderr records keyed by process ID. Capture receipt times on
@@ -118,6 +121,7 @@ arm's: each arm reports the model objective of its point, not the scaled one.
 | --- | --- | --- | --- | --- |
 | `cpsat` | `{"name": "cpsat", "engine": "cpsat"}` | OR-Tools CP-SAT through its Python package | any model with an integer form | CP-SAT parameters by name, e.g. `[["num_workers", "8"]]`; one worker by default |
 | `sat` | `{"name": "sat", "engine": "sat"}` | Glucose 4.2 through RustSAT 0.7.5 | pure binary models with an integer form | none |
+| `jump` | `{"name": "jump", "engine": "jump"}` | weighted local search after Feasibility Jump, in this crate ([jump.rs](../crates/mip/src/jump.rs)) | linear models | `seed` (default 0) |
 
 - **CP-SAT** runs as `python -c` with the embedded [cpsat.py](../crates/mip/src/cpsat.py); the race spawns
   Python directly, so a finished race kills it like any arm. The interpreter is `MIP_PYTHON`, else
@@ -131,9 +135,14 @@ arm's: each arm reports the model objective of its point, not the scaled one.
   solution proves infeasibility. An encoding past 2·10⁷ clauses is abandoned, and the search stops at
   a limit once the objective constraints pass it. rustsat-cadical 0.7.5 did not build here under MSVC
   (its source includes `unistd.h`); rustsat-glucose did.
-- Neither arm reads `-m`; the memory budget is split among SCIP arms only.
+- **Jump** searches for points only and never reports a bound. From x = 0 clamped into the bounds,
+  it takes a random violated row, tries up to 24 of its columns at the value that minimises the
+  weighted violation, moves the best one if it lowers that violation, and otherwise adds 1 to the
+  row's weight. Each feasible
+  point tightens an objective cutoff row. It reports `limit` with its best replayed point.
+- None of these arms reads `-m`; the memory budget is split among SCIP arms only.
 
-An arm whose model has no integer form reports `error` at once and the race continues. Neither engine
+An arm whose model has no integer form reports `error` at once and the race continues. None of these engines
 is in the default schedule; a rule routes them, for example
 `{"name": "pure-integer", "when": {"continuous": [0, 0]}, "arms": [...]}`.
 

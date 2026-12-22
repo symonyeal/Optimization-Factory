@@ -283,7 +283,7 @@ mod tests {
 
     #[test]
     fn version_is_pinned() {
-        assert_eq!(version(), "1.16.0");
+        assert_eq!(version(), "1.16.1");
     }
 
     #[test]

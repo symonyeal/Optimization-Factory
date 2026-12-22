@@ -37,7 +37,7 @@ Every algorithm below is written in this repository. The exact ones are tested a
 
 - **Written here:** every algorithm in the table, the command-line program, the benchmark adapters and checkers, and the Lean proofs.
 - **HiGHS** (through the `highs` crate) solves the linear programs inside `branch`, `mcf` and `longest`. This repository writes the formulations, cuts, pricing and branching; HiGHS solves each LP or MILP.
-- **`lp`** builds general models (sparse rows, optional quadratic terms) and sends them to HiGHS when linear or convex QP and to **SCIP** (through `russcip`, bundled SCIP 10.0.2) otherwise. The network and Max-Cut modules keep the `highs` crate because they add rows and columns to a live LP; both link the one HiGHS 1.16.0 from `highs-sys`.
+- **`lp`** builds general models (sparse rows, optional quadratic terms) and sends them to HiGHS when linear or convex QP and to **SCIP** (through `russcip`, bundled SCIP 10.0.2) otherwise. The network and Max-Cut modules keep the `highs` crate because they add rows and columns to a live LP; both link the one HiGHS 1.16.1 from `highs-sys`.
 - **faer** supplies the dense linear algebra for `sdp`; **rayon** runs the parallel loops; **serde_json** reads the example data.
 - **SCIP, HiGHS, D-Wave samplers and SciPy** (Python) are the competing solvers in the benchmarks, not parts of the factory.
 

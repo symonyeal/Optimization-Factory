@@ -74,7 +74,7 @@ recorded objective; their methods are unit-tested instead. Still to port:
 
 ## Engineering choices
 
-- **HiGHS comes from the workspace's `highs-sys` (HiGHS 1.16.0)**, one HiGHS for every crate; the root
+- **HiGHS comes from the workspace's `highs-sys` (HiGHS 1.16.1)**, one HiGHS for every crate; the root
   `.cargo/config.toml` sets `CL=/O2`, without which HiGHS builds unoptimised on MSVC. The cases were first
   written against a vendored HiGHS 1.12.0 with hand-written bindings; every Gurobi oracle was re-checked on 1.16.0.
 - **Rows are stored by row (CSR) and passed to HiGHS that way**; `mmi hgr` reads the same rows.

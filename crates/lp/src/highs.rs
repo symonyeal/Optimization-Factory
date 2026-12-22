@@ -12,7 +12,7 @@ use highs_sys::{
 /// `kHighsMatrixFormatRowwise`.
 pub const ROWWISE: Hi = 2;
 
-/// The linked HiGHS version, e.g. "1.16.0".
+/// The linked HiGHS version, e.g. "1.16.1".
 pub fn version() -> String {
     // SAFETY: Highs_version returns a static NUL-terminated string.
     unsafe { CStr::from_ptr(Highs_version()) }.to_string_lossy().into_owned()

@@ -10,7 +10,7 @@
 
 ## Methods
 
-- **Solvers**: [HiGHS](https://github.com/ERGO-Code/HiGHS) 1.16.0 (the workspace's `highs-sys`) for linear and mixed-integer linear models
+- **Solvers**: [HiGHS](https://github.com/ERGO-Code/HiGHS) 1.16.1 (the workspace's `highs-sys`) for linear and mixed-integer linear models
   and convex QPs; [SCIP](https://scipopt.org) 10.0.2 for models with quadratic terms, including nonconvex
   ones, which it solves to global optimality.
 - **Case procedure**: each case reads one data file, solves, checks its solution against every row, bound

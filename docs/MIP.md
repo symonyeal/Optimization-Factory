@@ -1,7 +1,7 @@
 # Portfolio MIP solver and MIPLIB benchmark
 
 `mip` ([crates/mip](../crates/mip)) solves a linear MIP in MPS format by racing several solver
-configurations, called arms, on the same instance. Each arm is HiGHS 1.16.0, SCIP 10.0.2, CP-SAT
+configurations, called arms, on the same instance. Each arm is HiGHS 1.16.1, SCIP 10.0.2, CP-SAT
 (OR-Tools 9.15) or the SAT solver Glucose 4.2 with its own settings, running in its own process.
 CP-SAT and Glucose take integer models only ([below](#cp-sat-and-sat-arms)). The first arm to prove optimality, infeasibility or unboundedness
 ends the race. An unbounded verdict needs two checked pieces of evidence: a feasible point, which

@@ -309,6 +309,29 @@ fn cpsat_arm_solves_the_integer_form() {
     assert_ne!(v.st, St::Conflict);
     assert!(p.is_some());
 }
+/// Bounds that cross by e on the scale max(1, |z|): closed up to CLOSE, a conflict above FEAS, and
+/// unresolved between the two even when the arm claims an optimum.
+#[test]
+fn crossed_bounds_have_three_outcomes() {
+    let mut m = Model::new(false);
+    m.bin(1.0);
+    for z in [0.0, 1.0, -1.0, 1000.0] {
+        m.c0 = z;
+        for max in [false, true] {
+            m.max = max;
+            let s = if max { -1.0 } else { 1.0 };
+            for (e, st) in
+                [(0.0, St::Optimal), (1e-10, St::Optimal), (1e-8, St::Limit), (9e-7, St::Limit), (2e-6, St::Conflict)]
+            {
+                let zb = z + s * e * z.abs().max(1.0);
+                for claim in [St::Optimal, St::Limit] {
+                    let (v, _) = join("cross", &m, vec![out("a", claim, Some(z), Some(zb), &[0.0])], 1.0);
+                    assert_eq!(v.st, st, "z {z} max {max} e {e} {claim:?}");
+                }
+            }
+        }
+    }
+}
 #[test]
 fn conservative_closure() {
     let mut m = Model::new(false);

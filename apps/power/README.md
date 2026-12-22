@@ -18,7 +18,7 @@ A plant's start-up cost and minimum output can prevent hourly energy prices from
 
 ## Execution
 
-- Built in the Optimization-Factory workspace; see the root README for the toolchain. HiGHS 1.16.0 comes from the workspace's `highs` crate. Run the commands from `apps/power`.
+- Built in the Optimization-Factory workspace; see the root README for the toolchain. HiGHS 1.16.1 comes from the workspace's `highs` crate. Run the commands from `apps/power`.
 
 ```text
 cargo build --locked -p ecp

@@ -350,6 +350,7 @@ pub fn gap(z: f64, zb: f64) -> f64 {
 /// Combine the arms' reports on m, taken `secs` of wall time. An incumbent counts only if x
 /// replays on m within FEAS and to its reported value; an arm whose incumbent fails becomes a
 /// Conflict. An unbounded claim also needs a ray that passes `recedes`, else it counts as a limit.
+/// Bounds that cross by more than FEAS conflict; a crossing between CLOSE and FEAS stays a limit.
 /// OUTPUT the verdict and the best point.
 pub fn join(name: &str, m: &Model, mut outs: Vec<Out>, secs: f64) -> (Verdict, Option<Vec<f64>>) {
     let s = if m.max { -1.0 } else { 1.0 };

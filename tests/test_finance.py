@@ -10,7 +10,7 @@ class FinanceDependencies(unittest.TestCase):
     def test_shared_library_boundary(self):
         root = Path(__file__).resolve().parents[1]
         metadata = subprocess.check_output(
-            ["cargo", "metadata", "--locked", "--no-deps", "--format-version", "1"], cwd=root
+            ["cargo", "+1.99.1", "metadata", "--locked", "--no-deps", "--format-version", "1"], cwd=root
         )
         packages = json.loads(metadata)["packages"]
         edges = {

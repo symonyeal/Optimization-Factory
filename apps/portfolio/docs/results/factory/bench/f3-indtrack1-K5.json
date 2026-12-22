@@ -1,17 +1,19 @@
 {
   "bundle": {
     "code": {
-      "commit": "4972e1aa4c765246a424b2015193ae7a88773c86",
+      "commit": "85986d822775fbfdd5133ad753aa950162056235",
       "dirty": false,
-      "source": "b005eb7fa4b0f8e3c8fc31c7a3885eea0b3ce5fe95b2ad121ced9a441aa1ac7b"
+      "source": "8bf4e1fdab31714312f80c038640e5d20cfb71529ee39ef4afac1236aaed964b"
     },
     "command": [
       "pf",
       "bench",
       "--run",
-      "--allow-long",
+      "--time",
+      "60",
       "--jobs",
-      "3"
+      "3",
+      "--allow-long"
     ],
     "host": {
       "arch": "x86_64",
@@ -31,7 +33,7 @@
       "k": 1,
       "tl": 60.0
     },
-    "payload": "3c86dc44f9be12a59767b4040f671d4ffb3b6a3bd388f5b6f8b6ab2d3dc37781",
+    "payload": "72dc1a568ed994f680d9870c63f88cd2721c3546c9ca147d7227e9aabd21d318",
     "schema": 3
   },
   "c": {
@@ -48,10 +50,10 @@
     "sg": 1.0,
     "sn": "min",
     "st": "opt",
-    "t": 0.316439
+    "t": 0.3122948
   },
   "diff": 6.938893903907228e-18,
   "ok": true,
   "recomputed": 0.051977950200904205,
-  "wall": 0.3189538
+  "wall": 0.3140291
 }

@@ -1,7 +1,8 @@
 use discrete::qubo::Qubo;
 
+/// Signed qubos match direct polynomials.
 #[test]
-fn signed_qubos_match_direct_polynomials() {
+fn signed_qubo() {
     for code in 0..3i64.pow(6) {
         let [a, b, c, d, e, f] = std::array::from_fn(|i| (code / 3i64.pow(i as u32)) % 3 - 1);
         let qubo = Qubo::new(7, &[a, b, c], &[(0, 1, d), (0, 2, e), (1, 2, f)]).unwrap();
@@ -20,8 +21,9 @@ fn signed_qubos_match_direct_polynomials() {
     }
 }
 
+/// Handles empty and full width boundaries.
 #[test]
-fn handles_empty_and_full_width_boundaries() {
+fn width_limits() {
     let empty = Qubo::new(-4, &[], &[]).unwrap();
     assert_eq!(empty.energies().collect::<Vec<_>>(), [-4]);
     assert_eq!(empty.solve().energy, -4);
@@ -32,8 +34,9 @@ fn handles_empty_and_full_width_boundaries() {
     assert_eq!(best.energy, i64::MIN + 1);
 }
 
+/// Rejects ambiguous quadratic terms.
 #[test]
-fn rejects_ambiguous_quadratic_terms() {
+fn ambiguous_terms() {
     assert!(Qubo::new(0, &[0, 0], &[(0, 1, 1), (1, 0, 2)]).is_err());
     assert!(Qubo::new(0, &[0, 0], &[(0, 0, 1)]).is_err());
     assert!(Qubo::new(0, &[0, 0], &[(0, 2, 1)]).is_err());
@@ -42,8 +45,9 @@ fn rejects_ambiguous_quadratic_terms() {
     assert!(Qubo::new(0, &[i64::MIN], &[]).is_err());
 }
 
+/// Text lists nonzero terms by mask.
 #[test]
-fn text_lists_nonzero_terms_by_mask() {
+fn text_format() {
     // E(x) = 7 − 3x₀ + 5x₀x₂ (x₁'s zero coefficient is dropped); slot.py parses this form.
     let q = Qubo::new(7, &[-3, 0, 0], &[(2, 0, 5)]).unwrap();
     assert_eq!(q.text(), "3 7 1:-3 5:5");

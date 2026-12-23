@@ -31,12 +31,13 @@ from fkb.algorithm import fk_b
 # ----------------------------------------------------------------------
 # the design
 # ----------------------------------------------------------------------
-def test_witt_11_is_self_transversal():
+def test_w11_transversal():
     W = witt_11()
     assert transversal(W).edges == W.edges
 
 
-def test_witt_11_frequency_and_symmetry():
+# Witt 11 frequency and symmetry.
+def test_w11_frequency_symmetry():
     W = witt_11()
     assert str(eps_exact(W, W)) == "5/11"
     aut = automorphism_group(W)
@@ -47,8 +48,9 @@ def test_witt_11_frequency_and_symmetry():
     assert not props.read_once
 
 
+# Witt 11 group is m11 by sage.
 @pytest.mark.sage
-def test_witt_11_group_is_m11_by_sage():
+def test_sage_group():
     from fka.backends.sage_backend import sage_automorphism_group
 
     result = sage_automorphism_group(witt_11())
@@ -59,7 +61,7 @@ def test_witt_11_group_is_m11_by_sage():
 # ----------------------------------------------------------------------
 # both algorithms, against the oracle
 # ----------------------------------------------------------------------
-def test_w11_is_harder_than_fano_for_both_algorithms():
+def test_w11_harder():
     """The point of the instance. Per unit of input -- nodes over nC + nD --
     W11 costs both algorithms more than the Fano plane does, and the margin is
     largest for FK-B, which the Fano plane barely troubles."""
@@ -101,7 +103,8 @@ def _witt_23() -> Hypergraph:
     return Hypergraph.from_bitsets(n, blocks)
 
 
-def test_binary_golay_design_is_intersecting_but_not_self_transversal():
+# Binary golay design is intersecting but not self transversal.
+def test_golay_design():
     W = _witt_23()
     assert len(W) == 253 and set(W.edge_sizes()) == {7} and set(W.degrees()) == {77}
     for quad in combinations(range(9), 4):  # a sample: S(4,7,23) is a 4-design
@@ -122,7 +125,8 @@ def test_binary_golay_design_is_intersecting_but_not_self_transversal():
 # ----------------------------------------------------------------------
 # the generalised construction still reproduces the Fano benchmark
 # ----------------------------------------------------------------------
-def test_self_dualised_w11_is_self_transversal():
+# Self dualised w11 is self transversal.
+def test_w11_self_transversal():
     W = witt_11()
     S = self_dualise(W.to_sets(one_indexed=True), 11, 1)
     assert S.n == 13
@@ -132,8 +136,9 @@ def test_self_dualised_w11_is_self_transversal():
     assert [len(verts(e)) for e in S.edges].count(2) == 1
 
 
+# Self dualise handles bases that are not self transversal.
 @pytest.mark.parametrize("base", [[], [[]], [[1], [2]], [[1, 2]], [[1], [1, 2]]])
-def test_self_dualise_handles_bases_that_are_not_self_transversal(base):
+def test_self_dualise(base):
     S = self_dualise(base, 2)
     assert S.is_sperner()
     assert is_dual_oracle(S, S)

@@ -337,8 +337,9 @@ fn normal_sf(z: f64) -> f64 {
 mod tests {
     use super::*;
 
+    /// Moran and permutation detect assortative signal deterministically.
     #[test]
-    fn moran_and_permutation_detect_assortative_signal_deterministically() {
+    fn moran_permutation() {
         let edges = vec![vec![0, 1, 2], vec![3, 4, 5]];
         let y = [1.0, 1.1, 0.9, -1.0, -1.1, -0.9];
         let i = moran(&edges, &y).unwrap();
@@ -352,8 +353,9 @@ mod tests {
         assert!((pa - 0.1).abs() < 0.035, "{pa}");
     }
 
+    /// Pairwise ipf removes triple excess under pair model.
     #[test]
-    fn pairwise_ipf_removes_triple_excess_under_pair_model() {
+    fn pairwise_ipf() {
         // All eight binary patterns occur equally, so the pairwise-margin model fits exactly.
         let low: Vec<Vec<bool>> = (0..3).map(|i| (0..8).map(|q| q >> (2 - i) & 1 == 1).collect()).collect();
         let (observed, expected, g2) = triple_score(&low, [0, 1, 2], 8);
@@ -378,8 +380,9 @@ mod tests {
         }
     }
 
+    /// Gate uses only past months and holm corrects families.
     #[test]
-    fn gate_uses_only_past_months_and_holm_corrects_families() {
+    fn gate_history() {
         let strong: Vec<Vec<Prop>> = (0..37).map(|_| vec![p("a", 0.001), p("b", 0.5)]).collect();
         let refs: Vec<&[Prop]> = strong[..36].iter().map(Vec::as_slice).collect();
         assert_eq!(admit(&refs), vec!["a"]);

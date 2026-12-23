@@ -53,7 +53,8 @@ EQUIVALENCY_VECTORS = [(v["name"], v["cnf"], v["dnf"], v["conflicting_assignment
     EQUIVALENCY_VECTORS,
     ids=[v[0] for v in EQUIVALENCY_VECTORS],
 )
-def test_matches_the_reference_equivalency_vectors(name, cnf, dnf, reference_ca):
+# Matches the reference equivalency vectors.
+def test_equivalency_vectors(name, cnf, dnf, reference_ca):
     C, D = M(cnf), M(dnf)
     tree = fk_b(C, D, validate=True)
 
@@ -69,7 +70,8 @@ def test_matches_the_reference_equivalency_vectors(name, cnf, dnf, reference_ca)
         assert is_conflict(C, D, tree.verdict.CA)
 
 
-def test_reference_vectors_5_and_6_are_the_same_pair_transposed():
+# Reference vectors 5 and 6 are the same pair transposed.
+def test_transposed_vectors():
     """``Unit_Tests_Equivalency.m``'s last two cases swap the roles of C and D.
 
     Both are recorded as equivalent, which is the consistency check: a CNF and
@@ -106,8 +108,9 @@ CONDITION_VECTORS = [(v["cnf"], v["dnf"], v["conflicting_assignment"]) for v in 
 CONDITION_VECTORS_WITHOUT_A_USABLE_WITNESS = [(v["cnf"], v["dnf"]) for v in _COND["vectors_without_a_usable_witness"]]
 
 
+# Matches the reference check conditions vectors.
 @pytest.mark.parametrize("cnf,dnf,reference_ca", CONDITION_VECTORS)
-def test_matches_the_reference_check_conditions_vectors(cnf, dnf, reference_ca):
+def test_reference_condition_vectors(cnf, dnf, reference_ca):
     """Every recorded vector fails a condition, and the recorded witness holds.
 
     Which condition fired is not asserted: the MATLAB records only the
@@ -126,8 +129,9 @@ def test_matches_the_reference_check_conditions_vectors(cnf, dnf, reference_ca):
     assert fk_b(C, D, validate=True).dual is False
 
 
+# Reference vectors whose recorded answer does not parse.
 @pytest.mark.parametrize("cnf,dnf", CONDITION_VECTORS_WITHOUT_A_USABLE_WITNESS)
-def test_reference_vectors_whose_recorded_answer_does_not_parse(cnf, dnf):
+def test_unparsed_answer(cnf, dnf):
     """Still a regression: this port must decide them and produce a real witness."""
     C, D = M(cnf), M(dnf)
     verdict = check_conditions(C, D)
@@ -141,7 +145,7 @@ def test_reference_vectors_whose_recorded_answer_does_not_parse(cnf, dnf):
 # ----------------------------------------------------------------------
 # StandardProblems.m and the .mat benchmark shapes
 # ----------------------------------------------------------------------
-def test_matching_family():
+def test_matching():
     """``M(v)``: v/2 disjoint pairs, so ``|Tr| = 2^(v/2)``."""
     for v in (2, 4, 6, 8):
         MBF = matching(v)
@@ -173,7 +177,8 @@ def test_threshold_family():
         (3, 23, 365, {2: 1, 4: 21, 10: 343}),
     ],
 )
-def test_self_dual_fano_matches_the_benchmark_shape(k, n, edges, sizes):
+# Self dual fano matches the benchmark shape.
+def test_fano_shape(k, n, edges, sizes):
     import collections
 
     E = self_dual_fano(k)
@@ -182,8 +187,9 @@ def test_self_dual_fano_matches_the_benchmark_shape(k, n, edges, sizes):
     assert dict(collections.Counter(E.edge_sizes())) == sizes
 
 
+# Self dual fano is self transversal.
 @pytest.mark.parametrize("k", [1, 2])
-def test_self_dual_fano_is_self_transversal(k):
+def test_fano_transversal(k):
     """The property that makes it a benchmark, checked against Berge, not FK.
 
     ``k = 3`` is excluded here only for runtime; ``python -m fkb benchmark``
@@ -194,7 +200,8 @@ def test_self_dual_fano_is_self_transversal(k):
     assert fk_b(E, E, validate=True).dual is True
 
 
-def test_self_dual_fano_is_not_the_thesis_sdfp():
+# Self dual fano is not the thesis sdfp.
+def test_not_sdfp():
     """``sdfp`` is the k disjoint copies; ``self_dual_fano`` self-dualises them."""
     from fka.instances import sdfp
 

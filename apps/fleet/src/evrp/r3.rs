@@ -409,8 +409,9 @@ mod tests {
         s
     }
 
+    /// Free charging is r1 with one station.
     #[test]
-    fn free_charging_is_r1_with_one_station() {
+    fn free_charging() {
         for name in ["tiny.evrp", "rand1.evrp"] {
             let p = fixture(name);
             let (a, b) = (r3(&p, &free(), 40, 120.0), r1(&p, 60.0, 1e-7));
@@ -424,8 +425,9 @@ mod tests {
         }
     }
 
+    /// The declared scenario replays.
     #[test]
-    fn the_declared_scenario_replays() {
+    fn scenario_replays() {
         let p = fixture("tiny.evrp");
         let r = r3(&p, &recharge(&data("r3.toml")).unwrap(), 40, 120.0);
         assert!(r.certified, "{}", r.status);

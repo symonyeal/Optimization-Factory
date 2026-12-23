@@ -28,7 +28,8 @@ def run(native):
     return call
 
 
-def test_comparator_rejects_missing_extra_and_changed_values():
+# Comparator rejects missing extra and changed values.
+def test_comparator_mismatches():
     assert differences({"a": 1.0}, {"a": 1.0000000000000002})
     assert differences({"a": 1}, {})
     assert differences({}, {"a": 1})
@@ -37,7 +38,8 @@ def test_comparator_rejects_missing_extra_and_changed_values():
     assert len(cases()) == 62
 
 
-def test_native_context_values(run):
+# Native context values.
+def test_native_context(run):
     from analysis.build_context import build, outputs
 
     c = json.loads(run("context").stdout)
@@ -47,7 +49,8 @@ def test_native_context_values(run):
     assert run("context-csv").stdout.encode("utf8") == outputs(build())[1].encode("utf8")
 
 
-def test_native_network_supplement_and_no_ncm(run):
+# Native network supplement and no ncm.
+def test_native_network(run):
     from chokepoint.net import build
 
     for opts in (
@@ -57,7 +60,8 @@ def test_native_network_supplement_and_no_ncm(run):
         assert not differences(build(**opts), json.loads(run("network", opts).stdout))
 
 
-def test_source_verification_rejects_tampered_bytes(run, tmp_path):
+# Source verification rejects tampered bytes.
+def test_tampered_source(run, tmp_path):
     original = b"source bytes"
     (tmp_path / "raw.csv").write_bytes(original + b" altered")
     (tmp_path / "SOURCES.lock").write_text(
@@ -79,12 +83,14 @@ def test_source_verification_rejects_tampered_bytes(run, tmp_path):
     assert "Source hash mismatch: raw.csv" in p.stderr
 
 
-def test_invalid_network_options_rejected(run):
+# Invalid network options rejected.
+def test_invalid_network(run):
     for opts in ({"ncm": 1.01}, {"cutoff": 1.0}, {"basis": "unverified"}, {"sector": "other"}):
         assert run("network", opts, check=False).returncode != 0
 
 
-def test_empty_retained_chain_reports_failure(run):
+# Empty retained chain reports failure.
+def test_empty_chain(run):
     p = run("network", {"sector": "liion", "cutoff": 0.99}, check=False)
     assert p.returncode != 0
     assert "Zero requirement" in p.stderr

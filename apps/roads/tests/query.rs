@@ -54,8 +54,9 @@ fn price(g: &Graph, path: &[u32], s: usize, t: usize, want: f64) {
     assert_eq!(cost, want);
 }
 
+/// All pairs on deterministic directed graphs.
 #[test]
-fn all_pairs_on_deterministic_directed_graphs() {
+fn deterministic_directed_pairs() {
     check(1, vec![]);
     check(4, vec![(0, 1, 0.0), (1, 2, 0.0), (2, 1, 0.0), (2, 3, 4.0)]);
     check(
@@ -74,8 +75,9 @@ fn all_pairs_on_deterministic_directed_graphs() {
     }
 }
 
+/// Continues after an expensive first meeting.
 #[test]
-fn continues_after_an_expensive_first_meeting() {
+fn first_meeting() {
     let arcs = vec![(0, 1, 1.0), (1, 5, 100.0), (0, 2, 2.0), (2, 3, 2.0), (3, 4, 2.0), (4, 5, 2.0)];
     let g = Graph::new(6, arcs);
     let r = g.reverse();
@@ -83,8 +85,9 @@ fn continues_after_an_expensive_first_meeting() {
     assert_eq!(search.query(&g, &r, 0, 5), 8.0);
 }
 
+/// Noninteger weights and reuse after unreachable query.
 #[test]
-fn noninteger_weights_and_reuse_after_unreachable_query() {
+fn noninteger_weights() {
     let g = Graph::new(4, [(0, 1, 0.1), (1, 2, 0.2), (0, 2, 0.5)]);
     let r = g.reverse();
     let mut search = BiSearch::new(4);

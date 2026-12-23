@@ -20,15 +20,17 @@ sys.setrecursionlimit(100000)
 LIBRARY = list_ids()
 
 
+# Memo rejects invalid options on trivial pairs.
 @pytest.mark.parametrize("option", ["variant", "split_rule"])
-def test_memo_rejects_invalid_options_on_trivial_pairs(option):
+def test_memo_options(option):
     H = Hypergraph(1, (1,))
     with pytest.raises(ValueError, match="unknown"):
         fk_a_memo(H, H, **{option: "invalid"})
 
 
+# Memo agrees with tree and oracle.
 @pytest.mark.parametrize("instance_id", LIBRARY)
-def test_memo_agrees_with_tree_and_oracle(instance_id):
+def test_memo_oracle(instance_id):
     """Same verdict as FK-A and as Berge, and ``delta`` is the tree's DAG.
 
     Memoising may not change what is decided: the verdict at a node is a
@@ -46,7 +48,8 @@ def test_memo_agrees_with_tree_and_oracle(instance_id):
 @pytest.mark.parametrize(
     "variant,split_rule", [("faithful", "degree_sum"), ("faithful", "frequency"), ("modified", "frequency")]
 )
-def test_memo_agrees_under_every_configuration(variant, split_rule):
+# Memo agrees under every configuration.
+def test_memo_configs(variant, split_rule):
     """The identity is not an artifact of one base case or one pivot rule."""
     for instance_id in LIBRARY:
         inst = load(instance_id)
@@ -56,8 +59,9 @@ def test_memo_agrees_under_every_configuration(variant, split_rule):
         assert run.nodes == dag_size(tree), instance_id
 
 
+# Matching closed forms.
 @pytest.mark.parametrize("v", [8, 10, 12, 14, 16, 18, 20])
-def test_matching_closed_forms(v):
+def test_matching_forms(v):
     """``tau = 2^(v/2+1) - 3`` against ``delta = v``.
 
     The tree is exponential in ``v`` and the DAG is linear, so the separation
@@ -71,8 +75,9 @@ def test_matching_closed_forms(v):
     assert fk_a_memo(C, D).nodes == v
 
 
+# Threshold has no redundancy.
 @pytest.mark.parametrize("v", [8, 10, 12, 14, 16, 18, 20])
-def test_threshold_has_no_redundancy(v):
+def test_threshold_redundancy(v):
     """``tau = delta = v - 1``: the one family whose tree repeats nothing.
 
     It is also the one instance class where FK-B loses, which is the same fact
@@ -84,7 +89,8 @@ def test_threshold_has_no_redundancy(v):
     assert fk_a_memo(C, D).nodes == v - 1
 
 
-def test_alternating_trees_separate():
+# Alternating trees separate.
+def test_alternating_trees():
     """The published hard families are hard for the tree, not for the DAG."""
     C = gk(3)
     D = transversal(C)
@@ -99,7 +105,8 @@ def test_alternating_trees_separate():
     assert fk_a_memo(S, transversal(S)).nodes == 34
 
 
-def test_word_dag_is_reachable_where_the_tree_is_not():
+# Word dag is reachable where the tree is not.
+def test_word_dag():
     """``delta`` is observable on a word whose tree is not enumerable.
 
     ``word-xxy`` is 64 variables and ``N = 3072``; the shorter ``word-xy`` at
@@ -112,8 +119,9 @@ def test_word_dag_is_reachable_where_the_tree_is_not():
     assert run.nodes < len(C) + len(D)
 
 
+# Delta stays linear on random dual pairs.
 @pytest.mark.slow
-def test_delta_stays_linear_on_random_dual_pairs(rng):
+def test_linear_delta(rng):
     """``delta <= 2N`` on small random dual pairs (n <= 11).
 
     Not a law: it fails on the read-once pair ``ro12`` on 12 points
@@ -136,8 +144,9 @@ def test_delta_stays_linear_on_random_dual_pairs(rng):
         measured += 1
 
 
+# New rules decide and match the tree.
 @pytest.mark.parametrize("split_rule", ["leftmost", "guarded"])
-def test_new_rules_decide_and_match_the_tree(split_rule):
+def test_rule_agreement(split_rule):
     """Lean ``leftRule``, ``guardRule``: valid rules, so FK-A stays correct and memo = tree's DAG."""
     for instance_id in LIBRARY:
         inst = load(instance_id)
@@ -147,14 +156,16 @@ def test_new_rules_decide_and_match_the_tree(split_rule):
         assert run.nodes == dag_size(tree), instance_id
 
 
-def test_leftmost_bound_on_alternating_trees():
+# Leftmost bound on alternating trees.
+def test_leftmost_bound():
     """``Fm.leftmost_delta``: ``delta <= 2n + 2`` with leaves in order; measured ``delta = n``."""
     for C, n in [(gk(2), 8), (gk(3), 32), (tk(1), 4), (tk(2), 16)]:
         assert fk_a_memo(C, transversal(C), split_rule="leftmost").nodes == n
         assert fk_a_memo(C, transversal(C), split_rule="guarded").nodes == n
 
 
-def test_uniform_matroid_delta():
+# Uniform matroid delta.
+def test_uniform_delta():
     """``U(k, n)``: all degrees tie, every rule splits on the least live vertex, so a subproblem
     is fixed by its minor type ``U(k', n')`` and ``delta`` is quadratic in ``n``."""
     from itertools import combinations

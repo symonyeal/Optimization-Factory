@@ -24,7 +24,8 @@ def small_tree():
 # ----------------------------------------------------------------------
 # tree model
 # ----------------------------------------------------------------------
-def test_tree_structure_invariants(small_tree):
+# Tree structure invariants.
+def test_tree_invariants(small_tree):
     tree = small_tree
     assert tree.root.parent_id is None
     assert tree.root.depth == 0
@@ -38,12 +39,14 @@ def test_tree_structure_invariants(small_tree):
         assert bool(node.children) == (node.split_var is not None)
 
 
-def test_node_ids_follow_preorder(small_tree):
+# Node ids follow preorder.
+def test_preorder_ids(small_tree):
     """Node numbering must be the recursion order, matching the thesis figures."""
     assert [n.node_id for n in small_tree.preorder()] == sorted(small_tree.nodes)
 
 
-def test_tree_json_round_trip(small_tree, tmp_path):
+# Tree json round trip.
+def test_tree_roundtrip(small_tree, tmp_path):
     path = small_tree.save(tmp_path / "t.json")
     restored = Tree.load(path)
     assert restored.to_json() == small_tree.to_json()
@@ -57,7 +60,8 @@ def test_tree_json_round_trip(small_tree, tmp_path):
         assert a.path == b.path
 
 
-def test_summary_counts_verdicts(small_tree):
+# Summary counts verdicts.
+def test_verdict_counts(small_tree):
     s = small_tree.summary()
     assert s["nodes"] == len(small_tree)
     assert s["leaves"] == len(small_tree.leaves)
@@ -67,7 +71,8 @@ def test_summary_counts_verdicts(small_tree):
 # ----------------------------------------------------------------------
 # analysis
 # ----------------------------------------------------------------------
-def test_annotation_fills_every_node(small_tree):
+# Annotation fills every node.
+def test_annotation_coverage(small_tree):
     tree = fk_a(load("6d").cnf, load("6d").dnf, instance="6d")
     annotate(tree, AnalysisOptions(graph_classes=False))
     for node in tree:
@@ -76,14 +81,16 @@ def test_annotation_fills_every_node(small_tree):
         assert "aut_label" in node.analysis
 
 
-def test_annotation_records_root_group_of_the_fano_plane():
+# Annotation records root group of the fano plane.
+def test_fano_group():
     tree = fk_a(load("fano").cnf, load("fano").dnf, instance="fano")
     annotate(tree, AnalysisOptions(graph_classes=False))
     assert tree.root.analysis["aut_C"]["name"] == "PSL(3,2)"
     assert tree.root.analysis["aut_agree"] is True
 
 
-def test_annotation_is_memoised_on_repeated_subproblems():
+# Annotation is memoised on repeated subproblems.
+def test_annotation_cache():
     """Thesis p.53 notes FK-A regenerates identical subproblems.
 
     Annotation caches on the (cnf, MBF) pair, so identical nodes must come out with
@@ -104,7 +111,7 @@ def test_annotation_is_memoised_on_repeated_subproblems():
 # ----------------------------------------------------------------------
 # report
 # ----------------------------------------------------------------------
-def test_layout_places_every_node_and_respects_depth(small_tree):
+def test_layout_depth(small_tree):
     pos = layout(small_tree)
     assert set(pos) == set(small_tree.nodes)
     for node in small_tree:
@@ -118,7 +125,8 @@ def test_layout_places_every_node_and_respects_depth(small_tree):
             assert min(left, right) <= px <= max(left, right)
 
 
-def test_report_is_self_contained(small_tree, tmp_path):
+# Report is self contained.
+def test_standalone_report(small_tree, tmp_path):
     path = write_report(small_tree, tmp_path / "r.html", instance=load("6d"))
     page = path.read_text(encoding="utf-8")
     assert page.startswith("<!doctype html>")
@@ -128,14 +136,16 @@ def test_report_is_self_contained(small_tree, tmp_path):
     assert "</script>" in page and page.count("<script>") == 1
 
 
-def test_report_embeds_every_node(small_tree):
+# Report embeds every node.
+def test_embedded_nodes(small_tree):
     page = render_html(small_tree)
     payload = json.loads(re.search(r"const NODES = (\[.*?\]);", page, re.S).group(1))
     assert len(payload) == len(small_tree)
     assert {p["id"] for p in payload} == set(small_tree.nodes)
 
 
-def test_report_shows_the_selected_vertex_frequency():
+# Report shows the selected vertex frequency.
+def test_vertex_frequency():
     from fka.hypergraph import Hypergraph
 
     C = Hypergraph.from_sets(3, [[0, 1], [2]])
@@ -147,7 +157,8 @@ def test_report_shows_the_selected_vertex_frequency():
     assert payload[0]["eps"] == 0.5
 
 
-def test_annotation_preserves_correctness_errors(monkeypatch, small_tree):
+# Annotation preserves correctness errors.
+def test_annotation_errors(monkeypatch, small_tree):
     def invalid_group(*args, **kwargs):
         raise ValueError("Sage generator order disagreement")
 
@@ -156,20 +167,23 @@ def test_annotation_preserves_correctness_errors(monkeypatch, small_tree):
         annotate(small_tree)
 
 
-def test_report_supports_both_themes(small_tree):
+# Report supports both themes.
+def test_report_themes(small_tree):
     page = render_html(small_tree)
     assert "prefers-color-scheme: dark" in page
     assert 'data-theme="dark"' in page and 'data-theme="light"' in page
 
 
-def test_report_opens_readably_and_nodes_are_keyboard_accessible(small_tree):
+# Report opens readably and nodes are keyboard accessible.
+def test_keyboard_access(small_tree):
     page = render_html(small_tree)
     assert "if (NODES.length) select(NODES[0].id)" in page
     assert "function readable()" in page
     assert 'role: "button", tabindex: "0"' in page
 
 
-def test_report_escapes_instance_names(small_tree):
+# Report escapes instance names.
+def test_instance_escaping(small_tree):
     page = render_html(small_tree, title='<script>alert("x")</script>')
     assert "<script>alert" not in page
     assert "&lt;script&gt;alert" in page
@@ -186,7 +200,8 @@ def test_dot_export(small_tree):
     assert "style=dashed" in src  # right branches
 
 
-def test_dot_rejects_unknown_view(small_tree):
+# Dot rejects unknown view.
+def test_invalid_dot_view(small_tree):
     with pytest.raises(ValueError, match="unknown view"):
         to_dot(small_tree, view="nope")
 
@@ -194,7 +209,7 @@ def test_dot_rejects_unknown_view(small_tree):
 # ----------------------------------------------------------------------
 # instances
 # ----------------------------------------------------------------------
-def test_every_instance_file_parses_and_is_well_formed():
+def test_instance_files():
     for instance_id in list_ids():
         inst = load(instance_id)
         assert inst.id == instance_id
@@ -204,16 +219,19 @@ def test_every_instance_file_parses_and_is_well_formed():
         assert inst.expected, f"{instance_id} has no baseline"
 
 
-def test_missing_instance_names_the_alternatives():
+# Missing instance names the alternatives.
+def test_missing_instance():
     with pytest.raises(FileNotFoundError, match="Available:"):
         load("does-not-exist")
 
 
-def test_instance_dir_resolves_from_the_package():
+# Instance dir resolves from the package.
+def test_instance_path():
     assert instance_dir().is_dir()
     assert (instance_dir() / "fano.json").exists()
 
 
+# Sdfp generator.
 def test_sdfp_generator():
     one = sdfp(1)
     assert one.n == 7 and len(one) == 7
@@ -230,7 +248,7 @@ def test_sdfp_generator():
 # ----------------------------------------------------------------------
 # cli
 # ----------------------------------------------------------------------
-def test_cli_env_and_list(capsys):
+def test_cli_listing(capsys):
     from fka.cli import main
 
     assert main(["env"]) == 0
@@ -250,7 +268,8 @@ def test_cli_show(capsys):
     assert "PSL" in capsys.readouterr().out
 
 
-def test_cli_run_writes_outputs(tmp_path, capsys):
+# Cli run writes outputs.
+def test_cli_outputs(tmp_path, capsys):
     """Artifacts are named ``<instance>.<algorithm>.<variant>.<ext>``.
 
     The algorithm is in the stem so FK-A and FK-B runs of the same instance and
@@ -264,14 +283,16 @@ def test_cli_run_writes_outputs(tmp_path, capsys):
         assert (tmp_path / f"k3.fk-a.modified.{ext}").exists()
 
 
-def test_cli_run_without_target_explains(capsys):
+# Cli run without target explains.
+def test_missing_target(capsys):
     from fka.cli import main
 
     assert main(["run"]) == 2
     assert "--all" in capsys.readouterr().out
 
 
-def test_cli_requesting_sage_when_absent_is_an_error():
+# Cli requesting sage when absent is an error.
+def test_sage_absent():
     from fka.backends import has_sage, resolve_backend
 
     if has_sage():

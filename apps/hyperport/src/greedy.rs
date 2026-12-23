@@ -268,8 +268,9 @@ pub fn run(f: &History, c: &Cfg) -> (Option<Out>, Diag) {
 mod tests {
     use super::*;
 
+    /// Greedy weights and milp diagnostic replay.
     #[test]
-    fn greedy_weights_and_milp_diagnostic_replay() {
+    fn greedy_milp() {
         let (t, n) = (24, 6);
         let x = Win {
             t,

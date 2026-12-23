@@ -10,7 +10,8 @@ from analysis.check_native_site import RUNS, controls, differences
 from analysis.check_native_site import native as payload
 
 
-def test_payload_comparator_rejects_changed_missing_and_reordered_leaves():
+# Payload comparator rejects changed missing and reordered leaves.
+def test_payload_comparator():
     controls()
     with pytest.raises(ValueError, match='nonempty'):
         differences({}, {})
@@ -18,7 +19,8 @@ def test_payload_comparator_rejects_changed_missing_and_reordered_leaves():
     assert differences({'x': -0.0}, {'x': 0.0})['different']
 
 
-def test_native_complete_payload_matches_python(native):
+# Native complete payload matches python.
+def test_payload_python(native):
     old_full = build(*RUNS)
     old = plain(old_full)
     new = payload(native('sc-site'))
@@ -28,7 +30,8 @@ def test_native_complete_payload_matches_python(native):
     assert not any(differences(old_full, new_full).values())
 
 
-def test_native_rejects_network_roster_mismatch(native, tmp_path):
+# Native rejects network roster mismatch.
+def test_roster_mismatch(native, tmp_path):
     target = tmp_path / 'results' / 'bad'
     target.mkdir(parents=True)
     fixtures = {'network.json': {'liion': {'nodes': [{'country': 'A', 'product': 'ore'}]}},

@@ -107,8 +107,9 @@ mod tests {
     use super::*;
     use crate::thesis::berge;
 
+    // Agrees with berge on small hypergraphs.
     #[test]
-    fn agrees_with_berge_on_small_hypergraphs() {
+    fn berge_agreement() {
         let mut seed = 7u64;
         let mut rnd = |m: u64| {
             seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);

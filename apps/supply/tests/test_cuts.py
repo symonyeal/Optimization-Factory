@@ -8,6 +8,7 @@ from chokepoint.brute import enumerate_brute
 from chokepoint.sweep import certified_lattice, sparse
 
 
+# Duration lattice.
 def test_duration_lattice():
     """Two parallel suppliers: failure > 5 requires either 8 or both 4-unit losses."""
     V = [("A", "ore"), ("B", "ore"), ("C", "cell")]
@@ -26,7 +27,8 @@ def test_duration_lattice():
         assert all(x["phi"] <= 4.8 + 1e-7 for x in S["predecessors"])
 
 
-def test_shared_sweep_returns_sparse_cuts_and_certificates():
+# Shared sweep returns sparse cuts and certificates.
+def test_sweep_sparse():
     M = matrices([("A", "ore"), ("B", "ore"), ("C", "cell")],
                  [4, 4, 8], {("ore", "cell"): 1}, [8, 8])
     result = certified_lattice(M, alpha=0.3, durations=(1, 2), k=3)
@@ -38,7 +40,8 @@ def test_shared_sweep_returns_sparse_cuts_and_certificates():
     assert all(c["certified"] for c in result["certificates"])
 
 
-def test_absent_input_is_not_free_material():
+# Absent input is not free material.
+def test_absent_input():
     M = matrices([("A", "cell")], [10], {("ore", "cell"): 2}, [10])
     R = solve(M, [0])
     assert R["status"] == "optimal"
@@ -46,7 +49,8 @@ def test_absent_input_is_not_free_material():
     assert R["dual"] == pytest.approx(10)
 
 
-def test_dual_bound_at_converging_paths():
+# Dual bound at converging paths.
+def test_dual_bound():
     V = [("A", "raw"), ("B", "p"), ("C", "q"), ("D", "cell")]
     a = {("raw", "p"): 2, ("raw", "q"): 3,
          ("p", "cell"): 4, ("q", "cell"): 5}
@@ -57,12 +61,14 @@ def test_dual_bound_at_converging_paths():
         assert R["residual"] < 1e-7
 
 
-def test_invalid_product_cycle():
+# Invalid product cycle.
+def test_product_cycle():
     with pytest.raises(ValueError, match="acyclic"):
         matrices([("A", "p"), ("B", "q")], [1, 1],
                  {("p", "q"): 1, ("q", "p"): 1}, [1], final="q")
 
 
+# Strict boundary.
 def test_strict_boundary():
     M = matrices([("A", "cell")], [10], {}, np.full(24, 10))
     C = enumerate_cuts(M, [6, 12], alpha=0.25, k=1)
@@ -70,7 +76,8 @@ def test_strict_boundary():
     assert [x["D"] for x in C["cuts"]] == [[12]]
 
 
-def test_aggregation_preserves_recourse_without_inventory():
+# Aggregation preserves recourse without inventory.
+def test_inventory_free_recourse():
     V = [("A", "ore"), ("B", "ore"), ("C", "cell"), ("D", "cell")]
     args = V, [3, 5, 4, 4], {("ore", "cell"): 1}, [8, 8]
     M, N = matrices(*args), matrices(*args, aggregate=False)
@@ -78,14 +85,16 @@ def test_aggregation_preserves_recourse_without_inventory():
         assert solve(M, D)["phi"] == pytest.approx(solve(N, D)["phi"])
 
 
-def test_near_boundary_cut_is_not_lost():
+# Near boundary cut is not lost.
+def test_near_boundary():
     M = matrices([("A", "cell"), ("B", "cell")], [0.5000004, 0.4999996], {}, [1])
     C = enumerate_cuts(M, [1], alpha=0.5, k=1)
     assert C["complete"]
     assert [x["D"] for x in C["cuts"]] == [[1, 0]]
 
 
-def test_lattice_equals_brute():
+# Lattice equals brute.
+def test_exhaustive_lattice():
     """Lemma B pruning loses no cut: lattice search = exhaustive search on random networks."""
     from chokepoint.brute import enumerate_lattice
     rng = np.random.default_rng(3)
@@ -101,8 +110,9 @@ def test_lattice_equals_brute():
             assert B == C
 
 
+# Lattice equals brute deep.
 @pytest.mark.slow
-def test_lattice_equals_brute_deep():
+def test_deep_lattice_brute():
     """Four layers, three durations, singletons at intermediate durations."""
     from chokepoint.brute import enumerate_lattice
     rng = np.random.default_rng(11)
@@ -122,7 +132,8 @@ def test_lattice_equals_brute_deep():
     assert seen > 10
 
 
-def test_non_optimal_worst_state_is_incomplete(monkeypatch):
+# Non optimal worst state is incomplete.
+def test_worst_numerical(monkeypatch):
     from chokepoint import cuts
 
     M = matrices([("A", "ore"), ("B", "ore"), ("C", "cell")], [4, 4, 8],
@@ -163,8 +174,9 @@ def _blocked():
     }, theta
 
 
+# Crafted boundary state is refused.
 @pytest.mark.parametrize("path", ["brute", "lattice", "residual", "importance", "partial"])
-def test_crafted_boundary_state_is_refused(monkeypatch, path):
+def test_boundary_state(monkeypatch, path):
     from chokepoint import recourse
     calls, theta = _blocked()
     monkeypatch.setattr(recourse, "solve", _stub(theta))
@@ -175,7 +187,8 @@ def test_crafted_boundary_state_is_refused(monkeypatch, path):
 @pytest.mark.parametrize("path", ["brute", "lattice", "residual", "importance", "partial"])
 @pytest.mark.parametrize("fault", [{"status": "numerical"}, {"status": "limit"},
                                    {"status": "infeasible"}, {"residual": 2e-6}])
-def test_solver_outcomes_are_values(monkeypatch, path, fault):
+# Solver outcomes are values.
+def test_solver_outcomes(monkeypatch, path, fault):
     from chokepoint import recourse
     calls, theta = _blocked()
     monkeypatch.setattr(recourse, "solve", _stub(theta, **fault))
@@ -185,7 +198,8 @@ def test_solver_outcomes_are_values(monkeypatch, path, fault):
 
 @pytest.mark.parametrize("fault", [{"status": "numerical"}, {"status": "infeasible"},
                                    {"residual": 2e-6}, {"dual": 5.0 + 3e-7, "gap": 2e-6}])
-def test_certificate_requires_dual_residual_and_status(monkeypatch, fault):
+# Certificate requires dual residual and status.
+def test_certificate_status(monkeypatch, fault):
     from chokepoint import sweep
     good = {"status": "optimal", "phi": 5.0 + 3e-7, "dual": 5.0 + 3e-7, "gap": 0.0,
             "residual": 0.0}
@@ -198,7 +212,8 @@ def test_certificate_requires_dual_residual_and_status(monkeypatch, fault):
     assert not sweep.certify(None, [0], 5.0)["certified"]
 
 
-def test_certificate_predecessor_status_is_a_value(monkeypatch):
+# Certificate predecessor status is a value.
+def test_predecessor_status(monkeypatch):
     from chokepoint import sweep
     good = {"status": "optimal", "phi": 6.0, "dual": 6.0, "gap": 0.0, "residual": 0.0}
     monkeypatch.setattr(sweep, "solve", lambda M, D, dual=True: good if dual
@@ -206,7 +221,8 @@ def test_certificate_predecessor_status_is_a_value(monkeypatch):
     assert not sweep.certify(None, [3], 5.0)["certified"]
 
 
-def test_runner_exits_on_blocked_sampler():
+# Runner exits on blocked sampler.
+def test_blocked_sampler():
     from chokepoint.fetch import sampled
     ok = {"estimate": 0.1}
     assert sampled(ok) is ok and sampled({"status": "optimal"})

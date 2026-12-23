@@ -12,8 +12,9 @@ fn market() -> Market {
         .unwrap()
 }
 
+/// Malformed prices and caps fail before numerical work.
 #[test]
-fn malformed_prices_and_caps_fail_before_numerical_work() {
+fn prices_caps() {
     let m = market();
     let s = clearing::uc(&m, None).unwrap();
     assert_eq!(s.z, 50.);
@@ -31,8 +32,9 @@ fn malformed_prices_and_caps_fail_before_numerical_work() {
     }
 }
 
+/// Fixed schedule requires binary finite complete commitment.
 #[test]
-fn fixed_schedule_requires_binary_finite_complete_commitment() {
+fn fixed_schedule() {
     let x = Unit::new(0., 10., 5.);
     for u in [vec![0.5], vec![f64::NAN], vec![f64::INFINITY], vec![], vec![0., 1.]] {
         assert!(unit::trajectory(&x, 1, &u, None).is_none());
@@ -40,8 +42,9 @@ fn fixed_schedule_requires_binary_finite_complete_commitment() {
     assert!(unit::trajectory(&x, 1, &[1.], Some(&[])).is_none());
 }
 
+// Clearing cannot be reused after market changes.
 #[test]
-fn clearing_cannot_be_reused_after_market_changes() {
+fn stale_clearing() {
     let m = market();
     let s = clearing::uc(&m, None).unwrap();
     let other = Market::new(m.units().to_vec(), vec![vec![4.]; 2], Some(m.network().clone())).unwrap();
@@ -50,8 +53,9 @@ fn clearing_cannot_be_reused_after_market_changes() {
     assert!(pricing::pc(&other, &s, &vec![vec![5.]; 2]).is_err());
 }
 
+/// Finite prices respect weak duality on a price grid.
 #[test]
-fn finite_prices_respect_weak_duality_on_a_price_grid() {
+fn weak_duality() {
     let m = market();
     let optimum = clearing::uc(&m, None).unwrap().z;
     for a in [-100., 0., 5., 10., 999.] {
@@ -62,8 +66,9 @@ fn finite_prices_respect_weak_duality_on_a_price_grid() {
     }
 }
 
+/// Invalid market shapes are rejected.
 #[test]
-fn invalid_market_shapes_are_rejected() {
+fn market_shapes() {
     let g = vec![Unit::new(0., 10., 5.)];
     assert!(Market::new(g.clone(), vec![], None).is_err());
     assert!(Market::new(g.clone(), vec![vec![]], None).is_err());

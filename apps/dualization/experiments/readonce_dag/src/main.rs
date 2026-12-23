@@ -784,8 +784,9 @@ fn main() {
 mod tests {
     use super::*;
 
+    /// Spill lease owns the directory between levels.
     #[test]
-    fn spill_lease_owns_the_directory_between_levels() {
+    fn spill_lease() {
         let root: PathBuf = std::env::var_os("READONCE_TEST_ROOT")
             .map(Into::into)
             .unwrap_or_else(|| std::env::current_exe().unwrap().parent().unwrap().to_path_buf());

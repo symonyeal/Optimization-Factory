@@ -7,12 +7,14 @@ from fka.properties import analyse, is_read_once
 from fka.transversal import is_dual_oracle
 
 
-def test_oracle_rejects_different_ground_sets():
+# Oracle rejects different ground sets.
+def test_oracle_ground_set():
     with pytest.raises(ValueError, match="same ground set"):
         is_dual_oracle(Hypergraph.empty(1), Hypergraph.from_sets(2, [[]]))
 
 
-def test_read_once_requires_a_sperner_family_on_active_support():
+# Read once requires a sperner family on active support.
+def test_sperner():
     redundant = Hypergraph.from_sets(3, [[0], [0, 1]])
     assert not is_read_once(redundant)
     assert not analyse(redundant, graph_classes=False).read_once
@@ -26,7 +28,8 @@ def test_read_once_requires_a_sperner_family_on_active_support():
         ("fkb", "most_frequent", "degree_sum"),
     ],
 )
-def test_cli_keeps_outputs_for_distinct_split_rules(algorithm, default, alternative, tmp_path):
+# Cli keeps outputs for distinct split rules.
+def test_cli_split_rules(algorithm, default, alternative, tmp_path):
     from fka.cli import main as fka_main
     from fkb.cli import main as fkb_main
 

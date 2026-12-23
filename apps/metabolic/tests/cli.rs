@@ -43,8 +43,9 @@ fn pairs(n: usize, triangle: bool) -> PathBuf {
     p
 }
 
+/// Expanded count never wraps products or sums.
 #[test]
-fn expanded_count_never_wraps_products_or_sums() {
+fn expanded_count() {
     for (n, triangle, exact) in
         [(127, false, Some(1u128 << 127)), (128, false, None), (129, false, None), (125, true, None)]
     {
@@ -59,8 +60,9 @@ fn expanded_count_never_wraps_products_or_sums() {
     }
 }
 
+/// Reruns and invalid options preserve accepted outputs.
 #[test]
-fn reruns_and_invalid_options_preserve_accepted_outputs() {
+fn reruns_preserve() {
     let p = pairs(1, false);
     let (out, summary) = (tmp("solutions.jsonl"), tmp("summary.json"));
     let args =
@@ -84,8 +86,9 @@ fn reruns_and_invalid_options_preserve_accepted_outputs() {
     assert_eq!(serde_json::from_str::<serde_json::Value>(&text).unwrap()["summary"]["matches"], false);
 }
 
+/// Summary failure does not publish solutions.
 #[test]
-fn summary_failure_does_not_publish_solutions() {
+fn summary_failure() {
     let p = pairs(1, false);
     let out = tmp("solutions.jsonl");
     let summary = out.parent().unwrap().join("missing/summary.json");
@@ -111,8 +114,9 @@ fn summary_failure_does_not_publish_solutions() {
     assert_eq!(std::fs::read_dir(out.parent().unwrap()).unwrap().count(), 0, "no staged files remain");
 }
 
+// Invalid census input leaves no staged files.
 #[test]
-fn invalid_census_input_leaves_no_staged_files() {
+fn census_staging_cleanup() {
     let bad = tmp("bad.json");
     std::fs::write(&bad, r#"{"x":1}"#).unwrap();
     let dir = tmp("census");
@@ -120,8 +124,9 @@ fn invalid_census_input_leaves_no_staged_files() {
     assert!(!dir.exists() || std::fs::read_dir(&dir).unwrap().count() == 0);
 }
 
+/// Check rejects a truncated enumeration summary.
 #[test]
-fn check_rejects_a_truncated_enumeration_summary() {
+fn check_truncated() {
     let p = pairs(1, false);
     let (out, summary) = (tmp("solutions.jsonl"), tmp("summary.json"));
     let a = ["enumerate", p.to_str().unwrap(), "--time", "0", "--out", out.to_str().unwrap()];
@@ -134,8 +139,9 @@ fn check_rejects_a_truncated_enumeration_summary() {
     assert_eq!(code, 1, "{text}");
 }
 
+/// Summary binds input and solution bytes.
 #[test]
-fn summary_binds_input_and_solution_bytes() {
+fn summary_bytes() {
     let p = pairs(1, false);
     let (out, summary) = (tmp("solutions.jsonl"), tmp("summary.json"));
     assert_eq!(
@@ -158,8 +164,9 @@ fn summary_binds_input_and_solution_bytes() {
     );
 }
 
+// Census preserves a previous run.
 #[test]
-fn census_preserves_a_previous_run() {
+fn census_rollback() {
     let p = pairs(1, false);
     let dir = tmp("census");
     let args = ["census", dir.to_str().unwrap(), "1", p.to_str().unwrap()];
@@ -221,8 +228,9 @@ fn exit_status() {
     assert_eq!(code, 0);
 }
 
+/// Check rejects duplicate solutions without reference.
 #[test]
-fn check_rejects_duplicate_solutions_without_reference() {
+fn check_duplicate() {
     let p = pairs(1, false);
     let s = tmp("duplicates.jsonl");
     std::fs::write(&s, "[\"0\"]\n[\"0\"]\n").unwrap();

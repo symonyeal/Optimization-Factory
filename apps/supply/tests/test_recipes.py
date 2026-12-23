@@ -13,7 +13,8 @@ R = {'cam': {'lfp': ('cam_lfp', {'li': 1}),
 V = [('A', 'pcam'), ('A', 'li'), ('A', 'cam'), ('A', 'cell')]
 
 
-def test_lfp_survives_precursor_loss():
+# Lfp survives precursor loss.
+def test_lfp_precursor():
     M = matrices(V, [10]*4, {}, [10, 10], recipes=R, shares={'cell': (0, 1)})
     z = solve(M, [2, 0, 0, 0])
     assert z['status'] == 'optimal' and z['phi'] == pytest.approx(0)
@@ -22,7 +23,8 @@ def test_lfp_survives_precursor_loss():
     assert solve(M, [2, 0, 0, 0])['phi'] == pytest.approx(20)
 
 
-def test_share_bounds_apply_over_the_horizon():
+# Share bounds apply over the horizon.
+def test_share_horizon():
     M = matrices(V, [5, 10, 10, 10], {}, [10, 10], recipes=R,
                  shares={'cell': (0.25, 0.75)})
     # Month 1: 10 LFP; month 2: 5 LFP + 5 NCM. No surplus can satisfy the quota.
@@ -30,7 +32,8 @@ def test_share_bounds_apply_over_the_horizon():
     assert z['phi'] == pytest.approx(0) and z['gap'] < 1e-7
 
 
-def test_recipe_blocks_and_dual_bounds():
+# Recipe blocks and dual bounds.
+def test_recipe_blocks():
     rng = np.random.default_rng(8)
     stock = {('li', 'cam'): 1, ('pcam', 'cam'): 0.5,
              ('cam_lfp', 'cell'): 0.5, ('cam_ncm', 'cell'): 0.5}
@@ -45,7 +48,8 @@ def test_recipe_blocks_and_dual_bounds():
             assert A['phi'] == pytest.approx(B['phi']) and B['gap'] < 1e-7
 
 
-def test_recipe_lattice_brute_and_milp_agree():
+# Recipe lattice brute and milp agree.
+def test_recipe_lattice():
     rng = np.random.default_rng(9)
     W = [*V, ('B', 'cam'), ('B', 'cell')]
     for bounds in ((0, 1), (0.25, 0.75)):
@@ -60,13 +64,15 @@ def test_recipe_lattice_brute_and_milp_agree():
         assert C['complete'] and {tuple(c['D']) for c in C['cuts']} == brute == lattice
 
 
-def test_baseline_failure_is_the_empty_cut():
+# Baseline failure is the empty cut.
+def test_empty_cut():
     M = matrices([('A', 'cell')], [0.1], {}, [1, 1])
     assert enumerate_brute(M, [1, 2], k=0)["cuts"] == [[0]]
     assert enumerate_lattice(M, [1, 2], k=0)['cuts'] == [[0]]
 
 
-def test_restored_by_half_horizon_makes_quota_nonbinding():
+# Restored by half horizon makes quota nonbinding.
+def test_half_horizon():
     rng = np.random.default_rng(10)
     A = matrices(V, [5, 10, 10, 10], {}, [10]*4, recipes=R, shares={'cell': (0, 1)})
     B = matrices(V, [5, 10, 10, 10], {}, [10]*4, recipes=R,

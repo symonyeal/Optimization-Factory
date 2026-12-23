@@ -110,8 +110,9 @@ mod tests {
             .collect()
     }
 
+    /// Fit recovers a long path.
     #[test]
-    fn fit_recovers_a_long_path() {
+    fn fit_recovery() {
         let e = path(20_000, 5);
         let g = fit(&e);
         assert!((g.a - 0.1).abs() < 0.03 && (g.b - 0.85).abs() < 0.05, "a {} b {}", g.a, g.b);
@@ -121,8 +122,9 @@ mod tests {
         assert!(l <= qnll(&e, v, 0.1, 0.85).0 + 1e-6 && l <= qnll(&e, v, 0.0, 0.0).0);
     }
 
+    /// Scenarios rescale to the forecast.
     #[test]
-    fn scenarios_rescale_to_the_forecast() {
+    fn scenario_rescale() {
         // Two stocks, the second ten times the first: both filter to the same standardized shocks.
         let p = path(500, 9);
         let x = Win { t: 500, n: 2, x: p.iter().flat_map(|&v| [v, 10.0 * v]).collect() };

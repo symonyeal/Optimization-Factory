@@ -12,7 +12,8 @@ param nodes := 4;
 
 
 class Model(unittest.TestCase):
-    def test_pairs_merge_and_zero_weights_vanish(self):
+    # Pairs merge and zero weights vanish.
+    def test_pair_merge(self):
         """A pair listed twice adds its weights; a split '- 1' is read as −1."""
         n, w = model(TEXT)
         self.assertEqual(n, 4)

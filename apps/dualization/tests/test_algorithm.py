@@ -23,7 +23,8 @@ from fka.transversal import is_dual_oracle, transversal
 # ----------------------------------------------------------------------
 # the invariants each step must hold
 # ----------------------------------------------------------------------
-def test_recursion_actually_happens():
+# Recursion actually happens.
+def test_recursive_calls():
     """The recursion must actually reach Step 4 on a non-trivial instance.
 
     It ran ``if check_base(...): return True`` immediately followed by
@@ -36,7 +37,8 @@ def test_recursion_actually_happens():
     assert tree.root.split_var is not None
 
 
-def test_child_results_are_propagated():
+# Child results are propagated.
+def test_child_verdict():
     """A child's non-dual verdict must reach the root, not be discarded."""
     inst = load("f2g2")
     cnf, dnf = inst.cnf, inst.dnf
@@ -45,7 +47,8 @@ def test_child_results_are_propagated():
     assert fk_a(cnf, broken).dual is False
 
 
-def test_preconditions_handle_multi_vertex_edges():
+# Preconditions handle multi vertex edges.
+def test_multi_vertex():
     """Condition (iii) must handle terms of more than one variable.
 
     ``any(f[i] & g_row for g_row in g)`` builds numpy arrays and takes their
@@ -56,7 +59,8 @@ def test_preconditions_handle_multi_vertex_edges():
     assert check_conditions(cnf, MBF) is None
 
 
-def test_condition_iv_is_exact_not_floating_point():
+# Condition iv is exact not floating point.
+def test_exact_sum():
     """A transversal pair must never be rejected by rounding in the 2^-|e| sum.
 
     ``Tr`` of a single k-edge is k singletons, so the sum is exactly
@@ -71,14 +75,15 @@ def test_condition_iv_is_exact_not_floating_point():
 # ----------------------------------------------------------------------
 # specification conformance
 # ----------------------------------------------------------------------
-def test_split_rules_break_ties_to_lowest_index():
+def test_split_ties():
     """Fano is vertex-transitive, so every vertex ties and v1 must win."""
     inst = load("fano")
     for rule in SPLIT_RULES:
         assert choose_split_var(inst.cnf, inst.dnf, rule) == 0
 
 
-def test_epsilon_matches_the_thesis_values():
+# Epsilon matches the thesis values.
+def test_thesis_epsilon():
     """Thesis Section 5.2: Fano 3/7, 6-A..6-D 1/2, 7-Ver 5/11, 8-Ver 2/5."""
     expected = {
         "fano": "3/7",
@@ -96,7 +101,8 @@ def test_epsilon_matches_the_thesis_values():
         assert eps(inst.cnf, inst.dnf) == pytest.approx(float(eps_exact(inst.cnf, inst.dnf)))
 
 
-def test_modified_variant_never_grows_the_tree():
+# Modified variant never grows the tree.
+def test_variant_size():
     """The D_{1,k} rule removes recursion steps; it cannot add any.
 
     Thesis Section 5.1.1 (p.47): each such node would otherwise need up to
@@ -109,7 +115,8 @@ def test_modified_variant_never_grows_the_tree():
         assert modified.dual == faithful.dual, inst.id
 
 
-def test_variant_and_split_rule_are_validated():
+# Variant and split rule are validated.
+def test_split_options():
     inst = load("k3")
     with pytest.raises(ValueError, match="unknown variant"):
         fk_a(inst.cnf, inst.dnf, variant="nope")
@@ -117,7 +124,8 @@ def test_variant_and_split_rule_are_validated():
         fk_a(inst.cnf, inst.dnf, split_rule="nope")
 
 
-def test_mismatched_ground_sets_are_rejected():
+# Mismatched ground sets are rejected.
+def test_ground_mismatch():
     with pytest.raises(ValueError, match="both sides must share a ground set"):
         fk_a(Hypergraph.from_sets(3, [[0]]), Hypergraph.from_sets(4, [[0]]))
 
@@ -131,18 +139,20 @@ def test_max_nodes_guard():
 # ----------------------------------------------------------------------
 # correctness against the independent oracle
 # ----------------------------------------------------------------------
+# Agrees with oracle on library.
 @pytest.mark.parametrize("instance_id", [i.id for i in load_all()])
 @pytest.mark.parametrize("variant", VARIANTS)
 @pytest.mark.parametrize("split_rule", SPLIT_RULES)
-def test_agrees_with_oracle_on_library(instance_id, variant, split_rule):
+def test_library_oracle(instance_id, variant, split_rule):
     inst = load(instance_id)
     truth = is_dual_oracle(inst.cnf, inst.dnf)
     tree = fk_a(inst.cnf, inst.dnf, variant=variant, split_rule=split_rule, validate=True)
     assert tree.dual == truth
 
 
+# Agrees with oracle on random instances.
 @pytest.mark.slow
-def test_agrees_with_oracle_on_random_instances(rng):
+def test_random_oracle(rng):
     """The real correctness check: many random pairs, both variants, both rules.
 
     Most random pairs are *not* dual, so genuinely-dual cases are seeded by
@@ -169,8 +179,9 @@ def test_agrees_with_oracle_on_random_instances(rng):
     assert checked_dual > 50, "not enough genuinely dual cases were exercised"
 
 
+# Certificates certify the root instance.
 @pytest.mark.slow
-def test_certificates_certify_the_root_instance(rng):
+def test_root_certificate(rng):
     """A non-dual answer's certificate must satisfy equation 2.1 at the *root*.
 
     The recursion lifts certificates up through pivots and through Sperner
@@ -193,7 +204,8 @@ def test_certificates_certify_the_root_instance(rng):
     assert checked > 40, "not enough certificates were produced to be meaningful"
 
 
-def test_is_dual_convenience_wrapper():
+# Is dual convenience wrapper.
+def test_is_dual_wrapper():
     inst = load("fano")
     assert is_dual(inst.cnf, inst.dnf) is True
 
@@ -201,7 +213,7 @@ def test_is_dual_convenience_wrapper():
 # ----------------------------------------------------------------------
 # certificate search is opt-in; annotation past the 20-vertex cap; CLI exit codes
 # ----------------------------------------------------------------------
-def test_failed_condition_does_not_search_for_a_certificate():
+def test_failed_condition():
     """k disjoint pairs against one triple fail a condition at the root.
 
     The exact certificate search enumerates ``Tr(cnf)``, which has ``2^k``
@@ -218,7 +230,8 @@ def test_failed_condition_does_not_search_for_a_certificate():
     assert time.perf_counter() - t0 < 1.0
 
 
-def test_analyse_past_the_cograph_cap():
+# Analyse past the cograph cap.
+def test_cograph_cap():
     from fka.properties import analyse
 
     n = 25
@@ -226,7 +239,8 @@ def test_analyse_past_the_cograph_cap():
     assert analyse(path, graph_classes=False).read_once is False
 
 
-def test_cli_run_exits_nonzero_on_baseline_mismatch(tmp_path, monkeypatch):
+# Cli run exits nonzero on baseline mismatch.
+def test_cli_mismatch(tmp_path, monkeypatch):
     import dataclasses
 
     from fka import cli
@@ -246,7 +260,8 @@ def test_cli_run_exits_nonzero_on_baseline_mismatch(tmp_path, monkeypatch):
     "module,command",
     [("fka", "verify"), ("fkb", "verify"), ("fkb", "compare")],
 )
-def test_cli_verdict_checks_report_success_and_failure(module, command, monkeypatch):
+# Cli verdict checks report success and failure.
+def test_cli_verdict(module, command, monkeypatch):
     from importlib import import_module
 
     cli = import_module(f"{module}.cli")

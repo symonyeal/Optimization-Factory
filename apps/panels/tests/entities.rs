@@ -24,8 +24,9 @@ fn snapshot(rows: &[qbl::Row]) -> audit::Snapshot {
     audit::snapshot(rows, &data::text("catalog/mappings.csv").unwrap())
 }
 
+/// Entity groups close identity and owner edges transitively.
 #[test]
-fn entity_groups_close_identity_and_owner_edges_transitively() {
+fn entity_groups() {
     let pairs: Vec<entities::Pair> = vec![
         ("r0001".into(), "r0002".into(), "same".into(), "evidence".into()),
         ("r0002".into(), "r0003".into(), "site".into(), "evidence".into()),
@@ -38,8 +39,9 @@ fn entity_groups_close_identity_and_owner_edges_transitively() {
     assert_eq!(groups["parent"], ["r0001", "r0002", "r0003", "r0004"]);
 }
 
+/// Same pairs merge but site pairs remain distinct in the identity variant.
 #[test]
-fn same_pairs_merge_but_site_pairs_remain_distinct_in_the_identity_variant() {
+fn pair_merge() {
     let I = Instance::new(
         vec!["r0001".into(), "r0002".into(), "r0003".into()],
         vec!["product".into()],
@@ -60,8 +62,9 @@ fn same_pairs_merge_but_site_pairs_remain_distinct_in_the_identity_variant() {
     assert_eq!(merged.E()[0], [0, 1]);
 }
 
+/// Owner scenario has an explicit infeasibility certificate.
 #[test]
-fn owner_scenario_has_an_explicit_infeasibility_certificate() {
+fn owner_infeasible() {
     let s = snapshot(&[
         row(2, "Alpha Foods", "1 Main St", "beans pinto can"),
         row(3, "Beta Foods", "2 Main St", "beans pinto can"),
@@ -80,8 +83,9 @@ fn owner_scenario_has_an_explicit_infeasibility_certificate() {
     assert_eq!(failed.iter().map(|&v| I.V()[v].as_str()).collect::<Vec<_>>(), ["r0002", "r0003"]);
 }
 
+/// Malformed short identity row is rejected.
 #[test]
-fn malformed_short_identity_row_is_rejected() {
+fn identity_row() {
     let s = snapshot(&[
         row(2, "Alpha Foods", "1 Main St", "beans pinto can"),
         row(3, "Alpha Foods", "2 Main St", "beans pinto can"),
@@ -91,8 +95,9 @@ fn malformed_short_identity_row_is_rejected() {
     assert!(entities::identities(text, &s).is_err());
 }
 
+/// Identity candidate without evidence is rejected.
 #[test]
-fn identity_candidate_without_evidence_is_rejected() {
+fn identity_evidence() {
     let s = snapshot(&[
         row(2, "Alpha Foods", "1 Main St", "beans pinto can"),
         row(3, "Alpha Foods", "2 Main St", "beans pinto can"),
@@ -102,8 +107,9 @@ fn identity_candidate_without_evidence_is_rejected() {
     assert!(entities::identities(text, &s).is_err());
 }
 
+/// Frozen default snapshot identity and owner catalogs validate.
 #[test]
-fn frozen_default_snapshot_identity_and_owner_catalogs_validate() {
+fn frozen_catalogs() {
     let rows = qbl::read(&data::bytes("raw/QBL.xlsx").unwrap()).unwrap();
     let s = snapshot(&rows);
     let identities = entities::identities(&data::text("catalog/identities.csv").unwrap(), &s).unwrap();
@@ -115,8 +121,9 @@ fn frozen_default_snapshot_identity_and_owner_catalogs_validate() {
     assert!(entities::awards(&A, &s).is_ok());
 }
 
+/// Missing award amount is an error.
 #[test]
-fn missing_award_amount_is_an_error() {
+fn award_amount() {
     let s = snapshot(&[row(2, "Alpha Foods", "1 Main St", "beans pinto can")]);
     let A = srl::json::json!({"links": {"r0002": ["UEI"]}, "recipients": {"UEI": {}}});
     assert!(entities::awards(&A, &s).is_err());

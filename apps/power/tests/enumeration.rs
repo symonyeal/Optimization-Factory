@@ -62,8 +62,9 @@ fn best(g: &[Unit], d: &[f64]) -> Option<f64> {
     z
 }
 
+// Commitment cost matches enumeration.
 #[test]
-fn commitment_cost_matches_enumeration() {
+fn enumerated_commitment_cost() {
     let mut seed = 12345u64;
     let mut r = |n: u64| {
         seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);

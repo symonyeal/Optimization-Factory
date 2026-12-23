@@ -5,8 +5,9 @@ use sha2::{Digest, Sha256};
 
 const PIN: &str = "9e64f4ad4e91ea6fb27af70959da5916de8d83785c4bfb508827d47300ac8a93";
 
+// Publication matches the shared copy.
 #[test]
-fn publication_matches_the_shared_copy() {
+fn published_copy() {
     let text = include_str!("../src/publication.rs").replace("\r\n", "\n");
     assert_eq!(format!("{:x}", Sha256::digest(text.as_bytes())), PIN);
 }

@@ -9,7 +9,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "experiments"))
 from frequency_families import substitute, templates  # noqa: E402
 
 
-def test_witt_template_uses_the_declared_ground_set():
+# Witt template uses the declared ground set.
+def test_witt_ground():
     n, C, D = templates()["w11"]
     assert n == 11
     assert len(C) == 66

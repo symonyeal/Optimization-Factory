@@ -29,7 +29,7 @@ from fka.properties import analyse, is_alpha_acyclic, is_conformal, is_read_once
 # ----------------------------------------------------------------------
 # permutation plumbing
 # ----------------------------------------------------------------------
-def test_permutation_algebra():
+def test_algebra():
     p = (1, 2, 0, 3)  # (0 1 2)
     assert perm_order(p) == 3
     assert compose(p, inverse(p)) == (0, 1, 2, 3)
@@ -37,7 +37,8 @@ def test_permutation_algebra():
     assert cycle_notation((0, 1, 2, 3)) == "()"
 
 
-def test_cograph_cap_uses_the_requested_limit():
+# Cograph cap uses the requested limit.
+def test_cograph_cap():
     g = Graph.from_edges(4, [(0, 1), (1, 2), (2, 3)])
     with pytest.raises(ValueError, match="3 vertices"):
         find_induced_p4(g, max_vertices=3)
@@ -55,13 +56,15 @@ def test_cograph_cap_uses_the_requested_limit():
         ([(1, 2, 3, 0), (1, 0, 2, 3)], 4, "S4", 24),
     ],
 )
-def test_small_group_naming(generators, degree, name, order):
+# Small group naming.
+def test_group_names(generators, degree, name, order):
     g = PermutationGroup.from_generators(generators, degree)
     assert g.order == order
     assert identify(g).name == name
 
 
-def test_naming_reports_when_it_cannot_identify(monkeypatch):
+# Naming reports when it cannot identify.
+def test_unidentified(monkeypatch):
     """An unmatched group must say so, not guess a name."""
     import fka.groups as groups
 
@@ -79,7 +82,8 @@ def test_naming_reports_when_it_cannot_identify(monkeypatch):
     assert result.name == "order 101 (abelian, unidentified)"
 
 
-def test_cyclic_and_dihedral_are_named_without_being_built():
+# Cyclic and dihedral are named without being built.
+def test_cyclic_dihedral():
     """The two infinite families are recognised from invariants alone.
 
     ``_candidates`` stops at :data:`fka.groups.MAX_ATOM_ORDER`, so a larger
@@ -102,7 +106,8 @@ def test_cyclic_and_dihedral_are_named_without_being_built():
 # ----------------------------------------------------------------------
 # hypergraph automorphisms
 # ----------------------------------------------------------------------
-def test_automorphisms_are_actual_automorphisms():
+# Automorphisms are actual automorphisms.
+def test_automorphism_validity():
     inst = load("f2g2")
     MBF, _ = inst.cnf.compact()
     edges = set(MBF.edges)
@@ -129,7 +134,8 @@ def test_automorphisms_are_actual_automorphisms():
         ("6a", "dnf", 4, "C2 x C2"),
     ],
 )
-def test_automorphism_groups_match_the_thesis(instance_id, side, order, name):
+# Automorphism groups match the thesis.
+def test_thesis_groups(instance_id, side, order, name):
     """The order is backend-independent; the *name* is the package catalogue's.
 
     ``backend="python"`` is explicit because GAP's ``StructureDescription`` is
@@ -138,7 +144,7 @@ def test_automorphism_groups_match_the_thesis(instance_id, side, order, name):
     abstract ``D4 wr C2`` it answers ``(((C2 x C2 x C2 x C2) : C2) : C2) : C2``
     -- the thesis' own second spelling, and an isomorphic group either way.
     Under the default backend this assertion would therefore pass on CPython
-    and fail under Sage. :func:`test_sage_group_names_are_isomorphic` checks
+    and fail under Sage. :func:`test_sage_group_isomorphism` checks
     what the Sage backend actually owes: a group of the right isomorphism type.
     """
     inst = load(instance_id)
@@ -157,7 +163,8 @@ def test_automorphism_groups_match_the_thesis(instance_id, side, order, name):
         ("w11", "cnf", 7920),
     ],
 )
-def test_sage_group_names_are_isomorphic(instance_id, side, order):
+# Sage group names are isomorphic.
+def test_sage_group_isomorphism(instance_id, side, order):
     """Sage's name may spell the group differently; it must not describe a
     different group. Checked against the catalogue name through GAP."""
     from sage.all import libgap
@@ -176,13 +183,15 @@ def test_sage_group_names_are_isomorphic(instance_id, side, order):
     assert libgap.IsomorphismGroups(from_sage, from_catalogue) != libgap.eval("fail")
 
 
-def test_asymmetric_instance_has_trivial_group():
+# Asymmetric instance has trivial group.
+def test_trivial_group():
     inst = load("trivial-aut-1")
     assert automorphism_group(inst.cnf).order == 1
     assert automorphism_group(inst.dnf).order == 1
 
 
-def test_isolated_vertices_are_excluded_by_default():
+# Isolated vertices are excluded by default.
+def test_default_isolates():
     """Isolated vertices would otherwise contribute a free symmetric group.
 
     ``include_isolated`` makes the
@@ -193,14 +202,16 @@ def test_isolated_vertices_are_excluded_by_default():
     assert automorphism_group(MBF, include_isolated=True).order == 2 * 24  # x S4
 
 
-def test_automorphism_result_uses_original_vertex_numbering():
+# Automorphism result uses original vertex numbering.
+def test_original_numbering():
     MBF = Hypergraph.from_sets(6, [[3, 5]])  # 0-indexed; vertices v4, v6
     result = automorphism_group(MBF)
     assert result.generators == ("(4,6)",)
     assert result.isolated_vertices == (0, 1, 2, 4)
 
 
-def test_sage_cycle_translation_uses_zero_based_incidence_points():
+# Sage cycle translation uses zero based incidence points.
+def test_sage_zero_based():
     """The Sage adapter must not rotate 0-based IncidenceStructure points."""
     from fka.backends.sage_backend import _sage_permutation_label
 
@@ -214,13 +225,14 @@ def test_sage_cycle_translation_uses_zero_based_incidence_points():
 # ----------------------------------------------------------------------
 # graphs
 # ----------------------------------------------------------------------
-def test_primal_graph_of_the_fano_plane_is_k7():
+def test_primal_fano():
     inst = load("fano")
     g = primal_graph(inst.cnf)
     assert g.size == 7 * 6 // 2  # complete graph on 7 vertices
 
 
-def test_p4_detection():
+# P4 detection.
+def test_p4():
     path = Graph.from_edges(4, [(0, 1), (1, 2), (2, 3)])
     assert find_induced_p4(path) is not None
     assert not is_cograph(path)
@@ -228,7 +240,8 @@ def test_p4_detection():
     assert is_cograph(complete)
 
 
-def test_graph_classes_on_c4():
+# Graph classes on c4.
+def test_c4_classes():
     """C4 is bipartite, chordal bipartite, perfect, cograph, and not chordal."""
     c4 = Graph.from_edges(4, [(0, 1), (1, 2), (2, 3), (3, 0)])
     classes = classify_graph(c4)
@@ -237,7 +250,8 @@ def test_graph_classes_on_c4():
     assert not classes.chordal
 
 
-def test_graph_classes_on_c5():
+# Graph classes on c5.
+def test_c5_classes():
     """C5 is an odd hole: not perfect, not chordal, not bipartite."""
     c5 = Graph.from_edges(5, [(0, 1), (1, 2), (2, 3), (3, 4), (4, 0)])
     classes = classify_graph(c5)
@@ -245,7 +259,8 @@ def test_graph_classes_on_c5():
     assert classes.triangle_free
 
 
-def test_enumeration_cap_is_enforced():
+# Enumeration cap is enforced.
+def test_enumeration_cap():
     big = Graph.from_edges(25, [(0, 1)])
     with pytest.raises(ValueError, match="capped at"):
         is_cograph(big)
@@ -255,7 +270,7 @@ def test_enumeration_cap_is_enforced():
 # ----------------------------------------------------------------------
 # hypergraph properties
 # ----------------------------------------------------------------------
-def test_fano_is_not_conformal():
+def test_fano_nonconformal():
     """Thesis p.55: the Fano plane is non-conformal, its primal graph being K7."""
     inst = load("fano")
     assert not is_conformal(inst.cnf)
@@ -269,7 +284,8 @@ def test_read_once_instances():
     assert is_read_once(inst.dnf)
 
 
-def test_alpha_acyclicity_by_gyo():
+# Alpha acyclicity by gyo.
+def test_alpha_acyclic():
     # An alpha-acyclic hypergraph: GYO strips it completely.
     acyclic = Hypergraph.from_sets(4, [[0, 1], [1, 2], [2, 3]])
     assert is_alpha_acyclic(acyclic)
@@ -277,7 +293,8 @@ def test_alpha_acyclicity_by_gyo():
     assert not is_alpha_acyclic(load("fano").cnf)
 
 
-def test_conformal_and_normal_are_the_same_predicate():
+# Conformal and normal are the same predicate.
+def test_conformal_normal_equivalence():
     """Documented in fka.properties: every clique sits inside a maximal one.
 
     Conformal is every *maximal* clique of the primal graph lying in a term;
@@ -312,7 +329,8 @@ def test_conformal_and_normal_are_the_same_predicate():
     assert checked > 10, f"only {checked} sides were small enough; not meaningful"
 
 
-def test_thesis_claim_that_aut_g_equals_aut_h_needs_a_transversal_pair():
+# Thesis claim that aut g equals aut h needs a transversal pair.
+def test_thesis_transversal():
     """Thesis p.51 states cnf and MBF share an automorphism group at every node.
 
     The apparent counterexample is 6-A *as published*, where Aut(cnf) = C2 and
@@ -347,9 +365,10 @@ def test_thesis_claim_that_aut_g_equals_aut_h_needs_a_transversal_pair():
 ANNOTATION_HOSTILE = frozenset({"word-xy", "word-yx"})
 
 
+# Aut g equals aut h at every node of both algorithms.
 @pytest.mark.slow
 @pytest.mark.parametrize("algorithm", ["fk-a", "fk-b"])
-def test_aut_g_equals_aut_h_at_every_node_of_both_algorithms(algorithm):
+def test_aut_every_node(algorithm):
     """The thesis' p.51 claim, extended to every node and to FK-B.
 
     The thesis states it of the input pair. Measured over the whole recursion of
@@ -393,7 +412,7 @@ def test_aut_g_equals_aut_h_at_every_node_of_both_algorithms(algorithm):
 # SageMath cross-checks (skipped when Sage is unavailable)
 # ----------------------------------------------------------------------
 @pytest.mark.sage
-def test_sage_names_groups_without_explicit_generators():
+def test_sage_names():
     from fka.backends.sage_backend import name_group
     from fka.groups import PermutationGroup
 
@@ -404,9 +423,10 @@ def test_sage_names_groups_without_explicit_generators():
     assert result.method == "sage-gap"
 
 
+# Sage agrees on automorphism order.
 @pytest.mark.sage
 @pytest.mark.parametrize("instance_id", ["fano", "f2g2", "6b", "6d"])
-def test_sage_agrees_on_automorphism_order(instance_id):
+def test_sage_order(instance_id):
     from fka.backends.sage_backend import sage_automorphism_group
 
     inst = load(instance_id)
@@ -415,9 +435,10 @@ def test_sage_agrees_on_automorphism_order(instance_id):
     assert ours.order == theirs["order"]
 
 
+# Sage agrees on graph classes.
 @pytest.mark.sage
 @pytest.mark.parametrize("instance_id", ["fano", "6b", "6c", "6d"])
-def test_sage_agrees_on_graph_classes(instance_id):
+def test_sage_graph_classes(instance_id):
     from fka.backends.sage_backend import sage_graph_classes
 
     inst = load(instance_id)

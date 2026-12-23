@@ -100,8 +100,9 @@ fn usage() -> ! {
     std::process::exit(2)
 }
 
+/// Invalid overrides fail before loading the panel.
 #[test]
-fn invalid_overrides_fail_before_loading_the_panel() {
+fn invalid_overrides() {
     for arg in ["b=1", "b=0", "n=0", "t=1", "nc=101", "scen=\"fhz\"", "unknown=1"] {
         assert!(configuration(&[arg]).is_err(), "{arg}");
     }

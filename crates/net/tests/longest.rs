@@ -44,8 +44,9 @@ fn check(g: &Digraph, w: &[i64], s: usize, t: usize) -> usize {
     p.rounds
 }
 
+/// Acyclic graphs use dynamic programming.
 #[test]
-fn acyclic_graphs_use_dynamic_programming() {
+fn acyclic() {
     let mut r = Rng::new(4);
     for _ in 0..300 {
         let n = 2 + r.below(8) as usize;
@@ -62,9 +63,10 @@ fn acyclic_graphs_use_dynamic_programming() {
     }
 }
 
+/// Cyclic graphs use cycle cuts.
 #[cfg(feature = "lp")]
 #[test]
-fn cyclic_graphs_use_cycle_cuts() {
+fn cyclic() {
     let mut r = Rng::new(8);
     let mut cut = 0;
     for _ in 0..150 {

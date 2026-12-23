@@ -18,6 +18,7 @@ def f(D, **r):
     return v
 
 
+# Hand derived.
 def test_hand_derived():
     assert abs(f([0, 0, 0])) < 1e-9                       # current flows feasible
     assert abs(f([1, 0, 0]) - 8) < 1e-9                   # CN out one month: 10 − 2
@@ -53,6 +54,7 @@ def test_blocks_exact():
             assert abs(x["phi"] - y["phi"]) < 1e-8 and y["gap"] < 1e-8
 
 
+# Partial loss.
 def test_partial_loss():
     """Half of CN lost for one month: 10 − 2 − 4 = 4."""
     M = matrices(V, u, a, d)

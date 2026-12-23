@@ -48,24 +48,27 @@ def brute_conflict(cnf, dnf):
 # ----------------------------------------------------------------------
 # correctness against the independent oracle
 # ----------------------------------------------------------------------
+# Agrees with oracle on library.
 @pytest.mark.parametrize("instance_id", [i.id for i in load_all()])
 @pytest.mark.parametrize("variant", VARIANTS)
 @pytest.mark.parametrize("split_rule", SPLIT_RULES)
-def test_agrees_with_oracle_on_library(instance_id, variant, split_rule):
+def test_library_oracle(instance_id, variant, split_rule):
     inst = load(instance_id)
     tree = fk_b(inst.cnf, inst.dnf, variant=variant, split_rule=split_rule, validate=True)
     assert tree.dual == is_dual_oracle(inst.cnf, inst.dnf)
 
 
+# Agrees with fk a on library.
 @pytest.mark.parametrize("instance_id", [i.id for i in load_all()])
-def test_agrees_with_fk_a_on_library(instance_id):
+def test_library_fk_a(instance_id):
     """The two algorithms decide the same predicate, so they must never differ."""
     inst = load(instance_id)
     assert fk_b(inst.cnf, inst.dnf).dual == fk_a(inst.cnf, inst.dnf).dual
 
 
+# Agrees with oracle on random instances.
 @pytest.mark.slow
-def test_agrees_with_oracle_on_random_instances(rng):
+def test_random_oracle(rng):
     from conftest import random_sperner
 
     seeded_dual = 0
@@ -87,8 +90,9 @@ def test_agrees_with_oracle_on_random_instances(rng):
     assert seeded_dual > 50, "not enough genuinely equivalent cases were exercised"
 
 
+# Root assignment conflicts on the root instance.
 @pytest.mark.slow
-def test_root_assignment_conflicts_on_the_root_instance(rng):
+def test_root_conflict(rng):
     """The lifts must reach the root, not just be locally consistent.
 
     Each ``c``/``m`` branch hands its child an instance with whole terms forced,
@@ -113,7 +117,8 @@ def test_root_assignment_conflicts_on_the_root_instance(rng):
     assert checked > 40, "not enough assignments were produced to be meaningful"
 
 
-def test_is_dual_convenience_wrapper():
+# Is dual convenience wrapper.
+def test_is_dual_wrapper():
     inst = load("fano")
     assert is_dual(inst.cnf, inst.dnf) is True
 
@@ -122,7 +127,7 @@ def test_is_dual_convenience_wrapper():
 # the two variants
 # ----------------------------------------------------------------------
 @pytest.mark.parametrize("instance_id", [i.id for i in load_all()])
-def test_multiple_variant_leaves_the_tree_alone(instance_id):
+def test_multiple_tree(instance_id):
     """``MFK_B.m`` differs from ``FK_B.m`` only in how much it reports.
 
     Its ``Multiple_*`` helpers return non-empty in exactly the same situations,
@@ -146,7 +151,8 @@ def test_multiple_variant_leaves_the_tree_alone(instance_id):
         (hg(3, [[1, 2]]), hg(3, [[1, 3], [2, 3]]), "cond_2_support"),
     ],
 )
-def test_multiple_variant_reports_every_assignment_it_finds(cnf, dnf, reason):
+# Multiple variant reports every assignment it finds.
+def test_multiple_assignments(cnf, dnf, reason):
     """``MFK_B.m``'s point: one pass can expose several conflicts, not just one."""
     one = fk_b(cnf, dnf, variant="faithful", validate=True)
     many = fk_b(cnf, dnf, variant="multiple", validate=True)
@@ -164,7 +170,7 @@ def test_multiple_variant_reports_every_assignment_it_finds(cnf, dnf, reason):
 # ----------------------------------------------------------------------
 # split selection
 # ----------------------------------------------------------------------
-def test_mu_matches_its_definition():
+def test_mu_definition():
     import math
 
     assert mu(100) == pytest.approx(math.log(100) / math.log(math.log(100)))
@@ -174,7 +180,8 @@ def test_mu_matches_its_definition():
     assert mu_frequent(0, hg(2, [[1], [2]]), hg(2, [[1, 2]])) is False
 
 
-def test_mu_frequent_reads_the_named_side():
+# Mu frequent reads the named side.
+def test_mu_side():
     """``mu_frequent(x, A, B)`` measures ``x`` in ``A``, with the bound from both."""
     C = hg(4, [[1, 2], [1, 3], [1, 4], [2, 3]])  # v1 in three of four clauses
     D = hg(4, [[1], [2], [3], [4]])  # every variable in one of four monomials
@@ -187,7 +194,8 @@ def test_mu_frequent_reads_the_named_side():
     assert mu_frequent(0, D, C) is True
 
 
-def test_most_frequent_rule_matches_choose_splitvar():
+# Most frequent rule matches choose splitvar.
+def test_most_frequent():
     """'mostFreq' walks both degree orders down together, lowest index winning.
 
     Fano is vertex-transitive: every variable ties at degree 3 on both sides, so
@@ -198,7 +206,8 @@ def test_most_frequent_rule_matches_choose_splitvar():
     assert choose_split_var(inst.cnf, inst.dnf, "degree_sum") == 0
 
 
-def test_split_var_ignores_variables_no_term_uses():
+# Split var ignores variables no term uses.
+def test_unused_variables():
     """Contraction leaves variables in no term; splitting on one never terminates."""
     C = hg(5, [[1, 2], [2, 3]])
     D = hg(5, [[2], [1, 3]])
@@ -206,7 +215,8 @@ def test_split_var_ignores_variables_no_term_uses():
     assert choose_split_var(Hypergraph.empty(4), Hypergraph.empty(4)) is None
 
 
-def test_unknown_split_rule_is_rejected():
+# Unknown split rule is rejected.
+def test_split_rule():
     with pytest.raises(ValueError, match="unknown split rule"):
         choose_split_var(hg(2, [[1]]), hg(2, [[1]]), "nope")
 
@@ -214,13 +224,14 @@ def test_unknown_split_rule_is_rejected():
 # ----------------------------------------------------------------------
 # decomposition and restriction
 # ----------------------------------------------------------------------
-def test_phi_splits_a_family_on_a_variable():
+def test_phi_split():
     f = hg(4, [[1, 2], [1, 3], [2, 4]])
     assert phi_x_1(f, 0).to_sets(one_indexed=True) == [[2, 4]]
     assert phi_x_0(f, 0).to_sets(one_indexed=True) == [[2], [3]]
 
 
-def test_phi_x_0_keeps_a_term_its_variable_emptied():
+# Phi x 0 keeps a term its variable emptied.
+def test_emptied_clause():
     """Deviation from ``phi_x_0.m``, which deletes it.
 
     A clause ``{x}`` reduced by ``x = 0`` is the empty clause, and that is
@@ -232,7 +243,8 @@ def test_phi_x_0_keeps_a_term_its_variable_emptied():
     assert phi_x_0(hg(3, [[1], [2, 3]]), 0).edges == (0,)
 
 
-def test_restrictions_agree_with_evaluation():
+# Restrictions agree with evaluation.
+def test_restriction_values():
     """``c_set_*``/``d_set_*`` must be the restrictions their names claim."""
     C = hg(4, [[1, 2], [2, 3], [3, 4]])
     D = hg(4, [[2, 3], [1, 3], [2, 4]])
@@ -246,7 +258,8 @@ def test_restrictions_agree_with_evaluation():
             assert dnf_value(A_m_x(D, bit, clauses=False), S) == dnf_value(D, S | bit)
 
 
-def test_restriction_pieces_reassemble_the_x_zero_form():
+# Restriction pieces reassemble the x zero form.
+def test_zero_reassembly():
     C = hg(4, [[1, 2], [2, 3], [1, 4]])
     assert phi_x_0(C, 0).vee(phi_x_1(C, 0)) == A_c_x(C, 1, clauses=True)
 
@@ -254,7 +267,7 @@ def test_restriction_pieces_reassemble_the_x_zero_form():
 # ----------------------------------------------------------------------
 # conditions
 # ----------------------------------------------------------------------
-def test_condition_1_disjoint_clause_and_monomial():
+def test_disjoint_terms():
     C = hg(3, [[1]])
     D = hg(3, [[2]])
     v = check_conditions(C, D)
@@ -265,7 +278,8 @@ def test_condition_1_disjoint_clause_and_monomial():
     assert dnf_value(D, v.CA) and not cnf_value(C, v.CA)
 
 
-def test_condition_2_extra_variable_on_either_side():
+# Condition 2 extra variable on either side.
+def test_extra_variable():
     for C, D in (
         (hg(3, [[1, 2]]), hg(3, [[1, 3], [2]])),  # v3 only in D
         (hg(3, [[1, 2], [1, 3]]), hg(3, [[1]])),  # v2, v3 only in C
@@ -276,7 +290,8 @@ def test_condition_2_extra_variable_on_either_side():
         assert verify_CA(C, D, v.CA)
 
 
-def test_condition_3_term_longer_than_the_other_side():
+# Condition 3 term longer than the other side.
+def test_condition_3_long_term():
     for C, D in (
         (hg(3, [[1, 2], [1, 3]]), hg(3, [[1, 2, 3]])),  # monomial longer than |C|
         (hg(3, [[1, 2, 3]]), hg(3, [[1, 2], [1, 3]])),  # clause longer than |D|
@@ -300,7 +315,8 @@ def test_condition_3_term_longer_than_the_other_side():
         (Hypergraph(3, (0,)), Hypergraph.empty(3), True),  # both the constant 0
     ],
 )
-def test_constant_sides_are_decided_not_recursed(cnf, dnf, dual):
+# Constant sides are decided not recursed.
+def test_constant_sides(cnf, dnf, dual):
     """Deviation from ``A_c_x.m``/``A_m_x.m``, which return a MATLAB scalar here.
 
     A collapsed side is an ordinary hypergraph -- ``{}`` or ``{{}}`` -- and
@@ -314,7 +330,8 @@ def test_constant_sides_are_decided_not_recursed(cnf, dnf, dual):
         assert is_conflict(cnf, dnf, v.CA)
 
 
-def test_empty_set_is_a_conflict_not_an_absent_one():
+# Empty set is a conflict not an absent one.
+def test_empty_conflict():
     """Deviation from the MATLAB, which uses ``[]`` for both readings.
 
     ``C = 1``, ``D = 0`` conflicts at the empty assignment, and reporting that
@@ -329,7 +346,7 @@ def test_empty_set_is_a_conflict_not_an_absent_one():
 # easy case
 # ----------------------------------------------------------------------
 @pytest.mark.parametrize("n", [3, 4])
-def test_easy_case_matches_exhaustive_search(n):
+def test_easy_case(n):
     """The rewritten easy case must decide exactly what CA_CNF2.m searched for.
 
     The MATLAB enumerates subsets with ``dec2bin`` loops; this walks the small
@@ -362,7 +379,7 @@ def test_easy_case_matches_exhaustive_search(n):
 # ----------------------------------------------------------------------
 # the recursion tree
 # ----------------------------------------------------------------------
-def test_tree_is_labelled_fk_b():
+def test_fk_b_tree():
     inst = load("fano")
     tree = fk_b(inst.cnf, inst.dnf, instance="fano")
     assert tree.algorithm == "FK-B"
@@ -370,7 +387,8 @@ def test_tree_is_labelled_fk_b():
     assert fk_a(inst.cnf, inst.dnf).algorithm == "FK-A"
 
 
-def test_tree_structure_invariants():
+# Tree structure invariants.
+def test_tree_invariants():
     inst = load("8ver")
     tree = fk_b(inst.cnf, inst.dnf, instance="8ver")
     assert tree.root.parent_id is None
@@ -385,7 +403,8 @@ def test_tree_structure_invariants():
     assert [n.node_id for n in tree.preorder()] == sorted(tree.nodes)
 
 
-def test_every_branch_is_exercised_by_the_library():
+# Every branch is exercised by the library.
+def test_library_branches():
     """All three FK-B branches must be live, or the mu test is dead code."""
     seen = set()
     for inst in load_all():
@@ -395,7 +414,8 @@ def test_every_branch_is_exercised_by_the_library():
     assert seen == set(BRANCHES), f"unexercised branches: {set(BRANCHES) - seen}"
 
 
-def test_per_term_branches_give_a_node_more_than_two_children():
+# Per term branches give a node more than two children.
+def test_per_term():
     """The shape that distinguishes an FK-B tree from an FK-A one."""
     inst = load("6b")
     tree = fk_b(inst.cnf, inst.dnf)
@@ -404,7 +424,8 @@ def test_per_term_branches_give_a_node_more_than_two_children():
     assert wide[0].branch in ("mu_C", "mu_D")
 
 
-def test_tree_json_round_trip_keeps_the_fk_b_fields(tmp_path):
+# Tree json round trip keeps the fk b fields.
+def test_json_fk_b(tmp_path):
     from fka.tree import Tree
 
     inst = load("8ver")
@@ -418,7 +439,8 @@ def test_tree_json_round_trip_keeps_the_fk_b_fields(tmp_path):
             assert a.verdict.CAs == b.verdict.CAs
 
 
-def test_arguments_are_validated():
+# Arguments are validated.
+def test_invalid_arguments():
     inst = load("k3")
     with pytest.raises(ValueError, match="unknown variant"):
         fk_b(inst.cnf, inst.dnf, variant="nope")
@@ -434,7 +456,8 @@ def test_max_nodes_guard():
         fk_b(inst.cnf, inst.dnf, max_nodes=5)
 
 
-def test_redundancy_check_switch_is_recorded_on_the_node():
+# Redundancy check switch is recorded on the node.
+def test_redundancy_switch():
     inst = load("f2g2")
     reduced = fk_b(inst.cnf, inst.dnf)
     assert any(n.cut_C or n.cut_D for n in reduced), "no node needed reduction, so the switch below proves nothing"
@@ -444,7 +467,7 @@ def test_redundancy_check_switch_is_recorded_on_the_node():
 # ----------------------------------------------------------------------
 # output
 # ----------------------------------------------------------------------
-def test_report_and_dot_are_labelled_fk_b():
+def test_fk_b_report():
     from fka.dot import to_dot
     from fka.report import render_html
 
@@ -462,7 +485,8 @@ def test_report_and_dot_are_labelled_fk_b():
     assert "style=dotted" in src  # the per-clause branch
 
 
-def test_cli_run_and_compare(tmp_path, capsys):
+# Cli run and compare.
+def test_run_compare(tmp_path, capsys):
     from fkb.cli import main
 
     assert main(["run", "k3", "--out", str(tmp_path), "--no-annotate", "--dot"]) == 0
@@ -476,7 +500,8 @@ def test_cli_run_and_compare(tmp_path, capsys):
     assert "agree on all of them" in out
 
 
-def test_cli_without_target_explains(capsys):
+# Cli without target explains.
+def test_missing_target(capsys):
     from fkb.cli import main
 
     assert main(["run"]) == 2

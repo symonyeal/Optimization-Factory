@@ -130,8 +130,9 @@ mod tests {
         (1..n).map(|k| g[(1 << n) - 1][k] + w[k][0]).fold(f64::INFINITY, f64::min)
     }
 
+    /// Matches held karp.
     #[test]
-    fn matches_held_karp() {
+    fn tsp_held_karp() {
         // Two clusters of five points force subtours in the first round.
         let mut z = 12345u64;
         let mut r = || {

@@ -4,8 +4,9 @@
 
 use base::rng::{Rng, uniform};
 
+/// Stream values are pinned.
 #[test]
-fn stream_values_are_pinned() {
+fn stream_values() {
     let scale = (1u64 << 53) as f64;
     for (seed, top) in [
         (1, [475497915171881u64, 2982466348269523, 5920588396760897]),
@@ -21,8 +22,9 @@ fn stream_values_are_pinned() {
 }
 
 /// Full 64-bit outputs and `below`, from the same Python implementation.
+// Bits and below are pinned.
 #[test]
-fn bits_and_below_are_pinned() {
+fn pinned_bits_and_below() {
     let mut r = Rng::new(1);
     for b in [973819730272012410u64, 6108091081255984487, 12125365036566318712] {
         assert_eq!(r.bits(), b);

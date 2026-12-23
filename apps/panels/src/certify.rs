@@ -238,8 +238,9 @@ mod tests {
     use super::*;
     use crate::instance::tests::inst;
 
+    /// Hand example witnesses.
     #[test]
-    fn hand_example_witnesses() {
+    fn hand_witnesses() {
         // E = ab, bc, cd; T = bd is minimal; a is redundant in abd
         let I = inst("abcd", &["ab", "bc", "cd"], 0, &[]);
         assert!(minimal(&I, &[1, 3]));
@@ -249,15 +250,17 @@ mod tests {
         assert_eq!(essential(&I.with_k(1)).unwrap().len(), 4);
     }
 
+    /// Empty edge is infeasible.
     #[test]
-    fn empty_edge_is_infeasible() {
+    fn empty_edge() {
         let I = inst("ab", &["a", ""], 0, &[]);
         assert_eq!(infeasibility(&I), Some((1, vec![])));
         assert_eq!(essential(&I), None);
     }
 
+    // Completeness detects missing and invalid.
     #[test]
-    fn completeness_detects_missing_and_invalid() {
+    fn invalid_and_missing() {
         let I = inst("ab", &["ab"], 0, &[]);
         assert_eq!(complete(&I, &[vec![0], vec![1]]), Completeness::Complete);
         assert_eq!(complete(&I, &[vec![0]]), Completeness::Missing(vec![1]));
@@ -267,8 +270,9 @@ mod tests {
         assert_eq!(complete(&J, &[vec![]]), Completeness::Complete);
     }
 
+    /// Unknown supplier is never feasible.
     #[test]
-    fn unknown_supplier_is_never_feasible() {
+    fn unknown_supplier() {
         let I = inst("abc", &["abc"], 0, &[]);
         assert!(I.index(&["a".into(), "unknown".into()]).is_none());
     }

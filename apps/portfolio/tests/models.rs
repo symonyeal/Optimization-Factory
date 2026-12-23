@@ -19,8 +19,9 @@ fn r1() -> (DMatrix<f64>, DVector<f64>) {
     data::indtrack(1, None, false).unwrap().lr()
 }
 
+/// G1 frontier certificates and the published discrepancy.
 #[test]
-fn g1_frontier_certificates_and_the_published_discrepancy() {
+fn g1() {
     let (mu, s) = p1();
     let ef = data::portef(1, None).unwrap().ef;
     let (lo, hi) = mu.iter().fold((f64::INFINITY, f64::NEG_INFINITY), |(a, b), &m| (a.min(m), b.max(m)));
@@ -48,8 +49,9 @@ fn g1_frontier_certificates_and_the_published_discrepancy() {
     assert!((sep - 8.96e-11).abs() < 1e-13, "separation {sep}");
 }
 
+/// G1 scip route at k equal n.
 #[test]
-fn g1_scip_route_at_k_equal_n() {
+fn g1_scip() {
     let (mu, s) = p1();
     let ef = data::portef(1, None).unwrap().ef;
     for i in [0, 999, 1999] {
@@ -61,8 +63,9 @@ fn g1_scip_route_at_k_equal_n() {
     }
 }
 
+/// F1 equals f1p and lies in x.
 #[test]
-fn f1_equals_f1p_and_lies_in_x() {
+fn f1p() {
     let (mu, s) = p1();
     for sn in [Sn::Le, Sn::Eq] {
         for lam in [0.5, 1.0] {
@@ -78,8 +81,9 @@ fn f1_equals_f1p_and_lies_in_x() {
     }
 }
 
+/// G2 scip against pinned cutting plane values.
 #[test]
-fn g2_scip_against_pinned_cutting_plane_values() {
+fn g2() {
     // (lam, ECP status, ECP dual bound, ECP incumbent), port1, K = 10, e = 0.01, 1'z = K.
     let ecp = [
         (0.0, St::Opt, -0.01035858, -0.010358579999999997),
@@ -102,8 +106,9 @@ fn g2_scip_against_pinned_cutting_plane_values() {
     }
 }
 
+/// F2 deviation recomputed.
 #[test]
-fn f2_deviation_recomputed() {
+fn f2() {
     let (r, _) = r1();
     let mut m: Vec<f64> = r.column_iter().map(|c| c.mean()).collect();
     m.sort_by(f64::total_cmp);
@@ -120,8 +125,9 @@ fn f2_deviation_recomputed() {
     }
 }
 
+/// F3 cvar identity.
 #[test]
-fn f3_cvar_identity() {
+fn f3() {
     let (r, _) = r1();
     for b in [0.95, 0.9537] {
         let x = Xk::new(31, 10, 0.0, 1.0, Sn::Le).unwrap();
@@ -132,8 +138,9 @@ fn f3_cvar_identity() {
     }
 }
 
+/// F4 stages and regression identity.
 #[test]
-fn f4_stages_and_regression_identity() {
+fn f4() {
     let (r, ri) = r1();
     let (r1, i1) = (r.rows(0, 145).into_owned(), ri.rows(0, 145).into_owned());
     let x = Xk::new(31, 10, 0.01, 1.0, Sn::Eq).unwrap();
@@ -148,8 +155,9 @@ fn f4_stages_and_regression_identity() {
     assert!(it::te(&r.rows(145, t).into_owned(), &ri.rows(145, t).into_owned(), w).is_finite());
 }
 
+// F5 dual bound against pinned lattice.
 #[test]
-fn f5_dual_bound_against_pinned_lattice() {
+fn f5_lattice_bound() {
     // Best lattice value (step 0.01, supports of size <= 2) on the first 36 scenarios of the
     // first 6 indtrack1 stocks, attained at w = e_2.
     let lattice = 0.012602516072573254;

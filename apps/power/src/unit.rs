@@ -241,8 +241,9 @@ pub fn trajectory(x: &Unit, t: usize, u: &[f64], cap: Option<&[f64]>) -> Option<
 #[cfg(test)]
 mod tests {
     use super::*;
+    /// Auxiliary column is not a commitment variable.
     #[test]
-    fn auxiliary_column_is_not_a_commitment_variable() {
+    fn auxiliary_column() {
         let mut q = rows(&Unit::new(0., 10., 5.), 1, None);
         let j = q.p.col(0., 0., 2., false);
         q.integrality(true);
@@ -250,8 +251,9 @@ mod tests {
         assert!(!q.p.integer[q.dispatch[0]]);
         assert!(q.commitment.iter().chain(&q.start).chain(&q.stop).all(|&j| q.p.integer[j]));
     }
+    /// Trajectory fixes schedule and respects minimum up time.
     #[test]
-    fn trajectory_fixes_schedule_and_respects_minimum_up_time() {
+    fn trajectory_min_up() {
         let x = Unit { nl: 3., su: 7., ..Unit::new(10., 50., 20.) };
         let (q, k) = trajectory(&x, 1, &[1.], None).unwrap();
         assert_eq!(k, 10.);

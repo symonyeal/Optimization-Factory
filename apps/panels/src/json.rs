@@ -141,8 +141,9 @@ fn utf16(b: &[u8], f: fn([u8; 2]) -> u16) -> Result<String, String> {
 mod tests {
     use super::*;
 
+    /// Python float repr.
     #[test]
-    fn python_float_repr() {
+    fn float_repr() {
         for (x, s) in [
             (0.1, "0.1"),
             (1.0, "1.0"),
@@ -159,6 +160,7 @@ mod tests {
         }
     }
 
+    /// Python layout.
     #[test]
     fn python_layout() {
         let v = json!({"a": [1, 2.0, "é"], "b": {}, "c": []});
@@ -169,8 +171,9 @@ mod tests {
         assert_eq!(dumps(&v, Style::Compact), "{\"a\":[1,2.0,\"\\u00e9\"],\"b\":{},\"c\":[]}");
     }
 
+    /// Reads bom and utf16.
     #[test]
-    fn reads_bom_and_utf16() {
+    fn utf16_bom() {
         let s = "{\"V\": [\"a\"]}";
         let mut b = vec![0xef, 0xbb, 0xbf];
         b.extend(s.as_bytes());

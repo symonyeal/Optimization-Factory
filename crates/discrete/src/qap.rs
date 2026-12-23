@@ -202,6 +202,7 @@ fn hungarian(c: &[i128], n: usize) -> (i128, Vec<usize>, Vec<i128>) {
 mod tests {
     use super::*;
 
+    /// Signed directed.
     #[test]
     fn signed_directed() {
         // Every permutation below each prefix supplies an independent bound check.

@@ -44,8 +44,9 @@ fn demand_payment(pi: &[Vec<f64>], d: &[Vec<f64>]) -> f64 {
     pi.iter().zip(d).flat_map(|(p, q)| p.iter().zip(q).map(|(a, b)| a * b)).sum()
 }
 
+/// Baseline values and payments match.
 #[test]
-fn baseline_values_and_payments_match() {
+fn baseline_match() {
     let fixture: Value = serde_json::from_str(FIXTURE).expect("pricing fixture is valid JSON");
     let cases = fixture["cases"].as_array().expect("fixture has cases");
     assert_eq!(cases.len(), 29, "fixture case count changed");
@@ -123,8 +124,9 @@ fn baseline_values_and_payments_match() {
     }
 }
 
+/// Parity comparator rejects a known bad pair.
 #[test]
-fn parity_comparator_rejects_a_known_bad_pair() {
+fn parity_bad_pair() {
     let failure = std::panic::catch_unwind(|| close(1.0, 2.0, "deliberately wrong pair"));
     assert!(failure.is_err(), "comparator accepted a known bad pair");
 }

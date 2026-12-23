@@ -214,8 +214,9 @@ mod tests {
         Hg::new(18, e)
     }
 
+    /// Theta matches the operator.
     #[test]
-    fn theta_matches_the_operator() {
+    fn theta_operator() {
         let g = planted();
         let m = theta(&g);
         let f: Vec<f64> = (0..18).map(|v| (v as f64).sin()).collect();
@@ -226,8 +227,9 @@ mod tests {
         }
     }
 
+    // Part recovers planted blocks.
     #[test]
-    fn part_recovers_planted_blocks() {
+    fn planted_blocks() {
         let g = planted();
         let c = part(&g, 3, 7);
         for b in 0..3 {

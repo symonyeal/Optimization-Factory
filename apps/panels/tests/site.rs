@@ -29,8 +29,9 @@ fn snapshot() -> (Vec<qbl::Row>, audit::Snapshot) {
 
 const CAMPAIGN: &str = "results/suite-seed1-v0.3.json";
 
+/// Saved minima and matrix certificates.
 #[test]
-fn saved_minima_and_matrix_certificates() {
+fn saved_minima() {
     let (_, s) = snapshot();
     let M = audit::matrix(&s, srl::catalog::Variant::Strict);
     for r in read(CAMPAIGN)["instances"].as_array().unwrap() {
@@ -49,8 +50,9 @@ fn saved_minima_and_matrix_certificates() {
     }
 }
 
+// Saved reports rebuild without changes.
 #[test]
-fn saved_reports_rebuild_without_changes() {
+fn report_rebuild() {
     let (rows, s) = snapshot();
     let A = audit::audit(&rows, &s);
     let md = "docs/findings/results-seed1-v0.3.md";
@@ -61,8 +63,9 @@ fn saved_reports_rebuild_without_changes() {
     assert!(text == saved, "{md} differs from its rebuild");
 }
 
+/// Published cases have matrix certificates and exhaustion.
 #[test]
-fn published_cases_have_matrix_certificates_and_exhaustion() {
+fn published_cases() {
     let D = read("site/cases.json");
     for c in D["cases"].as_array().unwrap() {
         for (k, mode) in c["modes"].as_object().unwrap() {
@@ -96,8 +99,9 @@ fn published_cases_have_matrix_certificates_and_exhaustion() {
     }
 }
 
+/// Published data matches files source and campaign.
 #[test]
-fn published_data_matches_files_source_and_campaign() {
+fn published_sources() {
     let D = read("site/cases.json");
     let p = &D["provenance"];
     assert_eq!(
@@ -124,8 +128,9 @@ fn published_data_matches_files_source_and_campaign() {
     assert_eq!((E["checks"]["matrix_records"].as_u64(), E["checks"]["partial"].as_u64()), (Some(88), Some(0)));
 }
 
+/// Evidence keeps every record and honest partial counts.
 #[test]
-fn evidence_keeps_every_record_and_honest_partial_counts() {
+fn evidence_records() {
     let (_, s) = snapshot();
     let M = audit::matrix(&s, srl::catalog::Variant::Strict);
     let R = read(CAMPAIGN);

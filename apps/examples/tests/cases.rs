@@ -30,7 +30,7 @@ fn every_case_passes() {
 /// Every case's first model has the same optimal value on HiGHS and on SCIP (to 1e-6 relative):
 /// two independent solvers on the same rows. Linear models only.
 #[test]
-fn scip_agrees_with_highs() {
+fn scip_highs() {
     let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("data");
     let mut bad = Vec::new();
     for e in std::fs::read_dir(&dir).unwrap() {

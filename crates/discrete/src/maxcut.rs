@@ -695,8 +695,9 @@ pub fn granule(w: &[i64]) -> i64 {
 mod tests {
     use super::*;
 
+    /// Parity rejects odd triangle.
     #[test]
-    fn parity_rejects_odd_triangle() {
+    fn odd_triangle() {
         let mut p = Parity::new(3);
         assert_eq!(p.union(0, 1, true), Some(true));
         assert_eq!(p.union(1, 2, true), Some(true));

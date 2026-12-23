@@ -934,7 +934,7 @@ Evidence: `results/block-probes/gk5-guard.json` gives every occupied support-siz
 the first support witness. Reproduce with
 `python experiments/block_probe.py gk 5 guard --out OUT.json --seconds 60`.
 The first witness's eligibility and degree-sum choice are independently checked from the
-pruned formula in `test_gk5_first_departure_certificate`; the full trace is a Rust computation.
+pruned formula in `test_gk5_departure_certificate`; the full trace is a Rust computation.
 
 ### What Chapter 3's symmetry statements identify (Q4)
 

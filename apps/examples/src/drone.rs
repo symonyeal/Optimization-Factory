@@ -123,8 +123,9 @@ mod tests {
     }
 
     /// The notebook's objective term gives Gurobi's optimum.
+    // Notebook rows give gurobi optimum.
     #[test]
-    fn notebook_rows_give_gurobi_optimum() {
+    fn notebook_optimum() {
         let (d, z) = data();
         let s = model(&d, true).solve();
         assert!((s.obj - z).abs() <= 1e-6 * z, "{} against {z}", s.obj);
@@ -133,8 +134,9 @@ mod tests {
     /// The queue written directly, V_j (1 − ρ_j) = Σ_i λ_i s_ij² y_ij with the wait term
     /// ½ Σ_i λ_i V_j y_ij, has no McCormick rows and no cap V̄; SCIP's global optimum of that
     /// nonconvex model equals the linear model's on HiGHS.
+    // Linearization is exact.
     #[test]
-    fn linearization_is_exact() {
+    fn exact_linearization() {
         let (d, _) = data();
         let (ni, nb) = (d.rate.len(), d.bases.len());
         let total: f64 = d.rate.iter().sum();

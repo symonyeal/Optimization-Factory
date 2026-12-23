@@ -28,7 +28,8 @@ def certified():
     }
 
 
-def test_resume_rejects_truncated_legacy_changed_and_uncertified_results(tmp_path):
+# Resume rejects truncated legacy changed and uncertified results.
+def test_resume_rejects(tmp_path):
     path = tmp_path / "task.json"
     path.write_text("{")
     assert not reusable(path, "task")
@@ -47,7 +48,8 @@ def test_resume_rejects_truncated_legacy_changed_and_uncertified_results(tmp_pat
     assert not reusable(path, "task")
 
 
-def test_identity_tracks_dirty_source_bytes_not_only_git_revision(tmp_path):
+# Identity tracks dirty source bytes not only git revision.
+def test_identity_dirty(tmp_path):
     (tmp_path / "SOURCES.lock").write_text('{"sources":[]}')
     (tmp_path / "run_cuts.py").write_text("")
     code = tmp_path / "chokepoint"
@@ -59,7 +61,8 @@ def test_identity_tracks_dirty_source_bytes_not_only_git_revision(tmp_path):
     assert identity(("task", {}, {}, []), tmp_path, [3, 6], 3, 1e-7) != first
 
 
-def test_task_lease_has_one_writer_and_releases_on_exit(tmp_path):
+# Task lease has one writer and releases on exit.
+def test_task_lease(tmp_path):
     path = tmp_path / "task.json"
     with lease(path), pytest.raises(OSError), lease(path):
         pytest.fail("A second writer acquired the task")
@@ -67,7 +70,8 @@ def test_task_lease_has_one_writer_and_releases_on_exit(tmp_path):
         pass
 
 
-def test_interrupted_candidate_preserves_previous_task(tmp_path, monkeypatch):
+# Interrupted candidate preserves previous task.
+def test_interrupted_candidate(tmp_path, monkeypatch):
     path = tmp_path / "task.json"
     publish(path, certified())
     old = path.read_bytes()
@@ -81,7 +85,8 @@ def test_interrupted_candidate_preserves_previous_task(tmp_path, monkeypatch):
     assert path.read_bytes() == old
 
 
+# Publication requires an empty provenance path list.
 @pytest.mark.parametrize("dirty", [None, False, ["changed.py"], [0]])
-def test_publication_requires_an_empty_provenance_path_list(dirty):
+def test_publication_clean(dirty):
     assert not clean({"dirty": dirty})
     assert clean({"dirty": []})

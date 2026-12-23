@@ -16,8 +16,9 @@ fn out(arm: &str, st: St, z: Option<f64>, zb: Option<f64>, x: &[f64]) -> Out {
     Out { arm: arm.into(), st, z, zb, nodes: None, secs: 1.0, x: x.to_vec(), stop: String::new(), ray: vec![] }
 }
 
+// Every default arm solves.
 #[test]
-fn every_default_arm_solves() {
+fn default_arms() {
     let m = knap();
     let arms = portfolio(10);
     let mut names: Vec<&str> = arms.iter().map(|a| a.name.as_str()).collect();
@@ -31,8 +32,9 @@ fn every_default_arm_solves() {
     }
 }
 
+/// Arms close the gap together.
 #[test]
-fn arms_close_the_gap_together() {
+fn arms_gap() {
     // Neither arm closed the instance: one holds the optimum, the other the bound.
     let m = knap();
     let outs = vec![
@@ -46,8 +48,9 @@ fn arms_close_the_gap_together() {
     assert_eq!(grade(&v, Ref::Opt(20.0)), Grade::Solved);
 }
 
+/// Contradictions are conflicts.
 #[test]
-fn contradictions_are_conflicts() {
+fn conflicts() {
     let m = knap();
     // An infeasibility claim against a replayed incumbent.
     let (v, _) = join(
@@ -71,8 +74,9 @@ fn contradictions_are_conflicts() {
     assert_eq!(v.st, St::Conflict);
 }
 
+/// Race outcomes.
 #[test]
-fn race_outcomes() {
+fn race() {
     let m = knap();
     let (v, x) =
         join("k", &m, vec![out("a", St::Infeasible, None, None, &[]), out("b", St::Killed, None, None, &[])], 1.0);
@@ -97,8 +101,9 @@ fn solu_lines() {
     assert_eq!((r["a"], r["b"], r["c"], r["d"]), (Ref::Opt(1.5), Ref::Best(-2.0), Ref::Inf, Ref::Unknown));
 }
 
+/// Shifted geometric mean.
 #[test]
-fn shifted_geometric_mean() {
+fn shifted_mean() {
     let t = tally(&[(0.0, Grade::Solved), (90.0, Grade::Solved), (5.0, Grade::Unsolved)], 90.0);
     assert_eq!((t.n, t.solved, t.unsolved, t.wrong), (3, 2, 1, 0));
     // (10 * 100 * 100)^(1/3) - 10
@@ -118,8 +123,9 @@ fn blocks() -> Model {
     m
 }
 
+/// Shape reads the constraint hypergraph.
 #[test]
-fn shape_reads_the_constraint_hypergraph() {
+fn shape_hypergraph() {
     let s = shape(&blocks());
     let want = Shape {
         n: 6,
@@ -143,8 +149,9 @@ fn shape_reads_the_constraint_hypergraph() {
     assert_eq!(s, want);
 }
 
+// Rules choose arms by shape.
 #[test]
-fn rules_choose_arms_by_shape() {
+fn arm_selection() {
     let r = plan(
         r#"[{"name": "split", "when": {"blocks": [2, 1e9]}, "arms": [{"name": "s", "engine": "scip"}]},
             {"name": "rest", "arms": [{"name": "h", "engine": "highs"}]}]"#,
@@ -161,8 +168,9 @@ fn rules_choose_arms_by_shape() {
     assert!(plan(r#"[{"name": "x", "arms": []}]"#).is_err());
 }
 
+// Replay scales by the side.
 #[test]
-fn replay_scales_by_the_side() {
+fn replay_side_scaling() {
     // mas76, row c2: x ≥ 157344.61033 met at 157344.610329 (short by 1e-6) is accepted (SCIP reported
     // that point); short by 1 is not. Integrality stays absolute; a free side never binds.
     let mut m = Model::new(false);
@@ -197,8 +205,9 @@ fn pack() -> Model {
     m
 }
 
+/// Integer form scales rows and rounds sides.
 #[test]
-fn integer_form_scales_rows_and_rounds_sides() {
+fn integer_form() {
     // min -x - y, 0.5x + 0.25y + w <= 3.105, w fixed at 2: the row scales by 100 to 50x + 25y <= 110,
     // and tightens x <= 3 to x <= 2.
     let mut m = Model::new(false);
@@ -246,8 +255,9 @@ fn empty() -> Model {
     m
 }
 
+/// Sat arm proves optima and infeasibility.
 #[test]
-fn sat_arm_proves_optima_and_infeasibility() {
+fn sat_arm() {
     let arm = Arm::new("sat", "sat", &[]);
     let o = run(&pack(), &arm, 30.0, None, None).unwrap();
     assert_eq!((o.st, o.z, o.zb), (St::Optimal, Some(8.0), Some(8.0)));
@@ -274,8 +284,9 @@ fn sat_arm_proves_optima_and_infeasibility() {
     assert!(Arm::new("s", "sat", &[("x", "1")]).check().is_err());
 }
 
+// Cpsat arm solves the integer form.
 #[test]
-fn cpsat_arm_solves_the_integer_form() {
+fn cpsat_integer_form() {
     let py = std::env::var("MIP_PYTHON").unwrap_or_else(|_| "python".into());
     let ok = std::process::Command::new(&py).args(["-c", "import ortools"]).status().is_ok_and(|s| s.success());
     if !ok {

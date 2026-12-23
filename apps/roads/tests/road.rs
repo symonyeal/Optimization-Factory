@@ -15,8 +15,9 @@ fn binary() -> Vec<u8> {
     b
 }
 
+/// Validates every binary entry path.
 #[test]
-fn validates_every_binary_entry_path() {
+fn binary_validation() {
     let b = binary();
     let r = Road::decode(&b).unwrap();
     assert_eq!(r.g.arcs(0).collect::<Vec<_>>(), vec![(1, 7.5)]);

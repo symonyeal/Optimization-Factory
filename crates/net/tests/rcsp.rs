@@ -86,15 +86,16 @@ fn check(seed: u64, trials: usize, cmax: u64, rmax: u64) -> (usize, usize) {
     (found, none)
 }
 
+// Labelling matches enumeration.
 #[test]
-fn labelling_matches_enumeration() {
+fn enumerated_labelling() {
     let (found, none) = check(21, 400, 10, 6);
     assert!(found > 50 && none > 50, "{found} found, {none} none");
 }
 
 /// Zero costs and uses make ties, where the two label sides can share vertices.
 #[test]
-fn labelling_returns_simple_paths_under_ties() {
+fn labelling_ties() {
     let (found, _) = check(5, 3000, 2, 2);
     assert!(found > 1000, "{found} found");
 }

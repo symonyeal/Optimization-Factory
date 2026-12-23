@@ -396,8 +396,9 @@ mod tests {
         }
     }
 
+    /// Unknown scenarios are rejected instead of using raw returns.
     #[test]
-    fn unknown_scenarios_are_rejected_instead_of_using_raw_returns() {
+    fn unknown_scenario() {
         let mut v = serde_json::to_value(Cfg::default()).unwrap();
         assert_eq!(v["scen"], "");
         v["scen"] = "fhs".into();
@@ -406,8 +407,9 @@ mod tests {
         assert!(serde_json::from_value::<Cfg>(v).is_err());
     }
 
+    /// Changing future returns leaves selection inputs unchanged.
     #[test]
-    fn changing_future_returns_leaves_selection_inputs_unchanged() {
+    fn future_returns() {
         let mut p = panel();
         let c = Cfg { n: 20, t: 200, nc: 4, ..Cfg::default() };
         let e = ends(&p.day);
@@ -425,8 +427,9 @@ mod tests {
         assert_eq!(a.history.e, b.history.e);
     }
 
+    /// Industry lags formation and skips missing.
     #[test]
-    fn industry_lags_formation_and_skips_missing() {
+    fn industry_lags() {
         let mut p = panel();
         let e = ends(&p.day);
         let c = Cfg { n: 20, t: 200, nc: 4, ..Cfg::default() };
@@ -437,13 +440,15 @@ mod tests {
         assert!(f.history.industry[1..].iter().all(Option::is_none));
     }
 
+    /// Ends are month boundaries.
     #[test]
-    fn ends_are_month_boundaries() {
+    fn month_ends() {
         assert_eq!(ends(&[20000103, 20000131, 20000201, 20000229, 20000301]), vec![1, 3, 4]);
     }
 
+    // Month applies the delisting return and replays solves.
     #[test]
-    fn month_applies_the_delisting_return_and_replays_solves() {
+    fn delisting_replay() {
         let p = panel();
         let c = Cfg { n: 20, t: 200, k: 5, ub: 0.3, nc: 4, m: 2, th: 0.6, time: 30.0, ..Cfg::default() };
         let e = ends(&p.day);
@@ -478,8 +483,9 @@ mod tests {
         assert!((m.h[0].ret - g).abs() < 1e-12);
     }
 
+    // Run adds tcvar in order from its own holdings.
     #[test]
-    fn run_adds_tcvar_in_order_from_its_own_holdings() {
+    fn tcvar_holdings() {
         let p = panel();
         let c = Cfg { n: 20, t: 200, k: 5, ub: 0.3, nc: 4, m: 2, th: 0.6, time: 30.0, ..Cfg::default() };
         let ms = run(&p, &c, 0, u32::MAX, |_, _| ());
@@ -502,8 +508,9 @@ mod tests {
         }
     }
 
+    /// Delisted stock earns its delisting return.
     #[test]
-    fn delisted_stock_earns_its_delisting_return() {
+    fn delisting_return() {
         // All 30 stocks: stock 0 (smallest cap) is in the universe and delists inside the month.
         let p = panel();
         let c = Cfg { n: 30, t: 200, k: 5, ub: 0.3, nc: 4, m: 2, th: 0.6, time: 30.0, ..Cfg::default() };
@@ -514,8 +521,9 @@ mod tests {
         assert!((m.h[0].ret - ((g0 + rest) / 30.0 - 1.0)).abs() < 1e-12);
     }
 
+    // Delisting on the last day of the month counts.
     #[test]
-    fn delisting_on_the_last_day_of_the_month_counts() {
+    fn month_end_delisting() {
         // Stock 0 trades through τ' itself and delists there.
         let mut p = panel();
         let e = ends(&p.day);

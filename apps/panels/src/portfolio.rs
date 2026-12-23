@@ -444,8 +444,9 @@ pub fn code_sha256(root: &Path) -> Result<String, String> {
 mod tests {
     use super::*;
 
+    /// A minimal saved panel does not establish an optimum or count.
     #[test]
-    fn a_minimal_saved_panel_does_not_establish_an_optimum_or_count() {
+    fn saved_panel() {
         let M: Matrix = [
             ("p".into(), ("description".into(), ["a".into(), "b".into()].into_iter().collect())),
             ("q".into(), ("description".into(), ["b".into(), "c".into()].into_iter().collect())),

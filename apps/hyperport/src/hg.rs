@@ -76,8 +76,9 @@ pub fn build(x: &Win, k: usize, b: f64, s: usize) -> (Hg, Vec<Vec<usize>>) {
 mod tests {
     use super::*;
 
+    /// Corr of scaled and negated columns.
     #[test]
-    fn corr_of_scaled_and_negated_columns() {
+    fn corr_scaled() {
         // Columns: a, 2a + 1, −a, constant.
         let a = [0.1, -0.2, 0.05, 0.3];
         let x = Win { t: 4, n: 4, x: a.iter().flat_map(|&v| [v, 2.0 * v + 1.0, -v, 0.7]).collect() };
@@ -87,8 +88,9 @@ mod tests {
         assert_eq!(knn(&r, 4, 1)[0], vec![1, 0]);
     }
 
+    /// Tail keeps joint lower tail days.
     #[test]
-    fn tail_keeps_joint_lower_tail_days() {
+    fn tail_joint() {
         // β = 0.75 over T = 4: q_i is the second-smallest return, so two days per stock qualify:
         // stock 0 on days 0, 3; stock 1 on days 0, 2; stock 2 on days 2, 3. Day 1 has none.
         let rows = [[-0.05, -0.04, 0.01], [0.02, 0.01, 0.02], [0.01, -0.03, -0.02], [-0.04, 0.02, -0.06]];

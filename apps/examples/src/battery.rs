@@ -119,7 +119,7 @@ mod tests {
     /// The exact LGS optimum on SCIP equals the limit of tangent-cut LPs on HiGHS, which bound it
     /// from above and tighten at each LP solution.
     #[test]
-    fn lgs_meets_outer_approximation() {
+    fn lgs_outer() {
         let p = format!("{}/data/battery_lgs.json", env!("CARGO_MANIFEST_DIR"));
         let v: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(p).unwrap()).unwrap();
         let d: Data = serde_json::from_value(v["data"].clone()).unwrap();

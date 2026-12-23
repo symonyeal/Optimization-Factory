@@ -31,8 +31,9 @@ fn grids(h: usize, w: usize, k: usize, z: &mut u64) -> (Vec<Graph>, Vec<(f64, f6
     (gs, xy)
 }
 
+/// Fixed preparation answers every metric exactly.
 #[test]
-fn fixed_preparation_answers_every_metric_exactly() {
+fn fixed_order() {
     let mut z = 20261125;
     let (gs, xy) = grids(18, 23, 4, &mut z);
     let n = gs[0].n;
@@ -62,8 +63,9 @@ fn fixed_preparation_answers_every_metric_exactly() {
     }
 }
 
+/// Tree paths price to the tree distance on their own metric.
 #[test]
-fn tree_paths_price_to_the_tree_distance_on_their_own_metric() {
+fn tree_paths() {
     let mut z = 3;
     let (gs, _) = grids(9, 11, 2, &mut z);
     for s in [0, 17, 50] {
@@ -93,8 +95,9 @@ fn exact(cch: &Cch, m: &route::cch::Metric, g: &Graph, z: &mut u64) {
     }
 }
 
+/// Partial parallel and full customization give identical weights.
 #[test]
-fn partial_parallel_and_full_customization_give_identical_weights() {
+fn parallel_customization() {
     let mut z = 20261126;
     let (gs, xy) = grids(24, 31, 3, &mut z);
     let cch = Cch::new(&gs[0], &xy);
@@ -120,8 +123,9 @@ fn partial_parallel_and_full_customization_give_identical_weights() {
     }
 }
 
+/// Partial update at the top of the elimination tree is exact.
 #[test]
-fn partial_update_at_the_top_of_the_elimination_tree_is_exact() {
+fn top_elimination_update() {
     let mut z = 11;
     let (gs, xy) = grids(20, 20, 1, &mut z);
     let g = &gs[0];
@@ -143,8 +147,9 @@ fn partial_update_at_the_top_of_the_elimination_tree_is_exact() {
     }
 }
 
+/// Multilevel overlays answer every metric exactly.
 #[test]
-fn multilevel_overlays_answer_every_metric_exactly() {
+fn multilevel_overlay() {
     let mut z = 5;
     let (gs, xy) = grids(21, 26, 3, &mut z);
     let n = gs[0].n;

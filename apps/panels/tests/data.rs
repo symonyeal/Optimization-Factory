@@ -28,14 +28,16 @@ fn mappings() -> String {
     data::text("catalog/mappings.csv").unwrap()
 }
 
+// Snapshot hash matches manifest.
 #[test]
-fn snapshot_hash_matches_manifest() {
+fn snapshot_manifest_hash() {
     let m = json::loads(&data::bytes("manifest.json").unwrap()).unwrap();
     assert_eq!(data::sha256(&data::bytes("raw/QBL.xlsx").unwrap()), m["QBL.xlsx"]["sha256"].as_str().unwrap());
 }
 
+/// Every snapshot matches its manifest entry.
 #[test]
-fn every_snapshot_matches_its_manifest_entry() {
+fn snapshot_manifest() {
     let m = json::loads(&data::bytes("manifest.json").unwrap()).unwrap();
     for w in data::SNAPSHOTS {
         assert_eq!(data::sha256(&data::bytes(&format!("raw/{w}")).unwrap()), m[w]["sha256"].as_str().unwrap(), "{w}");
@@ -45,7 +47,7 @@ fn every_snapshot_matches_its_manifest_entry() {
 /// Supplier counts read off the three workbooks with openpyxl (2026-10-25): the rows of each
 /// product, by vendor name and ZIP code.
 #[test]
-fn change_reads_backups_gained_and_lost() {
+fn change_backups() {
     let W: Vec<(String, String, audit::Snapshot)> = data::SNAPSHOTS
         .iter()
         .map(|w| {
@@ -76,8 +78,9 @@ fn change_reads_backups_gained_and_lost() {
     assert_eq!(d["snapshots"][2]["campaign_baskets"]["feasible"], 10);
 }
 
+// Reader on frozen snapshot.
 #[test]
-fn reader_on_frozen_snapshot() {
+fn frozen_snapshot() {
     let rows = qbl::read(&data::bytes("raw/QBL.xlsx").unwrap()).unwrap();
     assert_eq!((rows.len(), rows[0].row), (983, 2));
     assert_eq!(rows[0].get("Vendor Name"), "1st Choice Logistics DBA JAWS Transportation");
@@ -85,16 +88,18 @@ fn reader_on_frozen_snapshot() {
     assert_eq!(rows[0].get("Product"), "Potato Bulk For Process \nFRZ Potatoes Russet Fresh CTN");
 }
 
+/// Multiline cells split and tokens normalised.
 #[test]
-fn multiline_cells_split_and_tokens_normalised() {
+fn multiline_cells() {
     let (_, Q, _) = qbl::records(&[row(2, "A Co", "1 Main St", "12345", "WF -Wheat Flour\n  Beans Pinto Can \n")]);
     let t: BTreeSet<&str> = Q.iter().map(|q| q.1.as_str()).collect();
     assert_eq!(t, BTreeSet::from(["beans pinto can", "wf - wheat flour"]));
     assert!(Q.iter().all(|q| q.2 == 2));
 }
 
+/// Repeated rows merge and name collisions stay distinct.
 #[test]
-fn repeated_rows_merge_and_name_collisions_stay_distinct() {
+fn repeated_rows() {
     let rows = [
         row(2, "A Co", "1 Main St", "12345", "Fresh Apples"),
         row(3, "A  CO", "1 Main St", "12345", "Pears Bosc Fresh Ctn"),
@@ -108,23 +113,26 @@ fn repeated_rows_merge_and_name_collisions_stay_distinct() {
     assert!(kinds.contains(&("identity_candidate", 4)) && kinds.contains(&("identity_candidate", 5)));
 }
 
+/// Missing fields are reported not dropped silently.
 #[test]
-fn missing_fields_are_reported_not_dropped_silently() {
+fn missing_fields() {
     let (S, Q, issues) = qbl::records(&[row(2, "", "1", "1", "X Can"), row(3, "B Co", "1", "1", "  ")]);
     assert!(S.is_empty() && Q.is_empty());
     let got: BTreeSet<(usize, &str)> = issues.iter().map(|(r, k, _)| (*r, *k)).collect();
     assert_eq!(got, BTreeSet::from([(2, "missing_name"), (3, "missing_product")]));
 }
 
+/// Zip codes padded and staleness.
 #[test]
-fn zip_codes_padded_and_staleness() {
+fn zip_padding_and_staleness() {
     assert_eq!(qbl::records(&[row(2, "A", "1", "8518", "x")]).0["r0002"].zip5, "08518");
     assert_eq!(qbl::age_days("2026-10-15T07:16:47Z", "2027-02-01"), 109);
     assert!(qbl::stale("2026-10-15T07:16:47Z", "2027-02-01") && !qbl::stale("2026-10-15T07:16:47Z", "2026-11-01"));
 }
 
+/// Rules classify each vocabulary.
 #[test]
-fn rules_classify_each_vocabulary() {
+fn rule_vocabulary() {
     assert_eq!(catalog::rule("100193 - pork shoulder, picnics").0, "material");
     assert_eq!(catalog::rule("311999 deb dry edible beans").0, "naics");
     assert_eq!(catalog::rule("wf - wheat flour"), ("program", Some("wf".into())));
@@ -132,8 +140,9 @@ fn rules_classify_each_vocabulary() {
     assert_eq!(catalog::rule("walnuts").0, "commodity");
 }
 
+/// Mappings split double codes and mark broad.
 #[test]
-fn mappings_split_double_codes_and_mark_broad() {
+fn double_codes() {
     let t: Vec<String> =
         ["dyo - high protein yogurt dfm - fluid milk", "fresh fruit", "walnuts"].map(String::from).to_vec();
     let D = catalog::load(&t, &mappings());
@@ -141,8 +150,9 @@ fn mappings_split_double_codes_and_mark_broad() {
     assert_eq!((D[&t[1]].class.as_str(), D[&t[2]].class.as_str()), ("broad", "commodity"));
 }
 
+/// Every snapshot token has an entry and one merged image.
 #[test]
-fn every_snapshot_token_has_an_entry_and_one_merged_image() {
+fn token_entries() {
     let rows = qbl::read(&data::bytes("raw/QBL.xlsx").unwrap()).unwrap();
     let s = audit::snapshot(&rows, &mappings());
     let classes = ["material", "naics", "program", "description", "commodity", "broad"];
@@ -154,8 +164,9 @@ fn every_snapshot_token_has_an_entry_and_one_merged_image() {
     );
 }
 
+/// Multi product tokens reach both products.
 #[test]
-fn multi_product_tokens_reach_both_products() {
+fn multi_product() {
     let (S, Q, _) = qbl::records(&[row(2, "A", "1", "1", "DYO - High Protein Yogurt DFM - Fluid Milk")]);
     let s = audit::Snapshot { D: catalog::load(Q.iter().map(|q| &q.1), &mappings()), S, Q, issues: vec![] };
     let M = audit::matrix(&s, srl::catalog::Variant::Strict);
@@ -185,8 +196,9 @@ fn two_codes(t: &str) -> bool {
         || code(0, 1, false).is_some_and(|e| later(e, &|j| code(j, 2, true).is_some()))
 }
 
+/// No snapshot token holds two codes unsplit.
 #[test]
-fn no_snapshot_token_holds_two_codes_unsplit() {
+fn unsplit_codes() {
     let rows = qbl::read(&data::bytes("raw/QBL.xlsx").unwrap()).unwrap();
     let s = audit::snapshot(&rows, &mappings());
     let bad: Vec<&String> =
@@ -214,8 +226,9 @@ fn no_snapshot_token_holds_two_codes_unsplit() {
 
 /// One seed is the campaign population: 30 of its 40 primary baskets are infeasible at k = 1
 /// (results/suite-seed1-v0.3.json), and the class blockers are the audit's one-supplier counts.
+// Gaps on the campaign seed.
 #[test]
-fn gaps_on_the_campaign_seed() {
+fn campaign_seed_gaps() {
     let rows = qbl::read(&data::bytes("raw/QBL.xlsx").unwrap()).unwrap();
     let M = audit::matrix(&audit::snapshot(&rows, &mappings()), srl::catalog::Variant::Strict);
     let g = gaps::gaps(&M, 1, 1);

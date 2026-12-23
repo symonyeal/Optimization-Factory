@@ -110,8 +110,9 @@ mod tests {
     use crate::instance::tests::inst;
     use crate::solve::exhaustive;
 
+    /// Count matches exhaustive with scenarios.
     #[test]
-    fn count_matches_exhaustive_with_scenarios() {
+    fn count_scenarios() {
         // all pairs except ab are feasible; two orbits (cross-class pairs, cd)
         let I = inst("abcd", &["abcd"], 1, &["ab"]);
         let c = count(&I, &Clock::unlimited()).unwrap();
@@ -128,14 +129,16 @@ mod tests {
         assert_eq!(binom(200, 100), None);
     }
 
+    /// Multiplicities above u8 are exact.
     #[test]
-    fn multiplicities_above_u8_are_exact() {
+    fn multiplicities_above_u8() {
         let V: Vec<String> = (0..257).map(|i| format!("s{i}")).collect();
         let I = Instance::new(V.clone(), vec!["p".into()], vec![V], 255, vec![]).unwrap();
         assert_eq!(count(&I, &Clock::unlimited()).unwrap().panels, 257);
     }
+    /// Unrepresentable counts have an explicit overflow status.
     #[test]
-    fn unrepresentable_counts_have_an_explicit_overflow_status() {
+    fn overflow_status() {
         let E: Vec<Vec<String>> = (0..20).map(|p| (0..100).map(|v| format!("p{p}s{v}")).collect()).collect();
         let V = E.iter().flatten().cloned().collect();
         let P = (0..20).map(|p| format!("p{p}")).collect();

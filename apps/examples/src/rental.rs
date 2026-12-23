@@ -167,7 +167,7 @@ mod tests {
 
     /// With the notebooks' row, the optima are Gurobi's.
     #[test]
-    fn notebook_rows_give_gurobi_optima() {
+    fn gurobi_optima() {
         for f in ["car_rental_1", "car_rental_2"] {
             let p = format!("{}/data/{f}.json", env!("CARGO_MANIFEST_DIR"));
             let v: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(p).unwrap()).unwrap();

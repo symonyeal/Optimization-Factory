@@ -453,8 +453,9 @@ mod tests {
         (a - b).abs() <= 1e-6 * b.abs() + 1e-4
     }
 
+    /// M1 equals enumeration and the baseline.
     #[test]
-    fn m1_equals_enumeration_and_the_baseline() {
+    fn m1_baseline() {
         // (enumeration at one plug and 500 kW, free M1) of revision 89e967d, seeds 0..5.
         let want = [
             (1332.8804347826087, 1313.9945652173913),
@@ -474,8 +475,9 @@ mod tests {
         }
     }
 
+    // The cover start keeps the optimum and bounds m1.
     #[test]
-    fn the_cover_start_keeps_the_optimum_and_bounds_m1() {
+    fn cover_start_optimum_and_bound() {
         // From the cover start M1 certifies the enumeration optimum; on the full Route 100 day the
         // cover is 16 duties (M0's least fleet) whose charging plan replays at no less than the
         // cover's value.
@@ -495,8 +497,9 @@ mod tests {
         assert!(cv.unwrap() <= u.unwrap() + 1e-6);
     }
 
+    /// Base load on the site meter.
     #[test]
-    fn base_load_on_the_site_meter() {
+    fn base_load() {
         // A site too dear to open stays closed, whatever its base load; an open one bills its
         // load L even when no slot of the billing window can charge (0.5 x 10 = 5).
         for g0 in [50.0, 0.0] {
@@ -518,8 +521,9 @@ mod tests {
         }
     }
 
+    /// M2 at fixed integers and by outer approximation.
     #[test]
-    fn m2_at_fixed_integers_and_by_outer_approximation() {
+    fn m2_fixed_integers() {
         // At fixed integers and alpha = 0 the loss rows are linear, g >= p/eta: the barrier
         // optimum is HiGHS's; with alpha > 0 losses only add cost.
         for seed in 0..4 {

@@ -98,16 +98,18 @@ fn main() {
 mod tests {
     use super::*;
 
+    /// Three variable enumeration.
     #[test]
-    fn three_variable_enumeration() {
+    fn three_variables() {
         let fs = monotone(3);
         assert_eq!(fs.len(), 20);
         assert_eq!(fs.iter().copied().collect::<std::collections::HashSet<_>>().len(), 20);
         assert_eq!(dual_pair(0b1110_1000, 3), (vec![3, 5, 6], vec![6, 5, 3]));
     }
 
+    /// Validates argument and arity.
     #[test]
-    fn validates_argument_and_arity() {
+    fn argument_arity() {
         let parse = |args: &[&str]| variables(args.iter().map(|s| s.to_string()));
         assert_eq!(parse(&[]), Ok(5));
         assert_eq!(parse(&["6"]), Ok(6));

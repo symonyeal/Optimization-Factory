@@ -209,8 +209,9 @@ mod tests {
         assert_eq!(kinds(&[vec![2, 1], vec![9]]), ["endpoint", "unknown_node", "missing", "missing"]);
     }
 
+    /// Charge replay rejects negative charge.
     #[test]
-    fn charge_replay_rejects_negative_charge() {
+    fn negative_charge() {
         let (p, sc, routes) = charge_fixture();
         let charges = BTreeMap::from([((0, 2), (-1.0, 1.0))]);
         let r = replay_charge(&p, &sc, &routes, &charges);
@@ -220,8 +221,9 @@ mod tests {
         assert_eq!(r.cost, 0.0);
     }
 
+    /// Charge replay rejects nonfinite or negative decisions.
     #[test]
-    fn charge_replay_rejects_nonfinite_or_negative_decisions() {
+    fn nonfinite_charge() {
         let (p, sc, routes) = charge_fixture();
         for (q, tau) in [
             (f64::NAN, 1.0),
@@ -241,8 +243,9 @@ mod tests {
         }
     }
 
+    /// Charge replay rejects keys outside station positions.
     #[test]
-    fn charge_replay_rejects_keys_outside_station_positions() {
+    fn charge_keys() {
         let (p, sc, routes) = charge_fixture();
         let charges = BTreeMap::from([((0, 1), (1.0, 1.0)), ((0, 9), (1.0, 1.0)), ((1, 2), (1.0, 1.0))]);
         let r = replay_charge(&p, &sc, &routes, &charges);
@@ -250,8 +253,9 @@ mod tests {
         assert_eq!(r.defects.iter().filter(|(kind, _)| kind == "charge").count(), 3);
     }
 
+    /// Empty route is a replay defect.
     #[test]
-    fn empty_route_is_a_replay_defect() {
+    fn empty_route() {
         let (p, sc, _) = charge_fixture();
         let routes = vec![vec![]];
         let r = replay(&p, &routes, true);
@@ -262,8 +266,9 @@ mod tests {
         assert!(r.defects.iter().any(|(kind, _)| kind == "empty"));
     }
 
+    // Valid nonnegative charge still replays.
     #[test]
-    fn valid_nonnegative_charge_still_replays() {
+    fn nonnegative_charge_replay() {
         let (p, sc, routes) = charge_fixture();
         for q in [0.0, 1.0] {
             let charges = BTreeMap::from([((0, 2), (q, 1.0))]);

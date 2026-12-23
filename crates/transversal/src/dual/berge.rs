@@ -57,8 +57,9 @@ mod tests {
         Mbf::new(n, e.iter().map(|t| Bits::of(t.iter().copied())).collect())
     }
 
+    /// Degenerate conventions.
     #[test]
-    fn degenerate_conventions() {
+    fn degenerate() {
         let c = Clock::unlimited();
         assert_eq!(transversal(&h(2, &[]), &c, usize::MAX).unwrap(), vec![Bits::EMPTY]);
         assert!(transversal(&h(2, &[&[]]), &c, usize::MAX).unwrap().is_empty());

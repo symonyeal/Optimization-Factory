@@ -2,8 +2,9 @@
 use efo::{bundle::Bundle, run::replayed};
 use std::{fs, path::Path};
 
+/// Stored charge decisions are checked before admission.
 #[test]
-fn stored_charge_decisions_are_checked_before_admission() {
+fn charge_decisions() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
     let b: Bundle = serde_json::from_str(include_str!("../docs/results/evrp/E-n22-k4-far6-alpha0e0-R3.json")).unwrap();
     assert!(replayed(root, &b).unwrap().0.is_some());

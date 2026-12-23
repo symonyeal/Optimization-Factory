@@ -10,7 +10,8 @@ from chokepoint.rates import fit_rates, prequential
 from chokepoint.recourse import matrices
 
 
-def test_correlated_duration_union_and_tail():
+# Correlated duration union and tail.
+def test_union_tail():
     V = [("A", "ore"), ("A", "metal"), ("B", "cell")]
     p = np.array([0.1, 0.2, 0.3])
     C = [[2, 0, 0], [1, 1, 0], [0, 0, 2]]
@@ -33,7 +34,8 @@ def test_correlated_duration_union_and_tail():
         bracket(V, p, rho, durations, weights, C, k=1, complete=False)
 
 
-def test_importance_sampling_known_probability():
+# Importance sampling known probability.
+def test_known_probability():
     V = [("A", "cell")]
     M = matrices(V, [10], {}, [10, 10])
     R = importance_sampling(M, [0.08], 0, [1, 2], [0.5, 0.5],
@@ -42,7 +44,8 @@ def test_importance_sampling_known_probability():
     assert R["effective_sample_size"] > 0
 
 
-def test_rates_planted_marginal_and_no_missing_as_zero():
+# Rates planted marginal and no missing as zero.
+def test_rates_missing():
     rng = np.random.default_rng(5)
     V = [(str(i), "ore") for i in range(60)]
     Y = (rng.random((60, 300)) < 0.2).astype(float)
@@ -55,7 +58,8 @@ def test_rates_planted_marginal_and_no_missing_as_zero():
     assert np.isfinite(P["model_log_loss"])
 
 
-def test_residual_hand_enumerated_probability():
+# Residual hand enumerated probability.
+def test_residual_hand():
     """Eight units of ore feed two 4-cell suppliers: their 1+1 pair is the residual cut."""
     V = [("A", "ore"), ("A", "cell"), ("B", "cell")]
     p, rho, durations, weights = [0.1, 0.2, 0.3], 0.6, [1, 2], [0.25, 0.75]
@@ -83,7 +87,8 @@ def test_residual_hand_enumerated_probability():
     assert B["lp_states"] > R["lp_states"]
 
 
-def test_residual_zero_events_have_an_interval():
+# Residual zero events have an interval.
+def test_zero_events():
     M = matrices([("A", "cell")], [10], {}, [10, 10])
     R = residual_sampling(M, [0.8], 0.6, [1, 2], [0.5, 0.5], [[2]],
                           alpha=0.6, n=1000, seed=7, complete=True, k=1)
@@ -92,7 +97,8 @@ def test_residual_zero_events_have_an_interval():
     assert R["ci95"] == pytest.approx([0.4, 0.4 + 1 - 0.025**(1/1000)])
 
 
-def test_residual_matches_crude_on_random_network():
+# Residual matches crude on random network.
+def test_residual_crude():
     from chokepoint.brute import enumerate_brute
     rng = np.random.default_rng(17)
     V = [("A", "ore"), ("B", "ore"), ("A", "cell"), ("C", "cell")]
@@ -108,7 +114,8 @@ def test_residual_matches_crude_on_random_network():
     assert R["estimate"] >= R["L"]
 
 
-def test_residual_all_events_and_invalid_sample_size():
+# Residual all events and invalid sample size.
+def test_residual_all_events():
     M = matrices([("A", "cell")], [10], {}, [10, 10])
     R = residual_sampling(M, [1], 1, [2], [1], [], alpha=0.6, n=20)
     assert R["estimate"] == 1 and R["residual_events"] == 20
@@ -118,7 +125,8 @@ def test_residual_all_events_and_invalid_sample_size():
         residual_sampling(M, [0.1], 0, [2], [1], [[2]], n=1)
 
 
-def test_rates_planted_rho():
+# Rates planted rho.
+def test_planted_rho():
     """Country shocks at rho = 0.5 (s = rho min p) are recovered from multi-onset years."""
     rng = np.random.default_rng(8)
     C, P, T, p, rho = 40, 3, 150, 0.12, 0.5

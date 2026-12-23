@@ -147,8 +147,9 @@ mod tests {
     /// With the notebook's rows the model has the shape of the notebook's own cells on this data:
     /// Gurobi's 536 rows, and 1930 columns (1666 arcs, 264 x) where Gurobi's saved log has 1920.
     /// The notebook's output came from other data, so its optimum 801512 is not an oracle.
+    // Notebook rows give notebook shape.
     #[test]
-    fn notebook_rows_give_notebook_shape() {
+    fn notebook_shape() {
         let p = format!("{}/data/aviation_planning.json", env!("CARGO_MANIFEST_DIR"));
         let v: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(p).unwrap()).unwrap();
         let m = model(&serde_json::from_value(v["data"].clone()).unwrap(), true).0;

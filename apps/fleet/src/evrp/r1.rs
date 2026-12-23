@@ -167,8 +167,9 @@ mod tests {
     use super::*;
     use crate::evrp::{enumerate::enumerate, fixture};
 
+    /// R1 equals enumeration on fixtures.
     #[test]
-    fn r1_equals_enumeration_on_fixtures() {
+    fn r1_enumeration() {
         // Values of revision 89e967d (R1 and checks/enum.py agreed on each).
         for (name, z) in [
             ("tiny.evrp", 33.211102550927976),
@@ -185,8 +186,9 @@ mod tests {
         }
     }
 
+    /// A short battery is infeasible.
     #[test]
-    fn a_short_battery_is_infeasible() {
+    fn short_battery() {
         let mut p = fixture("rand0.evrp");
         p.q = 0.9 * p.i.iter().map(|&i| p.d[p.o][i]).fold(0.0, f64::max);
         let r = r1(&p, 60.0, 1e-7);

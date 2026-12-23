@@ -180,8 +180,9 @@ mod tests {
         )
     }
 
+    /// The certificate is two sided.
     #[test]
-    fn the_certificate_is_two_sided() {
+    fn two_sided_certificate() {
         let r = rec(100.0, 100.5);
         assert_eq!((r.certificate_status.as_str(), r.status.as_str()), ("invalid_bound", "invalid_bound"));
         assert!(!r.certified && r.defect.is_some());

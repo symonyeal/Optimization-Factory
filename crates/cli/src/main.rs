@@ -290,34 +290,38 @@ fn main() -> ExitCode {
 mod tests {
     use super::{Graph, read_graph};
 
+    // Weighted graph requires exactly the declared edges.
     #[cfg(feature = "lp")]
     #[test]
-    fn weighted_graph_requires_exactly_the_declared_edges() {
+    fn declared_graph_edges() {
         for bad in ["2 -1", "2 0 junk", "2 1 1 2 3 junk", "2 1 1 2"] {
             assert!(super::read_weighted(bad).is_err(), "{bad}");
         }
         assert!(super::read_weighted("2 1 1 2 -3").is_ok());
     }
 
+    /// Budget requires finite nonnegative seconds.
     #[cfg(feature = "lp")]
     #[test]
-    fn budget_requires_finite_nonnegative_seconds() {
+    fn budget_seconds() {
         for bad in ["-1", "NaN", "inf", "abc"] {
             assert!(super::budget(bad).is_err());
         }
         assert_eq!(super::budget("0.5"), Ok(0.5));
     }
 
+    /// Gph preserves numbering and isolates.
     #[test]
-    fn gph_preserves_numbering_and_isolates() {
+    fn gph() {
         let (n, edges) = read_graph("c fixture\np edge 3 1\ne 1 3\n").unwrap();
         let g = Graph::new(n, &edges).unwrap();
         assert_eq!(g.scores().collect::<Vec<_>>(), [(0, 0), (1, 0), (1, 0), (2, 0), (1, 0), (2, 1), (2, 0), (3, 1)]);
         assert!(g.qubo(1).is_err());
     }
 
+    /// Gph rejects malformed graphs.
     #[test]
-    fn gph_rejects_malformed_graphs() {
+    fn gph_malformed() {
         for bad in [
             "",
             "e 1 2\np edge 2 1",

@@ -7,7 +7,8 @@ import spinglass
 
 
 class SolverInputs(unittest.TestCase):
-    def test_edges_are_one_based_and_match_header(self):
+    # Edges are one based and match header.
+    def test_edge_header(self):
         for text in ["2 1 0 1 7", "2 1 1 3 7", "2 1 1 1 7", "2 2 1 2 7", "-1 0"]:
             with (
                 self.subTest(text=text),
@@ -16,13 +17,15 @@ class SolverInputs(unittest.TestCase):
             ):
                 solvers.read("graph")
 
-    def test_witness_covers_isolates_and_has_only_bits(self):
+    # Witness covers isolates and has only bits.
+    def test_witness(self):
         solvers.validate_witness(3, "001")
         for sides in ["00", "0010", "0x1", [0, 0, 1]]:
             with self.assertRaises(ValueError):
                 solvers.validate_witness(3, sides)
 
-    def test_missing_witness_cannot_become_a_target(self):
+    # Missing witness cannot become a target.
+    def test_missing_witness(self):
         failed = {"lower": None, "upper": None, "sides": None}
         self.assertFalse(solvers.certified(failed))
         self.assertTrue(solvers.certified({"lower": 0, "upper": 0, "sides": "00"}))
@@ -35,7 +38,8 @@ class SolverInputs(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "incumbent"):
                     check(Path("data"))
 
-    def test_target_requires_a_recomputed_cut(self):
+    # Target requires a recomputed cut.
+    def test_recomputed_cut(self):
         graph = (1, [], [], [], [])
         for sides in ["", "x", "00"]:
             row = '{"instance":"g","lower":4,"upper":4,"sides":"' + sides + '"}'
@@ -47,6 +51,7 @@ class SolverInputs(unittest.TestCase):
             ):
                 spinglass.targets(Path("data"))
 
-    def test_all_core_jobs_cannot_be_nested(self):
+    # All core jobs cannot be nested.
+    def test_nested_core(self):
         with self.assertRaisesRegex(ValueError, "all-core"):
             solvers.run(None, "qof-auto-par", [], 10, None, {}, {}, jobs=2)

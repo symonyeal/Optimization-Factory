@@ -93,7 +93,7 @@ duality gap, a known optimum from a source), never an output snapshot.
 | φ on a toy network | Shortfalls derived by hand (`tests/test_recourse.py`) | passing |
 | φ is monotone (design Prop. 1) | Random comparable disruption pairs on the toy network | passing |
 | Block aggregation exact (Lemma A) | Block LP = monthly LP on 60 random states with h, σ > 0 (`test_blocks_exact`) | passing |
-| Lattice search loses no cut (Lemma B) | Lattice = exhaustive on random 3- and 4-layer networks (`test_lattice_equals_brute*`) | passing |
+| Lattice search loses no cut (Lemma B) | Lattice = exhaustive on random 3- and 4-layer networks (`test_exhaustive_lattice*`) | passing |
 | Cut sets complete and minimal (Prop. 2) | exhaustive = lattice = MILP on the pruned network (share ≥ 5%), k ≤ 3, whole sweep; MILP = lattice on the full network at h = σ = 0 | passing: exhaustive = lattice in 45/45 Li-ion and 45/45 PV configurations; W4 completes all seven previously unfinished MILP legs, exactly equal to their reference lists (`milp-e0b40e2`); full Li-ion α = 10% exhausted in 7,806.9 s, joint pruned α = 25% in 651.9 s; FINDINGS §4 |
 | Strong duality at every certificate | primal − dual ≤ 1e-6 and every immediate duration predecessor ≤ θ, for every reported cut | passing: largest gap 4.4e-16 over all Li-ion, PV and joint bundles |
 | Bracket and residual estimate (Prop. 3, W1) | Exact L vs hand-enumerated state space; residual vs exact toy and crude MC; positive-width interval with zero residuals | passing: all residual points >= L and within four combined SEs of crude MC in the three `*-residual-2395a5c` bundles; joint alpha = 10% is 0.715669, L = 0.715669, interval 0.715669–0.715853. Original IS point 0.685 retained as a comparison (FINDINGS §2) |

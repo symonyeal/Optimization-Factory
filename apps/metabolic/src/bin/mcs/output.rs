@@ -66,8 +66,9 @@ impl Drop for Pending {
 mod tests {
     use super::*;
 
+    /// Two staged writers cannot replace one result.
     #[test]
-    fn two_staged_writers_cannot_replace_one_result() {
+    fn staged_writers() {
         let root = std::env::var_os("MCS_TEST_ROOT")
             .map(PathBuf::from)
             .unwrap_or_else(|| Path::new(env!("CARGO_MANIFEST_DIR")).join("target/output-tests"));

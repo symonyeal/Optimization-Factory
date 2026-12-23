@@ -182,11 +182,13 @@ mod tests {
     use super::parse;
     use mcs::hg;
 
+    /// Model identity contract.
     #[test]
-    fn model_identity_contract() {
+    fn model_identity() {
         assert!(super::bigg(br#"{"metabolites":[{"id":"a"},{"id":"a"}],"reactions":[]}"#).is_err());
     }
 
+    /// Input contract.
     #[test]
     fn input_contract() {
         assert!(parse(br#"{"schema":"mcs-hg/2","vertices":[],"edges":[]}"#).is_err());

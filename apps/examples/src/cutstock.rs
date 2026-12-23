@@ -144,8 +144,9 @@ mod tests {
         out
     }
 
+    // Colgen reaches the full lp.
     #[test]
-    fn colgen_reaches_the_full_lp() {
+    fn colgen_full_lp() {
         let v: serde_json::Value = serde_json::from_str(include_str!("../data/cutting_stock.json")).unwrap();
         let d: Data = serde_json::from_value(v["data"].clone()).unwrap();
         let (_, lp) = generate(&d);

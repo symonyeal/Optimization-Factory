@@ -28,8 +28,9 @@ from fkb.algorithm import fk_b
 PUBLISHED_TREES = load_data("baselines", "published-trees.json")["trees"]
 
 
+# Node count matches thesis figure.
 @pytest.mark.parametrize("instance_id", sorted(PUBLISHED_TREES))
-def test_node_count_matches_thesis_figure(instance_id):
+def test_node_count(instance_id):
     nodes = PUBLISHED_TREES[instance_id]["nodes"]
     reference = PUBLISHED_TREES[instance_id]["reference"]
     inst = load(instance_id)
@@ -42,7 +43,8 @@ def test_node_count_matches_thesis_figure(instance_id):
         assert got == splits, f"{instance_id} ({reference})"
 
 
-def test_trivial_aut_matches_the_archived_run_log():
+# Trivial aut matches the archived run log.
+def test_run_log():
     """The 2024 decomposition log recorded 41 nodes and an MFV per node.
 
     Reproducing it exactly ties this implementation to the original one on an
@@ -108,14 +110,16 @@ def test_archived_verbatim_instances_are_not_transversal_pairs():
         assert fk_b(verbatim.cnf, verbatim.dnf).dual is False
 
 
-def test_archived_verbatim_instances_are_out_of_the_live_library():
+# Archived verbatim instances are out of the live library.
+def test_verbatim_absent():
     from fka.instances import list_ids
 
     assert "6a-verbatim" not in list_ids()
     assert "8ver-verbatim" not in list_ids()
 
 
-def test_corrected_instances_reproduce_the_thesis_reported_epsilon():
+# Corrected instances reproduce the thesis reported epsilon.
+def test_thesis_epsilon():
     """The repairs are justified by matching the thesis' own reported values.
 
     6-A is quoted at epsilon = 1/2 and 8-Ver at 2/5 (thesis p.55). The verbatim
@@ -131,7 +135,8 @@ def test_corrected_instances_reproduce_the_thesis_reported_epsilon():
     assert str(eps_exact(archived.cnf, archived.dnf)) == "8/19"
 
 
-def test_committed_baselines_still_hold():
+# Committed baselines still hold.
+def test_baselines():
     """Every instance file's ``expected`` block must match a fresh computation.
 
     Regenerate with ``python -m fka refresh`` and review the diff when this

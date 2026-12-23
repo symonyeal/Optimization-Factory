@@ -9,7 +9,8 @@ from chokepoint.net import build, model
 from chokepoint.recourse import solve
 
 
-def test_frozen_witness_association():
+# Frozen witness association.
+def test_frozen_witness():
     path = Path('results/liion-residual-2395a5c/cuts/base_a0.25_h0_s0_L6.json')
     R = json.loads(path.read_text(encoding='utf-8'))
     C = certificates(R)

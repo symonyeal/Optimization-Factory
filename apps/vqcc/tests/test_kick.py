@@ -11,18 +11,21 @@ km = pytest.importorskip('kickmix')
 M = 12
 
 
-def test_modulus_matches_kickmix():
+# Modulus matches kickmix.
+def test_modulus_kickmix():
     assert km.GF2Field(M).modulus == gf2.modulus(M)
 
 
-def test_kickmix_multiplier_costs_63_toffolis():
+# Kickmix multiplier costs 63 toffolis.
+def test_kickmix_cost():
     builder = km.CircuitBuilder()
     a, b, c = (builder.create_quantum_register(M, name=n) for n in 'abc')
     builder.ixor_gf2_mul(target=c, lhs=a, rhs=b, field=km.GF2Field(M))
     assert builder.finish_circuit().operation_statistics().num_toffoli_like == 63
 
 
-def test_emitted_tower_multiplier_matches_kickmix_field():
+# Emitted tower multiplier matches kickmix field.
+def test_emitted_tower():
     field = km.GF2Field(M)
     terms = gf2.tower(gf2.modulus(M), 3)
     builder = km.CircuitBuilder()

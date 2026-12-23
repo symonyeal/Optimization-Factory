@@ -61,8 +61,9 @@ fn admissible(key: &str, value: &Value) -> Option<bool> {
 mod tests {
     use super::*;
     use serde_json::json;
+    /// Absent defaults differ from invalid present values.
     #[test]
-    fn absent_defaults_differ_from_invalid_present_values() {
+    fn absent_defaults() {
         assert!(validate(&json!({})).is_ok());
         for c in [
             json!({"choice":"true"}),

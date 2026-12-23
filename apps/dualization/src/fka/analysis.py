@@ -111,12 +111,12 @@ def _group_for(MBF: Hypergraph, opts: AnalysisOptions) -> Optional[AutomorphismR
 def annotate_node(node: Node, opts: Optional[AnalysisOptions] = None) -> NodeAnalysis:
     """Compute and attach the analysis for a single node."""
     opts = opts or AnalysisOptions()
-    do_classes = opts.graph_classes and node.cnf.n <= opts.max_vertices_for_graph_classes
+    check_classes = opts.graph_classes and node.cnf.n <= opts.max_vertices_for_graph_classes
     result = NodeAnalysis(
         aut_C=_group_for(node.cnf, opts),
         aut_D=_group_for(node.dnf, opts),
-        props_C=analyse(node.cnf, graph_classes=do_classes),
-        props_D=analyse(node.dnf, graph_classes=do_classes),
+        props_C=analyse(node.cnf, graph_classes=check_classes),
+        props_D=analyse(node.dnf, graph_classes=check_classes),
     )
     node.analysis = result.to_json()
     return result

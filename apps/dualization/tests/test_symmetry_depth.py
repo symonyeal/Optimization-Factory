@@ -38,9 +38,10 @@ def cut(C, A, B):
     return irredundant(Hypergraph.from_bitsets(C.n, (e & ~B for e in C if not e & A))).reduced
 
 
+# Normal form at every node.
 @pytest.mark.parametrize("name", ["complete", "fano", "w11"])
 @pytest.mark.parametrize("rule", ["degree_sum", "leftmost", "guarded"])
-def test_normal_form_at_every_node(name, rule):
+def test_normal_form(name, rule):
     C, D, *_ = case(name)
     T = fk_a(C, D, split_rule=rule)
     assert T.dual and T.nodes
@@ -63,7 +64,8 @@ def test_normal_form_at_every_node(name, rule):
     assert seen == set(T.nodes)
 
 
-def test_oracle_preserves_orientation_and_ignores_labels():
+# Oracle preserves orientation and ignores labels.
+def test_oracle_orientation():
     C, D = sd.complete(10, 3), sd.complete(10, 8)
     assert sd.classes([(C, D), (D, C)]) == 2
     E = Hypergraph.from_sets(4, [(0, 1), (1, 2)])
@@ -73,7 +75,8 @@ def test_oracle_preserves_orientation_and_ignores_labels():
     assert sd.classes([(E, F), (E1, F1)]) == 1
 
 
-def test_original_assignment_count_does_not_determine_orientation():
+# Original assignment count does not determine orientation.
+def test_assignment_count_orientation():
     C, D, *_ = case("complete")
     T = fk_a(C, D)
     P = {p.path: p for p in T.nodes.values()}

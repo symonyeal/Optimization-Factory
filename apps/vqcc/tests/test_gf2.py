@@ -18,13 +18,15 @@ def product(n: int) -> np.ndarray:
     return S
 
 
-def test_modulus_is_primitive_of_degree_m():
+# Modulus is primitive of degree m.
+def test_primitive_modulus():
     assert P.bit_length() - 1 == M
     assert gf2.primitive(P)
     assert not gf2.primitive(0b10101)  # x^4 + x^2 + 1 = (x^2 + x + 1)^2
 
 
-def test_tensor_is_the_field_product():
+# Tensor is the field product.
+def test_field_tensor():
     T = gf2.tensor(P)
     rng = random.Random(1)
     for _ in range(50):
@@ -33,28 +35,32 @@ def test_tensor_is_the_field_product():
         assert np.array_equal(c, gf2.bits(gf2.mulmod(a, b, P), M))
 
 
+# Pairs is the polynomial product.
 @pytest.mark.parametrize('n', range(1, 7))
-def test_pairs_is_the_polynomial_product(n):
+def test_polynomial_product(n):
     terms = gf2.pairs(n)
     assert len(terms) == n * (n + 1) // 2
     assert np.array_equal(gf2.compose(terms, (n, n, 2 * n - 1)), product(n))
 
 
+# Tower sums to the field tensor.
 @pytest.mark.parametrize(('m', 'k'), [(6, 3), (8, 4), (9, 3), (10, 5)])
-def test_tower_sums_to_the_field_tensor(m, k):
+def test_tower_sum(m, k):
     p, n = gf2.modulus(m), m // k
     terms = gf2.tower(p, k)
     assert len(terms) == (2 * n - 1) * k * (k + 1) // 2
     assert np.array_equal(gf2.compose(terms, (m, m, m)), gf2.tensor(p))
 
 
+# Tower rejects too few points or k not dividing m.
 @pytest.mark.parametrize('k', [1, 2, 5])
-def test_tower_rejects_too_few_points_or_k_not_dividing_m(k):
+def test_tower_rejects(k):
     with pytest.raises(ValueError):
         gf2.tower(P, k)
 
 
-def test_tower_circuit_adds_the_product_with_42_toffolis():
+# Tower circuit adds the product with 42 toffolis.
+def test_circuit():
     terms = gf2.tower(P, 3)
     assert np.array_equal(gf2.compose(terms, (M, M, M)), gf2.tensor(P))
     gates = gf2.circuit(terms, M)

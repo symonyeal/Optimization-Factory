@@ -104,8 +104,9 @@ pub fn paths(p: &Instance) -> Vec<Path> {
 mod tests {
     use super::*;
 
+    /// Path counts match the baseline.
     #[test]
-    fn path_counts_match_the_baseline() {
+    fn path_counts() {
         // Counts of revision 89e967d (models/paths.py).
         for (name, n) in
             [("tiny.evrp", 40), ("rand0.evrp", 60), ("rand1.evrp", 106), ("rand2.evrp", 122), ("rand3.evrp", 80)]

@@ -472,8 +472,9 @@ mod tests {
         }
     }
 
+    /// Row hand case.
     #[test]
-    fn row_hand_case() {
+    fn hand_metrics() {
         // Returns 10%, −20%, 10% at rf 0: wealth 0.968, drawdown 20%; turnover from {1: 1} drifted
         // to {1: 1} into {2: 1} is 1, then {2: 1} to {2: 1} is 0.
         let ms: Vec<Month> = [(0.1, 1), (-0.2, 2), (0.1, 2)]
@@ -535,8 +536,9 @@ mod tests {
             .collect()
     }
 
+    /// Legacy months without stage3 fields still report.
     #[test]
-    fn legacy_months_without_stage3_fields_still_report() {
+    fn legacy_months() {
         let m: Month = serde_json::from_value(serde_json::json!({
             "ym": 202001,
             "rf": 0.0,
@@ -558,8 +560,9 @@ mod tests {
         assert!(property_table(&[m]).contains("unavailable in this legacy stage 2 report"));
     }
 
+    // Sharpe test and spa on known series.
     #[test]
-    fn sharpe_test_and_spa_on_known_series() {
+    fn sharpe_and_spa() {
         let mut r = Rng::new(7);
         let a: Vec<f64> = (0..600).map(|_| 0.02 + 0.04 * (r.unit() - 0.5)).collect();
         let b: Vec<f64> = (0..600).map(|_| 0.04 * (r.unit() - 0.5)).collect();

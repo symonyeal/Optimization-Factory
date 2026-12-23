@@ -25,7 +25,8 @@ def record(c, commodity, country, year=2025, stage="mine"):
     )
 
 
-def test_source_values_and_units(c):
+# Source values and units.
+def test_source_values(c):
     assert record(c, "Lithium", "Australia")["tonnes"] == 92000
     assert record(c, "Lithium", "World total")["tonnes"] == 290000
     assert record(c, "Lithium", "Australia")["share"] == pytest.approx(92000 / 290000)
@@ -35,7 +36,8 @@ def test_source_values_and_units(c):
     assert record(c, "Aluminum", "World total", stage="smelter")["tonnes"] == 74000000
 
 
-def test_withheld_is_missing_and_dash_is_zero(c):
+# Withheld is missing and dash is zero.
+def test_withheld_dash(c):
     r = record(c, "Lithium", "United States")
     assert r["tonnes"] is None and r["share"] is None
     assert r["raw"] == "W" and r["missing"] == "withheld"
@@ -49,7 +51,8 @@ def test_withheld_is_missing_and_dash_is_zero(c):
     )
 
 
-def test_full_scope_and_flags(c):
+# Full scope and flags.
+def test_scope(c):
     assert len(c["production"]) == 240
     assert sum(not r["world"] for r in c["production"]) == 224
     assert sum(r["world"] for r in c["production"]) == 16
@@ -61,7 +64,8 @@ def test_full_scope_and_flags(c):
         assert "lower bound" in r["concentration_label"]
 
 
-def test_named_concentration_does_not_rank_other_countries(c):
+# Named concentration does not rank other countries.
+def test_named_share(c):
     r = next(r for r in c["summaries"] if r["commodity"] == "Cobalt" and r["year"] == 2025)
     assert r["named_top_country"] == "Congo (Kinshasa)"
     # Other countries (9,100 t) exceeds Russia (7,700 t) but is not a named producer.
@@ -75,7 +79,8 @@ def test_named_concentration_does_not_rank_other_countries(c):
     assert total != 310000  # Published rounded world total must remain the denominator.
 
 
-def test_iea_coordinates_not_mine_shares(c):
+# Iea coordinates not mine shares.
+def test_iea(c):
     assert len(c["refining"]) == 16
     r = {r["name"]: r for r in c["refining"]}
     assert r["Lithium"]["top_share"] == 0.74
@@ -86,14 +91,16 @@ def test_iea_coordinates_not_mine_shares(c):
     assert all("country" not in r for r in c["refining"])
 
 
-def test_offline_hash_verification():
+# Offline hash verification.
+def test_offline_hash():
     sources = json.loads((R / "SOURCES.lock").read_text(encoding="utf8"))["sources"]
     bad = [{**s, "sha256": "0" * 64} if s["path"] == U else s for s in sources]
     with pytest.raises(ValueError, match="Source hash mismatch"):
         verified(R, U, bad)
 
 
-def test_deterministic_artifacts_and_complete_download(c):
+# Deterministic artifacts and complete download.
+def test_deterministic_download(c):
     js, text = outputs(c)
     assert outputs(build()) == (js, text)
     saved = (R / "site/context.js").read_text(encoding="utf8")

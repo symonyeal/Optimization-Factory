@@ -220,22 +220,25 @@ pub mod tests {
         .unwrap()
     }
 
+    /// Duplicate and superset edges removed with provenance.
     #[test]
-    fn duplicate_and_superset_edges_removed_with_provenance() {
+    fn duplicate_edges() {
         let I = inst("abc", &["ab", "ab", "abc"], 0, &[]);
         let S = hypergraph::<1>(&I);
         assert_eq!(S.H.len(), 1);
         assert_eq!(S.prov[0].iter().map(|x| x.0).collect::<Vec<_>>(), vec![0, 1]);
     }
 
+    // Combinations match itertools.
     #[test]
-    fn combinations_match_itertools() {
+    fn itertools_combinations() {
         assert_eq!(combinations(&[1, 2, 3], 2), vec![vec![1, 2], vec![1, 3], vec![2, 3]]);
         assert_eq!(combinations(&[1, 2], 0), vec![Vec::<i32>::new()]);
     }
 
+    // Rejects data outside the model.
     #[test]
-    fn rejects_data_outside_the_model() {
+    fn out_of_model_data() {
         let s = |x: &str| x.chars().map(String::from).collect::<Vec<_>>();
         let ok = |V: &str, P: Vec<String>, E: &[&str], k, F: &[&str]| {
             Instance::new(s(V), P, E.iter().map(|e| s(e)).collect(), k, F.iter().map(|f| s(f)).collect()).is_ok()

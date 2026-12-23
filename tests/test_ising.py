@@ -11,7 +11,8 @@ import solvers
 
 
 class Ising(unittest.TestCase):
-    def test_ground_state_is_the_scaled_max_cut(self):
+    # Ground state is the scaled max cut.
+    def test_ground_state(self):
         """On random real couplings (n ≤ 6), every s has E(s) = −ΣJ − 2·cut(s)/S up to
         m/S, and the integer max cut's sides reach the minimum energy within 2m/S."""
         rng = random.Random(7)
@@ -35,7 +36,8 @@ class Ising(unittest.TestCase):
                 emin = min(ising.energy(J, s) for s in sides)
                 self.assertLessEqual(ising.energy(J, best) - emin, 2 * len(J) / ising.S)
 
-    def test_labels_and_repeated_pairs(self):
+    # Labels and repeated pairs.
+    def test_labels(self):
         """Zero-based labels are detected; a pair listed twice adds; self-loops drop."""
         n, J = ising.couplings("3 4\n0 1 0.5\n1 0 0.25\n2 2 9\n1 2 -1\n")
         self.assertEqual((n, J), (3, {(0, 1): 0.75, (1, 2): -1.0}))

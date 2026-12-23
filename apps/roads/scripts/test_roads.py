@@ -24,7 +24,8 @@ def tables():
 
 
 class EncodeTests(unittest.TestCase):
-    def test_layout_direction_weight_and_fallback(self):
+    # Layout direction weight and fallback.
+    def test_layout(self):
         data, n, m = encode(*tables(), SLOT)
         self.assertEqual((n, m), (3, 3))
         self.assertEqual(struct.unpack_from("<QQ", data), (3, 3))
@@ -56,7 +57,8 @@ class EncodeTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             encode(nodes, edges, SLOT)
 
-    def test_missing_default_speed_is_rejected(self):
+    # Missing default speed is rejected.
+    def test_missing_speed(self):
         nodes, edges = tables()
         edges.loc[1, "default_speed_kmh"] = np.nan
         with self.assertRaises(ValueError):

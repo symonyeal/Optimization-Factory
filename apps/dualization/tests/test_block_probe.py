@@ -11,7 +11,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "experiments"))
 import block_probe as bp  # noqa: E402
 
 
-def test_existing_log_is_preserved(tmp_path, monkeypatch):
+# Existing log is preserved.
+def test_existing_log(tmp_path, monkeypatch):
     log, out = tmp_path / "run.log", tmp_path / "run.json"
     log.write_text("prior evidence")
     monkeypatch.setattr(sys, "argv", ["block_probe", "gk", "1", "guard", "--out", str(out), "--log", str(log)])
@@ -21,7 +22,8 @@ def test_existing_log_is_preserved(tmp_path, monkeypatch):
     assert not out.exists()
 
 
-def test_competing_output_is_preserved(tmp_path, monkeypatch):
+# Competing output is preserved.
+def test_competing_output(tmp_path, monkeypatch):
     out = tmp_path / "run.json"
     monkeypatch.setattr(sys, "argv", ["block_probe", "gk", "1", "guard", "--out", str(out)])
 

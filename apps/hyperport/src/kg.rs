@@ -129,13 +129,15 @@ pub fn build(f: &History, c: &Cfg, mo: &[f64]) -> Vec<Family> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    /// Missing is no group.
     #[test]
-    fn missing_is_no_group() {
+    fn missing_group() {
         assert_eq!(partition([None, Some(1), None, Some(1), Some(2)].into_iter()), [vec![1, 3]]);
         assert_eq!(quintiles(&[1.0; 10]).len(), 5);
     }
+    /// Spikes are strict and market days drop.
     #[test]
-    fn spikes_are_strict_and_market_days_drop() {
+    fn strict_spikes() {
         let to =
             Win { t: 5, n: 4, x: vec![4., 4., 4., 3., 4., 4., 4., 4., 1., 1., 1., 1., 1., 1., 1., 1., 1., 1., 1., 1.] };
         assert_eq!(attention(&to, 3), [vec![0, 1, 2]]);

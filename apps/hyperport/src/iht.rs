@@ -122,8 +122,9 @@ mod tests {
         proj(&o, s.len(), ub)
     }
 
+    /// Projection is the nearest point of s.
     #[test]
-    fn projection_is_the_nearest_point_of_s() {
+    fn projection_nearest() {
         let mut r = Rng::new(7);
         for _ in 0..50 {
             let v: Vec<f64> = (0..7).map(|_| r.unit() - 0.3).collect();
@@ -141,8 +142,9 @@ mod tests {
         }
     }
 
+    // Iht is feasible and near the milp.
     #[test]
-    fn iht_is_feasible_and_near_the_milp() {
+    fn iht_milp_gap() {
         let mut r = Rng::new(11);
         let (t, n) = (120, 10);
         let f: Vec<f64> = (0..t).map(|_| 0.02 * (r.unit() - 0.5)).collect();

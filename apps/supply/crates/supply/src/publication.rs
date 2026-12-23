@@ -219,8 +219,9 @@ mod tests {
         fs::create_dir_all(&root).unwrap();
         root
     }
+    // One writer and write once runs.
     #[test]
-    fn one_writer_and_write_once_runs() {
+    fn write_once_runs() {
         let out = fixture().join("run");
         let generation = Generation::new(&out, "run").unwrap();
         assert!(Generation::new(&out, "run").is_err());
@@ -230,8 +231,9 @@ mod tests {
         assert!(next.require_new().is_err());
         assert_eq!(fs::read(out.join("result.json")).unwrap(), b"accepted");
     }
+    // An unpublished failed producer keeps the previous generation.
     #[test]
-    fn an_unpublished_failed_producer_keeps_the_previous_generation() {
+    fn producer_rollback() {
         let out = fixture().join("site");
         fs::create_dir_all(&out).unwrap();
         fs::write(out.join("data.js"), b"old").unwrap();
@@ -241,8 +243,9 @@ mod tests {
         }
         assert_eq!(fs::read(out.join("data.js")).unwrap(), b"old");
     }
+    // Next writer recovers an interrupted projection.
     #[test]
-    fn next_writer_recovers_an_interrupted_projection() {
+    fn projection_recovery() {
         let out = fixture().join("site");
         fs::create_dir_all(&out).unwrap();
         let generation = Generation::new(&out, "site").unwrap();

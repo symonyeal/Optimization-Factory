@@ -17,7 +17,7 @@ fn best(g: &Graph) -> i64 {
 /// of both signs including dominant ones: the reduced optimum plus `c` is the optimum,
 /// and every reduced cut lifts to a cut of exactly `c` more.
 #[test]
-fn reductions_are_exact() {
+fn reductions() {
     let mut rng = Rng::new(13);
     let mut next = |k: u64| rng.below(k);
     let mut removed = 0;

@@ -24,7 +24,7 @@ fn lmax(m: &[i64], n: usize) -> f64 {
 
 /// The certificate refuses any μ below λmax, even from a guess below it, and is tight.
 #[test]
-fn lmax_upper_is_a_certified_and_tight_upper_bound() {
+fn lambda_max() {
     let mut r = Rng::new(41);
     for case in 0..400 {
         let n = 1 + r.below(30) as usize;
@@ -59,8 +59,9 @@ fn lmax_upper_is_a_certified_and_tight_upper_bound() {
     }
 }
 
+/// Sdp bound holds and is tight on odd cycles and cliques.
 #[test]
-fn sdp_bound_holds_and_is_tight_on_odd_cycles_and_cliques() {
+fn sdp_bound_tight() {
     let _cores = CORES.lock().unwrap_or_else(|e| e.into_inner());
     let mut r = Rng::new(43);
     let mut tight = 0;
@@ -85,7 +86,7 @@ fn sdp_bound_holds_and_is_tight_on_odd_cycles_and_cliques() {
 /// A node the deadline cuts short keeps its parent's bound: on many threads and budgets that
 /// end while nodes are in flight, the reported bound never exceeds the root's.
 #[test]
-fn sdp_tree_bound_never_exceeds_the_root_bound() {
+fn tree_bound() {
     let _cores = CORES.lock().unwrap_or_else(|e| e.into_inner());
     // solve runs each node's linear algebra sequentially; the reference root must
     // too, or the two round differently (847 against 848 on this graph).
@@ -103,8 +104,9 @@ fn sdp_tree_bound_never_exceeds_the_root_bound() {
     }
 }
 
+/// Sdp branch and bound certifies the brute force optimum.
 #[test]
-fn sdp_branch_and_bound_certifies_the_brute_force_optimum() {
+fn branch_and_bound() {
     let _cores = CORES.lock().unwrap_or_else(|e| e.into_inner());
     let mut r = Rng::new(47);
     for case in 0..120 {

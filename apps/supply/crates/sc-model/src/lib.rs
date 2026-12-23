@@ -886,8 +886,9 @@ mod tests {
         json!({"status":"optimal","phi":phi,"dual":dual,"gap":gap,"residual":residual})
     }
 
+    /// Primal theta plus 2e7 with dual theta minus 8e7 is refused.
     #[test]
-    fn primal_theta_plus_2e7_with_dual_theta_minus_8e7_is_refused() {
+    fn boundary_refused() {
         let theta = 5.0;
         let crafted = solved(theta + 2e-7, theta - 8e-7, 1e-6, 0.0);
         let r = verdict(&crafted, || Ok(crafted.clone()), theta);
@@ -901,8 +902,9 @@ mod tests {
         assert!(!certified_failure(&crafted, theta));
     }
 
+    /// Faults are errors not verdicts.
     #[test]
-    fn faults_are_errors_not_verdicts() {
+    fn faults() {
         let theta = 5.0;
         let primal = solved(theta + 1.0, theta + 1.0, 0.0, 0.0);
         let numerical = json!({"status":"numerical"});

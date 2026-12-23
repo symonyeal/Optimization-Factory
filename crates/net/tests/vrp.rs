@@ -41,7 +41,7 @@ fn random(rng: &mut Rng, nreq: usize, vehicles: usize) -> Instance {
 /// ALNS is a heuristic: on small instances it never exceeds the enumerated optimum,
 /// returns feasible routes, and reaches the optimum on at least 99% of them.
 #[test]
-fn alns_matches_enumeration_on_small_instances() {
+fn alns_enumeration() {
     let mut rng = Rng::new(991);
     let mut miss = 0;
     for trial in 0..200 {
@@ -59,7 +59,7 @@ fn alns_matches_enumeration_on_small_instances() {
 /// Arbitrary asymmetric lengths, so removing a stop can lengthen a route: ALNS
 /// still returns feasible routes and never beats the one-vehicle optimum.
 #[test]
-fn alns_handles_lengths_without_triangle_inequality() {
+fn non_metric() {
     let mut rng = Rng::new(17);
     let mut miss = 0;
     for trial in 0..300 {
@@ -79,7 +79,7 @@ fn alns_handles_lengths_without_triangle_inequality() {
 
 /// More vehicles never lose profit; each request is served at most once.
 #[test]
-fn vehicles_and_service_are_consistent() {
+fn more_vehicles() {
     let mut rng = Rng::new(29);
     for trial in 0..20 {
         let inst = random(&mut rng, 8, 1);
@@ -95,7 +95,7 @@ fn vehicles_and_service_are_consistent() {
 
 /// Lengths come from the shared routing core.
 #[test]
-fn lengths_use_shortest_paths() {
+fn shortest() {
     let net = Network::new(4, [(0, 1, 2), (1, 2, 2), (2, 3, 2), (3, 0, 2), (0, 2, 9)]).unwrap();
     let d = Instance::lengths(&net, &[0, 2, 3]);
     assert_eq!(d, vec![vec![0, 4, 6], vec![4, 0, 2], vec![2, 6, 0]]);

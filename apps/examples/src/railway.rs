@@ -157,7 +157,7 @@ mod tests {
     /// that is below M (and below the notebook's 6 · Σ ids = 126 on `linear`), M cuts no better
     /// schedule.
     #[test]
-    fn big_m_does_not_bind() {
+    fn big_m_not_binding() {
         for f in ["railway_linear", "railway_xshape", "railway_yshape"] {
             let p = format!("{}/data/{f}.json", env!("CARGO_MANIFEST_DIR"));
             let v: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(p).unwrap()).unwrap();

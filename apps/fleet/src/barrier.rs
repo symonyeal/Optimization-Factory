@@ -188,8 +188,9 @@ fn csc(m: usize, n: usize, mut t: Vec<(usize, usize, f64)>) -> Csc {
 mod tests {
     use super::*;
 
+    /// A side tight on the box is an equality.
     #[test]
-    fn a_side_tight_on_the_box_is_an_equality() {
+    fn tight_box_side() {
         // min -x - y s.t. x + y <= 1, x <= 0 on 0 <= x, y <= 1: the second row's slack would lie
         // in [0, 0], which has no interior; on Route 100 it made every subproblem numerical.
         let mut p = Lp::default();

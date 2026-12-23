@@ -30,8 +30,9 @@ fn write(p: &Path, v: &Value) {
     std::fs::write(p, v.to_string()).unwrap();
 }
 
+/// Analysis arguments fail before computation.
 #[test]
-fn analysis_arguments_fail_before_computation() {
+fn analysis_arguments() {
     for args in [
         vec!["gaps", "--seeds", "0"],
         vec!["entities", "--seeds", "0"],
@@ -49,8 +50,9 @@ fn analysis_arguments_fail_before_computation() {
     }
 }
 
+// Versioned pipeline on the example basket.
 #[test]
-fn versioned_pipeline_on_the_example_basket() {
+fn versioned_basket_pipeline() {
     let d = tmp("pipeline");
     let (b, s, e, v) = (d.join("basket.json"), d.join("solution.json"), d.join("family.json"), d.join("verify.json"));
     let basket = root().join("examples/canned.csv");
@@ -81,8 +83,9 @@ fn versioned_pipeline_on_the_example_basket() {
     assert_eq!(read(&v)["panels"].as_u64(), Some(1284));
 }
 
+// Legacy instance gives a versioned solution.
 #[test]
-fn legacy_instance_gives_a_versioned_solution() {
+fn legacy_solution_version() {
     let d = tmp("legacy");
     let (p, o) = (d.join("legacy.json"), d.join("out.json"));
     write(&p, &json!({"V": ["a"], "P": ["p"], "E": [["a"]], "k": 0}));
@@ -96,8 +99,9 @@ fn legacy_instance_gives_a_versioned_solution() {
     assert_eq!(read(&o)["kind"], "enumeration");
 }
 
+/// Reads shell redirected json.
 #[test]
-fn reads_shell_redirected_json() {
+fn redirected_json() {
     let d = tmp("encodings");
     let text = json!({"V": ["a"], "P": ["p"], "E": [["a"]], "k": 0}).to_string();
     let p = d.join("i.json");
@@ -109,8 +113,9 @@ fn reads_shell_redirected_json() {
     }
 }
 
+/// Input errors exit 2 with a message.
 #[test]
-fn input_errors_exit_2_with_a_message() {
+fn input_errors() {
     let d = tmp("errors");
     let p = d.join("bad.json");
     for doc in [
@@ -141,8 +146,9 @@ fn input_errors_exit_2_with_a_message() {
     assert_eq!(srl(&["build", "not a product"]).status.code(), Some(1));
 }
 
+// Invalid basket csv is rejected.
 #[test]
-fn invalid_basket_csv_is_rejected() {
+fn invalid_basket_csv() {
     let d = tmp("csv");
     let p = d.join("basket.csv");
     for text in ["name\na\n", "product\n", "product\na\na\n", "product\na,b\n", "product\n\"\"\n"] {
@@ -151,8 +157,9 @@ fn invalid_basket_csv_is_rejected() {
     }
 }
 
+/// Verify fails for invalid or incomplete families.
 #[test]
-fn verify_fails_for_invalid_or_incomplete_families() {
+fn verify_invalid() {
     let d = tmp("verify");
     let p = d.join("f.json");
     for panels in [json!([[]]), json!([["a"], ["a"]]), json!([["zz"]])] {
@@ -176,8 +183,9 @@ fn verify_fails_for_invalid_or_incomplete_families() {
     assert_eq!(json::loads(&o.stdout).unwrap()["exhaustion"], "missing");
 }
 
+/// Data override is used and staleness reported.
 #[test]
-fn data_override_is_used_and_staleness_reported() {
+fn data_override() {
     let d = tmp("override");
     for name in ["raw/QBL.xlsx", "manifest.json", "catalog/mappings.csv"] {
         let dst = d.join(name);
@@ -194,8 +202,9 @@ fn data_override_is_used_and_staleness_reported() {
     assert_eq!((read(&o)["suppliers"].as_u64(), read(&o)["products"].as_u64()), (Some(981), Some(710)));
 }
 
+/// Snapshot option selects a manifest workbook.
 #[test]
-fn snapshot_option_selects_a_manifest_workbook() {
+fn snapshot_option() {
     let d = tmp("snapshot");
     let o = d.join("audit.json");
     assert!(srl(&["--snapshot", "QBL-2025-06-20.xlsx", "audit", "-o", o.to_str().unwrap()]).status.success());
@@ -207,16 +216,18 @@ fn snapshot_option_selects_a_manifest_workbook() {
     assert!(String::from_utf8_lossy(&o.stderr).contains("does not match the frozen manifest"));
 }
 
+/// Schema is the published one.
 #[test]
-fn schema_is_the_published_one() {
+fn schema_published() {
     let o = srl(&["schema"]);
     assert!(o.status.success());
     assert_eq!(json::loads(&o.stdout).unwrap(), read(&root().join("schema/document-1.0.json")));
     assert_eq!(read(&root().join("schema/document-1.0.json")), read(&root().join("site/document-1.0.json")));
 }
 
+/// Verifier rejects malformed members and false count claims.
 #[test]
-fn verifier_rejects_malformed_members_and_false_count_claims() {
+fn verifier_claims() {
     let path = tmp("admission").join("family.json");
     let base = json!({"V":["a","b"],"P":["p"],"E":[["a","b"]],"k":0,
         "panels":[["a"]],"run":{"method":"berge","status":"complete","count":2,"stored":1}});
@@ -251,8 +262,9 @@ fn verifier_rejects_malformed_members_and_false_count_claims() {
     assert_eq!(srl(&["verify", path.to_str().unwrap()]).status.code(), Some(2));
 }
 
+/// Bench never overwrites a saved campaign.
 #[test]
-fn bench_never_overwrites_a_saved_campaign() {
+fn bench_saved_campaign() {
     let o = srl(&["bench", "--seed", "1", "-o", root().join("results/suite-seed1-v0.3.json").to_str().unwrap()]);
     assert_eq!(o.status.code(), Some(2));
     assert_eq!(srl(&["bench", "--seed", "1"]).status.code(), Some(2));

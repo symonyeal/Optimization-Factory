@@ -171,14 +171,16 @@ mod tests {
     use super::*;
     use crate::cert::Record;
 
+    /// Code is an error where git cannot answer.
     #[test]
-    fn code_is_an_error_where_git_cannot_answer() {
+    fn code_error() {
         let missing = std::env::temp_dir().join("efo-no-such-directory");
         assert!(code(&missing).is_err());
     }
 
+    /// Result bundle is published once without replacing existing bytes.
     #[test]
-    fn result_bundle_is_published_once_without_replacing_existing_bytes() {
+    fn write_once() {
         let dir = std::env::var_os("EFO_TEST_ROOT")
             .map_or_else(|| std::env::current_exe().unwrap().parent().unwrap().to_owned(), std::path::PathBuf::from);
         let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();

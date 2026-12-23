@@ -1,7 +1,8 @@
 use discrete::mis::solve;
 
+/// Certificates enclose exact optimum on every five vertex graph.
 #[test]
-fn certificates_enclose_exact_optimum_on_every_five_vertex_graph() {
+fn certificates() {
     let pairs: Vec<_> = (0..5).flat_map(|v| (0..v).map(move |u| (u, v))).collect();
     for graph in 0u32..1 << pairs.len() {
         let edges: Vec<_> =
@@ -25,8 +26,9 @@ fn certificates_enclose_exact_optimum_on_every_five_vertex_graph() {
     }
 }
 
+/// Crosses machine words and rejects bad edges.
 #[test]
-fn crosses_machine_words_and_rejects_bad_edges() {
+fn machine_words() {
     let result = solve(130, &[(0, 64), (64, 129)], 10_000).unwrap();
     assert_eq!(result.vertices.len(), 129);
     assert_eq!(result.upper, 129);

@@ -66,7 +66,7 @@ Distinct ordered nodes, counted by live-support size (`gk5-guard.json`, 1.96 s):
 
 First departure from the leftmost vertex, scanning support sizes downward: `|S| = 494`,
 `S = {18,…,511}`; leftmost 18, chosen 20 (the least eligible vertex), degree sum 256.
-`tests/test_readonce_probe.py::test_gk5_first_departure_certificate` re-derives this choice
+`tests/test_readonce_probe.py::test_gk5_departure_certificate` re-derives this choice
 from the pruned formula in Python.
 
 ## TK `S₄`, degree-sum rule, partial (Observation 4.41)

@@ -7,7 +7,8 @@ from pathlib import Path
 
 
 class FinanceDependencies(unittest.TestCase):
-    def test_shared_library_boundary(self):
+    # Shared library boundary.
+    def test_shared_library(self):
         root = Path(__file__).resolve().parents[1]
         metadata = subprocess.check_output(
             ["cargo", "+1.99.1", "metadata", "--locked", "--no-deps", "--format-version", "1"], cwd=root

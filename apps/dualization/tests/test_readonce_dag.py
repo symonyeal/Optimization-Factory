@@ -30,9 +30,10 @@ def rust(f, *args):
     ).stdout.splitlines()
 
 
+# Counts match retained evidence.
 @pytest.mark.parametrize("rule", FLAG)
 @pytest.mark.parametrize("family,k", CASES)
-def test_counts_match_retained_evidence(rule, family, k):
+def test_retained_evidence_counts(rule, family, k):
     data = json.loads((ROOT / "results/iso-memo.json").read_text(encoding="utf-8"))
     name = f"GK f{k}" if family == "gk" else f"TK S{k}"
     expected = data[f"{name} | {rule.replace('_', ' ')}"]
@@ -46,9 +47,10 @@ def test_counts_match_retained_evidence(rule, family, k):
     assert rust(f, *FLAG[rule]) == [f"{n} {N} {delta} {tau}"]
 
 
+# Small counts match hypergraph engine.
 @pytest.mark.parametrize("rule", FLAG)
 @pytest.mark.parametrize("family,k", CASES[:-1])
-def test_small_counts_match_hypergraph_engine(rule, family, k):
+def test_engine_counts(rule, family, k):
     C = (gk_hypergraph if family == "gk" else tk_hypergraph)(k)
     D = transversal(C)
     tree = fk_a(C, D, variant="modified", split_rule=rule)
@@ -67,7 +69,8 @@ def test_small_counts_match_hypergraph_engine(rule, family, k):
         ("(| ( & 0 4 6) (& 1 7) (& 2 3))", 8, [(0, 4, 6), (1, 7), (2, 3)]),
     ],
 )
-def test_shape_and_orbit_counts_match_incidence_graph(rule, f, n, edges):
+# Shape and orbit counts match incidence graph.
+def test_shape(rule, f, n, edges):
     C = Hypergraph.from_sets(n, edges)
     D = transversal(C)
     tree = fk_a(C, D, variant="modified", split_rule=rule)

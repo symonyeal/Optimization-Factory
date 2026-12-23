@@ -14,8 +14,9 @@ fn unique_dir(label: &str) -> std::path::PathBuf {
     d
 }
 
+// Overflow fails before output.
 #[test]
-fn overflow_fails_before_output() {
+fn overflow_before_output() {
     let branches = (0..129).map(|i| format!("(& {} {})", 2 * i, 2 * i + 1)).collect::<Vec<_>>();
     let input = format!("(| {})", branches.join(" "));
     let spill = unique_dir("overflow-spill");
@@ -37,8 +38,9 @@ fn overflow_fails_before_output() {
     assert_eq!(fs::read_dir(&spill).unwrap().count(), 0);
 }
 
+/// Spill refuses nonempty directory without replacing data.
 #[test]
-fn spill_refuses_nonempty_directory_without_replacing_data() {
+fn spill_nonempty() {
     let d = unique_dir("existing-spill");
     let keep = d.join("1.bin");
     fs::write(&keep, b"keep me").unwrap();
@@ -59,8 +61,9 @@ fn spill_refuses_nonempty_directory_without_replacing_data() {
     assert_eq!(fs::read(&keep).unwrap(), b"keep me");
 }
 
+/// Representable large counts do not overflow split test.
 #[test]
-fn representable_large_counts_do_not_overflow_split_test() {
+fn large_counts() {
     let pairs = (0..127).map(|i| format!("(| {} {})", 2 * i, 2 * i + 1)).collect::<Vec<_>>();
     let input = format!("(& {} 254)", pairs.join(" "));
     let output = Command::new(env!("CARGO_BIN_EXE_readonce_dag"))
@@ -95,8 +98,9 @@ fn representable_large_counts_do_not_overflow_split_test() {
     assert!(String::from_utf8_lossy(&output.stderr).contains("recursion tree count exceeds u128"));
 }
 
+/// Spill and memory classes match.
 #[test]
-fn spill_and_memory_classes_match() {
+fn spill_memory_parity() {
     let input = "(& (| 0 1) (| 2 3))";
     let run = |spill: Option<&std::path::Path>| {
         let mut command = Command::new(env!("CARGO_BIN_EXE_readonce_dag"));
@@ -116,8 +120,9 @@ fn spill_and_memory_classes_match() {
     assert_eq!(run(None), run(Some(&spill)));
 }
 
+/// Invalid formulas and options emit no result.
 #[test]
-fn invalid_formulas_and_options_emit_no_result() {
+fn invalid_input() {
     let cases: &[(&str, &[&str])] = &[
         ("(& 0 0)", &[]),
         ("(^ 0 1)", &[]),
@@ -150,8 +155,9 @@ fn invalid_formulas_and_options_emit_no_result() {
     }
 }
 
+/// Invalid formula does not start spill queue.
 #[test]
-fn invalid_formula_does_not_start_spill_queue() {
+fn invalid_formula_no_spill() {
     let spill = unique_dir("invalid-formula");
     let mut child = Command::new(env!("CARGO_BIN_EXE_readonce_dag"))
         .args(["--classes", "--spill"])
@@ -169,8 +175,9 @@ fn invalid_formula_does_not_start_spill_queue() {
     assert_eq!(fs::read_dir(&spill).unwrap().count(), 0);
 }
 
+/// Valid sparse and prefixed variables agree.
 #[test]
-fn valid_sparse_and_prefixed_variables_agree() {
+fn sparse_prefixes() {
     let run = |input: &str| {
         let mut child = Command::new(env!("CARGO_BIN_EXE_readonce_dag"))
             .stdin(Stdio::piped())

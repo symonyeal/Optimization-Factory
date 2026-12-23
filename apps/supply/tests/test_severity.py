@@ -8,7 +8,8 @@ from chokepoint.recourse import matrices
 from chokepoint.risk import partial_sampling
 
 
-def test_export_response_equals_fixed_effects():
+# Export response equals fixed effects.
+def test_fixed_effects():
     E = [{"country": "A", "countries": ["A", "B"],
           "Y": [[0.9, 1, 0.75, 0.6], [0.9, 1, 1.05, 1.1]]},
          {"country": "C", "countries": ["C", "D", "E"],
@@ -34,7 +35,8 @@ def test_export_response_equals_fixed_effects():
     assert x[-3:] == pytest.approx([0, -0.35, -0.6])
 
 
-def test_planted_severity_and_unidentified_fallback():
+# Planted severity and unidentified fallback.
+def test_planted_severity():
     E = [{"country": str(i), "countries": [str(i), "control"], "measure": "M1", "hs12": "1",
           "Y": [[1, 1, 0.9, 0.9], [1, 1, 1, 1]]} for i in range(12)]
     R = estimate(E, B=40, seed=6)
@@ -45,7 +47,8 @@ def test_planted_severity_and_unidentified_fallback():
     assert R["M4"]["verdict"] == "untestable"
 
 
-def test_paired_partial_losses_and_endpoints():
+# Paired partial losses and endpoints.
+def test_partial_losses():
     M = matrices([("A", "cell")], [10], {}, [10, 10])
     R = partial_sampling(M, [1], 1, [2], [1], [{"M1": 1}],
                          {"central": {"M1": 0.5}, "low": {"M1": 0}, "high": {"M1": 1}},
@@ -59,7 +62,8 @@ def test_paired_partial_losses_and_endpoints():
     assert R["lp_states"] == 3
 
 
-def test_scenario_job_writes_a_probability_bundle(tmp_path):
+# Scenario job writes a probability bundle.
+def test_job_bundle(tmp_path):
     from run_severity import job
     table = {"M1": {"f": 0.1, "identified": True, "loss_ci95": [0, 0.2]}}
     assert job("liion", table, str(tmp_path), n=20) == ("liion", "optimal")

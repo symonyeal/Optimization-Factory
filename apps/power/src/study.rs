@@ -76,8 +76,9 @@ pub fn demand(m: &Market) -> Study {
 mod tests {
     use super::*;
     use crate::unit::Unit;
+    /// Adaptive samples preserve input and match direct solves.
     #[test]
-    fn adaptive_samples_preserve_input_and_match_direct_solves() {
+    fn adaptive_samples() {
         let m = Market::new(vec![Unit::new(0., 100., 5.)], vec![vec![50.]], None).unwrap();
         let s = demand(&m);
         assert_eq!(s.market, m);

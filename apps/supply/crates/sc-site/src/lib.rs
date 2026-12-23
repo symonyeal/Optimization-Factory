@@ -44,8 +44,9 @@ fn clean(stamp: &Value) -> bool {
 #[cfg(test)]
 mod provenance_tests {
     use super::*;
+    /// Clean requires the producers empty path list.
     #[test]
-    fn clean_requires_the_producers_empty_path_list() {
+    fn clean_stamp() {
         assert!(clean(&json!({"dirty":[]})));
         for stamp in [
             json!({}),
@@ -920,8 +921,9 @@ pub fn build(root: &Path, runs: &[String]) -> Result<Value, String> {
 mod tests {
     use super::*;
 
+    /// Recovered coordinates join witnesses instead of enumeration order.
     #[test]
-    fn recovered_coordinates_join_witnesses_instead_of_enumeration_order() {
+    fn witness_join() {
         let r = json!({"cuts":[[[0,3]],[[1,12]]],"certificates":[
             {"predecessors":[{"v":1,"D":6}],"phi":12},
             {"predecessors":[{"v":0,"D":0}],"phi":3}]});
@@ -933,8 +935,9 @@ mod tests {
         assert!(certificates(&bad).is_err());
     }
 
+    /// Presentation rounding preserves integer and zero semantics.
     #[test]
-    fn presentation_rounding_preserves_integer_and_zero_semantics() {
+    fn rounding_integer_zero() {
         assert_eq!(
             plain(json!([0.1234567, 123456.7, 0.00001234567, 1])),
             json!([0.12346, 123460.0, 0.000012346, 1])

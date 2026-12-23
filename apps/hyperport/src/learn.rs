@@ -228,8 +228,9 @@ mod tests {
     use super::*;
     use base::rng::Rng;
 
+    /// Adjoints match their operators.
     #[test]
-    fn adjoints_match_their_operators() {
+    fn adjoints() {
         let p = 6;
         let mut r = Rng::new(5);
         let w: Vec<f64> = (0..p * (p - 1) / 2).map(|_| r.unit()).collect();
@@ -244,8 +245,9 @@ mod tests {
         assert!((lhs - rhs).abs() < 1e-12);
     }
 
+    /// Nu inverts the student t kurtosis.
     #[test]
-    fn nu_inverts_the_student_t_kurtosis() {
+    fn nu_kurtosis() {
         // Two-point ±1 has excess kurtosis −2: no heavy tail, ν at its cap.
         let z = Mat::from_fn(4, 1, |q, _| if q % 2 == 0 { 1.0 } else { -1.0 });
         assert_eq!(nu(&z), 30.0);
@@ -254,8 +256,9 @@ mod tests {
         assert!((nu(&z) - 10.0).abs() < 1e-12);
     }
 
+    /// Three planted sectors are three components.
     #[test]
-    fn three_planted_sectors_are_three_components() {
+    fn planted_sectors() {
         // 15 stocks in 3 sectors of 5: a sector factor plus heavy-tailed idiosyncratic noise.
         let (t, n) = (400, 15);
         let mut r = Rng::new(9);

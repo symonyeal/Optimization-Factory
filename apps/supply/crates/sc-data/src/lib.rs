@@ -366,8 +366,9 @@ pub fn context_csv(c: &Value) -> Result<String, String> {
 mod tests {
     use super::*;
 
+    /// Cp1252 preserves source punctuation and rejects undefined bytes.
     #[test]
-    fn cp1252_preserves_source_punctuation_and_rejects_undefined_bytes() {
+    fn cp1252_decode() {
         assert_eq!(
             decode_cp1252(&[0x93, b'A', 0x94, 0x97, 0xe9]).unwrap(),
             "“A”—é"
@@ -375,8 +376,9 @@ mod tests {
         assert!(decode_cp1252(&[0x81]).is_err());
     }
 
+    /// Python csv scalar spelling.
     #[test]
-    fn python_csv_scalar_spelling() {
+    fn python_csv() {
         assert_eq!(py_text(&json!(true)), "True");
         assert_eq!(py_text(&json!(Value::Null)), "");
         assert_eq!(

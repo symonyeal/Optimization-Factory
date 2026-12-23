@@ -10,8 +10,9 @@ fn root(name: &str) -> PathBuf {
     std::fs::create_dir_all(&path).unwrap();
     path
 }
+/// Captured dataset does not follow later file edits.
 #[test]
-fn captured_dataset_does_not_follow_later_file_edits() {
+fn captured_dataset() {
     let root = root("dataset");
     for name in ["raw/QBL.xlsx", "catalog/mappings.csv", "manifest.json"] {
         let path = root.join(name);
@@ -24,8 +25,9 @@ fn captured_dataset_does_not_follow_later_file_edits() {
     assert_eq!(selected.workbook().unwrap(), original);
     assert!(data::Dataset::select(Some(root), Some("QBL.xlsx")).is_err());
 }
+/// A campaign filename cannot be overwritten by another writer.
 #[test]
-fn a_campaign_filename_cannot_be_overwritten_by_another_writer() {
+fn campaign_filename() {
     let path = root("campaign").join(format!(
         "{}.json",
         std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()
@@ -35,8 +37,9 @@ fn a_campaign_filename_cannot_be_overwritten_by_another_writer() {
     assert!(contracts::write_once(&json!({"accepted":2}), &path).is_err());
     assert_eq!(std::fs::read(path).unwrap(), previous);
 }
+/// Raw panel indices and duplicate members are rejected.
 #[test]
-fn raw_panel_indices_and_duplicate_members_are_rejected() {
+fn raw_panel_indices() {
     let I = Instance::new(vec!["a".into()], vec!["p".into()], vec![vec!["a".into()]], 0, vec![]).unwrap();
     assert!(!certify::feasible(&I, &[0, 0]));
     assert!(!certify::feasible(&I, &[9]));

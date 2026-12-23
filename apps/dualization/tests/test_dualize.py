@@ -11,9 +11,10 @@ from fkb.algorithm import dnf_value
 from fkb.dualize import dualise, initial_cnf, maximum_false_point
 
 
+# Reproduces the oracle transversal.
 @pytest.mark.parametrize("instance_id", [i.id for i in load_all()])
 @pytest.mark.parametrize("side", ["cnf", "dnf"])
-def test_reproduces_the_oracle_transversal(instance_id, side):
+def test_oracle_transversal(instance_id, side):
     """The whole point: FK-B as a generator must produce exactly ``Tr(D)``.
 
     Checked against Berge's method, which shares no code with this route.
@@ -29,13 +30,15 @@ def test_reproduces_the_oracle_transversal(instance_id, side):
     [matching(6), matching(8), threshold(6), threshold(8), self_dual_fano(1)],
     ids=["M(6)", "M(8)", "TH(6)", "TH(8)", "SDFP(1)"],
 )
-def test_reproduces_the_oracle_on_the_benchmark_families(family):
+# Reproduces the oracle on the benchmark families.
+def test_benchmark_oracle(family):
     run = dualise(family)
     assert run.complete
     assert run.cnf.edges == transversal(family).edges
 
 
-def test_one_pass_per_output_edge():
+# One pass per output edge.
+def test_passes_per_edge():
     """Each pass adds a distinct member of ``Tr(D)``, so passes == |Tr(D)|.
 
     That is the bound the self-reduction promises, and it is what makes the
@@ -47,7 +50,8 @@ def test_one_pass_per_output_edge():
     assert run.sizes == list(range(1, run.passes + 1))
 
 
-def test_maximum_false_point_is_maximal_and_false():
+# Maximum false point is maximal and false.
+def test_maximal_false_point():
     """Its complement must be a *minimal* transversal, or a clause repeats."""
     D = load("fano").dnf
     S = 0  # the empty assignment is false for any monomial-bearing DNF
@@ -60,20 +64,23 @@ def test_maximum_false_point_is_maximal_and_false():
     assert (D.support() & ~mfp) in transversal(D).edges
 
 
-def test_maximum_false_point_keeps_the_seed_true():
+# Maximum false point keeps the seed true.
+def test_seed_preserved():
     D = load("6b").dnf
     S = next(s for s in range(1 << D.n) if not dnf_value(D, s) and s)
     mfp = maximum_false_point(D, S)
     assert mfp & S == S, "the seed's variables must survive"
 
 
-def test_maximum_false_point_rejects_a_true_seed():
+# Maximum false point rejects a true seed.
+def test_true_seed():
     D = load("fano").dnf
     with pytest.raises(ValueError, match="false point"):
         maximum_false_point(D, D.edges[0])
 
 
-def test_initial_cnf_is_made_of_real_transversals():
+# Initial cnf is made of real transversals.
+def test_initial_transversals():
     D = load("7ver").dnf
     truth = transversal(D)
     start = initial_cnf(D, n_clause=3)
@@ -82,7 +89,8 @@ def test_initial_cnf_is_made_of_real_transversals():
         assert c in truth.edges
 
 
-def test_partial_run_is_a_subset_never_a_wrong_answer():
+# Partial run is a subset never a wrong answer.
+def test_partial_result():
     D = load("trivial-aut-1").dnf
     truth = set(transversal(D).edges)
     run = dualise(D, max_passes=5)
@@ -99,16 +107,18 @@ def test_degenerate_inputs():
     assert one.complete and one.cnf.edges == ()
 
 
+# Both variants dualise identically.
 @pytest.mark.parametrize("variant", ["faithful", "multiple"])
-def test_both_variants_dualise_identically(variant):
+def test_variant_agreement(variant):
     D = load("f2g2").dnf
     run = dualise(D, variant=variant)
     assert run.complete
     assert run.cnf.edges == transversal(D).edges
 
 
+# Reproduces the oracle on random instances.
 @pytest.mark.slow
-def test_reproduces_the_oracle_on_random_instances(rng):
+def test_random_oracle(rng):
     from conftest import random_sperner
 
     checked = 0

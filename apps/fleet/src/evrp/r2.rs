@@ -366,8 +366,9 @@ mod tests {
     use crate::evrp::enumerate::{enumerate, permutations, route};
     use crate::evrp::fixture;
 
+    /// Exact pricing equals brute force.
     #[test]
-    fn exact_pricing_equals_brute_force() {
+    fn exact_pricing() {
         // ng-sets of 8 hold every customer of a fixture, so ng-routes are elementary routes and
         // cbar* is the least l(route) - pi(route) over capacity-feasible customer sequences.
         for name in ["tiny.evrp", "rand1.evrp", "rand2.evrp"] {
@@ -391,14 +392,16 @@ mod tests {
         }
     }
 
+    /// More than 128 customers is an error.
     #[test]
-    fn more_than_128_customers_is_an_error() {
+    fn customer_limit() {
         assert!(fits(128).is_ok());
         assert!(fits(129).is_err());
     }
 
+    /// R2 bounds the fixtures.
     #[test]
-    fn r2_bounds_the_fixtures() {
+    fn r2_bounds() {
         for name in ["tiny.evrp", "rand0.evrp", "rand1.evrp", "rand2.evrp", "rand3.evrp"] {
             let p = fixture(name);
             let z = enumerate(&p).0;

@@ -6,7 +6,8 @@ from chokepoint.recourse import solve
 from chokepoint.sweep import reserve
 
 
-def test_reservation_keeps_demand_and_exposes_baseline_failure():
+# Reservation keeps demand and exposes baseline failure.
+def test_reservation_demand():
     N = build()
     P = reserve(N, {'refined_cu': 0.001})
     assert P['requirement'] == N['requirement']
@@ -17,7 +18,8 @@ def test_reservation_keeps_demand_and_exposes_baseline_failure():
     assert N['supply_ratio']['refined_cu'] > 1
 
 
-def test_meti_units_and_basis():
+# Meti units and basis.
+def test_meti_units():
     A, B = build(japan_voltage=3.2), build(japan_voltage=3.7)
     a = next(x for x in A['nodes'] if (x['country'], x['product']) == ('JPN', 'cell'))
     b = next(x for x in B['nodes'] if (x['country'], x['product']) == ('JPN', 'cell'))

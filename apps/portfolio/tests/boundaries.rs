@@ -8,8 +8,9 @@ use pf::{
     x::{Sn, Xk},
 };
 
+/// Every formulation rejects a different asset universe before solving.
 #[test]
-fn every_formulation_rejects_a_different_asset_universe_before_solving() {
+fn asset_universe() {
     let x = Xk::new(3, 1, 0.0, 1.0, Sn::Le).unwrap();
     let r = DMatrix::from_row_slice(3, 2, &[0.01, 0.02, -0.01, 0.03, 0.02, -0.01]);
     let s = DMatrix::identity(2, 2);
@@ -20,8 +21,9 @@ fn every_formulation_rejects_a_different_asset_universe_before_solving() {
     assert!(it::it(&r, &DVector::from_vec(vec![0.01, -0.01, 0.02]), x, 1e-9, None, 0.0).is_err());
 }
 
+/// Integer ir is solved faithfully or rejected.
 #[test]
-fn integer_ir_is_solved_faithfully_or_rejected() {
+fn integer_solve() {
     let mut p = Lp::default();
     p.col(1.0, 0.0, 2.0, true);
     p.row(vec![(0, 1.0)], 0.5, f64::INFINITY);

@@ -117,8 +117,9 @@ pub fn run(d: &Data) -> Out {
 mod tests {
     use super::*;
 
+    /// Selection matches enumeration.
     #[test]
-    fn selection_matches_enumeration() {
+    fn selection_enumeration() {
         // Six artists, three countries, choose N = 3 with ≥ 2 countries under a listener budget.
         let ar = |c: &str, l: f64| Artist { name: String::new(), country: c.into(), listeners: l };
         let d = Data {

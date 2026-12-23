@@ -545,14 +545,16 @@ fn bench(rest: &[String]) -> Result<(), String> {
     Ok(())
 }
 
+/// Incomplete arm is an error.
 #[test]
-fn incomplete_arm_is_an_error() {
+fn incomplete_arm() {
     assert!(cli(&["arm".into()]).is_err());
     assert!(arm(&["file".into(), "{}".into()]).is_err());
 }
 
+/// Unreadable results are not an empty run.
 #[test]
-fn unreadable_results_are_not_an_empty_run() {
+fn unreadable() {
     assert!(verdicts(&b"\n  \n"[..]).unwrap().is_empty());
     assert!(matches!(verdicts(&b"\n\xff\n"[..]), Err(e) if e.starts_with("line 2:")));
     assert!(verdicts(&b"{\n"[..]).is_err());

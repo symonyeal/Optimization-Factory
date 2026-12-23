@@ -59,7 +59,8 @@ def toy(supply, tmp_path):
     return N, config, law, certificate, paths
 
 
-def test_native_risk_matches_python_and_hand_probability(supply, toy):
+# Native risk matches python and hand probability.
+def test_native_risk(supply, toy):
     N, config, law, certificate, paths = toy
     result = invoke(supply, 'risk', **paths)
     assert result.returncode == 0, result.stderr
@@ -90,7 +91,8 @@ def test_native_risk_matches_python_and_hand_probability(supply, toy):
     ('incomplete', 'complete'), ('roster', 'roster differs'),
     ('law_grid', 'duration grids must match'), ('missing_rate', 'no frozen onset rate'),
 ])
-def test_native_risk_rejects_unmatched_certificates(supply, toy, change, expected):
+# Native risk rejects unmatched certificates.
+def test_unmatched_risk_certificates(supply, toy, change, expected):
     N, config, law, certificate, paths = toy
     if change == 'network':
         N['nodes'][0]['capacity'] *= 2
@@ -116,8 +118,9 @@ def test_native_risk_rejects_unmatched_certificates(supply, toy, change, expecte
     assert not result.stdout.strip()
 
 
+# Imported complete claim cannot replace exhaustion evidence.
 @pytest.mark.parametrize('tamper', ['missing_cut', 'false_witness', 'extra_witness'])
-def test_imported_complete_claim_cannot_replace_exhaustion_evidence(supply, toy, tamper):
+def test_imported_claim(supply, toy, tamper):
     _, _, _, certificate, paths = toy
     if tamper == 'missing_cut':
         certificate['cuts'].pop()
@@ -141,7 +144,8 @@ def request(port, method, path):
         client.close()
 
 
-def test_native_server_get_head_missing_and_traversal(supply, tmp_path):
+# Native server get head missing and traversal.
+def test_native_server(supply, tmp_path):
     site = tmp_path / 'site'
     site.mkdir()
     body = b'<!doctype html><title>owned server probe</title>'
@@ -194,7 +198,8 @@ def test_native_server_get_head_missing_and_traversal(supply, tmp_path):
                 process.wait(timeout=5)
 
 
-def test_native_real_pv_run_manifest_binds_inputs_and_executable(supply, tmp_path):
+# Native real pv run manifest binds inputs and executable.
+def test_pv_manifest(supply, tmp_path):
     config = {'sector': 'pv', 'k': 1, 'n': 64, 'seed': 7, 'time_limit': 30}
     config_path = save(tmp_path / 'config.json', config)
     law_path = ROOT / 'results/pv-residual-2395a5c/risk.json'

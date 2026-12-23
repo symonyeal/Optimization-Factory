@@ -808,8 +808,9 @@ pub(super) fn network(sources: &Sources<'_>, opts: &Value) -> Result<Value, Stri
 mod tests {
     use super::sum;
 
+    /// Compensated sum retains small term.
     #[test]
-    fn compensated_sum_retains_small_term() {
+    fn compensated_sum() {
         assert_eq!(sum([1e16, 1.0, -1e16]), 1.0);
         assert_eq!(sum([]), 0.0);
     }

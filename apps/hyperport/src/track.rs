@@ -35,8 +35,9 @@ pub fn reps(rho: &[f64], n: usize, k: usize, time: f64) -> Option<Vec<usize>> {
 mod tests {
     use super::*;
 
+    // One representative per block.
     #[test]
-    fn one_representative_per_block() {
+    fn block_representatives() {
         // Three blocks {0,1,2}, {3,4}, {5,6,7}: similarity 1 within a block, 0 across, with the
         // middle stock of each block a little more central.
         let n = 8;

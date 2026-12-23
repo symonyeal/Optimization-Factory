@@ -251,8 +251,9 @@ fn flow_path(
 mod tests {
     use super::{Model, cut};
 
+    /// Blocking flow cuts match exhaustive separators.
     #[test]
-    fn blocking_flow_cuts_match_exhaustive_separators() {
+    fn blocking_flow_cuts() {
         for n in 2..=6 {
             let edges: Vec<_> = (0..n).flat_map(|u| (u + 1..n).map(move |v| (u, v))).collect();
             for seed in 0..128usize {

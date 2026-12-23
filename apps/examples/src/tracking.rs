@@ -94,9 +94,10 @@ mod tests {
     use super::*;
 
     /// Both optima print as the notebook's weights to 0.01%.
+    // Weights match notebook.
     #[test]
     #[ignore = "data/index_tracking.json is not committed until SCIP solves the MIQP in reasonable time"]
-    fn weights_match_notebook() {
+    fn notebook_weights() {
         let p = format!("{}/data/index_tracking.json", env!("CARGO_MANIFEST_DIR"));
         let v: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(p).unwrap()).unwrap();
         let d: Data = serde_json::from_value(v["data"].clone()).unwrap();

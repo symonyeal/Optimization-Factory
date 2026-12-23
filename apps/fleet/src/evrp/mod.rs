@@ -208,8 +208,9 @@ pub(crate) fn fixture(name: &str) -> Instance {
 
 #[cfg(test)]
 mod tests {
+    // Tiny is read as written.
     #[test]
-    fn tiny_is_read_as_written() {
+    fn tiny_input() {
         let p = super::fixture("tiny.evrp");
         assert_eq!((p.o, p.i.clone(), p.f.clone()), (0, vec![1, 2, 3], vec![4, 5]));
         assert_eq!((p.cap, p.q, p.h, p.published), (10.0, 10.0, 1.0, None));

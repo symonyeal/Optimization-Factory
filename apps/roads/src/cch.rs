@@ -631,8 +631,9 @@ mod tests {
     use super::Cch;
     use crate::graph::{Graph, dijkstra};
 
+    /// Distances and paths match dijkstra under two metrics.
     #[test]
-    fn distances_and_paths_match_dijkstra_under_two_metrics() {
+    fn cch_dijkstra() {
         let mut z = 7u64;
         let mut next = || {
             z ^= z << 13;

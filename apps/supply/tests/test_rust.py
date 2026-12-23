@@ -7,7 +7,8 @@ from chokepoint.risk import exact_union
 from chokepoint.rust import batch
 
 
-def test_comparator_rejects_bad_values_and_missing_keys():
+# Comparator rejects bad values and missing keys.
+def test_comparator_rejects():
     a = [{'key': 'a', 'L': 0.5}]
     assert differences(a, [{'key': 'a', 'L': 0.6}])['different']
     diff = differences(a, [{'key': 'b', 'L': 0.5}])
@@ -16,14 +17,16 @@ def test_comparator_rejects_bad_values_and_missing_keys():
         differences(a * 2, a)
 
 
-def test_backend_selection_is_explicit():
+# Backend selection is explicit.
+def test_backend_selection():
     row = edges()[0]['input']
     assert exact_union(**row) == exact_union(**row, backend='python')
     with pytest.raises(ValueError, match='backend'):
         exact_union(**row, backend='missing')
 
 
-def test_rust_boundary_parity_and_bad_request(native, monkeypatch):
+# Rust boundary parity and bad request.
+def test_rust_parity(native, monkeypatch):
     monkeypatch.setenv('CUT_RISK_BIN', str(native('cut-risk')))
     cases = edges()
     out = batch([case['input'] for case in cases])

@@ -144,8 +144,9 @@ mod tests {
         Hg::new(4, [vec![2, 0, 1, 0], vec![3, 2]])
     }
 
+    /// Theta matches the dense product.
     #[test]
-    fn theta_matches_the_dense_product() {
+    fn theta_dense() {
         let g = g();
         assert_eq!(g.e[0], vec![0, 1, 2]);
         // Θ(u, v) = Σ_{e ∋ u, v} w(e) / (δ(e) √(d(u) d(v))), from the definition.
@@ -165,8 +166,9 @@ mod tests {
         }
     }
 
+    /// Rank solves the linear system.
     #[test]
-    fn rank_solves_the_linear_system() {
+    fn rank_linear() {
         let g = g();
         let y = [1.0, 0.0, 0.0, 0.0];
         let f = g.rank(&y, 0.9);
@@ -178,13 +180,15 @@ mod tests {
         assert!(f[1] > f[3] && f[3] > 0.0);
     }
 
+    /// Nbr e inverts the incidence.
     #[test]
-    fn nbr_e_inverts_the_incidence() {
+    fn nbr_e_incidence() {
         assert_eq!(g().nbr_e(), vec![vec![0], vec![0], vec![0, 1], vec![1]]);
     }
 
+    /// Components follow chains of hyperedges.
     #[test]
-    fn components_follow_chains_of_hyperedges() {
+    fn hyperedge_chains() {
         assert_eq!(g().components(), (vec![0, 0, 0, 0], 1));
         // {0, 1}, {3, 4}, {4, 5}; 2 and 6 isolated.
         let h = Hg::new(7, [vec![0, 1], vec![3, 4], vec![5, 4]]);

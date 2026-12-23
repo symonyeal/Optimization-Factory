@@ -99,8 +99,9 @@ impl Network {
 mod tests {
     use crate::{clearing::uc, hull::hc, market::Market, network::*, unit::Unit};
 
+    /// Mixed dc and transfer lines clear and certify.
     #[test]
-    fn mixed_dc_and_transfer_lines_clear_and_certify() {
+    fn mixed_lines() {
         let g = vec![Unit::new(0., 100., 10.), Unit::new(0., 100., 50.)];
         let net = Network { bus: vec![0, 2], ln: vec![Line::Dc((0, 1, 1., 30.)), Line::Ntc((1, 2, (-20., 20.)))] };
         let m = Market::new(g, vec![vec![0.], vec![10.], vec![60.]], Some(net)).unwrap();

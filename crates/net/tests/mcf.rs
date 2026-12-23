@@ -81,8 +81,9 @@ fn arc_flow(p: &mcf::Problem, int: bool) -> Option<f64> {
 }
 
 /// Column generation agrees with the arc formulation and returns a feasible flow.
+// Column generation matches arc lp.
 #[test]
-fn column_generation_matches_arc_lp() {
+fn arc_lp_equivalence() {
     let mut r = Rng::new(3);
     let (mut optimal, mut infeasible) = (0, 0);
     for _ in 0..200 {
@@ -125,8 +126,9 @@ fn column_generation_matches_arc_lp() {
 }
 
 /// One commodity is a min-cost flow; the network simplex gives the same cost.
+// One commodity matches network simplex.
 #[test]
-fn one_commodity_matches_network_simplex() {
+fn single_commodity_simplex() {
     let mut r = Rng::new(9);
     for _ in 0..200 {
         let p = random(&mut r, 6, 14, 1);
@@ -192,7 +194,7 @@ fn arc_milp(p: &mcf::Problem) -> Option<f64> {
 /// Branch-and-price agrees with the arc MILP; every commodity uses one simple path
 /// carrying its demand, within capacity. Reports how often branching was needed.
 #[test]
-fn branch_and_price_matches_arc_milp() {
+fn branch_and_price() {
     let mut r = Rng::new(29);
     let (mut optimal, mut infeasible, mut branched) = (0, 0, 0);
     for trial in 0..300 {
@@ -232,7 +234,7 @@ fn branch_and_price_matches_arc_milp() {
 /// Integer flow that may split equals `integer()` on unit commodities; the oracle
 /// HiGHS model runs first, so this also checks that mcf solves after another model.
 #[test]
-fn unit_commodities_give_integer_splittable_flow() {
+fn unit_splittable() {
     let mut r = Rng::new(41);
     let (mut optimal, mut infeasible) = (0, 0);
     for trial in 0..150 {

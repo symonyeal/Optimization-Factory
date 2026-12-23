@@ -54,14 +54,16 @@ def raw(q=8, drop=None):
 
 
 class Fits(unittest.TestCase):
-    def test_slope_recovers_an_exact_power_law(self):
+    # Slope recovers an exact power law.
+    def test_power_law(self):
         n = [1e5, 3e5, 1e6, 3e6, 9e6]
         a, c, se = scale.fit(n, [2.0 * x**0.7 for x in n])
         self.assertAlmostEqual(a, 0.7)
         self.assertAlmostEqual(np.exp(c), 2.0)
         self.assertLess(se, 1e-9)
 
-    def test_curve_averages_each_f_and_the_dataset_transitions(self):
+    # Curve averages each f and the dataset transitions.
+    def test_curve(self):
         ups = [
             {
                 "sequence": "synthetic",
@@ -93,7 +95,8 @@ class Fits(unittest.TestCase):
         self.assertEqual(r[1], 1.0)
         self.assertAlmostEqual(scale.crossing(f, r), 0.01)
 
-    def test_crossing_interpolates_in_log_f(self):
+    # Crossing interpolates in log f.
+    def test_crossing_log(self):
         # Ratio 0.5 at f = 1% and 2 at f = 10%: the crossing is a third of the way in log f.
         f = scale.crossing([0.001, 0.01, 0.1], [0.2, 0.5, 2.0])
         self.assertAlmostEqual(np.log(f), np.log(0.01) + (0.5 / 1.5) * np.log(10.0))
@@ -102,7 +105,8 @@ class Fits(unittest.TestCase):
 
 
 class Breakeven(unittest.TestCase):
-    def test_kstar_is_the_switch_into_cch_among_the_base_engines(self):
+    # Kstar is the switch into cch among the base engines.
+    def test_kstar(self):
         eng = {e: {"q": 100.0, "u": 0.0} for e in scale.ENGINES}
         eng["fast_paths-CH"] = {"q": 5.0, "u": 3.6}
         eng["CCH"] = {"q": 10.0, "u": 0.036}
@@ -117,14 +121,16 @@ class Breakeven(unittest.TestCase):
 
 
 class Validation(unittest.TestCase):
-    def test_memory_is_absolute_process_peak_even_when_baseline_pages_are_reused(self):
+    # Memory is absolute process peak even when baseline pages are reused.
+    def test_peak_memory(self):
         rows = raw()
         next(r for r in rows if r["kind"] == "memory" and r["method"] == "dijkstra").update(
             baseline_rss_bytes=4096, peak_rss_bytes=4096
         )
         self.assertEqual(scale.engines(rows)["dijkstra"]["memory_bytes"], 4096)
 
-    def test_update_cost_is_the_mean_over_passes(self):
+    # Update cost is the mean over passes.
+    def test_update_mean(self):
         rows = raw()
         for row in rows:
             if row["kind"] == "slot":
@@ -135,19 +141,22 @@ class Validation(unittest.TestCase):
             self.assertEqual(values["u"], 3.0)
             self.assertEqual(values["u_wall"], 3.0)
 
-    def test_shards_cannot_mix_path_and_legacy_contracts(self):
+    # Shards cannot mix path and legacy contracts.
+    def test_shard_contracts(self):
         rows = raw()
         rows.append({**rows[0], "timing_contract": "paths-reverse-update-v1"})
         with self.assertRaisesRegex(ValueError, "timing contracts"):
             scale.validate(rows)
 
-    def test_duplicated_memory_rows_are_rejected(self):
+    # Duplicated memory rows are rejected.
+    def test_duplicate_memory(self):
         rows = raw()
         rows.append(next(r for r in rows if r["kind"] == "memory"))
         with self.assertRaisesRegex(ValueError, "duplicated memory"):
             scale.validate(rows)
 
-    def test_routingkit_rejects_a_duplicate_in_place_of_a_missing_slot(self):
+    # Routingkit rejects a duplicate in place of a missing slot.
+    def test_routingkit_duplicate(self):
         rows = [{"kind": "routingkit_prepare", "commit": "pinned", "order_s": 1.0, "build_s": 2.0}]
         for p in range(scale.PASSES):
             for s in range(scale.SLOT_COUNT):
@@ -177,18 +186,21 @@ class Validation(unittest.TestCase):
             with self.assertRaises(ValueError):
                 scale.routingkit(broken)
 
-    def test_complete_rows_pass_and_a_missing_slot_fails(self):
+    # Complete rows pass and a missing slot fails.
+    def test_missing_slot(self):
         self.assertEqual(scale.validate(raw()), (8, 1))
         with self.assertRaises(ValueError):
             scale.validate(raw(drop=("CCH-partial", 1, 3)))
 
-    def test_a_wrong_answer_fails(self):
+    # A wrong answer fails.
+    def test_wrong_answer(self):
         rows = raw()
         rows[-20]["wrong"] = 1
         with self.assertRaises(ValueError):
             scale.validate(rows)
 
-    def test_plan_covers_every_pass_and_slot_once_per_size(self):
+    # Plan covers every pass and slot once per size.
+    def test_plan(self):
         for size in scale.SIZES:
             cells = [
                 (p, s)
@@ -201,7 +213,8 @@ class Validation(unittest.TestCase):
             modes = {m for x in scale.plan(size) for m in x["modes"].split(",")}
             self.assertEqual(modes, {"time", "partial", "routingkit", "routingkit-ch", "memory"}, size)
 
-    def test_ch_resume_runs_only_missing_ch_and_preserves_the_workload(self):
+    # Ch resume runs only missing ch and preserves the workload.
+    def test_ch_resume(self):
         shards = scale.plan("all", "routingkit-ch")
         self.assertEqual([x["size"] for x in shards], list(scale.SIZES))
         self.assertTrue(all(x["modes"] == "routingkit-ch" for x in shards))
@@ -212,7 +225,8 @@ class Validation(unittest.TestCase):
 
 
 class Union(unittest.TestCase):
-    def test_induce_keeps_matched_nodes_and_edges_between_them(self):
+    # Induce keeps matched nodes and edges between them.
+    def test_induce(self):
         nodes = pd.DataFrame({"node_id": [0, 1, 2, 3], "lat": [1.0, 2.0, 3.0, 4.0], "lon": [5.0, 6.0, 7.0, 8.0]})
         edges = pd.DataFrame({"source": [0, 1, 2, 3], "target": [1, 2, 3, 0], "length_m": [1.0, 2.0, 3.0, 4.0]})
         keys = pd.DataFrame({"lat": [2.0, 3.0, 4.0, 3.0], "lon": [6.0, 7.0, 8.0, 7.0]})
@@ -228,10 +242,12 @@ class Committed(unittest.TestCase):
     def setUp(self):
         self.rows = [json.loads(line) for line in RESULTS.read_text(encoding="utf-8").splitlines()]
 
-    def test_every_size_is_present(self):
+    # Every size is present.
+    def test_sizes_present(self):
         self.assertEqual([r["size"] for r in self.rows if r["kind"] == "source"], list(scale.SIZES))
 
-    def test_kstar_recomputes_from_engine_rows(self):
+    # Kstar recomputes from engine rows.
+    def test_kstar_recompute(self):
         for b in (r for r in self.rows if r["kind"] == "breakeven"):
             eng = {r["method"]: r for r in self.rows if r["kind"] == "engine" and r["size"] == b["size"]}
             first, switches, k = scale.kstar(eng, b["requests"])
@@ -242,7 +258,8 @@ class Committed(unittest.TestCase):
             else:
                 self.assertAlmostEqual(k, b["k_cch"], delta=1e-9 * max(1.0, k))
 
-    def test_growth_exponents_recompute_from_engine_rows(self):
+    # Growth exponents recompute from engine rows.
+    def test_growth_exponents(self):
         src = [r for r in self.rows if r["kind"] == "source"]
         eng = {(r["size"], r["method"]): r for r in self.rows if r["kind"] == "engine"}
         for g in (r for r in self.rows if r["kind"] == "growth" and r["method"] != "K*"):
@@ -251,7 +268,8 @@ class Committed(unittest.TestCase):
                     a = scale.fit([s["nodes"] for s in src], [eng[s["size"], g["method"]][key] for s in src])[0]
                     self.assertAlmostEqual(a, g[name], places=9)
 
-    def test_partial_crossover_recomputes_from_update_rows(self):
+    # Partial crossover recomputes from update rows.
+    def test_partial_crossover(self):
         for p in (r for r in self.rows if r["kind"] == "partial"):
             ups = [r for r in self.rows if r["kind"] == "update" and r["size"] == p["size"]]
             for u in ups:
@@ -261,7 +279,8 @@ class Committed(unittest.TestCase):
             if f is not None:
                 self.assertAlmostEqual(f, p["f_star"])
 
-    def test_provenance_and_licence(self):
+    # Provenance and licence.
+    def test_provenance(self):
         for r in (x for x in self.rows if x["kind"] == "source"):
             self.assertEqual(r["source"]["licence"], traffic.LICENCE)
             self.assertTrue(r["source"]["files"] and all(f["sha256"] for f in r["source"]["files"]))

@@ -11,7 +11,8 @@ def network():
             'demand_scale': {'cell': .5}}
 
 
-def test_production_replaces_only_matching_metal_at_fixed_reference_demand():
+# Production replaces only matching metal at fixed reference demand.
+def test_metal_replace():
     n = network()
     v, used = replace_metal(n, [{'iso3': 'NOR', 'value': '95000', 'year': '2023',
                                'form': 'metal', 'qualifier': 'reported', 'cell': 'T12!K50'}])
@@ -25,20 +26,23 @@ def test_production_replaces_only_matching_metal_at_fixed_reference_demand():
     assert used[0]['cell'] == 'T12!K50'
 
 
-def test_a_nonmetal_observation_is_not_silently_adopted():
+# A nonmetal observation is not silently adopted.
+def test_nonmetal():
     with pytest.raises(ValueError, match='metal'):
         replace_metal(network(), [{'iso3': 'NOR', 'value': '95000', 'year': '2023',
                                    'form': 'ferronickel', 'qualifier': 'reported', 'cell': 'x'}])
 
 
-def test_duplicate_country_observation_is_rejected():
+# Duplicate country observation is rejected.
+def test_duplicate_country():
     r = {'iso3': 'NOR', 'value': '95000', 'year': '2023', 'form': 'metal',
          'qualifier': 'reported', 'cell': 'x'}
     with pytest.raises(ValueError, match='duplicate'):
         replace_metal(network(), [r, r])
 
 
-def test_frozen_observations_match_published_metal_rows():
+# Frozen observations match published metal rows.
+def test_frozen_rows():
     rows = read_metal()
     expected = {'AUS': (92300, 'reported'), 'CHN': (244800, 'reported'),
                 'FIN': (43300, 'estimated'), 'FRA': (5714, 'reported'),
@@ -49,7 +53,8 @@ def test_frozen_observations_match_published_metal_rows():
     assert len(rows) == 10
 
 
-def test_unobserved_origins_and_unretained_observations_keep_the_reference_roster():
+# Unobserved origins and unretained observations keep the reference roster.
+def test_reference_roster():
     n = network()
     n['nodes'].append({'country': 'DEU', 'product': 'refined_ni', 'annual': 10.,
                        'capacity': .2, 'basis': 'trade'})

@@ -186,8 +186,9 @@ mod tests {
     use super::*;
     use crate::instance::tests::inst;
 
+    /// Hand example minimum and resilience.
     #[test]
-    fn hand_example_minimum_and_resilience() {
+    fn hand_minimum() {
         let I = inst("abcd", &["ab", "bc", "cd"], 0, &[]);
         let c = Clock::unlimited();
         let Minimum::Optimal(T) = minimum(&I, &[], &c) else { panic!() };

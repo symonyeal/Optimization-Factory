@@ -252,7 +252,7 @@ mod tests {
 
     /// Schoolbook 2 x 2 polynomial product: 4 terms, minimal rank 3 (Karatsuba).
     #[test]
-    fn walk_finds_karatsuba_rank() {
+    fn karatsuba() {
         let mut t: Vec<Term> = vec![[1, 1, 1], [1, 2, 2], [2, 1, 2], [2, 2, 4]];
         let target = compose(&t, [2, 2, 3]);
         let mut rng = Rng(7);
@@ -274,8 +274,9 @@ mod tests {
         assert_eq!(t.len(), 3);
     }
 
+    /// Reduction merges terms sharing two factors.
     #[test]
-    fn reduction_merges_terms_sharing_two_factors() {
+    fn shared_factors() {
         let mut t: Vec<Term> = vec![[1, 2, 4], [1, 2, 8]];
         let target = compose(&t, [1, 2, 4]);
         assert!(reduce(&mut t, 0, 1));
@@ -283,8 +284,9 @@ mod tests {
         assert_eq!(compose(&t, [1, 2, 4]), target);
     }
 
+    // Plus preserves the tensor.
     #[test]
-    fn plus_preserves_the_tensor() {
+    fn plus_tensor() {
         let mut t: Vec<Term> = vec![[1, 1, 1], [2, 2, 2]];
         let target = compose(&t, [2, 2, 2]);
         plus(&mut t, &mut Rng(3));

@@ -18,7 +18,8 @@ class Line:
 
 
 class Manifest(unittest.TestCase):
-    def test_reserve_space_for_a_waypoint(self):
+    # Reserve space for a waypoint.
+    def test_waypoint_space(self):
         result = plan(
             Line(),
             "A",
@@ -45,7 +46,8 @@ class Manifest(unittest.TestCase):
             ],
         )
 
-    def test_mandatory_visit_with_no_pickup(self):
+    # Mandatory visit with no pickup.
+    def test_mandatory_visit(self):
         self.assertEqual(
             plan(
                 Line(),
@@ -57,7 +59,8 @@ class Manifest(unittest.TestCase):
             ["START: A", "A to C", "C to B", "DONE: 00:03"],
         )
 
-    def test_fractional_load_fills_exactly(self):
+    # Fractional load fills exactly.
+    def test_fractional_fill(self):
         result = plan(
             Line(),
             "A",
@@ -73,7 +76,8 @@ class Manifest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 plan(Line(), "A", "D", {"cargo_size": 1}, {"start_cargo": amount})
 
-    def test_large_pickups_do_not_recurse_per_unit(self):
+    # Large pickups do not recurse per unit.
+    def test_large_pickups(self):
         result = plan(
             Line(),
             "A",
@@ -84,7 +88,8 @@ class Manifest(unittest.TestCase):
         self.assertEqual(result[-1], "MOVED: 30,001.00 m3")
         self.assertEqual(sum(line.startswith("UNLOAD") for line in result), 4)
 
-    def test_fallback_conserves_all_pickups(self):
+    # Fallback conserves all pickups.
+    def test_fallback_pickups(self):
         manifest = {"waypoints": [{"name": "B", "cargo": 3}] * 13}
         with self.assertWarns(UserWarning):
             lines = plan(Line(), "A", "D", {"cargo_size": 10}, manifest)
@@ -92,7 +97,8 @@ class Manifest(unittest.TestCase):
         self.assertEqual(lines.count("UNLOAD: 9.00 m3"), 1)
         self.assertEqual(lines[-1], "MOVED: 39.00 m3")
 
-    def test_all_small_split_loads_against_integer_enumeration(self):
+    # All small split loads against integer enumeration.
+    def test_split_loads(self):
         # Each pickup can transfer any positive integer amount up to free space.
         def leg(a, b):
             return abs(a - b), 1, ()

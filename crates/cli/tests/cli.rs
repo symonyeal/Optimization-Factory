@@ -15,8 +15,9 @@ fn run(name: &str, file: &str, args: &[&str]) -> String {
 /// 1→2→4 costs 1 + 1; 1→3→4 costs 1 + 5; 1→4 costs 4.
 const GR: &str = "c square\np sp 4 5\na 1 2 1\na 2 4 1\na 1 3 1\na 3 4 5\na 1 4 4\n";
 
+/// Every path method finds the shortest route.
 #[test]
-fn every_path_method_finds_the_shortest_route() {
+fn shortest() {
     for method in ["dijkstra", "bidirectional", "alt", "cch"] {
         let out = run("square.gr", GR, &["--path", "1", "4", method]);
         let lines: Vec<&str> = out.lines().collect();
@@ -28,7 +29,7 @@ fn every_path_method_finds_the_shortest_route() {
 
 /// Longest: 1→3→4 has length 6.
 #[test]
-fn longest_path_on_an_acyclic_graph() {
+fn longest_path() {
     let out = run("square.gr", GR, &["--longest", "1", "4"]);
     assert_eq!(out, "6,0\n1,3,4\n");
 }
@@ -36,7 +37,7 @@ fn longest_path_on_an_acyclic_graph() {
 /// Supply 2 at vertex 1, demand 2 at vertex 3; arc 1→3 costs 3 with capacity 1,
 /// the detour 1→2→3 costs 1 + 1: one unit each way costs 3 + 2 = 5.
 #[test]
-fn min_cost_flow_splits_over_capacity() {
+fn capacity_split() {
     let file = "p min 3 3\nn 1 2\nn 3 -2\na 1 3 0 1 3\na 1 2 0 1 1\na 2 3 0 inf 1\n";
     assert_eq!(run("flow.min", file, &["--flow"]), "optimal,5\n1 1 1\n");
 }
@@ -44,7 +45,7 @@ fn min_cost_flow_splits_over_capacity() {
 /// Two commodities of 1 unit from 1 to 3; the cheap path 1→2→3 (cost 2) has
 /// capacity 1 on 1→2, the direct arc costs 5. LP and integer optimum: 2 + 5 = 7.
 #[test]
-fn multicommodity_lp_and_integer() {
+fn multicommodity() {
     let file = "p mcf 3 3 2\na 1 2 1 1\na 2 3 inf 1\na 1 3 inf 5\nk 1 3 1\nk 1 3 1\n";
     for mode in ["lp", "integer"] {
         let out = run("two.mcf", file, &["--mcf", mode]);
@@ -54,7 +55,7 @@ fn multicommodity_lp_and_integer() {
 
 /// 1→2→4 costs 2 but uses 4 of the resource; 1→3→4 costs 6 and uses 1; limit 3.
 #[test]
-fn constrained_path_respects_the_limit() {
+fn constrained_path() {
     let file = "p rcsp 4 4 1\na 1 2 1 2\na 2 4 1 2\na 1 3 1 0\na 3 4 5 1\nl 3\n";
     assert_eq!(run("square.rcsp", file, &["--rcsp", "1", "4"]), "6\n1,3,4\n");
 }
@@ -62,7 +63,7 @@ fn constrained_path_respects_the_limit() {
 /// One request worth 10 from point 2 to point 3 on a line 1–2–3; the round trip
 /// 1→2→3→1 has length 1 + 1 + 2 = 4, so profit is 10 − 4 = 6.
 #[test]
-fn routing_serves_a_profitable_request() {
+fn routing() {
     let file = "p vrp 3 1 1 5 100 1\nd 0 1 2\nd 1 0 1\nd 2 1 0\nr 2 3 1 10\n";
     assert_eq!(run("line.vrp", file, &["--vrp", "200", "1"]), "6\n+1 -1\n");
 }
@@ -70,7 +71,7 @@ fn routing_serves_a_profitable_request() {
 /// Malformed headers and records are rejected with an error, not an abort or a
 /// silently wrong answer.
 #[test]
-fn malformed_inputs_are_rejected() {
+fn malformed() {
     for (name, file, args) in [
         ("big.min", "p min 99999999999 0\n", vec!["--flow"]),
         ("big.gr", "p sp 18446744073709551615 0\n", vec!["--path", "1", "1", "cch"]),

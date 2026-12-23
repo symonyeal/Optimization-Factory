@@ -295,8 +295,9 @@ fn price_with(
 #[cfg(test)]
 mod tests {
     use super::*;
+    /// Prices follow handles when an equality is appended.
     #[test]
-    fn prices_follow_handles_when_an_equality_is_appended() {
+    fn appended_equality() {
         let mut p = Problem::default();
         p.col(7., 0., 10., false);
         p.eq(vec![(0, 1.)], 3.);
@@ -307,8 +308,9 @@ mod tests {
         assert!((a.dual[0] - b.dual[0]).abs() < 1e-8);
         assert!((b.dual[0] - 7.).abs() < 1e-8);
     }
+    /// Free column dual is equality.
     #[test]
-    fn free_column_dual_is_equality() {
+    fn free_column_dual() {
         let mut p = Problem::default();
         p.col(7.0, f64::NEG_INFINITY, f64::INFINITY, false);
         p.eq(vec![(0, 1.0)], 3.0);
@@ -316,8 +318,9 @@ mod tests {
         assert!((s.z - 21.0).abs() < 1e-8);
         assert!((s.dual[0] - 7.0).abs() < 1e-8);
     }
+    /// Integer certificate and failure.
     #[test]
-    fn integer_certificate_and_failure() {
+    fn integer_certificate() {
         let mut p = Problem::default();
         p.col(1.0, 0.0, 3.0, true);
         p.row(vec![(0, -1.0)], -1.5);
@@ -327,15 +330,17 @@ mod tests {
         assert_eq!(p.solve(false).unwrap_err(), Error::Infeasible);
     }
 
+    // Unbounded outcome is distinct from a solver fault.
     #[test]
-    fn unbounded_outcome_is_distinct_from_a_solver_fault() {
+    fn unbounded_vs_solver_fault() {
         let mut p = Problem::default();
         p.col(-1., 0., f64::INFINITY, false);
         assert_eq!(p.solve(false).unwrap_err(), Error::Unbounded);
     }
 
+    /// Failed face selection cannot satisfy payment policy.
     #[test]
-    fn failed_face_selection_cannot_satisfy_payment_policy() {
+    fn failed_face_payment() {
         let mut p = Problem::default();
         p.col(7., 0., 10., false);
         p.eq(vec![(0, 1.)], 3.);
@@ -345,8 +350,9 @@ mod tests {
         assert!(selection.require_payment().is_err());
     }
 
+    /// Large balance sets are priced by probe without the walk.
     #[test]
-    fn large_balance_sets_are_priced_by_probe_without_the_walk() {
+    fn probe_selection() {
         let mut p = Problem::default();
         for j in 0..25 {
             p.col(7., 0., 10., false);

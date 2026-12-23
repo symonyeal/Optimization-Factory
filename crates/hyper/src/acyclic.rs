@@ -216,8 +216,9 @@ mod tests {
 
     /// Gilmore's criterion agrees with the clique definition, α-acyclic implies conformal, and the
     /// maximal cliques are maximal and pairwise distinct, on random families.
+    // Conformal agrees with cliques.
     #[test]
-    fn conformal_agrees_with_cliques() {
+    fn conformal_cliques() {
         let mut s = 777u64;
         let mut next = || {
             s ^= s << 13;
@@ -245,7 +246,7 @@ mod tests {
 
     /// β-acyclic implies α-acyclic, and laminar implies β-acyclic, on random families.
     #[test]
-    fn implications_hold() {
+    fn implications() {
         let mut s = 12345u64;
         let mut next = || {
             s ^= s << 13;

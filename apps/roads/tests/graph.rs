@@ -38,8 +38,9 @@ fn bellman(n: usize, arcs: &[(u32, u32, f64)], s: usize, unit: bool) -> Vec<f64>
     d
 }
 
+// Dijkstra matches relaxation.
 #[test]
-fn dijkstra_matches_relaxation() {
+fn dijkstra_relaxation() {
     let mut z = 5;
     for (n, p) in [(1, 0.0), (8, 0.4), (50, 0.08), (200, 0.02)] {
         for _ in 0..20 {
@@ -54,8 +55,9 @@ fn dijkstra_matches_relaxation() {
     }
 }
 
+/// Check rejects wrong trees.
 #[test]
-fn check_rejects_wrong_trees() {
+fn check_rejects_trees() {
     // 0 → 1 → 2 and a longer detour 0 → 3 → 2.
     let g = Graph::new(4, [(0, 1, 1.0), (1, 2, 1.0), (0, 3, 1.5), (3, 2, 1.5)]);
     let t = dijkstra(&g, 0);

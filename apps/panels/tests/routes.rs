@@ -46,14 +46,16 @@ fn all_routes(I: &Instance) -> Family {
     X
 }
 
+/// Empty basket has only the empty panel.
 #[test]
-fn empty_basket_has_only_the_empty_panel() {
+fn empty_basket() {
     let I = inst("ab", &[], 0, &[]);
     assert_eq!(all_routes(&I), Family::from([vec![]]));
 }
 
+/// Empty edge is infeasible with witness.
 #[test]
-fn empty_edge_is_infeasible_with_witness() {
+fn empty_edge() {
     let I = inst("ab", &["a", ""], 0, &[]);
     assert!(all_routes(&I).is_empty());
     assert_eq!(certify::infeasibility(&I), Some((1, vec![])));
@@ -61,8 +63,9 @@ fn empty_edge_is_infeasible_with_witness() {
     assert_eq!(certify::essential(&I), None);
 }
 
+/// Single supplier product is essential and kills resilience.
 #[test]
-fn single_supplier_product_is_essential_and_kills_resilience() {
+fn single_supplier() {
     // E = {a, bc}: k=0 panels ab, ac with a essential; k=1 needs |E_p| ≥ 2, fails on p
     let I = inst("abc", &["a", "bc"], 0, &[]);
     assert_eq!(fam(&I, &all_routes(&I)), BTreeSet::from(["ab".into(), "ac".into()]));
@@ -71,20 +74,23 @@ fn single_supplier_product_is_essential_and_kills_resilience() {
     assert_eq!(certify::infeasibility(&I.with_k(1)).unwrap().0, 0);
 }
 
+/// Duplicate and superset edges leave tr unchanged.
 #[test]
-fn duplicate_and_superset_edges_leave_tr_unchanged() {
+fn duplicate_edges() {
     let I = inst("abc", &["ab", "ab", "abc"], 0, &[]);
     assert_eq!(fam(&I, &all_routes(&I)), BTreeSet::from(["a".into(), "b".into()]));
 }
 
+/// Identical signatures both needed for resilience.
 #[test]
-fn identical_signatures_both_needed_for_resilience() {
+fn identical_signatures() {
     // E_p = E_q = {a, b}: interchangeable for k=0 (panels a, b), both needed for k=1
     let I = inst("abc", &["ab", "ab"], 0, &[]);
     assert_eq!(fam(&I, &all_routes(&I)), BTreeSet::from(["a".into(), "b".into()]));
     assert_eq!(fam(&I, &all_routes(&I.with_k(1))), BTreeSet::from(["ab".into()]));
 }
 
+/// Correlated scenario.
 #[test]
 fn correlated_scenario() {
     // E_p = abc, a and b fail together (F = ab): edges abc and c, so Tr = {c}
@@ -142,8 +148,9 @@ fn certificates(I: &Instance, Tr: &Family) {
     }
 }
 
+/// Random agreement certificates and permutation invariance.
 #[test]
-fn random_agreement_certificates_and_permutation_invariance() {
+fn random_permutation() {
     let mut rng = Random::new(0);
     for trial in 0..200 {
         let n = rng.randint(3, 12) as usize;
@@ -161,8 +168,9 @@ fn random_agreement_certificates_and_permutation_invariance() {
     }
 }
 
+// Random agreement with correlated scenarios and k.
 #[test]
-fn random_agreement_with_correlated_scenarios_and_k() {
+fn correlated_scenarios_and_k() {
     let mut rng = Random::new(1);
     for trial in 0..150 {
         let n = rng.randint(3, 11) as usize;
@@ -173,8 +181,9 @@ fn random_agreement_with_correlated_scenarios_and_k() {
     }
 }
 
+/// Signature classes break on scenario membership.
 #[test]
-fn signature_classes_break_on_scenario_membership() {
+fn signature_classes() {
     // all pairs except ab are feasible; cross-class pairs and cd are two orbits
     let I = inst("abcd", &["abcd"], 1, &["ab"]);
     let C: Vec<Vec<usize>> = solve::exhaustive(&I);
@@ -184,14 +193,16 @@ fn signature_classes_break_on_scenario_membership() {
     assert_eq!(st["signature_classes"], 2);
 }
 
+/// Stats count edges before superset reduction.
 #[test]
-fn stats_count_edges_before_superset_reduction() {
+fn superset_reduction() {
     let (st, _) = bench::stats(&inst("abc", &["ab", "ab", "abc"], 0, &[]));
     assert_eq!((st["H_edges_before_reduction"].as_u64(), st["H_edges_after_reduction"].as_u64()), (Some(3), Some(1)));
 }
 
+/// Completeness rejects invalid families.
 #[test]
-fn completeness_rejects_invalid_families() {
+fn invalid_families() {
     let I = inst("abc", &["abc"], 0, &[]);
     assert_eq!(certify::complete(&I, &[vec![]]), Completeness::Invalid);
     assert_eq!(certify::complete(&I, &[vec![0, 1]]), Completeness::Invalid);
@@ -207,8 +218,9 @@ fn big() -> Instance {
     Instance::new(V, vec!["a".into(), "b".into(), "c".into()], E, 1, vec![]).unwrap()
 }
 
+/// Timeout is partial and every returned panel is certified.
 #[test]
-fn timeout_is_partial_and_every_returned_panel_is_certified() {
+fn timeout_partial() {
     let I = big();
     for m in ["fkb", "cuts"] {
         let (panels, r) = bench::run(m, &I, 0.5, 1_000_000, &LIMITS);
@@ -220,8 +232,9 @@ fn timeout_is_partial_and_every_returned_panel_is_certified() {
     assert_eq!((q.panels, q.orbits), (435u128.pow(3), 1));
 }
 
+/// Cap stops a stream and berge counts exactly.
 #[test]
-fn cap_stops_a_stream_and_berge_counts_exactly() {
+fn stream_cap() {
     let (_, r) = bench::run("cuts", &big(), 30.0, 3, &LIMITS);
     assert_eq!((r["status"].as_str(), r["count"].as_u64(), r["stored"].as_u64()), (Some("cap"), Some(4), Some(3)));
     let (_, r) = bench::run("mmcs", &big(), 30.0, 3, &LIMITS);
@@ -230,8 +243,9 @@ fn cap_stops_a_stream_and_berge_counts_exactly() {
     assert_eq!((r["status"].as_str(), r["count"].as_u64(), r["stored"].as_u64()), (Some("complete"), Some(3), Some(2)));
 }
 
+/// A failed route is an error not a censored timeout.
 #[test]
-fn a_failed_route_is_an_error_not_a_censored_timeout() {
+fn failed_route() {
     let prev = std::panic::take_hook();
     std::panic::set_hook(Box::new(|_| {}));
     let (_, r) = bench::run("no such method", &inst("ab", &["ab"], 0, &[]), 30.0, 10, &LIMITS);
@@ -239,8 +253,9 @@ fn a_failed_route_is_an_error_not_a_censored_timeout() {
     assert_eq!((r["status"].as_str(), r["count"].as_u64()), (Some("error"), Some(0)));
 }
 
+/// Berge working set limit is reported as memory.
 #[test]
-fn berge_working_set_limit_is_reported_as_memory() {
+fn berge_memory() {
     let L = bench::Limits { berge_sets: 1000, ..LIMITS };
     let (_, r) = bench::run("berge", &big(), 30.0, 10, &L);
     assert_eq!(r["status"], "memory");

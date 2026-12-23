@@ -16,8 +16,9 @@ fn at(f: &str) -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests").join("data").join(f)
 }
 
+/// Strategies reproduce the pinned paths.
 #[test]
-fn strategies_reproduce_the_pinned_paths() {
+fn pinned_paths() {
     let pins: Value = serde_json::from_str(&std::fs::read_to_string(at("oos.json")).unwrap()).unwrap();
     let rows = data::crsp(&at("panel.csv"), &[10, 11, 12]).unwrap();
     let rf = data::rf(&at("rf.csv")).unwrap();
@@ -46,8 +47,9 @@ fn strategies_reproduce_the_pinned_paths() {
     }
 }
 
+/// Eval counts the underperformance shares on the fixture.
 #[test]
-fn eval_counts_the_underperformance_shares_on_the_fixture() {
+fn underperformance() {
     let rows = data::crsp(&at("panel.csv"), &[10, 11, 12]).unwrap();
     let rf = data::rf(&at("rf.csv")).unwrap();
     let (p0, nf) = panel::panel(&rows, &rf, false).unwrap();

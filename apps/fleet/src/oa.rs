@@ -170,23 +170,26 @@ mod tests {
         ("optimal", Some(vec![r, (r - 2.4).powi(2)]))
     }
 
+    /// Integer minimum of a bowl.
     #[test]
-    fn integer_minimum_of_a_bowl() {
+    fn bowl_minimum() {
         // min x1 s.t. (x0 - 2.4)^2 <= x1, x0 integer in [0, 5]: x0 = 2, x1 = 0.16.
         let r = oa(&bowl(), &[Box::new(Bowl)], &[], sub, |w| Some(w[1]), 50, 60.0, 60.0);
         assert_eq!(r.status, "optimal");
         assert!((r.u.unwrap() - 0.16).abs() < 1e-6 && r.l.unwrap() <= r.u.unwrap() + 1e-6);
     }
 
+    /// A crossed bound is not optimal.
     #[test]
-    fn a_crossed_bound_is_not_optimal() {
+    fn crossed_bound() {
         // A replay that under-reports U = -1 < z* = 0.16 <= L must end as numerical.
         let r = oa(&bowl(), &[Box::new(Bowl)], &[], sub, |_| Some(-1.0), 50, 60.0, 60.0);
         assert_eq!(r.status, "numerical");
     }
 
+    // A master without incumbent still gives its bound.
     #[test]
-    fn a_master_without_incumbent_still_gives_its_bound() {
+    fn incumbent_free_bound() {
         // Two knapsack equalities over 60 binaries, feasible by a planted subset, that a 0.2 s
         // master cannot settle.
         let mut p = Lp::default();

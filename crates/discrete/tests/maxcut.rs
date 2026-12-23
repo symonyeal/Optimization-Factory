@@ -8,8 +8,9 @@ use base::rng::Rng;
 mod common;
 use common::{graph, optimum, sides};
 
+/// Separated inequalities hold for every cut.
 #[test]
-fn separated_inequalities_hold_for_every_cut() {
+fn cut_validity() {
     let mut r = Rng::new(7);
     for _ in 0..200 {
         let n = 3 + r.below(6) as usize;
@@ -74,8 +75,9 @@ fn least_cycle_cost(g: &Graph, x: &[f64]) -> f64 {
     best
 }
 
+/// Exact separation matches cycle enumeration and returns simple cycles.
 #[test]
-fn exact_separation_matches_cycle_enumeration_and_returns_simple_cycles() {
+fn separation() {
     let mut r = Rng::new(23);
     for t in 0..800 {
         let n = 3 + r.below(9) as usize;
@@ -116,8 +118,9 @@ fn exact_separation_matches_cycle_enumeration_and_returns_simple_cycles() {
     }
 }
 
+/// Exact separation finds a violation whenever one exists.
 #[test]
-fn exact_separation_finds_a_violation_whenever_one_exists() {
+fn exact_separation() {
     // A 5-cycle with all x = 0.9 violates Q = C (|Q| = 5): 4.5 > 4.
     let g = Graph::new(5, (0..5).map(|v| (v, (v + 1) % 5, 1)).collect()).unwrap();
     let cuts = g.separate(&[0.9; 5], &[], 1e-9, usize::MAX);
@@ -127,8 +130,9 @@ fn exact_separation_finds_a_violation_whenever_one_exists() {
     assert!(g.separate(&[0.5; 5], &[], 1e-9, usize::MAX).is_empty());
 }
 
+/// Shrunk qubo energy is minus the lifted cut.
 #[test]
-fn shrunk_qubo_energy_is_minus_the_lifted_cut() {
+fn shrunk_energy() {
     let mut r = Rng::new(11);
     for _ in 0..200 {
         let n = 2 + r.below(8) as usize;
@@ -155,8 +159,9 @@ fn shrunk_qubo_energy_is_minus_the_lifted_cut() {
 
 /// Every cut in the box worth more than `lower` agrees with every reduced-cost fixing,
 /// for random duals, boxes and thresholds; and the rule fires.
+// Reduced cost fixings keep every better cut.
 #[test]
-fn reduced_cost_fixings_keep_every_better_cut() {
+fn reduced_cost_fixings() {
     let mut r = Rng::new(29);
     let mut fired = 0;
     for _ in 0..600 {
@@ -199,8 +204,9 @@ fn reduced_cost_fixings_keep_every_better_cut() {
     assert!(fired > 100, "the rule fires: {fired} fixings");
 }
 
+/// Safe bound holds for any nonnegative duals and box.
 #[test]
-fn safe_bound_holds_for_any_nonnegative_duals_and_box() {
+fn safe_dual_bound() {
     let mut r = Rng::new(13);
     for _ in 0..200 {
         let n = 3 + r.below(5) as usize;
@@ -233,8 +239,9 @@ fn safe_bound_holds_for_any_nonnegative_duals_and_box() {
     }
 }
 
+/// Descent and annealing are deterministic local optima.
 #[test]
-fn descent_and_annealing_are_deterministic_local_optima() {
+fn descent() {
     let mut r = Rng::new(17);
     for _ in 0..100 {
         let n = 2 + r.below(9) as usize;
@@ -253,8 +260,9 @@ fn descent_and_annealing_are_deterministic_local_optima() {
     }
 }
 
+/// Kernighan lin and rank two heuristic.
 #[test]
-fn kernighan_lin_and_rank_two_heuristic() {
+fn kernighan() {
     let mut r = Rng::new(31);
     let mut hits = 0;
     let cases = 300;
@@ -281,9 +289,10 @@ fn kernighan_lin_and_rank_two_heuristic() {
     assert!(hits * 10 >= cases * 9, "optimal on {hits} of {cases} small graphs");
 }
 
+/// Branch and cut certifies the brute force optimum.
 #[cfg(feature = "lp")]
 #[test]
-fn branch_and_cut_certifies_the_brute_force_optimum() {
+fn branch_and_cut() {
     use discrete::branch::{Settings, solve};
     let mut r = Rng::new(19);
     for case in 0..150 {
@@ -302,9 +311,10 @@ fn branch_and_cut_certifies_the_brute_force_optimum() {
     }
 }
 
+/// Node limit keeps a valid interval.
 #[cfg(feature = "lp")]
 #[test]
-fn node_limit_keeps_a_valid_interval() {
+fn node_limit() {
     use discrete::branch::{Settings, solve};
     let mut r = Rng::new(23);
     for _ in 0..40 {
@@ -319,8 +329,9 @@ fn node_limit_keeps_a_valid_interval() {
     }
 }
 
+/// Short cycles are the lattice plaquettes.
 #[test]
-fn short_cycles_are_the_lattice_plaquettes() {
+fn short_cycles() {
     // Periodic L³ lattice: 3L³ plaquettes; for L = 4 the 3L² straight winding lines are
     // also chordless 4-cycles.
     for (l, expect) in [(4usize, 3 * 64 + 3 * 16), (6, 3 * 216)] {
@@ -352,9 +363,10 @@ fn short_cycles_are_the_lattice_plaquettes() {
     }
 }
 
+/// Granular weights certify with rounded bounds.
 #[cfg(feature = "lp")]
 #[test]
-fn granular_weights_certify_with_rounded_bounds() {
+fn granular() {
     use discrete::branch::{Settings, solve};
     use discrete::maxcut::granule;
     assert_eq!(granule(&[6, -9, 0, 15]), 3);
@@ -379,9 +391,10 @@ fn granular_weights_certify_with_rounded_bounds() {
     }
 }
 
+/// Recording preserves the single thread search.
 #[cfg(feature = "lp")]
 #[test]
-fn recording_preserves_the_single_thread_search() {
+fn recording() {
     use discrete::branch::{Settings, solve, solve_with_recording};
     let set = Settings { seconds: 60.0, nodes: 10, shrink: 4, anneal: 0, threads: 1 };
     let mut rng = Rng::new(42);

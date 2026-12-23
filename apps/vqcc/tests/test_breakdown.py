@@ -21,7 +21,8 @@ CCX q0 q1 q2
 """
 
 
-def test_tally_charges_open_blocks_once_per_name():
+# Tally charges open blocks once per name.
+def test_tally_blocks():
     t = tally(TEXT.splitlines(keepends=True))
     assert (t['toffoli'], t['conditioned']) == (6, 2)
     assert t['sections'] == {
@@ -36,14 +37,16 @@ def test_tally_charges_open_blocks_once_per_name():
     }
 
 
-def test_tally_rejects_unbalanced_tags():
+# Tally rejects unbalanced tags.
+def test_unbalanced_tags():
     with pytest.raises(ValueError):
         tally(['INFO_TAG "@enter:a"\n', 'INFO_TAG "@exit:b"\n'])
     with pytest.raises(ValueError):
         tally(['INFO_TAG "@enter:a"\n'])
 
 
-def test_tally_matches_kickmix_on_field_products(tmp_path):
+# Tally matches kickmix on field products.
+def test_tally_kickmix(tmp_path):
     km = pytest.importorskip('kickmix')
     gf = km.GF2Field(12)
     builder = km.CircuitBuilder()

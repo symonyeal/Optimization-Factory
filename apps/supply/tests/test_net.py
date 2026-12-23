@@ -30,7 +30,8 @@ def test_every_country_row_mapped(N):
     assert U <= {"Other countries", "World total"}
 
 
-def test_labels_and_conversions(N):
+# Labels and conversions.
+def test_labels_conversions(N):
     assert {x["basis"] for x in N["nodes"]} <= {"production", "trade", "imputed"}
     assert LCE_LIOH == pytest.approx(73.891/83.928)       # Li2CO3 per 2 LiOH·H2O
     co = {x["country"]: x["annual"] for x in N["nodes"] if x["product"] == "refined_co"}
@@ -39,7 +40,8 @@ def test_labels_and_conversions(N):
     assert china["annual"] == pytest.approx(670 + 360*LCE_LIOH)
 
 
-def test_node_years_exposure(N):
+# Node years exposure.
+def test_node_years(N):
     """Unsurveyed is missing, not zero; an in-window act adds an onset in a surveyed year."""
     V = [(x["country"], x["product"]) for x in N["nodes"]]
     Y, ids, _ = node_years(V)

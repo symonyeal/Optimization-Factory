@@ -20,8 +20,9 @@ fn load(name: &str) -> Value {
     srl::json::loads(&std::fs::read(&p).unwrap()).unwrap()
 }
 
+/// Comparator detects planted differences.
 #[test]
-fn comparator_detects_planted_differences() {
+fn planted_differences() {
     let a = json!({"x": [1, 2, 3], "y": {"z": "a"}, "f": 0.5});
     let mut d = Vec::new();
     diff("t", &a, &a.clone(), &mut d);
@@ -80,9 +81,10 @@ fn data_layer() {
     }
 }
 
+/// Python random and baskets.
 #[test]
 #[ignore = "needs SRL_REF, the captured 0.2 reference directory"]
-fn python_random_and_baskets() {
+fn python_random_baskets() {
     let mut got = serde_json::Map::new();
     for seed in [0u64, 1, 2, 12345, (1 << 40) + 7] {
         let mut xs: Vec<usize> = (0..30).collect();
@@ -115,9 +117,10 @@ fn python_random_and_baskets() {
     check("baskets", &Value::Object(B), &load("baskets.json"));
 }
 
+/// Suite seed1 instances.
 #[test]
 #[ignore = "needs SRL_REF, the captured 0.2 reference directory"]
-fn suite_seed1_instances() {
+fn seed1_suite() {
     let (_, s) = snapshot();
     let M = audit::matrix(&s, srl::catalog::Variant::Strict);
     let ref_suite = load("suite1.json");

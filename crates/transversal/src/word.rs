@@ -233,8 +233,9 @@ mod tests {
         Bits::of(v.iter().copied())
     }
 
+    /// Lex is tuple order.
     #[test]
-    fn lex_is_tuple_order() {
+    fn lex_order() {
         let sets: Vec<Vec<usize>> =
             vec![vec![], vec![0], vec![0, 1], vec![0, 5], vec![1], vec![1, 70], vec![4, 5], vec![64], vec![64, 65]];
         for x in &sets {
@@ -244,8 +245,9 @@ mod tests {
         }
     }
 
+    /// Full and members.
     #[test]
-    fn full_and_members() {
+    fn full_members() {
         assert_eq!(Bits::<2>::full(70).len(), 70);
         assert_eq!(b(&[3, 64, 100]).to_vec(), vec![3, 64, 100]);
         assert_eq!(b(&[3, 64, 100]).highest(), Some(100));

@@ -33,8 +33,9 @@ fn check(n: usize, arcs: Vec<(u32, u32, f64)>) {
     }
 }
 
+/// All pairs on positive integer graphs.
 #[test]
-fn all_pairs_on_positive_integer_graphs() {
+fn positive_integer_pairs() {
     check(1, vec![]);
     check(2, vec![]);
     check(
@@ -53,8 +54,9 @@ fn all_pairs_on_positive_integer_graphs() {
     }
 }
 
+/// Self distance and trailing isolates.
 #[test]
-fn self_distance_and_trailing_isolates() {
+fn self_distance_isolates() {
     let g = Graph::new(8, [(0, 2, 1.0), (2, 4, 3.0)]);
     let ch = Ch::new(&g);
     let mut calc = ch.calculator();
@@ -74,8 +76,9 @@ fn rejected(g: &Graph) {
     assert!(std::panic::catch_unwind(|| Ch::new(g)).is_err());
 }
 
+/// Rejects zero fractional and unsafe weights.
 #[test]
-fn rejects_zero_fractional_and_unsafe_weights() {
+fn rejects_bad_weights() {
     rejected(&Graph::new(2, [(0, 1, 0.0)]));
     rejected(&Graph::new(2, [(0, 1, 1.5)]));
     rejected(&Graph::new(3, [(0, 1, (1u64 << 51) as f64)]));

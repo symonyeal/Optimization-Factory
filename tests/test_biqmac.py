@@ -7,7 +7,8 @@ from biqmac import graph
 
 
 class Reduction(unittest.TestCase):
-    def test_min_qubo_is_minus_max_cut(self):
+    # Min qubo is minus max cut.
+    def test_qubo_maxcut(self):
         """On random symmetric integer Q (n ≤ 6), min yᵀQy = −max cut of graph(Q), by enumeration."""
         rng = np.random.default_rng(0)
         for n in range(1, 7):

@@ -163,8 +163,9 @@ mod tests {
         assert_eq!(p.solve(10.0, 0.0).status, "infeasible");
     }
 
+    /// Repeated terms and duals.
     #[test]
-    fn repeated_terms_and_duals() {
+    fn repeated_terms() {
         // min 7x s.t. 2x - x = 3, and min x s.t. x >= 2: duals 7 and 1 (d f / d side).
         let mut p = Lp::default();
         let x = p.var(7.0, f64::NEG_INFINITY, f64::INFINITY, false);

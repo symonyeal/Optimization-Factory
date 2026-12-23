@@ -136,16 +136,18 @@ mod tests {
         Market::new(vec![x], vec![d], None).unwrap()
     }
 
+    /// Negative energy cost keeps hull output bounded.
     #[test]
-    fn negative_energy_cost_keeps_hull_output_bounded() {
+    fn negative_cost() {
         let s = hc(&market(Unit::new(0., 10., -5.), vec![5.]), None).unwrap();
         assert!((s.z + 25.).abs() < 1e-7);
         assert!((s.p[0][0] - 5.).abs() < 1e-7);
         assert!((s.pi[0][0] + 5.).abs() < 1e-7);
     }
 
+    /// Forced initial loss is not make whole.
     #[test]
-    fn forced_initial_loss_is_not_make_whole() {
+    fn forced_loss() {
         // On for two more periods whatever the price: losing 20 is the unit's best schedule.
         let x = Unit { nl: 20., u0: 1, p0: 50., mu: 3, e0: Some(1), ..Unit::new(10., 50., 45.) };
         let m = market(x, vec![12.4]);
@@ -155,8 +157,9 @@ mod tests {
         assert!(q.up[0].abs() < 1e-5 && q.mw[0].abs() < 1e-5 && q.loc[0].abs() < 1e-5);
     }
 
+    /// Hull is certified at initial on and down states.
     #[test]
-    fn hull_is_certified_at_initial_on_and_down_states() {
+    fn hull_initial_states() {
         let on = Unit { u0: 1, p0: 5., mu: 2, e0: Some(1), ..Unit::new(0., 10., 10.) };
         let down = Unit { md: 2, e0: Some(1), ..Unit::new(0., 10., 20.) };
         for (x, d, z) in [(on, vec![5., 0.], 50.), (down, vec![0., 5.], 100.)] {

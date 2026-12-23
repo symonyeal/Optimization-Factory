@@ -775,8 +775,9 @@ fn normal(rand: &mut impl FnMut() -> f64) -> f64 {
 mod tests {
     use super::*;
 
+    // Separation returns the violated triangle.
     #[test]
-    fn separation_returns_the_violated_triangle() {
+    fn violated_triangle() {
         let mut a = Admm::new(Mat::zeros(3, 3), Vec::new());
         a.x = Mat::from_fn(3, 3, |i, j| if i == j { 1.0 } else { -0.6 });
         let mut rand = uniform(1);
@@ -784,8 +785,9 @@ mod tests {
         assert_eq!(a.cuts, vec![Clique::new(vec![(0, 1), (1, 1), (2, 1)])]);
     }
 
+    /// Local search finds a planted pentagon.
     #[test]
-    fn local_search_finds_a_planted_pentagon() {
+    fn pentagon() {
         // X = I on 9 vertices except −0.3 off the diagonal within {1, 3, 4, 6, 8},
         // signs flipped on 3 and 6: q = 5 − 20·0.3 = −1 with the planted signs.
         let (set, b) = ([1, 3, 4, 6, 8], [1.0, -1.0, 1.0, -1.0, 1.0]);
@@ -800,8 +802,9 @@ mod tests {
         assert_eq!(hit.map(|h| h.1), Some(want));
     }
 
+    // Transfer keeps each inequality value on consistent cuts.
     #[test]
-    fn transfer_keeps_each_inequality_value_on_consistent_cuts() {
+    fn consistent_cut_transfer() {
         let mut r = uniform(5);
         let mut below = |k: usize| ((r() * k as f64) as usize).min(k - 1);
         for _ in 0..300 {

@@ -95,8 +95,9 @@ fn degenerate() {
     assert!(go(3, &[vec![]], Ord::Unhit, true, Some(1), true).is_empty());
 }
 
+/// All configs match brute force.
 #[test]
-fn all_configs_match_brute_force() {
+fn all_configs() {
     for (n, rows) in cases() {
         let want = bf(n, &rows, None);
         for ord in [Ord::Idx, Ord::Unhit] {
@@ -113,8 +114,9 @@ fn all_configs_match_brute_force() {
     }
 }
 
+/// Bounded matches brute force.
 #[test]
-fn bounded_matches_brute_force() {
+fn bounded() {
     for (n, rows) in cases().into_iter().take(150) {
         for k in 0..4 {
             let want = bf(n, &rows, Some(k));
@@ -124,8 +126,9 @@ fn bounded_matches_brute_force() {
     }
 }
 
+/// Census counts dead subtrees.
 #[test]
-fn census_counts_dead_subtrees() {
+fn census_dead() {
     // Triangle: root, children 0 and 1, then leaves {0,2}, {1,0}, {1,2}; every subtree emits.
     let cfg = Cfg { ord: Ord::Idx, k: None, census: true, dl: None };
     let (h, _) = hg::norm(3, &[vec![0, 1], vec![0, 2], vec![1, 2]]);
@@ -141,8 +144,9 @@ fn normalization_counts() {
     assert_eq!(h.ev[0].iter().collect::<Vec<_>>(), vec![1]);
 }
 
+// Checker rejects bad solutions.
 #[test]
-fn checker_rejects_bad_solutions() {
+fn invalid_solutions() {
     let rows = vec![vec![0, 1, 4], vec![1, 2, 3], vec![0, 2]];
     assert_eq!(chk::check(&rows, &[0, 1]).map(|_| ()), Ok(()));
     assert_eq!(chk::check(&rows, &[0]), Err(chk::Bad::Uncovered(1)));

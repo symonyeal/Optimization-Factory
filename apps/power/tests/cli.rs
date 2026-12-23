@@ -3,8 +3,9 @@ use std::{
     process::{Command, Stdio},
 };
 
+/// Builtin case file and stdin agree.
 #[test]
-fn builtin_case_file_and_stdin_agree() {
+fn builtin_stdin() {
     let run = |args: &[&str]| {
         let out = Command::new(env!("CARGO_BIN_EXE_ecp"))
             .args(args)
@@ -31,8 +32,9 @@ fn builtin_case_file_and_stdin_agree() {
     assert!((a["pi"][0][0].as_f64().unwrap() - 12.0).abs() < 1e-5);
 }
 
+/// Invalid input is an error without a result.
 #[test]
-fn invalid_input_is_an_error_without_a_result() {
+fn invalid_input() {
     for args in [["case", "0", "uc"], ["case", "1", "unknown"]] {
         let result = Command::new(env!("CARGO_BIN_EXE_ecp")).args(args).output().unwrap();
         assert!(!result.status.success());
@@ -54,8 +56,9 @@ fn invalid_input_is_an_error_without_a_result() {
     assert!(String::from_utf8(result.stderr).unwrap().contains("unknown field"));
 }
 
+/// Case 3 reproduces the published prices and uplift.
 #[test]
-fn case_3_reproduces_the_published_prices_and_uplift() {
+fn case_3_published() {
     let out = Command::new(env!("CARGO_BIN_EXE_ecp")).args(["case", "3"]).output().unwrap();
     assert!(out.status.success());
     let r: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
@@ -72,8 +75,9 @@ fn case_3_reproduces_the_published_prices_and_uplift() {
     assert!((at(&r["aic"]["pi"][0][2]) - 422.).abs() < 1e-3, "aic peak");
 }
 
+/// Above 24 balance rows are priced by probe without warning.
 #[test]
-fn above_24_balance_rows_are_priced_by_probe_without_warning() {
+fn balance_rows() {
     let market = serde_json::json!({
         "g": [{"lo": 0, "hi": 10, "c": 5}, {"lo": 0, "hi": 10, "c": 7}],
         "d": [vec![4; 24], vec![4; 24]],

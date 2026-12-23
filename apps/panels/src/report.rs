@@ -435,8 +435,9 @@ mod tests {
         }
     }
 
+    /// Partial counts are never exact.
     #[test]
-    fn partial_counts_are_never_exact() {
+    fn partial_counts() {
         assert_eq!(count(&json!({"status": "complete", "count": 12000, "stored": 10000})), "12000");
         assert_eq!(count(&json!({"status": "timeout", "count": 41})), "≥41 (timeout)");
         assert_eq!(count(&json!({"status": "cap", "count": 10001})), "≥10001 (cap)");

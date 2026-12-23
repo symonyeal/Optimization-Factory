@@ -148,8 +148,9 @@ mod tests {
         Road { g: Graph::new(4, [(0, 1, 0.0), (1, 2, 0.0006), (2, 3, 2.25)]), xy: vec![(0.0, 0.0); 4] }
     }
 
+    /// Metric preserves native costs and rounds with a positive floor.
     #[test]
-    fn metric_preserves_native_costs_and_rounds_with_a_positive_floor() {
+    fn metric_scaling() {
         let native = scaled(road().g, 0).unwrap();
         assert_eq!(native.arcs(1).next().unwrap().1, 0.0006);
         let rounded = scaled(road().g, 1000).unwrap();
@@ -159,8 +160,9 @@ mod tests {
         assert!(scaled(Graph::new(2, [(0, 1, f64::MAX)]), 1000).is_err());
     }
 
+    /// Metrics align with the road arcs and reject bad files.
     #[test]
-    fn metrics_align_with_the_road_arcs_and_reject_bad_files() {
+    fn metrics_align() {
         // Two nodes, arcs 1->0 then 0->1 (out of CSR order), two metric columns.
         let mut road = Vec::new();
         road.extend(2u64.to_le_bytes());

@@ -44,8 +44,9 @@ fn certify(p: &Problem, out: &Outcome) {
     assert_eq!(total, *cost);
 }
 
+/// Simplex matches successive shortest paths.
 #[test]
-fn simplex_matches_successive_shortest_paths() {
+fn simplex_successive() {
     let mut r = Rng::new(11);
     let mut seen = [0; 3];
     for trial in 0..3000 {
@@ -70,9 +71,10 @@ fn simplex_matches_successive_shortest_paths() {
     assert!(seen.iter().all(|&k| k > 0), "every outcome exercised: {seen:?}");
 }
 
+/// Simplex matches highs lp.
 #[cfg(feature = "lp")]
 #[test]
-fn simplex_matches_highs_lp() {
+fn simplex_highs() {
     use highs::{HighsModelStatus, RowProblem, Sense};
     let mut r = Rng::new(5);
     for _ in 0..300 {

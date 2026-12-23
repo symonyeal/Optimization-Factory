@@ -227,8 +227,9 @@ mod tests {
         Win { t, n, x }
     }
 
+    /// Milp replays and respects its rows.
     #[test]
-    fn milp_replays_and_respects_its_rows() {
+    fn milp_replay() {
         let x = win();
         let s = Spec::new(0.9, 4, 0.4, 60.0);
         let o = solve(&x, &s).unwrap();
@@ -241,8 +242,9 @@ mod tests {
         assert!(o.w[8..].iter().sum::<f64>() < o.w[..4].iter().sum::<f64>());
     }
 
+    /// Packing limits selection even when weights are small.
     #[test]
-    fn packing_limits_selection_even_when_weights_are_small() {
+    fn packing_limit() {
         let x = win();
         let base = Spec::new(0.9, 4, 0.4, 60.0);
         assert!(solve(&x, &base).is_some());
@@ -250,8 +252,9 @@ mod tests {
         assert!(solve(&x, &Spec { zp: Some(&rows), ..base }).is_none());
     }
 
+    /// Hypergraph rows bind and cost risk.
     #[test]
-    fn hypergraph_rows_bind_and_cost_risk() {
+    fn hypergraph_rows() {
         let x = win();
         let free = solve(&x, &Spec::new(0.9, 4, 0.4, 60.0)).unwrap();
         let c: Vec<usize> = (0..12).map(|i| i / 4).collect();
@@ -270,8 +273,9 @@ mod tests {
         assert!(solve(&x, &s).unwrap().w[..4].iter().all(|&v| v < 1e-9));
     }
 
+    /// Extra terms replay and act.
     #[test]
-    fn extra_terms_replay_and_act() {
+    fn extra_terms() {
         let x = win();
         let base = Spec::new(0.9, 4, 0.4, 60.0);
         let free = solve(&x, &base).unwrap();
@@ -296,8 +300,9 @@ mod tests {
         assert!((o.cvar - o.obj).abs() < 1e-6 && o.obj > 0.0);
     }
 
+    /// Scores fill the cvar budget.
     #[test]
-    fn scores_fill_the_cvar_budget() {
+    fn score_budget() {
         let x = win();
         let base = Spec::new(0.9, 4, 0.4, 60.0);
         let free = solve(&x, &base).unwrap();
@@ -314,8 +319,9 @@ mod tests {
         assert!((score(&o.w) - (0.4 * (11.0 + 10.0) + 0.2 * 9.0) / 11.0).abs() < 1e-6);
     }
 
+    /// Herc sums to one and underweights risk.
     #[test]
-    fn herc_sums_to_one_and_underweights_risk() {
+    fn herc_weights() {
         let x = win();
         let c: Vec<usize> = (0..12).map(|i| i / 4).collect();
         let w = herc(&x, &c, 0.9);

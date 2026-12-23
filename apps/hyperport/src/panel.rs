@@ -187,8 +187,9 @@ mod tests {
     }
 
     /// tests/data holds the Parquet files `scripts/parquet.py` writes from tests/data/csv.
+    // Reads and filters the extract.
     #[test]
-    fn reads_and_filters_the_extract() {
+    fn extract_filter() {
         let p = read(&Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/data"));
         assert_eq!(p.day, vec![20000103, 20000104, 20000105]);
         assert_eq!((p.id.clone(), p.s0.clone()), (vec![1, 2], vec![0, 1]));

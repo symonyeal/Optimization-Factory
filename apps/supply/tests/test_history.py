@@ -6,7 +6,8 @@ import zipfile
 from data.research import fetch_baci as baci
 
 
-def test_distinct_years_and_original_selected_bytes(tmp_path, monkeypatch):
+# Distinct years and original selected bytes.
+def test_selected_bytes(tmp_path, monkeypatch):
     b = io.BytesIO()
     rows = b't,i,j,k,v,q\n2012,1,2,850760,3,4\n2012,1,2,999999,5,6\n'
     with zipfile.ZipFile(b, "w", compression=zipfile.ZIP_DEFLATED) as z:

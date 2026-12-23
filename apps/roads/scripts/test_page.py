@@ -11,14 +11,16 @@ import scale
 
 
 class PageTests(unittest.TestCase):
-    def test_page_data_is_current_and_has_no_archived_tracks(self):
+    # Page data is current and has no archived tracks.
+    def test_page_data(self):
         payload = page.build_payload()
         self.assertEqual((page.ROOT / "site/data.js").read_text(encoding="utf-8"), page.javascript(payload))
         self.assertEqual(set(payload), {"schema", "labels", "scale", "traffic", "industry"})
         self.assertTrue(payload["traffic"]["regions"])
         self.assertEqual(json.loads(page.javascript(payload)[len("window.DATA = ") : -2]), payload)
 
-    def test_missing_scale_is_pending_without_borrowing_traffic_timings(self):
+    # Missing scale is pending without borrowing traffic timings.
+    def test_missing_scale(self):
         folder = page.ROOT / "data/page-tests"
         folder.mkdir(parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory(dir=folder) as name:
@@ -26,7 +28,8 @@ class PageTests(unittest.TestCase):
         self.assertIsNone(payload["scale"])
         self.assertIsNone(payload["traffic"])
 
-    def test_legacy_mixed_answer_timings_do_not_enter_the_ranking(self):
+    # Legacy mixed answer timings do not enter the ranking.
+    def test_legacy_mixed(self):
         folder = page.ROOT / "data/page-tests"
         folder.mkdir(parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory(dir=folder) as name:
@@ -41,8 +44,9 @@ class PageTests(unittest.TestCase):
         self.assertIn("sejong", payload["rejected"])
         self.assertIn("union", payload["missing"])
 
+    # Committed boundaries recompute and a changed number fails.
     @unittest.skipUnless((page.ROOT / "results/scale.jsonl").exists(), "complete path benchmark not retained")
-    def test_committed_boundaries_recompute_and_a_changed_number_fails(self):
+    def test_committed_boundaries(self):
         path = page.ROOT / "results/scale.jsonl"
         payload = page.scale_payload(path)
         self.assertTrue(payload["sizes"])

@@ -312,8 +312,9 @@ pub(crate) fn data(name: &str) -> std::path::PathBuf {
 mod tests {
     use super::*;
 
+    /// Every committed scenario loads.
     #[test]
-    fn every_committed_scenario_loads() {
+    fn scenarios_load() {
         for f in fs::read_dir(data("")).unwrap() {
             let p = f.unwrap().path();
             let ok =
@@ -322,8 +323,9 @@ mod tests {
         }
     }
 
+    /// Domains and declarations are enforced.
     #[test]
-    fn domains_and_declarations_are_enforced() {
+    fn declarations() {
         let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("target/scenario-test");
         fs::create_dir_all(&dir).unwrap();
         let base = fs::read_to_string(data("route100.toml")).unwrap();

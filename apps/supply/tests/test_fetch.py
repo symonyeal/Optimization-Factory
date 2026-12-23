@@ -3,7 +3,8 @@ import subprocess
 from pathlib import Path
 
 
-def test_raw_bytes_survive_git_conversion(tmp_path):
+# Raw bytes survive git conversion.
+def test_raw_bytes(tmp_path):
     subprocess.run(["git", "init", str(tmp_path)], check=True, capture_output=True)
     (tmp_path / ".gitattributes").write_bytes(Path(".gitattributes").read_bytes())
     p = tmp_path / "data/raw/source.csv"

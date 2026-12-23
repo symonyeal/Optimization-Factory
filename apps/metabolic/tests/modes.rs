@@ -54,8 +54,9 @@ fn brute(a: &[Vec<i128>], q: usize) -> Vec<Vec<usize>> {
     o
 }
 
+// Rays match brute force.
 #[test]
-fn rays_match_brute_force() {
+fn exhaustive_rays() {
     let mut g: u64 = 0x2545f4914f6cdd1d;
     let mut next = |b: u64| {
         g ^= g << 13;
@@ -111,8 +112,9 @@ fn network_cone_and_modes() {
     assert_eq!((es.len(), vs, el), (1, vec![0, 1, 2, 3], vec![1, 2]));
 }
 
+/// Cone rejects scaling overflow.
 #[test]
-fn cone_rejects_scaling_overflow() {
+fn cone_overflow() {
     let net = Net {
         mets: vec!["a".into(), "b".into()],
         rx: vec![rx("R", 0.0, 1.0, &[(0, 1e20), (1, 1e-20)]), rx("S", 0.0, 1.0, &[(0, -1.0), (1, -1.0)])],
@@ -120,8 +122,9 @@ fn cone_rejects_scaling_overflow() {
     assert!(net::cone(&net).is_err(), "scaling 1e20 by 1e20 must not wrap");
 }
 
+/// Sign propagation does not hide unsupported precision.
 #[test]
-fn sign_propagation_does_not_hide_unsupported_precision() {
+fn sign_propagation() {
     let net =
         Net { mets: vec!["a".into()], rx: vec![rx("R", 0.0, 1.0, &[(0, 1e-200)]), rx("S", 0.0, 1.0, &[(0, -1e-200)])] };
     // The opposite coefficients admit a flux cycle. Multiplying them underflows to zero and
@@ -129,8 +132,9 @@ fn sign_propagation_does_not_hide_unsupported_precision() {
     assert!(net::cone(&net).is_err());
 }
 
+/// Rays reject invalid matrix and signed overflow.
 #[test]
-fn rays_reject_invalid_matrix_and_signed_overflow() {
+fn rays_reject() {
     assert!(dd::rays(&[vec![1]], 2).is_err());
     assert!(dd::rays(&[vec![1, -1, 7]], 2).is_err());
     assert!(dd::rays(&[vec![i128::MIN, 1]], 2).is_err());
@@ -138,8 +142,9 @@ fn rays_reject_invalid_matrix_and_signed_overflow() {
     assert!(dd::rays(&[vec![2, 0], vec![1, -(1i128 << 126)]], 2).is_err());
 }
 
+/// Network rejects ambiguous ids bounds and stoichiometry.
 #[test]
-fn network_rejects_ambiguous_ids_bounds_and_stoichiometry() {
+fn network_ambiguous() {
     for net in [
         Net { mets: vec!["a".into(), "a".into()], rx: vec![] },
         Net { mets: vec![], rx: vec![rx("R", 0.0, 1.0, &[]), rx("R", 0.0, 1.0, &[])] },

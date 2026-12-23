@@ -3,8 +3,9 @@ use std::path::Path;
 
 use srl::{certify, contracts, instance::Instance, json};
 
+/// Whole class solutions have matrix witnesses.
 #[test]
-fn whole_class_solutions_have_matrix_witnesses() {
+fn class_witnesses() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
     let bytes = std::fs::read(root.join("results/whole-classes-v0.4/summary.json")).unwrap();
     let rows = json::loads(&bytes).unwrap();

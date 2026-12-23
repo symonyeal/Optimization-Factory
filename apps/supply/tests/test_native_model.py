@@ -11,7 +11,8 @@ from chokepoint.net import model
 from chokepoint.recourse import solve
 
 
-def test_native_comparator_rejects_wrong_values_and_missing_states():
+# Native comparator rejects wrong values and missing states.
+def test_comparator_rejects():
     old = [{'key': 'toy', 'ends': [12, 24], 'shape': [1, 0, 1], 'total': 2,
             'states': [{'D': [12], 'status': 'optimal', 'phi': 1.0, 'dual': 1.0,
                         'gap': 0.0, 'residual': 0.0}]}]
@@ -22,7 +23,8 @@ def test_native_comparator_rejects_wrong_values_and_missing_states():
     assert not compare(old, wrong, 1e-7)['within_tolerance']
 
 
-def test_native_stock_ramp_partial_loss_and_validation(native):
+# Native stock ramp partial loss and validation.
+def test_stock_ramp(native):
     E = native('sc-model-check')
     N = {'nodes': [{'country': 'A', 'product': p, 'capacity': 1 / 12}
                    for p in ('mine', 'cell')], 'finals': ['cell'],

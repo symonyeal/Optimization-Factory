@@ -6,7 +6,8 @@ from did_he_say_jump import LY, jumps, layers, plan, timers
 
 
 class JumpPlanning(unittest.TestCase):
-    def test_shortest_path_keeps_tradeoff_between_wait_and_length(self):
+    # Shortest path keeps tradeoff between wait and length.
+    def test_shortest_path(self):
         # The long first leg saves distance overall, but its cooldown is longer.
         parents = {
             "A": [("S", "S", 3)],
@@ -17,7 +18,8 @@ class JumpPlanning(unittest.TestCase):
         wait, distance, path = jumps("S", "T", parents, 0.1, True)
         self.assertEqual((wait, distance, path[0][0]), (1.1, 11, "B"))
 
-    def test_labels_against_exhaustive_paths(self):
+    # Labels against exhaustive paths.
+    def test_fatigue_labels(self):
         # Three reconvergences expose any loss of alternative fatigue states.
         parents = {}
         for i in range(3):
@@ -38,7 +40,8 @@ class JumpPlanning(unittest.TestCase):
             self.assertEqual(distance, min(values)[1])
         self.assertEqual(timers(300, 9, 1), (300, 30))
 
-    def test_cloak_allows_only_one_gate_per_jump(self):
+    # Cloak allows only one gate per jump.
+    def test_cloak(self):
         world = SimpleNamespace(
             pos={s: (x * LY, 0, 0) for s, x in zip("SABT", [0, 3, 8, 13])},
             neighbors={"S": {"A"}, "A": {"B"}},
@@ -48,7 +51,8 @@ class JumpPlanning(unittest.TestCase):
         depth, _ = layers(world, "S", {"T"}, 10, True, "T")
         self.assertEqual(depth["T"], 1)
 
-    def test_gate_allowance_and_ranking_policy(self):
+    # Gate allowance and ranking policy.
+    def test_gate_allowance(self):
         # E has a direct gate. S also reaches high security, at one extra gate.
         world = SimpleNamespace(
             pos={"S": (0,), "E": (LY,)},

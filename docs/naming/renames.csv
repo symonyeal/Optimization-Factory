@@ -1,0 +1,758 @@
+file,line,original,final,reason
+apps/dualization/experiments/frequency_constant/src/main.rs,103,three_variable_enumeration,three_variables,var is an abbreviation; the test counts monotone functions on three variables
+apps/dualization/experiments/frequency_constant/src/main.rs,112,validates_argument_and_arity,argument_arity,argument alone is generic; the test checks arity bounds
+apps/dualization/experiments/readonce_dag/src/main.rs,789,spill_lease_owns_the_directory_between_levels,spill_lease,owns is a verb; the test checks the spill lease holds the directory
+apps/dualization/experiments/readonce_dag/tests/safety.rs,18,overflow_fails_before_output,overflow_before_output,Name the distinguishing test case and keep its full assertion in a comment.
+apps/dualization/experiments/readonce_dag/tests/safety.rs,42,spill_refuses_nonempty_directory_without_replacing_data,spill_nonempty,nonempty alone drops the spill subject
+apps/dualization/experiments/readonce_dag/tests/safety.rs,65,representable_large_counts_do_not_overflow_split_test,large_counts,split does not describe the test; it checks large representable counts
+apps/dualization/experiments/readonce_dag/tests/safety.rs,102,spill_and_memory_classes_match,spill_memory_parity,Keep the distinguishing subject spill memory parity visible in runner output.
+apps/dualization/experiments/readonce_dag/tests/safety.rs,124,invalid_formulas_and_options_emit_no_result,invalid_input,formulas alone drops the claim that invalid input emits nothing
+apps/dualization/experiments/readonce_dag/tests/safety.rs,159,invalid_formula_does_not_start_spill_queue,invalid_formula_no_spill,Distinguish invalid formula no spill from sibling cases in the runner.
+apps/dualization/experiments/readonce_dag/tests/safety.rs,179,valid_sparse_and_prefixed_variables_agree,sparse_prefixes,Distinguish sparse prefixes from sibling cases in the runner.
+apps/dualization/src/fka/analysis.py,114,do_classes,check_classes,The switch controls whether graph classes are analysed for both CNF and DNF.
+apps/dualization/tests/test_algorithm.py,26,test_recursion_actually_happens,test_recursive_calls,Name the distinguishing test case and keep its full assertion in a comment.
+apps/dualization/tests/test_algorithm.py,40,test_child_results_are_propagated,test_child_verdict,Distinguish child verdict from sibling cases in the runner.
+apps/dualization/tests/test_algorithm.py,50,test_preconditions_handle_multi_vertex_edges,test_multi_vertex,handle alone is vague; the claim covers multi-vertex terms
+apps/dualization/tests/test_algorithm.py,62,test_condition_iv_is_exact_not_floating_point,test_exact_sum,"iv is an unexplained numeral; the claim is an exact, rounding-free sum"
+apps/dualization/tests/test_algorithm.py,77,test_split_rules_break_ties_to_lowest_index,test_split_ties,Distinguish split ties from sibling cases in the runner.
+apps/dualization/tests/test_algorithm.py,85,test_epsilon_matches_the_thesis_values,test_thesis_epsilon,Distinguish thesis epsilon from sibling cases in the runner.
+apps/dualization/tests/test_algorithm.py,104,test_modified_variant_never_grows_the_tree,test_variant_size,Distinguish variant size from sibling cases in the runner.
+apps/dualization/tests/test_algorithm.py,118,test_variant_and_split_rule_are_validated,test_split_options,Distinguish split options from sibling cases in the runner.
+apps/dualization/tests/test_algorithm.py,127,test_mismatched_ground_sets_are_rejected,test_ground_mismatch,Distinguish ground mismatch from sibling cases in the runner.
+apps/dualization/tests/test_algorithm.py,144,test_agrees_with_oracle_on_library,test_library_oracle,Name the distinguishing test case and keep its full assertion in a comment.
+apps/dualization/tests/test_algorithm.py,152,test_agrees_with_oracle_on_random_instances,test_random_oracle,Name the distinguishing test case and keep its full assertion in a comment.
+apps/dualization/tests/test_algorithm.py,181,test_certificates_certify_the_root_instance,test_root_certificate,Distinguish root certificate from sibling cases in the runner.
+apps/dualization/tests/test_algorithm.py,204,test_is_dual_convenience_wrapper,test_is_dual_wrapper,Name the distinguishing test case and keep its full assertion in a comment.
+apps/dualization/tests/test_algorithm.py,212,test_failed_condition_does_not_search_for_a_certificate,test_failed_condition,Distinguish failed condition from sibling cases in the runner.
+apps/dualization/tests/test_algorithm.py,230,test_analyse_past_the_cograph_cap,test_cograph_cap,Distinguish cograph cap from sibling cases in the runner.
+apps/dualization/tests/test_algorithm.py,239,test_cli_run_exits_nonzero_on_baseline_mismatch,test_cli_mismatch,Distinguish cli mismatch from sibling cases in the runner.
+apps/dualization/tests/test_algorithm.py,260,test_cli_verdict_checks_report_success_and_failure,test_cli_verdict,Distinguish cli verdict from sibling cases in the runner.
+apps/dualization/tests/test_block_probe.py,15,test_existing_log_is_preserved,test_existing_log,log alone is vague; the claim is that an existing log is preserved
+apps/dualization/tests/test_block_probe.py,25,test_competing_output_is_preserved,test_competing_output,Name the distinguishing test case and keep its full assertion in a comment.
+apps/dualization/tests/test_core.py,15,test_incidence_round_trip,test_incidence_roundtrip,Distinguish incidence roundtrip from sibling cases in the runner.
+apps/dualization/tests/test_core.py,27,test_sets_round_trip_one_indexed,test_one_based_sets,Distinguish one based sets from sibling cases in the runner.
+apps/dualization/tests/test_core.py,33,test_edges_are_deduplicated_and_sorted,test_unique_sorted_edges,Distinguish unique sorted edges from sibling cases in the runner.
+apps/dualization/tests/test_core.py,39,test_rejects_vertex_out_of_range,test_invalid_vertex,Distinguish invalid vertex from sibling cases in the runner.
+apps/dualization/tests/test_core.py,45,test_rejects_negative_bitsets_before_unpacking,test_negative_bitsets,test_bitsets is too close to test_bitset; negative names the claim
+apps/dualization/tests/test_core.py,58,test_rejects_negative_vertex_unpacking,test_negative_vertex_unpacking,Name the distinguishing test case and keep its full assertion in a comment.
+apps/dualization/tests/test_core.py,64,test_rejects_ragged_incidence,test_ragged_incidence,Distinguish ragged incidence from sibling cases in the runner.
+apps/dualization/tests/test_core.py,70,test_rejects_nonbinary_incidence,test_nonbinary_incidence,Name the distinguishing test case and keep its full assertion in a comment.
+apps/dualization/tests/test_core.py,76,test_accepts_exact_binary_incidence,test_exact_binary,binary alone is ambiguous beside the nonbinary rejection test
+apps/dualization/tests/test_core.py,81,test_phi_x_matches_thesis_example,test_thesis_phi,Distinguish thesis phi from sibling cases in the runner.
+apps/dualization/tests/test_core.py,93,test_phi_x_1_stays_irredundant_phi_x_0_need_not,test_phi_sperner,need is unclear; the claim is phi_x_1 stays Sperner while phi_x_0 need not
+apps/dualization/tests/test_core.py,103,test_isolated_vertices_and_compact,test_compact_isolates,Distinguish compact isolates from sibling cases in the runner.
+apps/dualization/tests/test_core.py,113,test_isolated_variable_keeps_conformal_and_read_once,test_isolated_variable,var is an abbreviation; the claim is an isolated variable stays conformal
+apps/dualization/tests/test_core.py,123,test_popcount_and_bitset_helpers,test_bitset_count,Distinguish bitset count from sibling cases in the runner.
+apps/dualization/tests/test_core.py,132,test_superset_removal_drops_the_all_ones_row,test_all_ones_removal,Distinguish all ones removal from sibling cases in the runner.
+apps/dualization/tests/test_core.py,140,test_reduction_reports_what_it_removed,test_reduction_report,Keep the distinguishing subject reduction report visible in runner output.
+apps/dualization/tests/test_core.py,148,test_chain_reduces_to_the_minimum,test_chain_minimum,Distinguish chain minimum from sibling cases in the runner.
+apps/dualization/tests/test_core.py,154,test_superset_removal_matches_the_definition,test_superset_removal,Name the distinguishing test case and keep its full assertion in a comment.
+apps/dualization/tests/test_core.py,178,test_reduction_is_idempotent_and_sperner,test_sperner_reduction,Distinguish sperner reduction from sibling cases in the runner.
+apps/dualization/tests/test_core.py,199,test_degenerate_dual_conventions,test_dual_conventions,Keep the distinguishing subject dual conventions visible in runner output.
+apps/dualization/tests/test_core.py,211,test_transversal_of_a_single_edge_is_its_singletons,test_single_edge,edge collides with test_edges; the claim is a single-edge transversal
+apps/dualization/tests/test_core.py,218,test_fano_is_self_transversal,test_fano_transversal,Distinguish fano transversal from sibling cases in the runner.
+apps/dualization/tests/test_core.py,226,test_transversal_is_an_involution_on_sperner_hypergraphs,test_sperner_involution,Name the distinguishing test case and keep its full assertion in a comment.
+apps/dualization/tests/test_core.py,239,test_find_CA_agrees_with_duality,test_ca_duality,Distinguish ca duality from sibling cases in the runner.
+apps/dualization/tests/test_dualize.py,17,test_reproduces_the_oracle_transversal,test_oracle_transversal,Keep the distinguishing subject oracle transversal visible in runner output.
+apps/dualization/tests/test_dualize.py,33,test_reproduces_the_oracle_on_the_benchmark_families,test_benchmark_oracle,Name the distinguishing test case and keep its full assertion in a comment.
+apps/dualization/tests/test_dualize.py,40,test_one_pass_per_output_edge,test_passes_per_edge,Distinguish passes per edge from sibling cases in the runner.
+apps/dualization/tests/test_dualize.py,53,test_maximum_false_point_is_maximal_and_false,test_maximal_false_point,Distinguish maximal false point from sibling cases in the runner.
+apps/dualization/tests/test_dualize.py,67,test_maximum_false_point_keeps_the_seed_true,test_seed_preserved,Distinguish seed preserved from sibling cases in the runner.
+apps/dualization/tests/test_dualize.py,75,test_maximum_false_point_rejects_a_true_seed,test_true_seed,point alone is vague; the claim is that a true seed is rejected
+apps/dualization/tests/test_dualize.py,82,test_initial_cnf_is_made_of_real_transversals,test_initial_transversals,Distinguish initial transversals from sibling cases in the runner.
+apps/dualization/tests/test_dualize.py,92,test_partial_run_is_a_subset_never_a_wrong_answer,test_partial_result,Distinguish partial result from sibling cases in the runner.
+apps/dualization/tests/test_dualize.py,111,test_both_variants_dualise_identically,test_variant_agreement,Distinguish variant agreement from sibling cases in the runner.
+apps/dualization/tests/test_dualize.py,120,test_reproduces_the_oracle_on_random_instances,test_random_oracle,Distinguish random oracle from sibling cases in the runner.
+apps/dualization/tests/test_fkb.py,54,test_agrees_with_oracle_on_library,test_library_oracle,Name the distinguishing test case and keep its full assertion in a comment.
+apps/dualization/tests/test_fkb.py,62,test_agrees_with_fk_a_on_library,test_library_fk_a,Distinguish library fk a from sibling cases in the runner.
+apps/dualization/tests/test_fkb.py,69,test_agrees_with_oracle_on_random_instances,test_random_oracle,Name the distinguishing test case and keep its full assertion in a comment.
+apps/dualization/tests/test_fkb.py,93,test_root_assignment_conflicts_on_the_root_instance,test_root_conflict,root alone omits the conflict claim on the root instance
+apps/dualization/tests/test_fkb.py,118,test_is_dual_convenience_wrapper,test_is_dual_wrapper,Name the distinguishing test case and keep its full assertion in a comment.
+apps/dualization/tests/test_fkb.py,127,test_multiple_variant_leaves_the_tree_alone,test_multiple_tree,variant alone is vague; the claim is the multiple variant leaves the tree unchanged
+apps/dualization/tests/test_fkb.py,151,test_multiple_variant_reports_every_assignment_it_finds,test_multiple_assignments,Name the distinguishing test case and keep its full assertion in a comment.
+apps/dualization/tests/test_fkb.py,169,test_mu_matches_its_definition,test_mu_definition,Distinguish mu definition from sibling cases in the runner.
+apps/dualization/tests/test_fkb.py,180,test_mu_frequent_reads_the_named_side,test_mu_side,side alone is vague; the claim is mu measured on the named side
+apps/dualization/tests/test_fkb.py,194,test_most_frequent_rule_matches_choose_splitvar,test_most_frequent,most alone is vague; matches the rule name most_frequent
+apps/dualization/tests/test_fkb.py,206,test_split_var_ignores_variables_no_term_uses,test_unused_variables,Distinguish unused variables from sibling cases in the runner.
+apps/dualization/tests/test_fkb.py,215,test_unknown_split_rule_is_rejected,test_split_rule,Unknown split rule is rejected; test_rule is vague. Exceeds two words to keep meaning.
+apps/dualization/tests/test_fkb.py,223,test_phi_splits_a_family_on_a_variable,test_phi_split,Distinguish phi split from sibling cases in the runner.
+apps/dualization/tests/test_fkb.py,230,test_phi_x_0_keeps_a_term_its_variable_emptied,test_emptied_clause,term alone is vague; the claim is an emptied clause is kept
+apps/dualization/tests/test_fkb.py,243,test_restrictions_agree_with_evaluation,test_restriction_values,Distinguish restriction values from sibling cases in the runner.
+apps/dualization/tests/test_fkb.py,258,test_restriction_pieces_reassemble_the_x_zero_form,test_zero_reassembly,Distinguish zero reassembly from sibling cases in the runner.
+apps/dualization/tests/test_fkb.py,266,test_condition_1_disjoint_clause_and_monomial,test_disjoint_terms,Distinguish disjoint terms from sibling cases in the runner.
+apps/dualization/tests/test_fkb.py,278,test_condition_2_extra_variable_on_either_side,test_extra_variable,Distinguish extra variable from sibling cases in the runner.
+apps/dualization/tests/test_fkb.py,289,test_condition_3_term_longer_than_the_other_side,test_condition_3_long_term,Name the distinguishing test case and keep its full assertion in a comment.
+apps/dualization/tests/test_fkb.py,314,test_constant_sides_are_decided_not_recursed,test_constant_sides,sides alone omits the decided-not-recursed claim
+apps/dualization/tests/test_fkb.py,328,test_empty_set_is_a_conflict_not_an_absent_one,test_empty_conflict,Name the distinguishing test case and keep its full assertion in a comment.
+apps/dualization/tests/test_fkb.py,343,test_easy_case_matches_exhaustive_search,test_easy_case,easy alone is vague; the subject is the easy case
+apps/dualization/tests/test_fkb.py,376,test_tree_is_labelled_fk_b,test_fk_b_tree,Distinguish fk b tree from sibling cases in the runner.
+apps/dualization/tests/test_fkb.py,384,test_tree_structure_invariants,test_tree_invariants,Name the distinguishing test case and keep its full assertion in a comment.
+apps/dualization/tests/test_fkb.py,400,test_every_branch_is_exercised_by_the_library,test_library_branches,Distinguish library branches from sibling cases in the runner.
+apps/dualization/tests/test_fkb.py,411,test_per_term_branches_give_a_node_more_than_two_children,test_per_term,Per-term branches give a node more than two children; test_node is vague.
+apps/dualization/tests/test_fkb.py,421,test_tree_json_round_trip_keeps_the_fk_b_fields,test_json_fk_b,Keep the distinguishing subject json fk b visible in runner output.
+apps/dualization/tests/test_fkb.py,436,test_arguments_are_validated,test_invalid_arguments,Distinguish invalid arguments from sibling cases in the runner.
+apps/dualization/tests/test_fkb.py,453,test_redundancy_check_switch_is_recorded_on_the_node,test_redundancy_switch,Distinguish redundancy switch from sibling cases in the runner.
+apps/dualization/tests/test_fkb.py,463,test_report_and_dot_are_labelled_fk_b,test_fk_b_report,Distinguish fk b report from sibling cases in the runner.
+apps/dualization/tests/test_fkb.py,482,test_cli_run_and_compare,test_run_compare,cli alone omits the run and compare behaviour
+apps/dualization/tests/test_fkb.py,497,test_cli_without_target_explains,test_missing_target,Distinguish missing target from sibling cases in the runner.
+apps/dualization/tests/test_fkb_reference.py,57,test_matches_the_reference_equivalency_vectors,test_equivalency_vectors,Bare vectors lose the equivalency source; three words keep the meaning.
+apps/dualization/tests/test_fkb_reference.py,74,test_reference_vectors_5_and_6_are_the_same_pair_transposed,test_transposed_vectors,Distinguish transposed vectors from sibling cases in the runner.
+apps/dualization/tests/test_fkb_reference.py,112,test_matches_the_reference_check_conditions_vectors,test_reference_condition_vectors,Name the distinguishing test case and keep its full assertion in a comment.
+apps/dualization/tests/test_fkb_reference.py,133,test_reference_vectors_whose_recorded_answer_does_not_parse,test_unparsed_answer,answer alone is vague; the claim is unparsed recorded answers still get a witness
+apps/dualization/tests/test_fkb_reference.py,147,test_matching_family,test_matching,family alone is vague; the subject is the matching family
+apps/dualization/tests/test_fkb_reference.py,180,test_self_dual_fano_matches_the_benchmark_shape,test_fano_shape,dual alone is vague; the claim is the self-dual Fano benchmark shape
+apps/dualization/tests/test_fkb_reference.py,191,test_self_dual_fano_is_self_transversal,test_fano_transversal,Distinguish fano transversal from sibling cases in the runner.
+apps/dualization/tests/test_fkb_reference.py,203,test_self_dual_fano_is_not_the_thesis_sdfp,test_not_sdfp,thesis alone is vague; the claim is that self_dual_fano differs from sdfp
+apps/dualization/tests/test_frequency_families.py,13,test_witt_template_uses_the_declared_ground_set,test_witt_ground,Distinguish witt ground from sibling cases in the runner.
+apps/dualization/tests/test_hard_cases.py,34,test_witt_11_is_self_transversal,test_w11_transversal,Distinguish w11 transversal from sibling cases in the runner.
+apps/dualization/tests/test_hard_cases.py,40,test_witt_11_frequency_and_symmetry,test_w11_frequency_symmetry,Distinguish w11 frequency symmetry from sibling cases in the runner.
+apps/dualization/tests/test_hard_cases.py,53,test_witt_11_group_is_m11_by_sage,test_sage_group,group alone is vague; the claim is the Sage-computed group is M11
+apps/dualization/tests/test_hard_cases.py,64,test_w11_is_harder_than_fano_for_both_algorithms,test_w11_harder,w11 alone omits the claim that it is harder than Fano
+apps/dualization/tests/test_hard_cases.py,107,test_binary_golay_design_is_intersecting_but_not_self_transversal,test_golay_design,Keep the distinguishing subject golay design visible in runner output.
+apps/dualization/tests/test_hard_cases.py,128,test_self_dualised_w11_is_self_transversal,test_w11_self_transversal,Name the distinguishing test case and keep its full assertion in a comment.
+apps/dualization/tests/test_hard_cases.py,140,test_self_dualise_handles_bases_that_are_not_self_transversal,test_self_dualise,dualise alone drops the self prefix; the subject is self_dualise
+apps/dualization/tests/test_hard_classes.py,43,test_survey_does_not_infer_imprimitivity_from_a_capped_search,test_capped_search,survey alone is vague; the claim is no imprimitivity from a capped search
+apps/dualization/tests/test_hard_classes.py,51,test_survey_skips_group_enumeration_for_read_once_pair,test_read_once_pair,group alone is vague; the claim is read-once pairs skip group search
+apps/dualization/tests/test_hard_classes.py,58,test_survey_cases_use_each_labelled_pair_once,test_labelled_pairs,cases alone is vague; the claim is each labelled pair appears once
+apps/dualization/tests/test_hard_classes.py,76,test_berge_identities,test_berge,names Berge identities; substitution claim is in the comment
+apps/dualization/tests/test_hard_classes.py,99,test_gk_family,test_gk,names the GK family subject; parametrised by k
+apps/dualization/tests/test_hard_classes.py,109,test_tk_family,test_tk,names the TK family subject; parametrised by i
+apps/dualization/tests/test_hard_classes.py,119,test_threshold_ratio_rises_to_two,test_threshold_ratio,ratio alone is vague; the claim concerns the threshold ratio
+apps/dualization/tests/test_hard_classes.py,133,test_iterate_matches_the_explicit_recursion,test_explicit_recursion,Distinguish explicit recursion from sibling cases in the runner.
+apps/dualization/tests/test_hard_classes.py,150,test_word_dual_is_the_swapped_word,test_word_dual,word alone is vague; the claim is that the dual word is the swapped word
+apps/dualization/tests/test_hard_classes.py,157,test_word_edge_count_invariant,test_edge_count,edge alone is vague; the claim is the edge-count invariant
+apps/dualization/tests/test_hard_classes.py,165,test_word_families_beat_gk_and_tk,test_word_families,Keep the distinguishing subject word families visible in runner output.
+apps/dualization/tests/test_hard_classes.py,178,test_self_duality_requires_sperner,test_sperner_requirement,Distinguish sperner requirement from sibling cases in the runner.
+apps/dualization/tests/test_hard_classes.py,186,test_self_duality_matches_oracle_on_three_vertices,test_three_vertex_oracle,Distinguish three vertex oracle from sibling cases in the runner.
+apps/dualization/tests/test_hard_classes.py,194,test_fano_is_self_dual_and_primitive,test_primitive_fano,Distinguish primitive fano from sibling cases in the runner.
+apps/dualization/tests/test_hard_classes.py,204,test_w11_is_a_steiner_system,test_w11_steiner,Bare w11 lost the Steiner-system property; name states it.
+apps/dualization/tests/test_hard_classes.py,217,test_w11_is_self_dual_and_not_read_once,test_w11_dual,Bare dual lost the Witt-11 subject; w11 qualifier restores it.
+apps/dualization/tests/test_hard_classes.py,225,test_witt_automorphism_group_is_m11,test_witt_group,witt alone omits the automorphism group claim
+apps/dualization/tests/test_hard_classes.py,248,test_read_once_groups_are_iterated_wreath_products,test_wreath_products,Distinguish wreath products from sibling cases in the runner.
+apps/dualization/tests/test_hard_classes.py,259,test_one_split_collapses_fano_but_not_the_witt_design,test_fano_vs_witt,Distinguishes fano vs witt in runner output. The assertion covers one split collapses fano but not the witt design.
+apps/dualization/tests/test_hard_classes.py,271,test_pair_automorphisms_agree_with_the_single_hypergraph_group,test_pair_group,pair alone is vague; the claim is pair automorphisms agree with the group
+apps/dualization/tests/test_memo.py,25,test_memo_rejects_invalid_options_on_trivial_pairs,test_memo_options,Distinguishes memo options in runner output. The assertion covers memo rejects invalid options on trivial pairs.
+apps/dualization/tests/test_memo.py,33,test_memo_agrees_with_tree_and_oracle,test_memo_oracle,Distinguishes memo oracle in runner output. The assertion covers memo agrees with tree and oracle.
+apps/dualization/tests/test_memo.py,52,test_memo_agrees_under_every_configuration,test_memo_configs,Distinguishes memo configs in runner output. The assertion covers memo agrees under every configuration.
+apps/dualization/tests/test_memo.py,64,test_matching_closed_forms,test_matching_forms,Distinguishes matching forms in runner output. The assertion covers matching closed forms.
+apps/dualization/tests/test_memo.py,79,test_threshold_has_no_redundancy,test_threshold_redundancy,Name the distinguishing test case and keep its full assertion in a comment.
+apps/dualization/tests/test_memo.py,92,test_alternating_trees_separate,test_alternating_trees,Distinguishes alternating trees in runner output. The assertion covers alternating trees separate.
+apps/dualization/tests/test_memo.py,108,test_word_dag_is_reachable_where_the_tree_is_not,test_word_dag,Distinguishes word dag in runner output. The assertion covers word dag is reachable where the tree is not.
+apps/dualization/tests/test_memo.py,123,test_delta_stays_linear_on_random_dual_pairs,test_linear_delta,Distinguishes linear delta in runner output. The assertion covers delta stays linear on random dual pairs.
+apps/dualization/tests/test_memo.py,148,test_new_rules_decide_and_match_the_tree,test_rule_agreement,Distinguishes rule agreement in runner output. The assertion covers new rules decide and match the tree.
+apps/dualization/tests/test_memo.py,159,test_leftmost_bound_on_alternating_trees,test_leftmost_bound,Distinguishes leftmost bound in runner output. The assertion covers leftmost bound on alternating trees.
+apps/dualization/tests/test_memo.py,167,test_uniform_matroid_delta,test_uniform_delta,Distinguishes uniform delta in runner output. The assertion covers uniform matroid delta.
+apps/dualization/tests/test_outputs.py,27,test_tree_structure_invariants,test_tree_invariants,Name the distinguishing test case and keep its full assertion in a comment.
+apps/dualization/tests/test_outputs.py,42,test_node_ids_follow_preorder,test_preorder_ids,Distinguishes preorder ids in runner output. The assertion covers node ids follow preorder.
+apps/dualization/tests/test_outputs.py,48,test_tree_json_round_trip,test_tree_roundtrip,Distinguishes tree roundtrip in runner output. The assertion covers tree json round trip.
+apps/dualization/tests/test_outputs.py,63,test_summary_counts_verdicts,test_verdict_counts,Distinguishes verdict counts in runner output. The assertion covers summary counts verdicts.
+apps/dualization/tests/test_outputs.py,73,test_annotation_fills_every_node,test_annotation_coverage,Name the distinguishing test case and keep its full assertion in a comment.
+apps/dualization/tests/test_outputs.py,83,test_annotation_records_root_group_of_the_fano_plane,test_fano_group,Distinguishes fano group in runner output. The assertion covers annotation records root group of the fano plane.
+apps/dualization/tests/test_outputs.py,90,test_annotation_is_memoised_on_repeated_subproblems,test_annotation_cache,Name the distinguishing test case and keep its full assertion in a comment.
+apps/dualization/tests/test_outputs.py,111,test_layout_places_every_node_and_respects_depth,test_layout_depth,Distinguishes layout depth in runner output. The assertion covers layout places every node and respects depth.
+apps/dualization/tests/test_outputs.py,126,test_report_is_self_contained,test_standalone_report,Distinguishes standalone report in runner output. The assertion covers report is self contained.
+apps/dualization/tests/test_outputs.py,137,test_report_embeds_every_node,test_embedded_nodes,Distinguishes embedded nodes in runner output. The assertion covers report embeds every node.
+apps/dualization/tests/test_outputs.py,145,test_report_shows_the_selected_vertex_frequency,test_vertex_frequency,Distinguishes vertex frequency in runner output. The assertion covers report shows the selected vertex frequency.
+apps/dualization/tests/test_outputs.py,157,test_annotation_preserves_correctness_errors,test_annotation_errors,Name the distinguishing test case and keep its full assertion in a comment.
+apps/dualization/tests/test_outputs.py,167,test_report_supports_both_themes,test_report_themes,Distinguishes report themes in runner output. The assertion covers report supports both themes.
+apps/dualization/tests/test_outputs.py,174,test_report_opens_readably_and_nodes_are_keyboard_accessible,test_keyboard_access,Distinguishes keyboard access in runner output. The assertion covers report opens readably and nodes are keyboard accessible.
+apps/dualization/tests/test_outputs.py,182,test_report_escapes_instance_names,test_instance_escaping,Distinguishes instance escaping in runner output. The assertion covers report escapes instance names.
+apps/dualization/tests/test_outputs.py,200,test_dot_rejects_unknown_view,test_invalid_dot_view,Distinguishes invalid dot view in runner output. The assertion covers dot rejects unknown view.
+apps/dualization/tests/test_outputs.py,208,test_every_instance_file_parses_and_is_well_formed,test_instance_files,Distinguishes instance files in runner output. The assertion covers every instance file parses and is well formed.
+apps/dualization/tests/test_outputs.py,219,test_missing_instance_names_the_alternatives,test_missing_instance,Distinguishes missing instance in runner output. The assertion covers missing instance names the alternatives.
+apps/dualization/tests/test_outputs.py,225,test_instance_dir_resolves_from_the_package,test_instance_path,Distinguishes instance path in runner output. The assertion covers instance dir resolves from the package.
+apps/dualization/tests/test_outputs.py,247,test_cli_env_and_list,test_cli_listing,Distinguishes cli listing in runner output. The assertion covers cli env and list.
+apps/dualization/tests/test_outputs.py,268,test_cli_run_writes_outputs,test_cli_outputs,Distinguishes cli outputs in runner output. The assertion covers cli run writes outputs.
+apps/dualization/tests/test_outputs.py,283,test_cli_run_without_target_explains,test_missing_target,Distinguishes missing target in runner output. The assertion covers cli run without target explains.
+apps/dualization/tests/test_outputs.py,291,test_cli_requesting_sage_when_absent_is_an_error,test_sage_absent,Sage-absent error is the behaviour; 'test_sage' alone is vague.
+apps/dualization/tests/test_readonce_dag.py,35,test_counts_match_retained_evidence,test_retained_evidence_counts,Name the distinguishing test case and keep its full assertion in a comment.
+apps/dualization/tests/test_readonce_dag.py,52,test_small_counts_match_hypergraph_engine,test_engine_counts,Keeps the counts compared against the engine; 'engine' alone drops counts.
+apps/dualization/tests/test_readonce_dag.py,72,test_shape_and_orbit_counts_match_incidence_graph,test_shape,"Shape and orbit check on formula shapes; subject kept, filler dropped."
+apps/dualization/tests/test_readonce_probe.py,20,test_joint_matches_retained_evidence,test_joint_evidence,Retained-evidence comparison; separates it from inline expected-value siblings.
+apps/dualization/tests/test_readonce_probe.py,37,test_ordered_rules_match_projection_counts,test_ordered,Ordered rules matched against projection counts; subject kept.
+apps/dualization/tests/test_readonce_probe.py,53,test_guard_traces,test_guard,"Guard trace levels and delta; subject kept, filler dropped."
+apps/dualization/tests/test_readonce_probe.py,61,test_joint_crosses_mask_word,test_mask_word,Names the 64-bit mask-word crossing that distinguishes it from siblings.
+apps/dualization/tests/test_readonce_probe.py,66,test_gk5_first_departure_certificate,test_gk5_departure_certificate,Name the distinguishing test case and keep its full assertion in a comment.
+apps/dualization/tests/test_review_regressions.py,11,test_oracle_rejects_different_ground_sets,test_oracle_ground_set,"Rejects different ground sets; 'ground set' is one term, so three words."
+apps/dualization/tests/test_review_regressions.py,17,test_read_once_requires_a_sperner_family_on_active_support,test_sperner,Sperner requirement on active support; unique within this file.
+apps/dualization/tests/test_review_regressions.py,32,test_cli_keeps_outputs_for_distinct_split_rules,test_cli_split_rules,Distinct split-rule outputs is the behaviour; 'test_cli' alone is vague.
+apps/dualization/tests/test_symmetry.py,32,test_permutation_algebra,test_algebra,"Permutation algebra (order, compose, inverse, cycles) named by its concept."
+apps/dualization/tests/test_symmetry.py,41,test_cograph_cap_uses_the_requested_limit,test_cograph_cap,Checks the requested cap; 'test_cograph' omits the cap behaviour.
+apps/dualization/tests/test_symmetry.py,60,test_small_group_naming,test_group_names,Naming of parametrized small groups; 'test_group' is too vague.
+apps/dualization/tests/test_symmetry.py,67,test_naming_reports_when_it_cannot_identify,test_unidentified,Placeholder for unmatched groups is the behaviour; unique in file.
+apps/dualization/tests/test_symmetry.py,86,test_cyclic_and_dihedral_are_named_without_being_built,test_cyclic_dihedral,Large cyclic and dihedral groups named without construction; both kept.
+apps/dualization/tests/test_symmetry.py,109,test_automorphisms_are_actual_automorphisms,test_automorphism_validity,Name the distinguishing test case and keep its full assertion in a comment.
+apps/dualization/tests/test_symmetry.py,137,test_automorphism_groups_match_the_thesis,test_thesis_groups,Thesis automorphism groups with order and name; 'test_thesis' is vague.
+apps/dualization/tests/test_symmetry.py,165,test_sage_group_names_are_isomorphic,test_sage_group_isomorphism,Name the distinguishing test case and keep its full assertion in a comment.
+apps/dualization/tests/test_symmetry.py,185,test_asymmetric_instance_has_trivial_group,test_trivial_group,Trivial group for an asymmetric instance; 'trivial' alone is vague.
+apps/dualization/tests/test_symmetry.py,191,test_isolated_vertices_are_excluded_by_default,test_default_isolates,Name the distinguishing test case and keep its full assertion in a comment.
+apps/dualization/tests/test_symmetry.py,203,test_automorphism_result_uses_original_vertex_numbering,test_original_numbering,Result uses original vertex numbering; 'test_vertex' is vague.
+apps/dualization/tests/test_symmetry.py,211,test_sage_cycle_translation_uses_zero_based_incidence_points,test_sage_zero_based,Zero-based incidence points in the Sage adapter; distinguishes it from other sage tests.
+apps/dualization/tests/test_symmetry.py,225,test_primal_graph_of_the_fano_plane_is_k7,test_primal_fano,Primal graph of the Fano plane is K7; 'test_primal' alone is vague.
+apps/dualization/tests/test_symmetry.py,232,test_p4_detection,test_p4,P4 is the graph notation for induced detection; subject kept.
+apps/dualization/tests/test_symmetry.py,241,test_graph_classes_on_c4,test_c4_classes,Graph classes on C4; matches test_c5_classes notation.
+apps/dualization/tests/test_symmetry.py,251,test_graph_classes_on_c5,test_c5_classes,Graph classes on C5 odd hole; matches test_c4_classes notation.
+apps/dualization/tests/test_symmetry.py,260,test_enumeration_cap_is_enforced,test_enumeration_cap,Enumeration cap enforcement; 'test_cap' alone is vague.
+apps/dualization/tests/test_symmetry.py,270,test_fano_is_not_conformal,test_fano_nonconformal,Fano plane non-conformal claim; 'test_fano' alone is vague.
+apps/dualization/tests/test_symmetry.py,285,test_alpha_acyclicity_by_gyo,test_alpha_acyclic,Alpha-acyclicity predicate on instances; 'test_alpha' alone is vague.
+apps/dualization/tests/test_symmetry.py,293,test_conformal_and_normal_are_the_same_predicate,test_conformal_normal_equivalence,Name the distinguishing test case and keep its full assertion in a comment.
+apps/dualization/tests/test_symmetry.py,329,test_thesis_claim_that_aut_g_equals_aut_h_needs_a_transversal_pair,test_thesis_transversal,Thesis claim needs a transversal pair; keeps the hypothesis.
+apps/dualization/tests/test_symmetry.py,367,test_aut_g_equals_aut_h_at_every_node_of_both_algorithms,test_aut_every_node,Aut equality at every node of both algorithms; 'test_aut' is too vague.
+apps/dualization/tests/test_symmetry.py,411,test_sage_names_groups_without_explicit_generators,test_sage_names,Sage naming of groups without generators; sage is the distinguishing subject.
+apps/dualization/tests/test_symmetry.py,425,test_sage_agrees_on_automorphism_order,test_sage_order,Sage agreement on automorphism order; 'test_order' drops the Sage check.
+apps/dualization/tests/test_symmetry.py,436,test_sage_agrees_on_graph_classes,test_sage_graph_classes,Name the distinguishing test case and keep its full assertion in a comment.
+apps/dualization/tests/test_symmetry_depth.py,44,test_normal_form_at_every_node,test_normal_form,"Normal-form invariant checked at every node; three words needed, test_form is vague."
+apps/dualization/tests/test_symmetry_depth.py,68,test_oracle_preserves_orientation_and_ignores_labels,test_oracle_orientation,"Oracle plus orientation, which the assertions test; labels-ignoring is in the comment."
+apps/dualization/tests/test_symmetry_depth.py,78,test_original_assignment_count_does_not_determine_orientation,test_assignment_count_orientation,Name the distinguishing test case and keep its full assertion in a comment.
+apps/dualization/tests/test_thesis_reproduction.py,33,test_node_count_matches_thesis_figure,test_node_count,Node count against the thesis figure; test_node omits the checked quantity.
+apps/dualization/tests/test_thesis_reproduction.py,47,test_trivial_aut_matches_the_archived_run_log,test_run_log,Reproduces the archived decomposition run log exactly.
+apps/dualization/tests/test_thesis_reproduction.py,114,test_archived_verbatim_instances_are_out_of_the_live_library,test_verbatim_absent,Asserts archived verbatim instances are absent from the live list; test_live says nothing.
+apps/dualization/tests/test_thesis_reproduction.py,122,test_corrected_instances_reproduce_the_thesis_reported_epsilon,test_thesis_epsilon,Asserts thesis epsilon values and the verbatim 8/19; test_thesis omits the quantity.
+apps/dualization/tests/test_thesis_reproduction.py,139,test_committed_baselines_still_hold,test_baselines,Committed expected baselines checked against recomputation; hold is vague.
+apps/examples/src/aviation.rs,151,notebook_rows_give_notebook_shape,notebook_shape,Name the distinguishing test case and keep its full assertion in a comment.
+apps/examples/src/battery.rs,122,lgs_meets_outer_approximation,lgs_outer,LGS exact optimum against the outer-approximation limit; two words.
+apps/examples/src/cutstock.rs,148,colgen_reaches_the_full_lp,colgen_full_lp,Name the distinguishing test case and keep its full assertion in a comment.
+apps/examples/src/drone.rs,127,notebook_rows_give_gurobi_optimum,notebook_optimum,Name the distinguishing test case and keep its full assertion in a comment.
+apps/examples/src/drone.rs,137,linearization_is_exact,exact_linearization,Name the distinguishing test case and keep its full assertion in a comment.
+apps/examples/src/playlist.rs,122,selection_matches_enumeration,selection_enumeration,Selection optimum equals brute-force enumeration; enumeration alone omits selection.
+apps/examples/src/railway.rs,160,big_m_does_not_bind,big_m_not_binding,Big-M does not cut optimal schedules; bind alone is ambiguous.
+apps/examples/src/rental.rs,170,notebook_rows_give_gurobi_optima,gurobi_optima,Notebook rows reproduce the Gurobi optima; notebook alone omits the comparison.
+apps/examples/src/tracking.rs,99,weights_match_notebook,notebook_weights,Name the distinguishing test case and keep its full assertion in a comment.
+apps/examples/src/tsp.rs,135,matches_held_karp,tsp_held_karp,Matches Held-Karp; held_karp would shadow the helper fn in the same tests module.
+apps/examples/tests/cases.rs,33,scip_agrees_with_highs,scip_highs,HiGHS and SCIP agree on linear models; names both solvers.
+apps/fleet/src/barrier.rs,193,a_side_tight_on_the_box_is_an_equality,tight_box_side,A side tight on the box becomes an equality; names the case.
+apps/fleet/src/bundle.rs,176,code_is_an_error_where_git_cannot_answer,code_error,The code function errors where git cannot answer; names the error case.
+apps/fleet/src/bundle.rs,183,result_bundle_is_published_once_without_replacing_existing_bytes,write_once,Result bundle is published once without replacing bytes.
+apps/fleet/src/cert.rs,185,the_certificate_is_two_sided,two_sided_certificate,Keep the distinguishing subject two sided certificate visible in runner output.
+apps/fleet/src/evrp/mod.rs,212,tiny_is_read_as_written,tiny_input,Name the distinguishing test case and keep its full assertion in a comment.
+apps/fleet/src/evrp/paths.rs,109,path_counts_match_the_baseline,path_counts,Checks path counts per fixture; bare baseline does not name what is compared.
+apps/fleet/src/evrp/r1.rs,172,r1_equals_enumeration_on_fixtures,r1_enumeration,R1 agrees with enumeration on fixtures; bare enumeration omits R1.
+apps/fleet/src/evrp/r1.rs,191,a_short_battery_is_infeasible,short_battery,A short battery is infeasible; bare short is vague.
+apps/fleet/src/evrp/r2.rs,371,exact_pricing_equals_brute_force,exact_pricing,"Exact pricing equals brute force; bare force names the check, not the subject."
+apps/fleet/src/evrp/r2.rs,397,more_than_128_customers_is_an_error,customer_limit,Customer count above 128 is an error; bare error names no subject.
+apps/fleet/src/evrp/r2.rs,404,r2_bounds_the_fixtures,r2_bounds,R2 bounds the fixtures; bare bounds omits the algorithm.
+apps/fleet/src/evrp/r3.rs,414,free_charging_is_r1_with_one_station,free_charging,Free charging equals R1 with one station; bare charging drops the free case.
+apps/fleet/src/evrp/r3.rs,430,the_declared_scenario_replays,scenario_replays,The declared R3 scenario replays; bare scenario is vague.
+apps/fleet/src/evrp/replay.rs,214,charge_replay_rejects_negative_charge,negative_charge,Replay rejects negative charge; bare negative omits its subject.
+apps/fleet/src/evrp/replay.rs,226,charge_replay_rejects_nonfinite_or_negative_decisions,nonfinite_charge,Charge replay rejects nonfinite and negative decisions.
+apps/fleet/src/evrp/replay.rs,248,charge_replay_rejects_keys_outside_station_positions,charge_keys,Charge replay rejects keys outside station positions.
+apps/fleet/src/evrp/replay.rs,258,empty_route_is_a_replay_defect,empty_route,An empty route is a replay defect; bare defect omits the subject.
+apps/fleet/src/evrp/replay.rs,270,valid_nonnegative_charge_still_replays,nonnegative_charge_replay,Name the distinguishing test case and keep its full assertion in a comment.
+apps/fleet/src/lp.rs,168,repeated_terms_and_duals,repeated_terms,Repeated terms and duals; bare terms omits the repeated-term case.
+apps/fleet/src/oa.rs,175,integer_minimum_of_a_bowl,bowl_minimum,Integer minimum of the bowl; bare minimum omits the subject.
+apps/fleet/src/oa.rs,184,a_crossed_bound_is_not_optimal,crossed_bound,A crossed bound is not optimal; bare crossed is an adjective without a subject.
+apps/fleet/src/oa.rs,191,a_master_without_incumbent_still_gives_its_bound,incumbent_free_bound,Name the distinguishing test case and keep its full assertion in a comment.
+apps/fleet/src/scenario.rs,317,every_committed_scenario_loads,scenarios_load,Every committed scenario loads; bare committed is vague.
+apps/fleet/src/scenario.rs,328,domains_and_declarations_are_enforced,declarations,"Names the declarations concept that the test enforces, with domains."
+apps/fleet/src/transit/fleet.rs,458,m1_equals_enumeration_and_the_baseline,m1_baseline,M1 against the revision baseline values; bare baseline omits the model.
+apps/fleet/src/transit/fleet.rs,479,the_cover_start_keeps_the_optimum_and_bounds_m1,cover_start_optimum_and_bound,Name the distinguishing test case and keep its full assertion in a comment.
+apps/fleet/src/transit/fleet.rs,501,base_load_on_the_site_meter,base_load,"Base load billed on the site meter; bare meter names the device, not the concept."
+apps/fleet/src/transit/fleet.rs,525,m2_at_fixed_integers_and_by_outer_approximation,m2_fixed_integers,"M2 at fixed integers, the first claim; bare approx is vague. Context cut off."
+apps/fleet/src/transit/m0.rs,100,an_empty_duty_is_a_defect_not_a_panic,empty_duty,"An empty duty is a defect, not a panic; bare duty omits the claim."
+apps/fleet/src/transit/m0.rs,108,route100_needs_16_buses,route100_buses,Route100 needs 16 buses; bare buses omits the instance.
+apps/fleet/tests/admission.rs,7,stored_charge_decisions_are_checked_before_admission,charge_decisions,Stored charge decisions are checked before admission.
+apps/hyperport/src/bt.rs,401,unknown_scenarios_are_rejected_instead_of_using_raw_returns,unknown_scenario,Unknown scenarios are rejected instead of using raw returns.
+apps/hyperport/src/bt.rs,412,changing_future_returns_leaves_selection_inputs_unchanged,future_returns,Changing future returns leaves selection inputs unchanged.
+apps/hyperport/src/bt.rs,432,industry_lags_formation_and_skips_missing,industry_lags,Industry lags formation and skips missing months.
+apps/hyperport/src/bt.rs,445,ends_are_month_boundaries,month_ends,Ends are month boundaries; names the function and the rule.
+apps/hyperport/src/bt.rs,450,month_applies_the_delisting_return_and_replays_solves,delisting_replay,Name the distinguishing test case and keep its full assertion in a comment.
+apps/hyperport/src/bt.rs,486,run_adds_tcvar_in_order_from_its_own_holdings,tcvar_holdings,Name the distinguishing test case and keep its full assertion in a comment.
+apps/hyperport/src/bt.rs,511,delisted_stock_earns_its_delisting_return,delisting_return,Delisted stock earns its delisting return in the month.
+apps/hyperport/src/bt.rs,523,delisting_on_the_last_day_of_the_month_counts,month_end_delisting,Name the distinguishing test case and keep its full assertion in a comment.
+apps/hyperport/src/garch.rs,115,fit_recovers_a_long_path,fit_recovery,GARCH fit recovers the parameters of a long path.
+apps/hyperport/src/garch.rs,127,scenarios_rescale_to_the_forecast,scenario_rescale,Scenarios rescale to the forecast; two words keep the subject.
+apps/hyperport/src/greedy.rs,273,greedy_weights_and_milp_diagnostic_replay,greedy_milp,Greedy weights are compared with the MILP diagnostic replay.
+apps/hyperport/src/hg.rs,81,corr_of_scaled_and_negated_columns,corr_scaled,Correlation of scaled and negated columns; names the case.
+apps/hyperport/src/hg.rs,93,tail_keeps_joint_lower_tail_days,tail_joint,Tail keeps joint lower-tail days; names the operation.
+apps/hyperport/src/iht.rs,127,projection_is_the_nearest_point_of_s,projection_nearest,Projection is the nearest point of S; keeps both subject and claim.
+apps/hyperport/src/iht.rs,146,iht_is_feasible_and_near_the_milp,iht_milp_gap,Name the distinguishing test case and keep its full assertion in a comment.
+apps/hyperport/src/kg.rs,134,missing_is_no_group,missing_group,Missing values form no group in partition and quintiles.
+apps/hyperport/src/kg.rs,140,spikes_are_strict_and_market_days_drop,strict_spikes,Spikes are strict and market days drop; names the rule.
+apps/hyperport/src/learn.rs,233,adjoints_match_their_operators,adjoints,Adjoints match their operators; the domain term is the subject.
+apps/hyperport/src/learn.rs,250,nu_inverts_the_student_t_kurtosis,nu_kurtosis,Nu inverts the Student-t excess kurtosis; names the relation.
+apps/hyperport/src/learn.rs,261,three_planted_sectors_are_three_components,planted_sectors,Three planted sectors are recovered as three components.
+apps/hyperport/src/main.rs,105,invalid_overrides_fail_before_loading_the_panel,invalid_overrides,Invalid overrides fail before the panel loads; names the input.
+apps/hyperport/src/model.rs,232,milp_replays_and_respects_its_rows,milp_replay,MILP solution replays and respects its rows.
+apps/hyperport/src/model.rs,247,packing_limits_selection_even_when_weights_are_small,packing_limit,Packing limits selection even when weights are small.
+apps/hyperport/src/model.rs,257,hypergraph_rows_bind_and_cost_risk,hypergraph_rows,Hypergraph rows bind and cost risk; names the constraint family.
+apps/hyperport/src/model.rs,278,extra_terms_replay_and_act,extra_terms,Extra objective terms replay and act; names the terms.
+apps/hyperport/src/model.rs,305,scores_fill_the_cvar_budget,score_budget,Scores fill the CVaR budget; names the constraint and quantity.
+apps/hyperport/src/model.rs,324,herc_sums_to_one_and_underweights_risk,herc_weights,HERC weights sum to one and underweight risk.
+apps/hyperport/src/panel.rs,191,reads_and_filters_the_extract,extract_filter,Name the distinguishing test case and keep its full assertion in a comment.
+apps/hyperport/src/prop.rs,342,moran_and_permutation_detect_assortative_signal_deterministically,moran_permutation,Moran and permutation tests detect assortative signal deterministically.
+apps/hyperport/src/prop.rs,358,pairwise_ipf_removes_triple_excess_under_pair_model,pairwise_ipf,Pairwise IPF removes triple excess under the pair model.
+apps/hyperport/src/prop.rs,385,gate_uses_only_past_months_and_holm_corrects_families,gate_history,Gate uses only past months; the Holm correction is in the comment.
+apps/hyperport/src/spec.rs,219,theta_matches_the_operator,theta_operator,Theta matches the operator; keeps the quantity and the check.
+apps/hyperport/src/spec.rs,231,part_recovers_planted_blocks,planted_blocks,Name the distinguishing test case and keep its full assertion in a comment.
+apps/hyperport/src/stats.rs,477,row_hand_case,hand_metrics,"Hand-computed case checks wealth, drawdown and turnover."
+apps/hyperport/src/stats.rs,541,legacy_months_without_stage3_fields_still_report,legacy_months,Legacy months without stage3 fields still report.
+apps/hyperport/src/stats.rs,564,sharpe_test_and_spa_on_known_series,sharpe_and_spa,Name the distinguishing test case and keep its full assertion in a comment.
+apps/hyperport/src/track.rs,39,one_representative_per_block,block_representatives,Name the distinguishing test case and keep its full assertion in a comment.
+apps/metabolic/src/bin/mcs/inp.rs,187,model_identity_contract,model_identity,Names the duplicate-id identity rejection; bare identity is vague.
+apps/metabolic/src/bin/mcs/output.rs,71,two_staged_writers_cannot_replace_one_result,staged_writers,Names the two staged writers case; bare staged is vague.
+apps/metabolic/tests/cli.rs,48,expanded_count_never_wraps_products_or_sums,expanded_count,Names the expanded count overflow check; bare expanded is vague.
+apps/metabolic/tests/cli.rs,65,reruns_and_invalid_options_preserve_accepted_outputs,reruns_preserve,Names rerun and invalid-option output preservation.
+apps/metabolic/tests/cli.rs,91,summary_failure_does_not_publish_solutions,summary_failure,Names the failed summary not publishing solutions; bare publish is misleading.
+apps/metabolic/tests/cli.rs,118,invalid_census_input_leaves_no_staged_files,census_staging_cleanup,Name the distinguishing test case and keep its full assertion in a comment.
+apps/metabolic/tests/cli.rs,128,check_rejects_a_truncated_enumeration_summary,check_truncated,Names the check rejecting a truncated summary.
+apps/metabolic/tests/cli.rs,143,summary_binds_input_and_solution_bytes,summary_bytes,Names the summary binding to input and solution bytes.
+apps/metabolic/tests/cli.rs,167,census_preserves_a_previous_run,census_rollback,Name the distinguishing test case and keep its full assertion in a comment.
+apps/metabolic/tests/cli.rs,231,check_rejects_duplicate_solutions_without_reference,check_duplicate,Names the check rejecting duplicate solutions without reference.
+apps/metabolic/tests/modes.rs,58,rays_match_brute_force,exhaustive_rays,Name the distinguishing test case and keep its full assertion in a comment.
+apps/metabolic/tests/modes.rs,116,cone_rejects_scaling_overflow,cone_overflow,Names the cone scaling-overflow rejection; bare overflow is vague.
+apps/metabolic/tests/modes.rs,126,sign_propagation_does_not_hide_unsupported_precision,sign_propagation,Names sign propagation hiding unsupported precision; bare propagation is vague.
+apps/metabolic/tests/modes.rs,136,rays_reject_invalid_matrix_and_signed_overflow,rays_reject,Names the rays rejection of invalid matrix and overflow; mat is an abbreviation.
+apps/metabolic/tests/modes.rs,146,network_rejects_ambiguous_ids_bounds_and_stoichiometry,network_ambiguous,Names the ambiguous-network rejection; bare ambiguous lacks the subject.
+apps/panels/src/certify.rs,243,hand_example_witnesses,hand_witnesses,Hand example witnesses; keeps the example and the witness check.
+apps/panels/src/certify.rs,255,empty_edge_is_infeasible,empty_edge,An empty edge is infeasible; names the case.
+apps/panels/src/certify.rs,262,completeness_detects_missing_and_invalid,invalid_and_missing,Name the distinguishing test case and keep its full assertion in a comment.
+apps/panels/src/certify.rs,274,unknown_supplier_is_never_feasible,unknown_supplier,An unknown supplier is never feasible; names the case.
+apps/panels/src/instance.rs,225,duplicate_and_superset_edges_removed_with_provenance,duplicate_edges,Duplicate edges are removed with provenance; superset case in comment.
+apps/panels/src/instance.rs,233,combinations_match_itertools,itertools_combinations,Name the distinguishing test case and keep its full assertion in a comment.
+apps/panels/src/instance.rs,239,rejects_data_outside_the_model,out_of_model_data,Name the distinguishing test case and keep its full assertion in a comment.
+apps/panels/src/json.rs,146,python_float_repr,float_repr,Python float repr output; names the formatting rule.
+apps/panels/src/json.rs,176,reads_bom_and_utf16,utf16_bom,Reads byte-order mark and UTF-16 input; names both formats.
+apps/panels/src/mmcs.rs,111,agrees_with_berge_on_small_hypergraphs,berge_agreement,Name the distinguishing test case and keep its full assertion in a comment.
+apps/panels/src/portfolio.rs,449,a_minimal_saved_panel_does_not_establish_an_optimum_or_count,saved_panel,A minimal saved panel establishes no optimum or count.
+apps/panels/src/publication.rs,223,one_writer_and_write_once_runs,write_once_runs,Name the distinguishing test case and keep its full assertion in a comment.
+apps/panels/src/publication.rs,234,an_unpublished_failed_producer_keeps_the_previous_generation,producer_rollback,Name the distinguishing test case and keep its full assertion in a comment.
+apps/panels/src/publication.rs,245,next_writer_recovers_an_interrupted_projection,projection_recovery,Name the distinguishing test case and keep its full assertion in a comment.
+apps/panels/src/quotient.rs,115,count_matches_exhaustive_with_scenarios,count_scenarios,Count matches exhaustive enumeration with scenarios; names the subject.
+apps/panels/src/quotient.rs,134,multiplicities_above_u8_are_exact,multiplicities_above_u8,Distinguish multiplicities above u8 from sibling cases in the runner.
+apps/panels/src/quotient.rs,141,unrepresentable_counts_have_an_explicit_overflow_status,overflow_status,Unrepresentable counts carry an explicit overflow status.
+apps/panels/src/report.rs,440,partial_counts_are_never_exact,partial_counts,Partial counts are never reported as exact.
+apps/panels/src/solve.rs,191,hand_example_minimum_and_resilience,hand_minimum,Hand example checks minimum and resilience; names the minimum.
+apps/panels/tests/admission.rs,15,captured_dataset_does_not_follow_later_file_edits,captured_dataset,Captured dataset does not follow later file edits.
+apps/panels/tests/admission.rs,30,a_campaign_filename_cannot_be_overwritten_by_another_writer,campaign_filename,A campaign filename cannot be overwritten by another writer.
+apps/panels/tests/admission.rs,42,raw_panel_indices_and_duplicate_members_are_rejected,raw_panel_indices,panel alone is vague; raw panel indices names the rejected input
+apps/panels/tests/analyses.rs,8,whole_class_solutions_have_matrix_witnesses,class_witnesses,Whole-class solutions have matrix witnesses; names the check.
+apps/panels/tests/cli.rs,35,analysis_arguments_fail_before_computation,analysis_arguments,Analysis arguments fail before computation; names the input.
+apps/panels/tests/cli.rs,54,versioned_pipeline_on_the_example_basket,versioned_basket_pipeline,Name the distinguishing test case and keep its full assertion in a comment.
+apps/panels/tests/cli.rs,86,legacy_instance_gives_a_versioned_solution,legacy_solution_version,Name the distinguishing test case and keep its full assertion in a comment.
+apps/panels/tests/cli.rs,102,reads_shell_redirected_json,redirected_json,Reads shell-redirected JSON in each encoding.
+apps/panels/tests/cli.rs,116,input_errors_exit_2_with_a_message,input_errors,Input errors exit 2 with a message; names the errors.
+apps/panels/tests/cli.rs,148,invalid_basket_csv_is_rejected,invalid_basket_csv,Name the distinguishing test case and keep its full assertion in a comment.
+apps/panels/tests/cli.rs,159,verify_fails_for_invalid_or_incomplete_families,verify_invalid,Verify fails for invalid or incomplete families.
+apps/panels/tests/cli.rs,185,data_override_is_used_and_staleness_reported,data_override,Data override is used and staleness is reported.
+apps/panels/tests/cli.rs,204,snapshot_option_selects_a_manifest_workbook,snapshot_option,Snapshot option selects a manifest workbook.
+apps/panels/tests/cli.rs,218,schema_is_the_published_one,schema_published,Schema output is the published one; bare published is vague.
+apps/panels/tests/cli.rs,227,verifier_rejects_malformed_members_and_false_count_claims,verifier_claims,Verifier rejects malformed members and false count claims.
+apps/panels/tests/cli.rs,264,bench_never_overwrites_a_saved_campaign,bench_saved_campaign,overwrites is a verb; bench saved campaign names the protected file
+apps/panels/tests/data.rs,32,snapshot_hash_matches_manifest,snapshot_manifest_hash,Name the distinguishing test case and keep its full assertion in a comment.
+apps/panels/tests/data.rs,39,every_snapshot_matches_its_manifest_entry,snapshot_manifest,Every snapshot matches its manifest entry; names both.
+apps/panels/tests/data.rs,49,change_reads_backups_gained_and_lost,change_backups,Change reads backups gained and lost; names the operation.
+apps/panels/tests/data.rs,81,reader_on_frozen_snapshot,frozen_snapshot,Name the distinguishing test case and keep its full assertion in a comment.
+apps/panels/tests/data.rs,91,multiline_cells_split_and_tokens_normalised,multiline_cells,Multiline cells split and tokens are normalised.
+apps/panels/tests/data.rs,100,repeated_rows_merge_and_name_collisions_stay_distinct,repeated_rows,Repeated rows merge and name collisions stay distinct.
+apps/panels/tests/data.rs,116,missing_fields_are_reported_not_dropped_silently,missing_fields,"Missing fields are reported, not dropped silently."
+apps/panels/tests/data.rs,125,zip_codes_padded_and_staleness,zip_padding_and_staleness,Distinguish zip padding and staleness from sibling cases in the runner.
+apps/panels/tests/data.rs,133,rules_classify_each_vocabulary,rule_vocabulary,Rules classify each vocabulary; names the classification.
+apps/panels/tests/data.rs,143,mappings_split_double_codes_and_mark_broad,double_codes,Double-code mapping tokens split into two strict entries; split is vague
+apps/panels/tests/data.rs,153,every_snapshot_token_has_an_entry_and_one_merged_image,token_entries,Every snapshot token has a valid entry and merged image; token is vague
+apps/panels/tests/data.rs,167,multi_product_tokens_reach_both_products,multi_product,Multi-product tokens reach both products.
+apps/panels/tests/data.rs,199,no_snapshot_token_holds_two_codes_unsplit,unsplit_codes,No snapshot token holds two codes unsplit; names the check.
+apps/panels/tests/data.rs,228,gaps_on_the_campaign_seed,campaign_seed_gaps,Name the distinguishing test case and keep its full assertion in a comment.
+apps/panels/tests/entities.rs,29,entity_groups_close_identity_and_owner_edges_transitively,entity_groups,Entity groups close identity and owner edges transitively.
+apps/panels/tests/entities.rs,44,same_pairs_merge_but_site_pairs_remain_distinct_in_the_identity_variant,pair_merge,Same pairs merge; site pairs stay distinct in the identity variant.
+apps/panels/tests/entities.rs,67,owner_scenario_has_an_explicit_infeasibility_certificate,owner_infeasible,Owner scenario yields an explicit infeasibility certificate.
+apps/panels/tests/entities.rs,88,malformed_short_identity_row_is_rejected,identity_row,Malformed short identity row is rejected.
+apps/panels/tests/entities.rs,100,identity_candidate_without_evidence_is_rejected,identity_evidence,Identity candidate without evidence is rejected; names the rule.
+apps/panels/tests/entities.rs,112,frozen_default_snapshot_identity_and_owner_catalogs_validate,frozen_catalogs,Frozen default identity and owner catalogs validate.
+apps/panels/tests/entities.rs,126,missing_award_amount_is_an_error,award_amount,Award with missing amount is an error; award alone names no behaviour
+apps/panels/tests/parity.rs,25,comparator_detects_planted_differences,planted_differences,Comparator detects planted differences; names the test subject.
+apps/panels/tests/parity.rs,87,python_random_and_baskets,python_random_baskets,Keep the distinguishing subject python random baskets visible in runner output.
+apps/panels/tests/parity.rs,123,suite_seed1_instances,seed1_suite,Seed-1 suite instances match the captured reference.
+apps/panels/tests/publication_parity.rs,9,publication_matches_the_shared_copy,published_copy,Name the distinguishing test case and keep its full assertion in a comment.
+apps/panels/tests/routes.rs,51,empty_basket_has_only_the_empty_panel,empty_basket,Empty basket has only the empty panel.
+apps/panels/tests/routes.rs,58,empty_edge_is_infeasible_with_witness,empty_edge,"Empty edge is infeasible, with its witness."
+apps/panels/tests/routes.rs,68,single_supplier_product_is_essential_and_kills_resilience,single_supplier,Single supplier product is essential and removes resilience.
+apps/panels/tests/routes.rs,79,duplicate_and_superset_edges_leave_tr_unchanged,duplicate_edges,Duplicate and superset edges leave the transversal unchanged.
+apps/panels/tests/routes.rs,86,identical_signatures_both_needed_for_resilience,identical_signatures,Identical signatures are both needed for resilience.
+apps/panels/tests/routes.rs,153,random_agreement_certificates_and_permutation_invariance,random_permutation,Random agreement certificates and permutation invariance.
+apps/panels/tests/routes.rs,172,random_agreement_with_correlated_scenarios_and_k,correlated_scenarios_and_k,Name the distinguishing test case and keep its full assertion in a comment.
+apps/panels/tests/routes.rs,185,signature_classes_break_on_scenario_membership,signature_classes,Signature classes break on scenario membership; names the subject.
+apps/panels/tests/routes.rs,197,stats_count_edges_before_superset_reduction,superset_reduction,Stats count edges before superset reduction.
+apps/panels/tests/routes.rs,204,completeness_rejects_invalid_families,invalid_families,Completeness rejects invalid families; bare completeness is vague.
+apps/panels/tests/routes.rs,222,timeout_is_partial_and_every_returned_panel_is_certified,timeout_partial,Timeout is partial and every returned panel is certified.
+apps/panels/tests/routes.rs,236,cap_stops_a_stream_and_berge_counts_exactly,stream_cap,Cap stops a stream; berge counts exactly in the same test.
+apps/panels/tests/routes.rs,247,a_failed_route_is_an_error_not_a_censored_timeout,failed_route,"A failed route is an error, not a censored timeout."
+apps/panels/tests/routes.rs,257,berge_working_set_limit_is_reported_as_memory,berge_memory,Berge working-set limit is reported as memory.
+apps/panels/tests/site.rs,34,saved_minima_and_matrix_certificates,saved_minima,Saved minima and matrix certificates are checked.
+apps/panels/tests/site.rs,54,saved_reports_rebuild_without_changes,report_rebuild,Name the distinguishing test case and keep its full assertion in a comment.
+apps/panels/tests/site.rs,67,published_cases_have_matrix_certificates_and_exhaustion,published_cases,Published cases have matrix certificates and exhaustion.
+apps/panels/tests/site.rs,103,published_data_matches_files_source_and_campaign,published_sources,"Published data matches its files, source and campaign."
+apps/panels/tests/site.rs,132,evidence_keeps_every_record_and_honest_partial_counts,evidence_records,Evidence keeps every record and honest partial counts.
+apps/portfolio/src/bd/tests.rs,11,nonfinite_fields_are_null_and_bad_keys_refused,nonfinite_fields,Nonfinite fields are null and bad keys are refused.
+apps/portfolio/src/bd/tests.rs,23,damaged_or_mismatched_bundles_are_not_admitted,bundle_mismatch,Damaged or mismatched bundles are not admitted.
+apps/portfolio/src/bd/tests.rs,39,payload_damage_and_inconsistent_certificates_are_rejected,payload_damage,Payload damage and inconsistent certificates are rejected.
+apps/portfolio/src/bd/tests.rs,73,writer_conflict_preserves_the_previous_file,writer_conflict,A writer conflict preserves the previous file.
+apps/portfolio/src/bd/tests.rs,88,admitted_shapes_cover_limited_producer_results,admitted_shapes,Admitted shapes cover limited producer results.
+apps/portfolio/src/bd/tests.rs,130,pinned_panel_baseline_records_pass_result_admission,pinned_baseline,Pinned panel baseline records pass result admission.
+apps/portfolio/src/bd/tests.rs,146,finance_changes_invalidate_the_portfolio_digest,finance_digest,Finance changes invalidate the portfolio digest.
+apps/portfolio/src/bd/tests.rs,162,source_digest_tracks_the_tree,source_digest,Source digest tracks the tree; names the digest.
+apps/portfolio/src/bench.rs,475,python_style_scientific_notation,python_notation,Python-style scientific notation formatting; python alone loses the notation subject
+apps/portfolio/src/bench.rs,485,case_keys_are_unique_and_inputs_pinned,case_keys,Bare keys is vague; test checks case key uniqueness and pinned inputs.
+apps/portfolio/src/bs.rs,96,draw_of_all_stocks_is_the_market,market_draw,Name the distinguishing test case and keep its full assertion in a comment.
+apps/portfolio/src/bs.rs,110,bad_returns_and_shapes_are_rejected,bad_returns,Rejects bad returns and wrong shapes; shape-rejection half is dropped
+apps/portfolio/src/crt.rs,199,crossed_and_unproved_certificates_are_refused,invalid_certificates,Name the distinguishing test case and keep its full assertion in a comment.
+apps/portfolio/src/crt.rs,211,invalid_limits_are_rejected,invalid_limits,Name the distinguishing test case and keep its full assertion in a comment.
+apps/portfolio/src/data.rs,535,orlib_pins_and_shapes,orlib_shapes,Bare shapes is vague; test checks orlib portfolio shapes and pins.
+apps/portfolio/src/data.rs,548,trailing_indtrack_series_refused_unless_asked,trailing_series,Trailing indtrack series refused unless asked; asked alone is meaningless
+apps/portfolio/src/data.rs,577,crsp_missing_stays_missing_and_extra_field_refused,crsp_missing_and_extra,Name the distinguishing test case and keep its full assertion in a comment.
+apps/portfolio/src/data.rs,604,french_rf_parser,french_rf,Bare parser drops subject; test parses French rf CSV files.
+apps/portfolio/src/data.rs,619,failed_rf_acceptance_preserves_the_previous_input,rf_acceptance,Failed risk-free acceptance keeps the previous input; acceptance alone is vague
+apps/portfolio/src/learn.rs,250,industry_block_units_and_invalid_rows,industry_units,Bare units is vague; test covers industry block unit conversion and invalid rows.
+apps/portfolio/src/learn.rs,268,adaptation_uses_only_prior_realized_returns,adaptation,Names the adaptation concept; comment states the prior-returns claim.
+apps/portfolio/src/learn.rs,287,drifted_turnover_and_path_statistics,drift_turnover,"Bare drifted is an adjective; test checks drift turnover, also summary stats."
+apps/portfolio/src/learn.rs,297,accepted_incumbent_keeps_the_point_and_recomputes_mad,incumbent_point,Bare point is vague; test checks accepted incumbent allocation and deviation.
+apps/portfolio/src/lp.rs,126,milp_is_read_back,milp,Names the MILP solve read back; the optimum and bound claim is in the comment
+apps/portfolio/src/lp.rs,136,small_objective_scale_is_solved_to_the_requested_gap,scale_gap,Bare solved is vague; test covers small objective scale and requested gap.
+apps/portfolio/src/lp.rs,159,infeasibility_is_read_back_with_presolve_off,presolve_off_infeasibility,Name the distinguishing test case and keep its full assertion in a comment.
+apps/portfolio/src/lp.rs,169,zero_deadline_starts_no_solve,zero_deadline,Name the distinguishing test case and keep its full assertion in a comment.
+apps/portfolio/src/main.rs,258,unknown_flags_fail_before_execution,unknown_flags,Bare fail is vague; test checks unknown flags fail before execution.
+apps/portfolio/src/ml.rs,118,pins_cover_the_cases,ml_pins,Bare cover is vague; test checks ML pins cover all cases.
+apps/portfolio/src/ml.rs,126,classical050_agrees_with_the_library,classical050,Names the classical050 instance; comment states the agreement claim.
+apps/portfolio/src/mv.rs,235,perspective_split_of_singular_covariance_is_zero,singular_perspective_split,Name the distinguishing test case and keep its full assertion in a comment.
+apps/portfolio/src/mv.rs,247,zero_deadline_starts_no_solve,zero_deadline,Name the distinguishing test case and keep its full assertion in a comment.
+apps/portfolio/src/mv.rs,256,indefinite_covariance_is_rejected,indefinite_covariance,Bare indefinite is an adjective; test rejects an indefinite covariance matrix.
+apps/portfolio/src/oos.rs,292,repair_that_breaks_the_return_floor_is_rejected,repair_return_floor,Name the distinguishing test case and keep its full assertion in a comment.
+apps/portfolio/src/panel.rs,411,a_full_panel_cannot_remap_selected_asset_identity,panel_remap,Bare remap drops subject; test checks full panel cannot remap asset identity.
+apps/portfolio/src/panel.rs,420,weights_without_a_certified_incumbent_are_unavailable,certified_weights,Weights lacking a certified incumbent are unavailable; certified alone is an adjective
+apps/portfolio/src/panel.rs,466,hold_moves_delisted_proceeds_to_cash,delisting_cash,Name the distinguishing test case and keep its full assertion in a comment.
+apps/portfolio/src/panel.rs,474,missing_return_in_the_delisting_month_is_a_total_loss,missing_delisting_return,Name the distinguishing test case and keep its full assertion in a comment.
+apps/portfolio/src/panel.rs,483,missing_return_while_listed_is_refused,missing_listed_return,Name the distinguishing test case and keep its full assertion in a comment.
+apps/portfolio/src/panel.rs,492,cutoff_hides_future_entrant_and_delisted_name_cannot_be_bought,cutoff_future,Cutoff hides future entrants and delisted names; future alone is vague
+apps/portfolio/src/panel.rs,529,missing_calendar_month_is_rejected,missing_month,Bare calendar is vague; test rejects a panel with a missing month.
+apps/portfolio/src/panel.rs,538,missing_selection_dates_remain_in_the_sample,missing_selection_dates,Name the distinguishing test case and keep its full assertion in a comment.
+apps/portfolio/src/panel.rs,558,invalid_selection_never_indexes_the_panel,invalid_selection,Bare indexes is a wrong verb; test checks invalid selections are unavailable.
+apps/portfolio/src/panel.rs,580,cutoff_columns_map_back_to_the_holding_panel,cutoff_columns,Bare back is vague; test maps cutoff columns back to the holding panel.
+apps/portfolio/src/x.rs,155,exact_cardinality_admits_zero_weight_with_zero_floor,zero_floor_cardinality,Name the distinguishing test case and keep its full assertion in a comment.
+apps/portfolio/src/x.rs,163,bad_parameters_and_points_are_refused,bad_parameters,Bare params is vague; test refuses bad parameters and NaN points.
+apps/portfolio/tests/boundaries.rs,13,every_formulation_rejects_a_different_asset_universe_before_solving,asset_universe,Bare formulation is vague; test rejects a different asset universe before solving.
+apps/portfolio/tests/boundaries.rs,26,integer_ir_is_solved_faithfully_or_rejected,integer_solve,Bare int is vague; test checks integer solves are faithful or rejected.
+apps/portfolio/tests/models.rs,24,g1_frontier_certificates_and_the_published_discrepancy,g1,"Paper label matching siblings f2, f3, g2; comment states the claim."
+apps/portfolio/tests/models.rs,54,g1_scip_route_at_k_equal_n,g1_scip,Bare scip is vague; test checks G1 SCIP route at K equal N.
+apps/portfolio/tests/models.rs,68,f1_equals_f1p_and_lies_in_x,f1p,Notation matches the f1p function under test; comment states F1 equals f1p.
+apps/portfolio/tests/models.rs,86,g2_scip_against_pinned_cutting_plane_values,g2,Paper label matching g1; comment states the pinned cutting-plane claim.
+apps/portfolio/tests/models.rs,111,f2_deviation_recomputed,f2,Paper label matching siblings; comment states the deviation claim.
+apps/portfolio/tests/models.rs,130,f3_cvar_identity,f3,Paper label matching siblings f2 and f4; comment states the CVaR identity.
+apps/portfolio/tests/models.rs,143,f4_stages_and_regression_identity,f4,Paper label matching siblings; comment states stages and regression identity.
+apps/portfolio/tests/models.rs,159,f5_dual_bound_against_pinned_lattice,f5_lattice_bound,Name the distinguishing test case and keep its full assertion in a comment.
+apps/portfolio/tests/oos.rs,21,strategies_reproduce_the_pinned_paths,pinned_paths,Bare strategies names no behaviour; test checks pinned path reproduction.
+apps/portfolio/tests/oos.rs,52,eval_counts_the_underperformance_shares_on_the_fixture,underperformance,"Underperformance shares counted on the fixture; eval names the module, not the claim"
+apps/power/src/lp.rs,300,prices_follow_handles_when_an_equality_is_appended,appended_equality,Bare follow is vague; test checks prices after an equality is appended.
+apps/power/src/lp.rs,313,free_column_dual_is_equality,free_column_dual,Dual of a free column is the equality dual; bare free is vague.
+apps/power/src/lp.rs,323,integer_certificate_and_failure,integer_certificate,Integer certificate and infeasibility failure; int is an abbreviation.
+apps/power/src/lp.rs,334,unbounded_outcome_is_distinct_from_a_solver_fault,unbounded_vs_solver_fault,Name the distinguishing test case and keep its full assertion in a comment.
+apps/power/src/lp.rs,342,failed_face_selection_cannot_satisfy_payment_policy,failed_face_payment,Failed face selection cannot satisfy payment; bare satisfy is a vague verb.
+apps/power/src/lp.rs,354,large_balance_sets_are_priced_by_probe_without_the_walk,probe_selection,Keep the distinguishing subject probe selection visible in runner output.
+apps/power/src/network.rs,104,mixed_dc_and_transfer_lines_clear_and_certify,mixed_lines,Bare dc is an abbreviation; test clears mixed DC and transfer lines.
+apps/power/src/pricing.rs,141,negative_energy_cost_keeps_hull_output_bounded,negative_cost,Negative energy cost keeps hull output bounded; bare negative is vague.
+apps/power/src/pricing.rs,150,forced_initial_loss_is_not_make_whole,forced_loss,Forced initial loss is not make-whole; bare forced omits the loss.
+apps/power/src/pricing.rs,162,hull_is_certified_at_initial_on_and_down_states,hull_initial_states,Hull certified at initial on and down states; bare hull omits them. Exceeds two words.
+apps/power/src/study.rs,81,adaptive_samples_preserve_input_and_match_direct_solves,adaptive_samples,Bare adaptive is an adjective; test checks samples match direct solves.
+apps/power/src/unit.rs,246,auxiliary_column_is_not_a_commitment_variable,auxiliary_column,Auxiliary column is not a commitment variable; bare auxiliary is vague.
+apps/power/src/unit.rs,256,trajectory_fixes_schedule_and_respects_minimum_up_time,trajectory_min_up,Trajectory fixes schedule and minimum up time; bare respects is a verb.
+apps/power/tests/boundaries.rs,17,malformed_prices_and_caps_fail_before_numerical_work,prices_caps,Bare malformed is vague; test covers malformed prices and caps.
+apps/power/tests/boundaries.rs,37,fixed_schedule_requires_binary_finite_complete_commitment,fixed_schedule,"Fixed schedule must be binary, finite and complete; keeps the subject."
+apps/power/tests/boundaries.rs,46,clearing_cannot_be_reused_after_market_changes,stale_clearing,Name the distinguishing test case and keep its full assertion in a comment.
+apps/power/tests/boundaries.rs,57,finite_prices_respect_weak_duality_on_a_price_grid,weak_duality,Finite prices respect weak duality on a grid; bare finite omits the claim.
+apps/power/tests/boundaries.rs,70,invalid_market_shapes_are_rejected,market_shapes,Invalid market shapes are rejected; bare shapes omits the subject.
+apps/power/tests/cli.rs,8,builtin_case_file_and_stdin_agree,builtin_stdin,Bare builtin is vague; test checks case file and stdin agree.
+apps/power/tests/cli.rs,37,invalid_input_is_an_error_without_a_result,invalid_input,Invalid input gives an error with no result; bare error names no subject.
+apps/power/tests/cli.rs,61,case_3_reproduces_the_published_prices_and_uplift,case_3_published,Case 3 reproduces published prices and uplift; bare reproduces omits the case.
+apps/power/tests/cli.rs,80,above_24_balance_rows_are_priced_by_probe_without_warning,balance_rows,Bare balance is vague; test covers above-24 balance rows priced by probe.
+apps/power/tests/enumeration.rs,66,commitment_cost_matches_enumeration,enumerated_commitment_cost,Name the distinguishing test case and keep its full assertion in a comment.
+apps/power/tests/parity.rs,49,baseline_values_and_payments_match,baseline_match,Baseline values and payments match the fixture; bare baseline omits the match.
+apps/power/tests/parity.rs,129,parity_comparator_rejects_a_known_bad_pair,parity_bad_pair,"The comparator rejects a known bad pair; bare parity names the tool, not the test."
+apps/roads/scripts/test_page.py,15,test_page_data_is_current_and_has_no_archived_tracks,test_page_data,Names the current page data with no archived tracks; bare 'page' is vague.
+apps/roads/scripts/test_page.py,23,test_missing_scale_is_pending_without_borrowing_traffic_timings,test_missing_scale,Names the pending-scale claim when scale is missing; bare 'scale' is vague.
+apps/roads/scripts/test_page.py,32,test_legacy_mixed_answer_timings_do_not_enter_the_ranking,test_legacy_mixed,Names rejection of legacy mixed-contract timings; bare 'legacy' is vague.
+apps/roads/scripts/test_page.py,49,test_committed_boundaries_recompute_and_a_changed_number_fails,test_committed_boundaries,Names committed boundaries recomputed and a changed number failing.
+apps/roads/scripts/test_roads.py,28,test_layout_direction_weight_and_fallback,test_layout,Subject is the binary layout; distinct from sibling test_validation.
+apps/roads/scripts/test_roads.py,61,test_missing_default_speed_is_rejected,test_missing_speed,Names rejection of a missing default speed; bare 'speed' is vague.
+apps/roads/scripts/test_scale.py,58,test_slope_recovers_an_exact_power_law,test_power_law,Names recovery of an exact power law; bare 'slope' is vague beside test_curve.
+apps/roads/scripts/test_scale.py,66,test_curve_averages_each_f_and_the_dataset_transitions,test_curve,Names the averaged curve subject; comment states per-f averaging and transitions.
+apps/roads/scripts/test_scale.py,99,test_crossing_interpolates_in_log_f,test_crossing_log,Names crossing interpolation in log f; bare 'log' is vague.
+apps/roads/scripts/test_scale.py,109,test_kstar_is_the_switch_into_cch_among_the_base_engines,test_kstar,K* is the domain notation; the switch claim is in the comments.
+apps/roads/scripts/test_scale.py,125,test_memory_is_absolute_process_peak_even_when_baseline_pages_are_reused,test_peak_memory,Names absolute process peak memory; bare 'memory' is vague.
+apps/roads/scripts/test_scale.py,133,test_update_cost_is_the_mean_over_passes,test_update_mean,Names update cost as the mean over passes; bare 'cost' is vague.
+apps/roads/scripts/test_scale.py,145,test_shards_cannot_mix_path_and_legacy_contracts,test_shard_contracts,Names rejection of mixed timing contracts across shards.
+apps/roads/scripts/test_scale.py,152,test_duplicated_memory_rows_are_rejected,test_duplicate_memory,Names rejection of duplicated memory rows; bare 'rows' is vague.
+apps/roads/scripts/test_scale.py,159,test_routingkit_rejects_a_duplicate_in_place_of_a_missing_slot,test_routingkit_duplicate,Names rejection of a duplicate in place of a missing slot; bare 'place' is opaque.
+apps/roads/scripts/test_scale.py,190,test_complete_rows_pass_and_a_missing_slot_fails,test_missing_slot,Names the failure on a missing slot; bare 'slot' is vague.
+apps/roads/scripts/test_scale.py,196,test_a_wrong_answer_fails,test_wrong_answer,Names failure on a wrong answer; bare 'wrong' is vague.
+apps/roads/scripts/test_scale.py,203,test_plan_covers_every_pass_and_slot_once_per_size,test_plan,Names the plan subject; asserts pass and slot coverage per size.
+apps/roads/scripts/test_scale.py,217,test_ch_resume_runs_only_missing_ch_and_preserves_the_workload,test_ch_resume,Names ch resume running only missing ch; bare 'ch' is vague.
+apps/roads/scripts/test_scale.py,229,test_induce_keeps_matched_nodes_and_edges_between_them,test_induce,Induce is the operation name; the matched-nodes claim is in the comment.
+apps/roads/scripts/test_scale.py,246,test_every_size_is_present,test_sizes_present,Names presence of every size in the committed rows; bare 'size' is vague.
+apps/roads/scripts/test_scale.py,250,test_kstar_recomputes_from_engine_rows,test_kstar_recompute,Names K* recomputed from engine rows; keeps the K* subject.
+apps/roads/scripts/test_scale.py,262,test_growth_exponents_recompute_from_engine_rows,test_growth_exponents,Names growth exponents recomputed from engine rows; bare 'growth' is vague.
+apps/roads/scripts/test_scale.py,272,test_partial_crossover_recomputes_from_update_rows,test_partial_crossover,Names partial crossover recomputed from update rows; bare 'partial' is vague.
+apps/roads/scripts/test_scale.py,283,test_provenance_and_licence,test_provenance,Bare test_licence drops provenance; test checks licence and file hashes.
+apps/roads/scripts/test_traffic.py,56,test_switches_follow_the_lower_envelope,test_envelope_switches,Names switches along the lower envelope; bare 'follow' is vague.
+apps/roads/scripts/test_traffic.py,69,test_dominated_engine_never_appears,test_dominated_engine,Names the dominated-engine exclusion; bare 'engine' is vague.
+apps/roads/scripts/test_traffic.py,74,test_breakeven_uses_daily_core_hours,test_breakeven_daily,Names breakeven on daily core hours; bare 'daily' is vague.
+apps/roads/scripts/test_traffic.py,91,test_zero_on_the_diagonal_and_positive_when_stale,test_stale_regret,Names zero diagonal and positive regret when stale; bare 'stale' is vague.
+apps/roads/scripts/test_traffic.py,106,test_validate_rejects_a_stale_path_below_the_optimum,test_stale_path,Names validate rejecting a stale path below the optimum; bare 'path' is vague.
+apps/roads/scripts/test_traffic.py,113,test_validate_rejects_a_missing_slot,test_missing_slot,Names validate rejecting a missing slot; bare 'slot' is vague.
+apps/roads/scripts/test_traffic.py,119,test_summarize_keeps_only_source_and_all_request_regret,test_summarize_source,Names the summary that keeps source and all-request regret rows.
+apps/roads/scripts/test_traffic.py,141,test_nine_regions_have_only_sources_and_all_request_regret,test_nine_regions,Names the nine-region source and regret rows; bare 'nine' is vague.
+apps/roads/scripts/test_traffic.py,156,test_regret_is_nonnegative_and_rows_carry_provenance,test_regret_provenance,Names nonnegative regret and row provenance; bare 'regret' is vague.
+apps/roads/src/cch.rs,636,distances_and_paths_match_dijkstra_under_two_metrics,cch_dijkstra,Bare metrics is a vague noun; test matches CCH distances and paths to Dijkstra.
+apps/roads/src/partition.rs,256,blocking_flow_cuts_match_exhaustive_separators,blocking_flow_cuts,Names the blocking-flow cut claim; bare 'separators' is vague.
+apps/roads/src/road.rs,153,metric_preserves_native_costs_and_rounds_with_a_positive_floor,metric_scaling,Names scaling of native costs with floor rounding; bare 'costs' is vague.
+apps/roads/src/road.rs,165,metrics_align_with_the_road_arcs_and_reject_bad_files,metrics_align,Bare align is a verb; test checks metrics align with road arcs and reject bad files.
+apps/roads/tests/ch.rs,38,all_pairs_on_positive_integer_graphs,positive_integer_pairs,Names all pairs on positive integer graphs; bare 'pairs' omits the graph class.
+apps/roads/tests/ch.rs,59,self_distance_and_trailing_isolates,self_distance_isolates,Names self distance and trailing isolated nodes; bare 'distance' is vague.
+apps/roads/tests/ch.rs,81,rejects_zero_fractional_and_unsafe_weights,rejects_bad_weights,"Names rejection of zero, fractional and unsafe weights; bare 'fractional' is vague."
+apps/roads/tests/graph.rs,42,dijkstra_matches_relaxation,dijkstra_relaxation,Name the distinguishing test case and keep its full assertion in a comment.
+apps/roads/tests/graph.rs,59,check_rejects_wrong_trees,check_rejects_trees,Names check rejecting wrong trees; bare 'wrong' is vague.
+apps/roads/tests/query.rs,59,all_pairs_on_deterministic_directed_graphs,deterministic_directed_pairs,Names all pairs on deterministic directed graphs; bare 'pairs' is vague.
+apps/roads/tests/query.rs,80,continues_after_an_expensive_first_meeting,first_meeting,Bare continues is a verb; test checks search past an expensive first meeting.
+apps/roads/tests/query.rs,90,noninteger_weights_and_reuse_after_unreachable_query,noninteger_weights,Names noninteger weights; reuse after an unreachable query is in the comment.
+apps/roads/tests/road.rs,20,validates_every_binary_entry_path,binary_validation,Keep the distinguishing subject binary validation visible in runner output.
+apps/roads/tests/traffic.rs,36,fixed_preparation_answers_every_metric_exactly,fixed_order,Bare preparation is vague; test checks fixed-order CH answers every metric.
+apps/roads/tests/traffic.rs,68,tree_paths_price_to_the_tree_distance_on_their_own_metric,tree_paths,Bare paths is vague; test prices tree paths to tree distance.
+apps/roads/tests/traffic.rs,100,partial_parallel_and_full_customization_give_identical_weights,parallel_customization,Names identical weights from parallel and partial customization.
+apps/roads/tests/traffic.rs,128,partial_update_at_the_top_of_the_elimination_tree_is_exact,top_elimination_update,Names the exact partial update at the top of the elimination tree.
+apps/roads/tests/traffic.rs,152,multilevel_overlays_answer_every_metric_exactly,multilevel_overlay,Bare answer is vague; test checks multilevel overlays answer every metric.
+apps/supply/crates/sc-data/src/config.rs,66,absent_defaults_differ_from_invalid_present_values,absent_defaults,Bare defaults is vague; test separates absent defaults from invalid present values.
+apps/supply/crates/sc-data/src/lib.rs,371,cp1252_preserves_source_punctuation_and_rejects_undefined_bytes,cp1252_decode,Bare punctuation is vague; test covers cp1252 decode and undefined bytes.
+apps/supply/crates/sc-data/src/lib.rs,381,python_csv_scalar_spelling,python_csv,Bare python is vague; test checks Python csv scalar spelling.
+apps/supply/crates/sc-data/src/network.rs,813,compensated_sum_retains_small_term,compensated_sum,Bare compensated is an adjective; test checks sum retains a small term.
+apps/supply/crates/sc-model/src/lib.rs,891,primal_theta_plus_2e7_with_dual_theta_minus_8e7_is_refused,boundary_refused,Bare minus names no behaviour; test refuses unresolved primal and dual boundary states.
+apps/supply/crates/sc-model/src/lib.rs,907,faults_are_errors_not_verdicts,faults,"Names the solver-fault subject; comment states faults are errors, not verdicts."
+apps/supply/crates/sc-site/src/lib.rs,49,clean_requires_the_producers_empty_path_list,clean_stamp,Old name producers is misleading; test checks the clean stamp dirty list.
+apps/supply/crates/sc-site/src/lib.rs,926,recovered_coordinates_join_witnesses_instead_of_enumeration_order,witness_join,"Bare recovered is vague; test joins coordinates to witnesses, not enumeration order."
+apps/supply/crates/sc-site/src/lib.rs,940,presentation_rounding_preserves_integer_and_zero_semantics,rounding_integer_zero,Presentation rounding keeps integer and zero semantics; three words needed.
+apps/supply/crates/supply/src/publication.rs,223,one_writer_and_write_once_runs,write_once_runs,Name the distinguishing test case and keep its full assertion in a comment.
+apps/supply/crates/supply/src/publication.rs,234,an_unpublished_failed_producer_keeps_the_previous_generation,producer_rollback,Name the distinguishing test case and keep its full assertion in a comment.
+apps/supply/crates/supply/src/publication.rs,245,next_writer_recovers_an_interrupted_projection,projection_recovery,Name the distinguishing test case and keep its full assertion in a comment.
+apps/supply/crates/supply/tests/publication_parity.rs,9,publication_matches_the_shared_copy,published_copy,Name the distinguishing test case and keep its full assertion in a comment.
+apps/supply/tests/test_context.py,29,test_source_values_and_units,test_source_values,Bare test_source is vague; test checks source values and units.
+apps/supply/tests/test_context.py,40,test_withheld_is_missing_and_dash_is_zero,test_withheld_dash,Bare test_dash is vague; test covers withheld as missing and dash as zero.
+apps/supply/tests/test_context.py,55,test_full_scope_and_flags,test_scope,Names full scope coverage; asserts production and summary counts and flags.
+apps/supply/tests/test_context.py,68,test_named_concentration_does_not_rank_other_countries,test_named_share,Bare test_rank is misleading; test checks named concentration excludes other countries.
+apps/supply/tests/test_context.py,83,test_iea_coordinates_not_mine_shares,test_iea,Names the IEA refining dataset; asserts its shares and no country field.
+apps/supply/tests/test_context.py,95,test_offline_hash_verification,test_offline_hash,Bare test_offline drops the hash check; test verifies source hash mismatch.
+apps/supply/tests/test_context.py,102,test_deterministic_artifacts_and_complete_download,test_deterministic_download,Name the distinguishing test case and keep its full assertion in a comment.
+apps/supply/tests/test_cuts.py,31,test_shared_sweep_returns_sparse_cuts_and_certificates,test_sweep_sparse,Bare shared is an adjective; test checks sweep returns sparse cuts and certificates.
+apps/supply/tests/test_cuts.py,44,test_absent_input_is_not_free_material,test_absent_input,Bare free is vague; test checks absent input is not free material.
+apps/supply/tests/test_cuts.py,53,test_dual_bound_at_converging_paths,test_dual_bound,Phi equals dual bound across converging path demands.
+apps/supply/tests/test_cuts.py,65,test_invalid_product_cycle,test_product_cycle,Bare product is vague; 3 words keep the invalid cycle subject.
+apps/supply/tests/test_cuts.py,79,test_aggregation_preserves_recourse_without_inventory,test_inventory_free_recourse,Name the distinguishing test case and keep its full assertion in a comment.
+apps/supply/tests/test_cuts.py,88,test_near_boundary_cut_is_not_lost,test_near_boundary,Bare cut is vague; test checks a near-boundary cut is not lost.
+apps/supply/tests/test_cuts.py,95,test_lattice_equals_brute,test_exhaustive_lattice,Name the distinguishing test case and keep its full assertion in a comment.
+apps/supply/tests/test_cuts.py,113,test_lattice_equals_brute_deep,test_deep_lattice_brute,Keep the distinguishing subject deep lattice brute visible in runner output.
+apps/supply/tests/test_cuts.py,134,test_non_optimal_worst_state_is_incomplete,test_worst_numerical,Numerical worst state makes enumeration incomplete; optimal was misleading.
+apps/supply/tests/test_cuts.py,177,test_crafted_boundary_state_is_refused,test_boundary_state,Bare crafted is vague; test refuses a crafted boundary state.
+apps/supply/tests/test_cuts.py,189,test_solver_outcomes_are_values,test_solver_outcomes,Bare solver is vague; test checks solver outcomes map to status values.
+apps/supply/tests/test_cuts.py,200,test_certificate_requires_dual_residual_and_status,test_certificate_status,"Bare status is vague; test checks certificate needs dual, residual and status."
+apps/supply/tests/test_cuts.py,213,test_certificate_predecessor_status_is_a_value,test_predecessor_status,Name the distinguishing test case and keep its full assertion in a comment.
+apps/supply/tests/test_cuts.py,222,test_runner_exits_on_blocked_sampler,test_blocked_sampler,Bare runner is vague; test checks runner exits on a blocked sampler.
+apps/supply/tests/test_fetch.py,7,test_raw_bytes_survive_git_conversion,test_raw_bytes,Bare bytes is vague; test checks raw bytes survive git CRLF conversion.
+apps/supply/tests/test_history.py,10,test_distinct_years_and_original_selected_bytes,test_selected_bytes,Selected archive bytes and member hashes per year.
+apps/supply/tests/test_native_data.py,31,test_comparator_rejects_missing_extra_and_changed_values,test_comparator_mismatches,Name the distinguishing test case and keep its full assertion in a comment.
+apps/supply/tests/test_native_data.py,41,test_native_context_values,test_native_context,Native context output matches the Python build.
+apps/supply/tests/test_native_data.py,52,test_native_network_supplement_and_no_ncm,test_native_network,Native network supplement matches the Python build.
+apps/supply/tests/test_native_data.py,63,test_source_verification_rejects_tampered_bytes,test_tampered_source,Bare source is vague; test checks tampered source bytes fail verification.
+apps/supply/tests/test_native_data.py,86,test_invalid_network_options_rejected,test_invalid_network,Bare net is an abbreviation; test rejects invalid network options.
+apps/supply/tests/test_native_data.py,92,test_empty_retained_chain_reports_failure,test_empty_chain,Bare chain is vague; test checks an empty retained chain reports failure.
+apps/supply/tests/test_native_model.py,15,test_native_comparator_rejects_wrong_values_and_missing_states,test_comparator_rejects,Bare wrong is vague; test checks comparator rejects wrong values and missing states.
+apps/supply/tests/test_native_model.py,27,test_native_stock_ramp_partial_loss_and_validation,test_stock_ramp,Bare stock is vague; test covers stock ramp partial loss and validation.
+apps/supply/tests/test_native_pipeline.py,63,test_native_risk_matches_python_and_hand_probability,test_native_risk,Native risk matches the Python oracle and hand bounds.
+apps/supply/tests/test_native_pipeline.py,94,test_native_risk_rejects_unmatched_certificates,test_unmatched_risk_certificates,Name the distinguishing test case and keep its full assertion in a comment.
+apps/supply/tests/test_native_pipeline.py,122,test_imported_complete_claim_cannot_replace_exhaustion_evidence,test_imported_claim,Bare claim is vague; test checks imported claim cannot replace exhaustion evidence.
+apps/supply/tests/test_native_pipeline.py,147,test_native_server_get_head_missing_and_traversal,test_native_server,"Owned server GET, HEAD, missing and traversal behaviour."
+apps/supply/tests/test_native_pipeline.py,201,test_native_real_pv_run_manifest_binds_inputs_and_executable,test_pv_manifest,Bare pv names only the sector; test checks the run manifest binds inputs.
+apps/supply/tests/test_native_site.py,14,test_payload_comparator_rejects_changed_missing_and_reordered_leaves,test_payload_comparator,Bare payload is vague; test checks comparator rejects changed and missing leaves.
+apps/supply/tests/test_native_site.py,23,test_native_complete_payload_matches_python,test_payload_python,Bare python is vague; test checks native payload matches the Python payload.
+apps/supply/tests/test_native_site.py,34,test_native_rejects_network_roster_mismatch,test_roster_mismatch,Bare network is vague; test rejects a network roster mismatch.
+apps/supply/tests/test_net.py,34,test_labels_and_conversions,test_labels_conversions,Basis labels and unit conversions; bare labels drops conversions.
+apps/supply/tests/test_net.py,44,test_node_years_exposure,test_node_years,Bare node is vague; test checks node-years exposure and onset rules.
+apps/supply/tests/test_nickel_source.py,15,test_production_replaces_only_matching_metal_at_fixed_reference_demand,test_metal_replace,Bare metal is vague; test checks replacement touches only matching metal.
+apps/supply/tests/test_nickel_source.py,30,test_a_nonmetal_observation_is_not_silently_adopted,test_nonmetal,Bare adopted is a verb; test rejects a nonmetal observation.
+apps/supply/tests/test_nickel_source.py,37,test_duplicate_country_observation_is_rejected,test_duplicate_country,Bare country is vague; test rejects a duplicate country observation.
+apps/supply/tests/test_nickel_source.py,45,test_frozen_observations_match_published_metal_rows,test_frozen_rows,Frozen observations match published metal rows.
+apps/supply/tests/test_nickel_source.py,57,test_unobserved_origins_and_unretained_observations_keep_the_reference_roster,test_reference_roster,Bare origins is vague; test keeps the reference roster for unobserved origins.
+apps/supply/tests/test_recipes.py,17,test_lfp_survives_precursor_loss,test_lfp_precursor,Bare lfp names only the product; test checks LFP survives precursor loss.
+apps/supply/tests/test_recipes.py,27,test_share_bounds_apply_over_the_horizon,test_share_horizon,Bare share is vague; test checks share bounds apply over the horizon.
+apps/supply/tests/test_recipes.py,36,test_recipe_blocks_and_dual_bounds,test_recipe_blocks,Bare recipe is vague; test checks recipe blocks and dual bounds.
+apps/supply/tests/test_recipes.py,52,test_recipe_lattice_brute_and_milp_agree,test_recipe_lattice,Bare lattice is vague beside test_lattice_equals_brute; test checks recipe lattice.
+apps/supply/tests/test_recipes.py,68,test_baseline_failure_is_the_empty_cut,test_empty_cut,Baseline failure yields the empty cut.
+apps/supply/tests/test_recipes.py,75,test_restored_by_half_horizon_makes_quota_nonbinding,test_half_horizon,Bare half is vague; test checks a half horizon makes the quota nonbinding.
+apps/supply/tests/test_resume.py,32,test_resume_rejects_truncated_legacy_changed_and_uncertified_results,test_resume_rejects,Bare resume is vague; test checks resume rejects bad stored results.
+apps/supply/tests/test_resume.py,52,test_identity_tracks_dirty_source_bytes_not_only_git_revision,test_identity_dirty,Bare dirty is an adjective; test checks identity tracks dirty source bytes.
+apps/supply/tests/test_resume.py,65,test_task_lease_has_one_writer_and_releases_on_exit,test_task_lease,Bare task is vague; test checks the task lease has one writer.
+apps/supply/tests/test_resume.py,73,test_interrupted_candidate_preserves_previous_task,test_interrupted_candidate,Name the distinguishing test case and keep its full assertion in a comment.
+apps/supply/tests/test_resume.py,89,test_publication_requires_an_empty_provenance_path_list,test_publication_clean,Bare path misleads; test checks publication requires a clean dirty list.
+apps/supply/tests/test_risk.py,14,test_correlated_duration_union_and_tail,test_union_tail,Correlated union bound and tail probability; bare union lost tail.
+apps/supply/tests/test_risk.py,38,test_importance_sampling_known_probability,test_known_probability,Importance sampling recovers a known probability; prob was an abbreviation.
+apps/supply/tests/test_risk.py,48,test_rates_planted_marginal_and_no_missing_as_zero,test_rates_missing,Planted marginal rates and missing country treated as zero exposure.
+apps/supply/tests/test_risk.py,62,test_residual_hand_enumerated_probability,test_residual_hand,Bare hand is vague; test checks residual against the hand-enumerated probability.
+apps/supply/tests/test_risk.py,91,test_residual_zero_events_have_an_interval,test_zero_events,Zero residual events give a degenerate interval; events was vague.
+apps/supply/tests/test_risk.py,101,test_residual_matches_crude_on_random_network,test_residual_crude,Bare crude is vague; test checks residual sampling matches crude sampling.
+apps/supply/tests/test_risk.py,118,test_residual_all_events_and_invalid_sample_size,test_residual_all_events,Bare sample is vague; 4 words keep the all-events and invalid-size claim.
+apps/supply/tests/test_risk.py,129,test_rates_planted_rho,test_planted_rho,Rates prefix is redundant; test checks planted rho recovery.
+apps/supply/tests/test_rust.py,11,test_comparator_rejects_bad_values_and_missing_keys,test_comparator_rejects,Bare keys is vague; test checks rejection of bad values and missing keys.
+apps/supply/tests/test_rust.py,21,test_backend_selection_is_explicit,test_backend_selection,Backend selection explicit; bare backend lost the selection claim.
+apps/supply/tests/test_rust.py,29,test_rust_boundary_parity_and_bad_request,test_rust_parity,Bare rust is vague; test checks Rust boundary parity and bad requests.
+apps/supply/tests/test_severity.py,12,test_export_response_equals_fixed_effects,test_fixed_effects,export names only the operation; fixed effects names the checked subject
+apps/supply/tests/test_severity.py,39,test_planted_severity_and_unidentified_fallback,test_planted_severity,planted alone does not name the severity subject; comment carries fallback
+apps/supply/tests/test_severity.py,51,test_paired_partial_losses_and_endpoints,test_partial_losses,paired is vague; partial losses names the sampled subject
+apps/supply/tests/test_severity.py,66,test_scenario_job_writes_a_probability_bundle,test_job_bundle,job alone is generic; bundle names the written probability output
+apps/supply/tests/test_site.py,13,test_frozen_witness_association,test_frozen_witness,frozen alone is a state; frozen witness names the checked cuts
+apps/supply/tests/test_supply.py,10,test_reservation_keeps_demand_and_exposes_baseline_failure,test_reservation_demand,Reservation keeps demand and exposes baseline failure.
+apps/supply/tests/test_supply.py,22,test_meti_units_and_basis,test_meti_units,meti names the data source; units names the behaviour checked
+apps/vqcc/flip/src/main.rs,255,walk_finds_karatsuba_rank,karatsuba,names the Karatsuba rank target; matches the file's unprefixed style
+apps/vqcc/flip/src/main.rs,279,reduction_merges_terms_sharing_two_factors,shared_factors,sharing is a verb-like word; shared factors names the merge condition
+apps/vqcc/flip/src/main.rs,288,plus_preserves_the_tensor,plus_tensor,Name the distinguishing test case and keep its full assertion in a comment.
+apps/vqcc/tests/test_breakdown.py,25,test_tally_charges_open_blocks_once_per_name,test_tally_blocks,Tally charges each open block once per name; bare tally duplicates function.
+apps/vqcc/tests/test_breakdown.py,41,test_tally_rejects_unbalanced_tags,test_unbalanced_tags,Unbalanced enter and exit tags rejected; bare tags was vague.
+apps/vqcc/tests/test_breakdown.py,49,test_tally_matches_kickmix_on_field_products,test_tally_kickmix,Tally matches kickmix circuit on field products; bare kickmix ambiguous.
+apps/vqcc/tests/test_gf2.py,22,test_modulus_is_primitive_of_degree_m,test_primitive_modulus,Keep the distinguishing subject primitive modulus visible in runner output.
+apps/vqcc/tests/test_gf2.py,29,test_tensor_is_the_field_product,test_field_tensor,Keep the distinguishing subject field tensor visible in runner output.
+apps/vqcc/tests/test_gf2.py,40,test_pairs_is_the_polynomial_product,test_polynomial_product,Keep the distinguishing subject polynomial product visible in runner output.
+apps/vqcc/tests/test_gf2.py,48,test_tower_sums_to_the_field_tensor,test_tower_sum,Keep the distinguishing subject tower sum visible in runner output.
+apps/vqcc/tests/test_gf2.py,57,test_tower_rejects_too_few_points_or_k_not_dividing_m,test_tower_rejects,too is meaningless; rejects names the error behaviour; exceeds word target for meaning
+apps/vqcc/tests/test_gf2.py,63,test_tower_circuit_adds_the_product_with_42_toffolis,test_circuit,names the emitted tower circuit; comment gives the 42-toffoli claim
+apps/vqcc/tests/test_kick.py,15,test_modulus_matches_kickmix,test_modulus_kickmix,Modulus matches kickmix field; keeps the comparison the original named.
+apps/vqcc/tests/test_kick.py,20,test_kickmix_multiplier_costs_63_toffolis,test_kickmix_cost,kickmix alone omits the asserted 63-toffoli cost behaviour
+apps/vqcc/tests/test_kick.py,28,test_emitted_tower_multiplier_matches_kickmix_field,test_emitted_tower,emitted alone is vague; names the emitted tower multiplier checked
+crates/base/tests/rng.rs,9,stream_values_are_pinned,stream_values,pinned is vague and ambiguous beside bits_and_below_are_pinned
+crates/base/tests/rng.rs,26,bits_and_below_are_pinned,pinned_bits_and_below,Name the distinguishing test case and keep its full assertion in a comment.
+crates/cli/src/main.rs,295,weighted_graph_requires_exactly_the_declared_edges,declared_graph_edges,Name the distinguishing test case and keep its full assertion in a comment.
+crates/cli/src/main.rs,305,budget_requires_finite_nonnegative_seconds,budget_seconds,finite is a property word; budget seconds names the parsed subject
+crates/cli/src/main.rs,314,gph_preserves_numbering_and_isolates,gph,names the gph graph format subject; sibling tests are distinct
+crates/cli/src/main.rs,323,gph_rejects_malformed_graphs,gph_malformed,malformed alone omits the gph format; gph_malformed keeps subject
+crates/cli/tests/cli.rs,20,every_path_method_finds_the_shortest_route,shortest,names the shortest-route property checked across path methods
+crates/cli/tests/cli.rs,32,longest_path_on_an_acyclic_graph,longest_path,acyclic names the precondition; longest path names the tested subject
+crates/cli/tests/cli.rs,40,min_cost_flow_splits_over_capacity,capacity_split,splits is a verb; capacity split names the flow behaviour
+crates/cli/tests/cli.rs,48,multicommodity_lp_and_integer,multicommodity,int is an unclear abbreviation; multicommodity names the subject
+crates/cli/tests/cli.rs,58,constrained_path_respects_the_limit,constrained_path,Distinguish constrained path from sibling cases in the runner.
+crates/cli/tests/cli.rs,66,routing_serves_a_profitable_request,routing,names the profitable routing subject
+crates/cli/tests/cli.rs,74,malformed_inputs_are_rejected,malformed,names the rejected malformed-input class; no sibling collision
+crates/discrete/src/maxcut.rs,700,parity_rejects_odd_triangle,odd_triangle,triangle alone omits parity; odd triangle names the rejected case
+crates/discrete/src/sdp.rs,779,separation_returns_the_violated_triangle,violated_triangle,Name the distinguishing test case and keep its full assertion in a comment.
+crates/discrete/src/sdp.rs,789,local_search_finds_a_planted_pentagon,pentagon,names the planted pentagon subject of the local search
+crates/discrete/src/sdp.rs,805,transfer_keeps_each_inequality_value_on_consistent_cuts,consistent_cut_transfer,Name the distinguishing test case and keep its full assertion in a comment.
+crates/discrete/tests/maxcut.rs,13,separated_inequalities_hold_for_every_cut,cut_validity,separated is a participle; cut validity names the checked property
+crates/discrete/tests/maxcut.rs,80,exact_separation_matches_cycle_enumeration_and_returns_simple_cycles,separation,names the exact separation subject; distinct from violation test
+crates/discrete/tests/maxcut.rs,123,exact_separation_finds_a_violation_whenever_one_exists,exact_separation,Distinguish exact separation from sibling cases in the runner.
+crates/discrete/tests/maxcut.rs,135,shrunk_qubo_energy_is_minus_the_lifted_cut,shrunk_energy,minus names a sign only; shrunk energy names the checked quantity
+crates/discrete/tests/maxcut.rs,163,reduced_cost_fixings_keep_every_better_cut,reduced_cost_fixings,Name the distinguishing test case and keep its full assertion in a comment.
+crates/discrete/tests/maxcut.rs,208,safe_bound_holds_for_any_nonnegative_duals_and_box,safe_dual_bound,safe alone is an adjective; safe_bound collides with imported safe_bound
+crates/discrete/tests/maxcut.rs,243,descent_and_annealing_are_deterministic_local_optima,descent,names the descent local-search subject; annealing shares the claim
+crates/discrete/tests/maxcut.rs,264,kernighan_lin_and_rank_two_heuristic,kernighan,names the Kernighan-Lin subject as the main algorithm checked
+crates/discrete/tests/maxcut.rs,294,branch_and_cut_certifies_the_brute_force_optimum,branch_and_cut,branch alone is generic; branch and cut names the certified solver
+crates/discrete/tests/maxcut.rs,316,node_limit_keeps_a_valid_interval,node_limit,node alone is vague; node limit names the interval behaviour checked
+crates/discrete/tests/maxcut.rs,333,short_cycles_are_the_lattice_plaquettes,short_cycles,short is an adjective; short cycles names the lattice plaquette subject
+crates/discrete/tests/maxcut.rs,368,granular_weights_certify_with_rounded_bounds,granular,names the granular weights concept; matches granule function
+crates/discrete/tests/maxcut.rs,396,recording_preserves_the_single_thread_search,recording,names the recording feature compared with the single-thread search
+crates/discrete/tests/mis.rs,5,certificates_enclose_exact_optimum_on_every_five_vertex_graph,certificates,names the certificate subject enclosing the exact optimum
+crates/discrete/tests/mis.rs,31,crosses_machine_words_and_rejects_bad_edges,machine_words,machine alone is vague; machine words names the crossing behaviour
+crates/discrete/tests/qubo.rs,5,signed_qubos_match_direct_polynomials,signed_qubo,signed alone is an adjective; signed qubo names the matched object
+crates/discrete/tests/qubo.rs,26,handles_empty_and_full_width_boundaries,width_limits,width alone is vague; width limits names empty and full boundary cases
+crates/discrete/tests/qubo.rs,39,rejects_ambiguous_quadratic_terms,ambiguous_terms,ambiguous alone is an adjective; ambiguous terms names rejected quadratic inputs
+crates/discrete/tests/qubo.rs,50,text_lists_nonzero_terms_by_mask,text_format,lists is vague; text format names the printed term output
+crates/discrete/tests/reduce.rs,20,reductions_are_exact,reductions,names the graph reduction subject checked for exactness
+crates/discrete/tests/sdp.rs,27,lmax_upper_is_a_certified_and_tight_upper_bound,lambda_max,certified is an adjective; lambda max names the certified lambda-max bound
+crates/discrete/tests/sdp.rs,64,sdp_bound_holds_and_is_tight_on_odd_cycles_and_cliques,sdp_bound_tight,sdp alone is a module-name abbreviation; names validity and tightness
+crates/discrete/tests/sdp.rs,89,sdp_tree_bound_never_exceeds_the_root_bound,tree_bound,tree alone is vague; tree bound names the node-bound claim
+crates/discrete/tests/sdp.rs,109,sdp_branch_and_bound_certifies_the_brute_force_optimum,branch_and_bound,certifies is a verb; branch and bound names the solver tested
+crates/finance/src/estimation.rs,178,shrinkage_against_appendix_loops,appendix_shrinkage,Name the distinguishing test case and keep its full assertion in a comment.
+crates/finance/src/estimation.rs,188,shrink_handles_one_asset_and_constant_series,shrink_one_asset,asset alone is vague; shrink one asset names the one-asset case
+crates/finance/src/estimation.rs,201,regression_inputs_are_checked,ols_inputs,checked is a verb-like word; ols inputs names the rejected regression inputs
+crates/finance/src/estimation.rs,213,indefinite_or_asymmetric_covariance_is_refused,indefinite,names the indefinite covariance refusal subject
+crates/finance/src/evaluation.rs,226,same_or_rescaled_strategy_has_zero_sharpe_difference,rescaled_sharpe,rescaled alone omits the asserted Sharpe-difference subject
+crates/finance/src/risk.rs,74,risk_inputs_are_validated_before_use,risk_inputs,validated is a participle; risk inputs names the checked subject
+crates/finance/src/risk.rs,90,finite_loss_average_survives_overflow_in_the_sum,cvar_overflow,average alone omits the overflow case; cvar overflow names it
+crates/finance/src/risk.rs,96,tail_matches_the_minimum_over_observed_thresholds,tail_minimum,observed is vague; tail minimum names the threshold-minimum claim
+crates/finance/src/risk.rs,112,cvar_by_sorting_hand_case,cvar_hand_case,sorting names the method; cvar hand case names the checked example
+crates/finance/src/risk.rs,121,tiny_fractional_tail_atom_is_kept,tiny_tail_atom,fractional alone is an adjective; tiny tail atom names the claim
+crates/finance/src/wealth.rs,134,delisting_combination_and_shumway_fill,delisting_combination,combination alone loses the delisting subject; exceeds word target for meaning
+crates/finance/src/wealth.rs,150,wealth_creation_identity_against_accounts,identity,names the wealth-creation identity; unique within the file
+crates/hyper/src/acyclic.rs,220,conformal_agrees_with_cliques,conformal_cliques,Name the distinguishing test case and keep its full assertion in a comment.
+crates/hyper/src/acyclic.rs,248,implications_hold,implications,names the beta-to-alpha and laminar implication checks
+crates/hyper/src/lib.rs,149,theta_matches_the_dense_product,theta_dense,Theta compared with the dense product; dense alone omits the subject theta.
+crates/hyper/src/lib.rs,171,rank_solves_the_linear_system,rank_linear,Rank as the solution of the linear system; linear alone loses the subject rank.
+crates/hyper/src/lib.rs,185,nbr_e_inverts_the_incidence,nbr_e_incidence,nbr is unclear; names the nbr_e incidence inversion checked
+crates/hyper/src/lib.rs,191,components_follow_chains_of_hyperedges,hyperedge_chains,Keep the distinguishing subject hyperedge chains visible in runner output.
+crates/lp/src/ldl.rs,200,duplicates_are_summed_and_mirrored,symmetric_duplicates,Name the distinguishing test case and keep its full assertion in a comment.
+crates/lp/src/lib.rs,283,version_is_pinned,version_pinned,"Asserts the pinned version; ver is an abbreviation, version_pinned is shorter than the original."
+crates/lp/src/lib.rs,303,mip_and_outcomes,mip_outcomes,"MIP optimal, infeasible and unbounded outcomes; mip alone omits outcomes."
+crates/lp/src/lib.rs,323,rows_merge_repeated_columns,repeated_columns,merge is a verb; repeated columns names the merged input
+crates/lp/src/lib.rs,332,scip_global_optima,scip_optima,Global optima of nonconvex models; optima alone omits the solver and the subject.
+crates/lp/src/lib.rs,359,convex_qp_on_both,convex_qp,Convex QP solved on both backends; qp alone omits the convexity distinction.
+crates/lp/src/lib.rs,377,backends_agree_on_a_mip,mip_backends,Backends agree on a MIP; backends alone omits the MIP subject.
+crates/lp/src/lib.rs,389,lex_degrades_by_reltol,lex_degrade,Lexicographic stages degrade by reltol; degrades alone omits the lex subject.
+crates/lp/src/options.rs,5,mip_start_and_limit_options,mip_start_limit,mip alone omits start and limit options; subject kept
+crates/lp/src/options.rs,35,no_primal_at_limit,primal_at_limit,primal alone is vague; primal at limit names the tested state
+crates/lp/src/options.rs,51,settings_on_both_backends,backend_settings,Name the distinguishing test case and keep its full assertion in a comment.
+crates/lp/src/options.rs,76,unknown_scip_parameter,unknown_scip_param,param alone is vague; names the rejected SCIP parameter; exceeds target
+crates/mip/src/main.rs,403,incomplete_arm_is_an_error,incomplete_arm,incomplete alone is an adjective; incomplete arm names the rejected input
+crates/mip/src/main.rs,410,unreadable_results_are_not_an_empty_run,unreadable,names the unreadable-results input class; sibling tests distinct
+crates/mip/src/tests.rs,20,every_default_arm_solves,default_arms,Name the distinguishing test case and keep its full assertion in a comment.
+crates/mip/src/tests.rs,36,arms_close_the_gap_together,arms_gap,close is a verb; arms gap names the joined-gap subject
+crates/mip/src/tests.rs,52,contradictions_are_conflicts,conflicts,names the Conflict status subject checked by join
+crates/mip/src/tests.rs,78,race_outcomes,race,names the race outcome subject; sibling tests distinct
+crates/mip/src/tests.rs,105,shifted_geometric_mean,shifted_mean,shifted alone is an adjective; shifted mean names the computed statistic
+crates/mip/src/tests.rs,127,shape_reads_the_constraint_hypergraph,shape_hypergraph,constraint alone is vague; names the shape-of-hypergraph subject; avoids fn shape
+crates/mip/src/tests.rs,152,rules_choose_arms_by_shape,arm_selection,Name the distinguishing test case and keep its full assertion in a comment.
+crates/mip/src/tests.rs,170,replay_scales_by_the_side,replay_side_scaling,Name the distinguishing test case and keep its full assertion in a comment.
+crates/mip/src/tests.rs,205,integer_form_scales_rows_and_rounds_sides,integer_form,rounds is a verb; integer form names the scaled-row subject
+crates/mip/src/tests.rs,255,sat_arm_proves_optima_and_infeasibility,sat_arm,optima is ambiguous beside other tests; sat arm names the tested arm
+crates/mip/src/tests.rs,283,cpsat_arm_solves_the_integer_form,cpsat_integer_form,Name the distinguishing test case and keep its full assertion in a comment.
+crates/net/tests/flow.rs,49,simplex_matches_successive_shortest_paths,simplex_successive,successive is an adjective; simplex successive names the compared methods
+crates/net/tests/flow.rs,77,simplex_matches_highs_lp,simplex_highs,highs alone omits the simplex subject it is compared against
+crates/net/tests/longest.rs,49,acyclic_graphs_use_dynamic_programming,acyclic,names the acyclic graph class; paired with cyclic test
+crates/net/tests/longest.rs,69,cyclic_graphs_use_cycle_cuts,cyclic,names the cyclic graph class; paired with acyclic test
+crates/net/tests/mcf.rs,85,column_generation_matches_arc_lp,arc_lp_equivalence,Name the distinguishing test case and keep its full assertion in a comment.
+crates/net/tests/mcf.rs,129,one_commodity_matches_network_simplex,single_commodity_simplex,Name the distinguishing test case and keep its full assertion in a comment.
+crates/net/tests/mcf.rs,195,branch_and_price_matches_arc_milp,branch_and_price,branch alone is generic; branch and price names the tested method
+crates/net/tests/mcf.rs,235,unit_commodities_give_integer_splittable_flow,unit_splittable,splittable alone is an adjective; unit splittable names the unit-commodity case
+crates/net/tests/rcsp.rs,90,labelling_matches_enumeration,enumerated_labelling,Name the distinguishing test case and keep its full assertion in a comment.
+crates/net/tests/rcsp.rs,97,labelling_returns_simple_paths_under_ties,labelling_ties,paths alone is vague; labelling ties names the tie-handling claim
+crates/net/tests/routing.rs,7,all_pairs_match_floyd_warshall,floyd_warshall,pairs alone is vague; floyd warshall names the reference algorithm compared
+crates/net/tests/routing.rs,60,wide_costs_and_invalid_arcs,wide_costs,wide alone is vague; wide costs names the u64-range cost subject
+crates/net/tests/vrp.rs,44,alns_matches_enumeration_on_small_instances,alns_enumeration,enumeration alone omits the ALNS subject; names the tested heuristic
+crates/net/tests/vrp.rs,62,alns_handles_lengths_without_triangle_inequality,non_metric,triangle misleads; non-metric names the lengths without triangle inequality
+crates/net/tests/vrp.rs,82,vehicles_and_service_are_consistent,more_vehicles,service alone is vague; more vehicles names the monotone-profit claim
+crates/net/tests/vrp.rs,98,lengths_use_shortest_paths,shortest,names the shortest-path length subject; crate-local name unique
+crates/transversal/src/dual/berge.rs,62,degenerate_conventions,degenerate,names the degenerate-convention subject; sibling test distinct
+crates/transversal/src/word.rs,238,lex_is_tuple_order,lex_order,tuple alone is vague; lex order names the ordering claim
+crates/transversal/src/word.rs,250,full_and_members,full_members,members alone omits the full-set case the test checks
+crates/transversal/tests/fam.rs,100,all_configs_match_brute_force,all_configs,configs alone is vague; all configs names the exhaustive-configuration claim
+crates/transversal/tests/fam.rs,119,bounded_matches_brute_force,bounded,names the bounded (k-limited) search subject; distinct from configs
+crates/transversal/tests/fam.rs,131,census_counts_dead_subtrees,census_dead,subtrees alone omits the census subject; census dead names the counted claim
+crates/transversal/tests/fam.rs,148,checker_rejects_bad_solutions,invalid_solutions,Name the distinguishing test case and keep its full assertion in a comment.
+tests/test_biqmac.py,11,test_min_qubo_is_minus_max_cut,test_qubo_maxcut,test_min is vague; names the qubo-to-maxcut identity checked
+tests/test_cargo_plan.py,22,test_reserve_space_for_a_waypoint,test_waypoint_space,reserve is a verb; waypoint space names the reserved capacity
+tests/test_cargo_plan.py,50,test_mandatory_visit_with_no_pickup,test_mandatory_visit,visit alone is vague; mandatory visit names the no-pickup case; exceeds target
+tests/test_cargo_plan.py,62,test_fractional_load_fills_exactly,test_fractional_fill,Name the distinguishing test case and keep its full assertion in a comment.
+tests/test_cargo_plan.py,79,test_large_pickups_do_not_recurse_per_unit,test_large_pickups,pickups alone omits the large-load claim; large pickups names it
+tests/test_cargo_plan.py,90,test_fallback_conserves_all_pickups,test_fallback_pickups,Name the distinguishing test case and keep its full assertion in a comment.
+tests/test_cargo_plan.py,99,test_all_small_split_loads_against_integer_enumeration,test_split_loads,split alone is a verb-like word; split loads names the enumerated subject
+tests/test_contracts.py,45,test_deadline_applies_before_return_and_capacity_is_not_divisible,test_deadline,cap is an abbreviation; deadline names the first asserted behaviour
+tests/test_contracts.py,55,test_ehp_capacity_and_blockade_runner_exemption,test_ehp,"names the EHP capacity subject, a domain term; unique in file"
+tests/test_contracts.py,69,test_return_load_shares_return_cost,test_return_load,shares is a verb; return load names the subject of the cost claim
+tests/test_contracts.py,77,test_duplicate_contracts_keep_their_original_ids,test_duplicates,ids alone is vague; duplicates names the duplicate-contract subject
+tests/test_contracts.py,86,test_single_local_contract_cannot_be_paid_twice,test_local_once,local alone is vague; local once names the paid-once claim
+tests/test_contracts.py,93,test_shared_outbound_and_distinct_dropoffs,test_shared_outbound,shared alone is vague; shared outbound names the subject; exceeds target
+tests/test_contracts.py,100,test_same_cost_contract_tie_uses_issuer_then_file_index,test_tie_break,cost is vague; tie break names the issuer-then-index ordering
+tests/test_contracts.py,105,test_extra_jumps_charged_once_for_a_shared_stop,test_jumps,names the extra-jump charging subject; sibling tests distinct
+tests/test_contracts.py,110,test_negative_value_cannot_create_extra_capacity,test_negative_capacity_credit,Name the distinguishing test case and keep its full assertion in a comment.
+tests/test_finance.py,11,test_shared_library_boundary,test_shared_library,shared alone is vague; shared library names the dependency-boundary subject
+tests/test_ising.py,15,test_ground_state_is_the_scaled_max_cut,test_ground_state,ground alone is vague; ground state names the energy claim the test checks
+tests/test_ising.py,40,test_labels_and_repeated_pairs,test_labels,names the label and repeated-pair parsing subject in this file
+tests/test_jump.py,10,test_shortest_path_keeps_tradeoff_between_wait_and_length,test_shortest_path,path alone is vague; shortest path names the wait-length tradeoff subject
+tests/test_jump.py,22,test_labels_against_exhaustive_paths,test_fatigue_labels,labels alone loses the exhaustive fatigue-state subject it checks
+tests/test_jump.py,44,test_cloak_allows_only_one_gate_per_jump,test_cloak,"names the cloak gate-per-jump rule, a domain term"
+tests/test_jump.py,55,test_gate_allowance_and_ranking_policy,test_gate_allowance,gate alone is vague; gate allowance names the tested allowance and ranking
+tests/test_polip.py,16,test_pairs_merge_and_zero_weights_vanish,test_pair_merge,pairs alone is vague; pair merge names the merged-weights claim
+tests/test_solvers.py,11,test_edges_are_one_based_and_match_header,test_edge_header,edges alone is vague; edge header names the header-match rejection claim
+tests/test_solvers.py,21,test_witness_covers_isolates_and_has_only_bits,test_witness,names the witness validation subject; sibling tests distinct
+tests/test_solvers.py,28,test_missing_witness_cannot_become_a_target,test_missing_witness,target alone is vague; missing witness names the rejected failed row
+tests/test_solvers.py,42,test_target_requires_a_recomputed_cut,test_recomputed_cut,cut alone is vague; recomputed cut names the required recomputation
+tests/test_solvers.py,55,test_all_core_jobs_cannot_be_nested,test_nested_core,core alone is vague; nested core names the nesting rejection claim

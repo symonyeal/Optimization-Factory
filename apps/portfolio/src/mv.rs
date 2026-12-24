@@ -261,8 +261,9 @@ mod tests {
         assert!(f1(&[0.0, 0.0], &s, x, 1.0, None, false, None, 0.0).is_err());
     }
 
+    /// Deviation from the interpolated frontier.
     #[test]
-    fn deviation_from_interpolated_frontier() {
+    fn frontier_gap() {
         let ef = [(0.0, 1.0), (1.0, 4.0)];
         assert!((pdev(&ef, 1.5, 0.5) - 0.0).abs() < 1e-12);
         // horizontal |1.8 - 1.5| / 1.5 = 20%, vertical |0.5 - 0.8| / 0.8 = 37.5%

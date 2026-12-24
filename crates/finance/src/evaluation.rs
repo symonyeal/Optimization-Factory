@@ -205,8 +205,9 @@ mod tests {
         assert!((cvw(&[1.0, 0.5, 2.0, 0.0], 0.5).unwrap() - 0.75).abs() < 1e-15);
     }
 
+    /// The stationary bootstrap and the Sharpe-difference test.
     #[test]
-    fn stationary_bootstrap_and_sharpe_test() {
+    fn sharpe_test() {
         let mut g = rand::rngs::StdRng::seed_from_u64(1);
         let i = sbi(50, 0.1, &mut g).unwrap();
         assert!(i.len() == 50 && i.iter().all(|&k| k < 50));

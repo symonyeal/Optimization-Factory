@@ -23,8 +23,9 @@ fn mip_start_limit() {
     assert_eq!(r.sol.x, [1.]);
 }
 
+/// The point callback receives each improving point.
 #[test]
-fn point_receives_the_improving_points() {
+fn point_callback() {
     use std::sync::{Arc, Mutex};
     // max 5a + 4b + 3c + 2d over a + 2b + 2c + d <= 4, binary: optimum 11 at (1, 1, 0, 1).
     let mut m = Model::new(true);

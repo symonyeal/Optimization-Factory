@@ -756,3 +756,19 @@ tests/test_solvers.py,21,test_witness_covers_isolates_and_has_only_bits,test_wit
 tests/test_solvers.py,28,test_missing_witness_cannot_become_a_target,test_missing_witness,target alone is vague; missing witness names the rejected failed row
 tests/test_solvers.py,42,test_target_requires_a_recomputed_cut,test_recomputed_cut,cut alone is vague; recomputed cut names the required recomputation
 tests/test_solvers.py,55,test_all_core_jobs_cannot_be_nested,test_nested_core,core alone is vague; nested core names the nesting rejection claim
+crates/mip/src/tests.rs,326,crossed_bounds_have_three_outcomes,crossed_bounds,missed in the first pass; claim kept in a comment
+crates/mip/src/tests.rs,390,contradictory_reports_block_proofs,proof_conflict,missed in the first pass; claim kept in a comment
+crates/mip/src/tests.rs,405,unbounded_with_a_finite_dual_bound,finite_bound,missed in the first pass; claim kept in a comment
+crates/mip/src/tests.rs,420,recedes_checks_cone_and_objective,recession,missed in the first pass; claim kept in a comment
+crates/mip/src/tests.rs,433,unbounded_needs_point_and_ray,unbounded_ray,missed in the first pass; claim kept in a comment
+crates/mip/src/tests.rs,449,a_false_no_optimum_claim_proves_nothing,false_claim,missed in the first pass; claim kept in a comment
+crates/mip/src/tests.rs,474,a_tiny_row_refuses_a_false_ray,tiny_row,missed in the first pass; claim kept in a comment
+crates/mip/src/tests.rs,487,a_checked_ray_contradicts_other_proofs,ray_conflict,missed in the first pass; claim kept in a comment
+crates/mip/src/tests.rs,497,an_unproven_claim_with_a_bad_point_is_only_a_limit,bad_point,missed in the first pass; claim kept in a comment
+crates/mip/src/tests.rs,506,jump_arm_finds_points_that_replay,jump_points,missed in the first pass; claim kept in a comment
+crates/mip/src/main.rs,565,rerun_switch_takes_only_zero_or_one,rerun_flag,missed in the first pass; claim kept in a comment
+crates/mip/src/main.rs,574,an_unfinished_arm_keeps_its_streamed_point_only,killed_arm,missed in the first pass; claim kept in a comment
+apps/dualization/tests/test_thesis_reproduction.py,82,test_archived_verbatim_instances_are_not_transversal_pairs,test_verbatim_pairs,missed in the first pass; claim kept in a comment
+apps/portfolio/src/mv.rs,266,deviation_from_interpolated_frontier,frontier_gap,missed in the first pass; claim kept in a comment
+crates/finance/src/evaluation.rs,210,stationary_bootstrap_and_sharpe_test,sharpe_test,missed in the first pass; claim kept in a comment
+crates/lp/src/options.rs,28,point_receives_the_improving_points,point_callback,missed in the first pass; claim kept in a comment

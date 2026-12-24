@@ -6,8 +6,9 @@ fn dir(n: &str) -> PathBuf {
     d
 }
 
+/// Nonfinite fields are null and bad keys refused.
 #[test]
-fn nonfinite_fields_are_null_and_bad_keys_refused() {
+fn nonfinite_fields() {
     let d = dir("a");
     let b = bundle("k1", &json!({}), json!({"f": f64::NAN}), &json!({}), &[], &json!({}));
     let p = write(&d, &b).unwrap();
@@ -17,8 +18,9 @@ fn nonfinite_fields_are_null_and_bad_keys_refused() {
     assert!(write(&d, &b2).is_err());
 }
 
+/// Damaged or mismatched bundles are not admitted.
 #[test]
-fn damaged_or_mismatched_bundles_are_not_admitted() {
+fn bundle_mismatch() {
     let d = dir("b");
     std::fs::create_dir_all(&d).unwrap();
     std::fs::write(d.join("k.json"), "{\"a\": 1").unwrap();
@@ -32,8 +34,9 @@ fn damaged_or_mismatched_bundles_are_not_admitted() {
     assert!(!committed(&"0".repeat(40), &root()));
 }
 
+/// Payload damage and inconsistent certificates are rejected.
 #[test]
-fn payload_damage_and_inconsistent_certificates_are_rejected() {
+fn payload_damage() {
     let d = dir("payload");
     let commit = git(&root(), &["rev-parse", "HEAD"]).unwrap();
     let code = json!({"commit": commit, "dirty": false, "source": "s"});
@@ -65,8 +68,9 @@ fn payload_damage_and_inconsistent_certificates_are_rejected() {
     assert!(!payload("oos-test", &damaged));
 }
 
+/// Writer conflict preserves the previous file.
 #[test]
-fn writer_conflict_preserves_the_previous_file() {
+fn writer_conflict() {
     let d = dir("lease");
     std::fs::create_dir_all(&d).unwrap();
     let p = d.join("report.md");
@@ -79,8 +83,9 @@ fn writer_conflict_preserves_the_previous_file() {
     assert_eq!(std::fs::read(&p).unwrap(), b"replacement");
 }
 
+/// Admitted shapes cover limited producer results.
 #[test]
-fn admitted_shapes_cover_limited_producer_results() {
+fn admitted_shapes() {
     for kd in ["rq5", "f2", "f3", "f4", "f5"] {
         let (key, _, pa) = crate::bench::cases().into_iter().find(|c| c.1 == kd).unwrap();
         let mut r = crate::bench::run(kd, &pa, 0.0).unwrap();
@@ -120,8 +125,9 @@ fn admitted_shapes_cover_limited_producer_results() {
     assert!(!payload("oos-test", &bad));
 }
 
+/// Pinned panel baseline records pass result admission.
 #[test]
-fn pinned_panel_baseline_records_pass_result_admission() {
+fn pinned_baseline() {
     let at = root().join("tests/data");
     let rows = crate::data::crsp(&at.join("panel.csv"), &[10, 11, 12]).unwrap();
     let rf = crate::data::rf(&at.join("rf.csv")).unwrap();
@@ -135,8 +141,9 @@ fn pinned_panel_baseline_records_pass_result_admission() {
     }
 }
 
+/// Finance changes invalidate the portfolio digest.
 #[test]
-fn finance_changes_invalidate_the_portfolio_digest() {
+fn finance_digest() {
     let d = dir("finance-source");
     let app = d.join("apps/portfolio");
     let lib = d.join("crates/finance");
@@ -150,8 +157,9 @@ fn finance_changes_invalidate_the_portfolio_digest() {
     assert_ne!(manifest, source(&app));
 }
 
+/// Source digest tracks the tree.
 #[test]
-fn source_digest_tracks_the_tree() {
+fn source_digest() {
     assert_eq!(source(&root()), env!("PF_SOURCE"));
     assert_ne!(source(&root()), source(&root().join("src")));
 }

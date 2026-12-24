@@ -29,7 +29,7 @@ thesis' own reported values: 6-A is quoted at `ε = 1/2` and 8-Ver at `ε = 2/5`
 
 ## The finding is still executable
 
-`tests/test_thesis_reproduction.py::test_archived_verbatim_instances_are_not_transversal_pairs`
+`tests/test_thesis_reproduction.py::test_verbatim_pairs`
 loads these two files from this directory and re-derives the defect on every
 run. If a future edit "fixes" them in place, or the corrected instances drift
 away from the thesis' reported ε, that test fails and says why.

@@ -281,8 +281,9 @@ impl Model {
 mod tests {
     use super::*;
 
+    /// Version is pinned.
     #[test]
-    fn version_is_pinned() {
+    fn version_pinned() {
         assert_eq!(version(), "1.16.1");
     }
 
@@ -300,8 +301,9 @@ mod tests {
         assert!(m.viol(&s.x) < 1e-9);
     }
 
+    /// Mip and outcomes.
     #[test]
-    fn mip_and_outcomes() {
+    fn mip_outcomes() {
         // max 5a + 4b, 6a + 4b <= 24, a + 2b <= 6, integer: optimum a = 4, b = 0, value 20.
         let mut m = Model::new(true);
         let (a, b) = (m.int(0.0, INF, 5.0), m.int(0.0, INF, 4.0));
@@ -319,16 +321,18 @@ mod tests {
         assert_eq!(g.solve().st, Status::Unbounded);
     }
 
+    /// Rows merge repeated columns.
     #[test]
-    fn rows_merge_repeated_columns() {
+    fn repeated_columns() {
         let mut m = Model::new(false);
         let (x, y) = (m.var(0.0, 1.0, 0.0), m.var(0.0, 1.0, 0.0));
         m.le([(y, 1.0), (x, 2.0), (y, -1.0), (x, 1.0)], 1.0);
         assert_eq!((m.j.clone(), m.a.clone(), m.p.clone()), (vec![0], vec![3.0], vec![0, 1]));
     }
 
+    /// Scip global optima.
     #[test]
-    fn scip_global_optima() {
+    fn scip_optima() {
         // max xy, x + y <= 4, 0 <= x, y <= 4: a nonconvex objective, optimum 4 at (2, 2).
         let mut m = Model::new(true);
         let (x, y) = (m.var(0.0, 4.0, 0.0), m.var(0.0, 4.0, 0.0));
@@ -353,8 +357,9 @@ mod tests {
         assert!((s.obj - 0.16).abs() < 1e-9 && (m.obj(&s.x) - s.obj).abs() < 1e-12);
     }
 
+    /// Convex qp on both.
     #[test]
-    fn convex_qp_on_both() {
+    fn convex_qp() {
         // min x² + xy + y² − 3x, −10 <= x, y <= 10: 2x + y = 3, x + 2y = 0, so (2, −1), value −3.
         let mut m = Model::new(false);
         let (x, y) = (m.var(-10.0, 10.0, -3.0), m.var(-10.0, 10.0, 0.0));
@@ -370,8 +375,9 @@ mod tests {
         }
     }
 
+    /// Backends agree on a mip.
     #[test]
-    fn backends_agree_on_a_mip() {
+    fn mip_backends() {
         let mut m = Model::new(true);
         let (a, b) = (m.int(0.0, INF, 5.0), m.int(0.0, INF, 4.0));
         m.le([(a, 6.0), (b, 4.0)], 24.0);
@@ -381,8 +387,9 @@ mod tests {
         assert!((h.obj - s.obj).abs() < 1e-9 && s.obj == 20.0);
     }
 
+    /// Lex degrades by reltol.
     #[test]
-    fn lex_degrades_by_reltol() {
+    fn lex_degrade() {
         // min (x + y) then max y as min -y, x + y >= 10, 0 <= x, y <= 8, reltol 0.1:
         // stage 1 gives 10; stage 2 may use x + y <= 11, so y = 8.
         let mut m = Model::new(false);

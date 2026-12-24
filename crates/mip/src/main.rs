@@ -560,16 +560,18 @@ fn unreadable() {
     assert!(verdicts(&b"{\n"[..]).is_err());
 }
 
+/// The rerun switch takes only zero or one.
 #[test]
-fn rerun_switch_takes_only_zero_or_one() {
+fn rerun_flag() {
     let f = |v: &str| Flags::parse(&["-r".into(), v.into()]).map(|(_, f)| rerun(&f)).unwrap();
     assert_eq!((f("0"), f("1")), (Ok(false), Ok(true)));
     assert!(f("yes").is_err());
     assert_eq!(rerun(&Flags::parse(&[]).unwrap().1), Ok(true));
 }
 
+/// An unfinished arm keeps its streamed point only.
 #[test]
-fn an_unfinished_arm_keeps_its_streamed_point_only() {
+fn killed_arm() {
     let line = |o: &Out| serde_json::to_string(o).unwrap();
     let streamed = Out { z: Some(3.0), x: vec![1.0, 2.0], ..Out::lost("a", St::Limit, 1.0) };
     let k = kept(reported(&line(&streamed), "a"), "a", St::Killed, 9.0);

@@ -121,8 +121,9 @@ mod tests {
         p
     }
 
+    /// Milp is read back.
     #[test]
-    fn milp_is_read_back() {
+    fn milp() {
         let (x, c) = knap().solve(None, 0.0).unwrap();
         assert_eq!(c.st, St::Opt);
         assert_eq!(c.f, -9.0);
@@ -130,8 +131,9 @@ mod tests {
         assert_eq!(x.unwrap().iter().map(|v| v.round()).collect::<Vec<_>>(), [1.0, 1.0, 0.0]);
     }
 
+    /// Small objective scale is solved to the requested gap.
     #[test]
-    fn small_objective_scale_is_solved_to_the_requested_gap() {
+    fn scale_gap() {
         // 40 binaries, 5 knapsack rows, objective scale 5e-7: default HiGHS stops at f = -9.44e-6
         // with a gap of 9.6 %; the optimum is -1.012117667217e-5.
         let mut s = 12345u64;
@@ -153,8 +155,9 @@ mod tests {
         assert!(c.st == St::Limit || (c.f + 1.012117667217e-5).abs() < 1e-12);
     }
 
+    // Infeasibility is read back with presolve off.
     #[test]
-    fn infeasibility_is_read_back_with_presolve_off() {
+    fn presolve_off_infeasibility() {
         let mut p = knap();
         p.row(vec![(0, 1.0), (1, 1.0), (2, 1.0)], 4.0, f64::INFINITY);
         let (x, c) = p.solve(None, 0.0).unwrap();
@@ -163,8 +166,9 @@ mod tests {
         assert!(!c.ps && c.first.is_some());
     }
 
+    // Zero deadline starts no solve.
     #[test]
-    fn zero_deadline_starts_no_solve() {
+    fn zero_deadline() {
         let (x, c) = knap().solve(Some(0.0), 0.0).unwrap();
         assert!(x.is_none() && c.st == St::Limit && c.f.is_nan());
     }

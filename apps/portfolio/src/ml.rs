@@ -113,8 +113,9 @@ pub fn solve(name: &str, tl: Option<f64>) -> Result<Value, String> {
 mod tests {
     use super::*;
 
+    /// Pins cover the cases.
     #[test]
-    fn pins_cover_the_cases() {
+    fn ml_pins() {
         let p = data::pins_at(&pin_dir()).unwrap();
         assert!(ML.iter().all(|x| p.contains_key(&format!("{}.osil", x.0))));
         assert_eq!(p.len(), ML.len());
@@ -122,7 +123,7 @@ mod tests {
 
     /// Within 10 s the smallest instance's bounds bracket the library's; skipped until `pf fetch`.
     #[test]
-    fn classical050_agrees_with_the_library() {
+    fn classical050() {
         if pinned("portfol_classical050_1").is_err() {
             return;
         }

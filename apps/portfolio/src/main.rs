@@ -253,8 +253,9 @@ fn main() -> ExitCode {
 mod tests {
     use super::*;
 
+    /// Unknown flags fail before execution.
     #[test]
-    fn unknown_flags_fail_before_execution() {
+    fn unknown_flags() {
         let a = |v: &[&str]| v.iter().map(|s| s.to_string()).collect::<Vec<_>>();
         assert!(Args::parse(&a(&["--seedx", "5"]), &[], &[], &["seed"]).is_err());
         assert!(Args::parse(&a(&["--seed", "5", "--root", "."]), &[], &[], &["seed"]).is_ok());

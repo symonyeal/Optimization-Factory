@@ -196,8 +196,9 @@ mod tests {
         }
     }
 
+    // Duplicates are summed and mirrored.
     #[test]
-    fn duplicates_are_summed_and_mirrored() {
+    fn symmetric_duplicates() {
         let k = Lower::from_triplets(2, &[0, 1, 0], &[1, 0, 0], &[1.0, 2.0, 5.0]);
         assert_eq!(k.p, vec![0, 2, 2]);
         assert_eq!(k.i, vec![0, 1]);

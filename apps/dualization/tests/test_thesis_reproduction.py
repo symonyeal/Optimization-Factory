@@ -79,7 +79,7 @@ def test_run_log():
     assert got == logged
 
 
-def test_archived_verbatim_instances_are_not_transversal_pairs():
+def test_verbatim_pairs():
     """Two published instances are not dual as printed; both repairs are recorded.
 
     The verbatim forms were archived on 2026-08-04 out of ``data/instances/``,

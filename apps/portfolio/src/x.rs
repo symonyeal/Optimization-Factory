@@ -151,15 +151,17 @@ mod tests {
         assert!(!x.ok(&[0.4, 0.3, 0.3], &[1.0; 3], 1e-9).is_empty());
     }
 
+    // Exact cardinality admits zero weight with zero floor.
     #[test]
-    fn exact_cardinality_admits_zero_weight_with_zero_floor() {
+    fn zero_floor_cardinality() {
         let x = Xk::new(3, 2, 0.0, 1.0, Sn::Eq).unwrap();
         assert!(x.ok(&[1.0, 0.0, 0.0], &[1.0, 1.0, 0.0], 1e-9).is_empty());
         assert_eq!(nz(&[1.0, 0.0, 0.0]), 1);
     }
 
+    /// Bad parameters and points are refused.
     #[test]
-    fn bad_parameters_and_points_are_refused() {
+    fn bad_parameters() {
         assert!(Xk::new(3, 4, 0.0, 1.0, Sn::Le).is_err());
         assert!(Xk::new(3, 0, 0.0, 1.0, Sn::Le).is_err());
         assert!(Xk::new(3, 2, 0.5, 0.4, Sn::Le).is_err());

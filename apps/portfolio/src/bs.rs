@@ -92,8 +92,9 @@ mod tests {
     use super::*;
     use rand::SeedableRng;
 
+    // Draw of all stocks is the market.
     #[test]
-    fn draw_of_all_stocks_is_the_market() {
+    fn market_draw() {
         let n = f64::NAN;
         let r = DMatrix::from_row_slice(2, 3, &[0.1, -0.05, n, 0.02, 0.03, 0.04]);
         let i = DMatrix::from_row_slice(2, 3, &[2.0, 1.0, 5.0, 1.0, 1.0, 2.0]);
@@ -105,8 +106,9 @@ mod tests {
         assert!(rp.row_iter().all(|q| (q[0] - m[0]).abs() < 1e-15 && (q[1] - 0.025).abs() < 1e-15));
     }
 
+    /// Bad returns and shapes are rejected.
     #[test]
-    fn bad_returns_and_shapes_are_rejected() {
+    fn bad_returns() {
         assert!(vw(&DMatrix::from_element(1, 1, -1.5), &DMatrix::from_element(1, 1, 1.0)).is_err());
         assert!(vw(&DMatrix::from_element(1, 2, 0.0), &DMatrix::from_element(1, 1, 1.0)).is_err());
         assert!(vw(&DMatrix::from_element(1, 1, 0.1), &DMatrix::from_element(1, 1, f64::NAN)).is_err());

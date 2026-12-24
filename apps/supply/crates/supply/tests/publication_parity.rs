@@ -3,7 +3,7 @@
 //! other copy are updated together.
 use sha2::{Digest, Sha256};
 
-const PIN: &str = "9e64f4ad4e91ea6fb27af70959da5916de8d83785c4bfb508827d47300ac8a93";
+const PIN: &str = "71686d9d53e92015bc5e7bb5fd01fe9b792017784e8aa3ab33bbc9fa17bc8255";
 
 // Publication matches the shared copy.
 #[test]

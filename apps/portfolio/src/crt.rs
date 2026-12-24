@@ -195,8 +195,9 @@ pub fn limits(tl: Option<f64>, gp: f64) -> Result<(), String> {
 mod tests {
     use super::*;
 
+    // Crossed and unproved certificates are refused.
     #[test]
-    fn crossed_and_unproved_certificates_are_refused() {
+    fn invalid_certificates() {
         assert!(C::new(St::Opt, Sense::Min, Some(1.0), Some(1.1), 0.0, TOL).is_err());
         assert!(C::new(St::Opt, Sense::Max, Some(1.0), Some(0.9), 0.0, TOL).is_err());
         assert!(C::new(St::Opt, Sense::Min, Some(1.0), None, 0.0, TOL).is_err());
@@ -207,8 +208,9 @@ mod tests {
         assert_eq!((c.f, c.bd, c.g), (0.5, 0.25, 0.5));
     }
 
+    // Invalid limits are rejected.
     #[test]
-    fn invalid_limits_are_rejected() {
+    fn invalid_limits() {
         assert!(limits(Some(-1.0), 0.0).is_err());
         assert!(limits(Some(f64::NAN), 0.0).is_err());
         assert!(limits(None, f64::INFINITY).is_err());

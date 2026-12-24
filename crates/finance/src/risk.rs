@@ -69,8 +69,9 @@ pub fn cvar(l: &[f64], b: f64) -> f64 {
 mod tests {
     use super::*;
 
+    /// Risk inputs are validated before use.
     #[test]
-    fn risk_inputs_are_validated_before_use() {
+    fn risk_inputs() {
         for b in [-1.0, 0.0, 1.0, f64::NAN, f64::INFINITY] {
             assert!(ConfidenceLevel::new(b).is_err());
         }
@@ -84,13 +85,15 @@ mod tests {
         assert_eq!(l.cvar(ConfidenceLevel::new(0.95).unwrap()), 4.0);
     }
 
+    /// Finite loss average survives overflow in the sum.
     #[test]
-    fn finite_loss_average_survives_overflow_in_the_sum() {
+    fn cvar_overflow() {
         assert_eq!(cvar(&[f64::MAX; 4], 0.5), f64::MAX);
     }
 
+    /// Tail matches the minimum over observed thresholds.
     #[test]
-    fn tail_matches_the_minimum_over_observed_thresholds() {
+    fn tail_minimum() {
         // A convex piecewise linear excess-loss objective attains a minimum at a loss.
         for i in 0..81 {
             let l = [1, 3, 9, 27].map(|j| f64::from(i / j % 3 - 1));
@@ -104,16 +107,18 @@ mod tests {
         }
     }
 
+    /// Cvar by sorting hand case.
     #[test]
-    fn cvar_by_sorting_hand_case() {
+    fn cvar_hand_case() {
         // losses 1..10, b = 0.75: mass 2.5 = 10 + 9 + 0.5 * 8
         let l: Vec<f64> = (1..=10).map(f64::from).collect();
         assert!((cvar(&l, 0.75) - 23.0 / 2.5).abs() < 1e-15);
         assert_eq!(cvar(&l, 0.9), 10.0);
     }
 
+    /// Tiny fractional tail atom is kept.
     #[test]
-    fn tiny_fractional_tail_atom_is_kept() {
+    fn tiny_tail_atom() {
         let l = [0.0, 1.0, 2.0];
         let b = 1.0 - 0.1 / 3.0;
         assert!((cvar(&l, b) - 2.0).abs() < 1e-12);

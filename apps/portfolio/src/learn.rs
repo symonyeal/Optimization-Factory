@@ -245,8 +245,9 @@ mod tests {
         )
     }
 
+    /// Industry block units and invalid rows.
     #[test]
-    fn industry_block_units_and_invalid_rows() {
+    fn industry_units() {
         let row = "192607,1.44,2,3,4,5,6,7,8,9,10,11,12";
         let d = parse(&fixture(row)).unwrap();
         assert_eq!(d.mo, [192607]);
@@ -262,8 +263,9 @@ mod tests {
         assert!(parse(&fixture(row).replace("NoDur", "Unknown")).is_err());
     }
 
+    /// Adaptation uses only prior realized returns.
     #[test]
-    fn adaptation_uses_only_prior_realized_returns() {
+    fn adaptation() {
         let mut r = [vec![Some(0.01); 30], vec![Some(0.02); 30]];
         let first = choice(&r, 12);
         assert_eq!(first.unwrap().0, 0);
@@ -280,8 +282,9 @@ mod tests {
         assert_eq!(choice(&[vec![Some(0.01); 12], vec![Some(0.01); 12]], 12).unwrap().0, 0);
     }
 
+    /// Drifted turnover and path statistics.
     #[test]
-    fn drifted_turnover_and_path_statistics() {
+    fn drift_turnover() {
         assert!((turnover(&[0.5, 0.5], &[0.5, 0.5], &[1.0, 0.0]).unwrap() - 1.0 / 6.0).abs() < 1e-12);
         let s = summary(&[Some(0.1), Some(-0.1)], &[0.2]);
         assert!((s["statistics"]["terminal_wealth"].as_f64().unwrap() - 0.99).abs() < 1e-12);
@@ -289,8 +292,9 @@ mod tests {
         assert!(summary(&[Some(0.1), None], &[])["statistics"].is_null());
     }
 
+    /// Accepted incumbent keeps the point and recomputes mad.
     #[test]
-    fn accepted_incumbent_keeps_the_point_and_recomputes_mad() {
+    fn incumbent_point() {
         let y = DMatrix::from_fn(60, N, |t, i| if i == 0 { 0.01 } else { ((t * (i + 1) % 13) as f64 - 6.0) / 100.0 });
         let x = Xk::new(N, K, 0.0, 1.0, Sn::Le).unwrap();
         let q = mad::mad(&y, x, None, Some(TL), 0.0).unwrap();

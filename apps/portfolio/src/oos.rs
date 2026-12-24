@@ -288,8 +288,9 @@ pub fn main(
 #[cfg(test)]
 mod allocation_tests {
     use super::*;
+    // Repair that breaks the return floor is rejected.
     #[test]
-    fn repair_that_breaks_the_return_floor_is_rejected() {
+    fn repair_return_floor() {
         let x = Xk::new(2, 1, 0.0, 1.0, Sn::Le).unwrap();
         let raw = [1.00000005, 0.0];
         assert!(x.ok(&raw, &[1.0, 0.0], 1e-7).is_empty());

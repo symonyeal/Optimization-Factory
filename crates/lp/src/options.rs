@@ -1,7 +1,8 @@
 use super::{Model, Options, Status};
 
+/// Mip start and limit options.
 #[test]
-fn mip_start_and_limit_options() {
+fn mip_start_limit() {
     let mut m = Model::new(false);
     let j = m.int(0., 4., 3.);
     m.ge([(j, 1.)], 0.5);
@@ -51,8 +52,9 @@ fn short_start() {
     m.highs(&Options { start: Some(&[]), ..Options::default() });
 }
 
+/// At the time limit, return a feasible primal or empty vectors and no objective value.
 #[test]
-fn no_primal_at_limit() {
+fn primal_at_limit() {
     let mut m = Model::new(false);
     let j = m.var(0., 4., 1.);
     m.ge([(j, 1.)], 1.);
@@ -67,8 +69,9 @@ fn no_primal_at_limit() {
 }
 
 /// Both backends take settings by name and agree on a MIP; a start is accepted by SCIP.
+// Settings on both backends.
 #[test]
-fn settings_on_both_backends() {
+fn backend_settings() {
     use crate::Backend;
     let mut m = Model::new(true);
     let (a, b) = (m.int(0.0, 9.0, 5.0), m.int(0.0, 9.0, 4.0));
@@ -102,9 +105,10 @@ fn scip_names_its_memory_limit() {
     assert_eq!((r.sol.st, r.stop, r.feasible), (Status::Limit, "memory", false));
 }
 
+/// Unknown scip parameter.
 #[test]
 #[should_panic(expected = "unknown SCIP parameter")]
-fn unknown_scip_parameter() {
+fn unknown_scip_param() {
     let mut m = Model::new(false);
     m.bin(1.0);
     m.scip(&Options { set: &[("no/such".into(), "1".into())], ..Options::default() });

@@ -129,8 +129,9 @@ pub fn top(w: &[f64]) -> Result<Vec<usize>, String> {
 mod tests {
     use super::*;
 
+    /// Delisting combination and shumway fill.
     #[test]
-    fn delisting_combination_and_shumway_fill() {
+    fn delisting_combination() {
         let n = f64::NAN;
         let ret = [0.1, n, 0.1, n, n, 0.0];
         let dl = [n, -0.2, 0.5, n, n, n];
@@ -144,8 +145,9 @@ mod tests {
         assert!(comb(&[-1.5], &[n], &[0], &[1], false).is_err());
     }
 
+    /// Wealth creation identity against accounts.
     #[test]
-    fn wealth_creation_identity_against_accounts() {
+    fn identity() {
         // W_T - I_0 FV_0 for a fully reinvested stock equals sum_t I_{t-1}(R_t - rf_t) FV_t.
         let r = [0.05, -0.02, 0.1, 0.03];
         let rf = [0.01, 0.012, 0.009, 0.011];

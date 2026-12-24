@@ -174,8 +174,9 @@ mod tests {
         (&f * dl + &s * (1.0 - dl), dl)
     }
 
+    // Shrinkage against appendix loops.
     #[test]
-    fn shrinkage_against_appendix_loops() {
+    fn appendix_shrinkage() {
         let y = DMatrix::from_fn(24, 5, |t, i| ((t * 7 + i * 13) as f64 * 0.37).sin() * 0.05 + 0.001 * i as f64);
         let (a, da) = shrink(&y).unwrap();
         let (b, db) = shrink_loops(&y);
@@ -183,8 +184,9 @@ mod tests {
         assert!((a - b).amax() < 1e-15);
     }
 
+    /// Shrink handles one asset and constant series.
     #[test]
-    fn shrink_handles_one_asset_and_constant_series() {
+    fn shrink_one_asset() {
         let y = DMatrix::from_column_slice(4, 1, &[0.1, -0.2, 0.3, 0.0]);
         let (s, dl) = shrink(&y).unwrap();
         assert_eq!(dl, 0.0);
@@ -195,8 +197,9 @@ mod tests {
         assert_eq!(s[(0, 1)], 0.0);
     }
 
+    /// Regression inputs are checked.
     #[test]
-    fn regression_inputs_are_checked() {
+    fn ols_inputs() {
         let x = DVector::from_vec(vec![0.01, 0.02, -0.01, 0.03]);
         let y = &x * 0.8 + DVector::repeat(4, 0.002);
         let (a, b) = ols(&y, &x).unwrap();
@@ -206,8 +209,9 @@ mod tests {
         assert!(ols(&y.rows(0, 3).into_owned(), &x).is_err());
     }
 
+    /// Indefinite or asymmetric covariance is refused.
     #[test]
-    fn indefinite_or_asymmetric_covariance_is_refused() {
+    fn indefinite() {
         let mu = [0.01, 0.02];
         assert!(ms(&mu, &DMatrix::from_row_slice(2, 2, &[1.0, 2.0, 2.0, 1.0])).is_err());
         assert!(ms(&mu, &DMatrix::from_row_slice(2, 2, &[1.0, 0.1, 0.0, 1.0])).is_err());

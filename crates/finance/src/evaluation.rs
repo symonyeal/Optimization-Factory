@@ -221,8 +221,9 @@ mod tests {
         assert!(s.se > 0.0 && 0.0 < s.p && s.p < 1.0 && s.ci[0] < s.d && s.d < s.ci[1]);
     }
 
+    /// Same or rescaled strategy has zero sharpe difference.
     #[test]
-    fn same_or_rescaled_strategy_has_zero_sharpe_difference() {
+    fn rescaled_sharpe() {
         let r = [0.1, 0.2, -0.1, 0.05, 0.15, -0.15, 0.07, 0.01];
         for c in [1.0, 1.01, 10.0] {
             let s = lw(&r, &r.map(|x| c * x), None).unwrap();

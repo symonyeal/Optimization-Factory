@@ -470,8 +470,9 @@ fn sgn(s: String) -> String {
 mod tests {
     use super::*;
 
+    /// Python style scientific notation.
     #[test]
-    fn python_style_scientific_notation() {
+    fn python_notation() {
         assert_eq!(sci(Some(2.025e-10), 3), "2.025e-10");
         assert_eq!(sci(Some(0.0), 1), "0.0e+00");
         assert_eq!(sci(Some(-6.7287989454e-3), 10), "-6.7287989454e-03");
@@ -479,8 +480,9 @@ mod tests {
         assert_eq!(sgn(sci(Some(1.22e-10), 2)), "+1.22e-10");
     }
 
+    /// Case keys are unique and inputs pinned.
     #[test]
-    fn case_keys_are_unique_and_inputs_pinned() {
+    fn case_keys() {
         let c = cases();
         let mut k: Vec<_> = c.iter().map(|x| x.0.clone()).collect();
         k.sort();

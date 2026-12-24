@@ -406,16 +406,18 @@ pub fn run(
 pub mod tests {
     use super::*;
 
+    /// A full panel cannot remap selected asset identity.
     #[test]
-    fn a_full_panel_cannot_remap_selected_asset_identity() {
+    fn panel_remap() {
         for j in [vec![1, 0, 2], vec![0, 1, 99]] {
             let p = small();
             assert!(P::new(p.mo, p.ids, p.pct, p.r, p.me, p.rf, Some(p.ls), Some(j)).is_err());
         }
     }
 
+    /// Weights without a certified incumbent are unavailable.
     #[test]
-    fn weights_without_a_certified_incumbent_are_unavailable() {
+    fn certified_weights() {
         let p = small();
         let o = run(
             &p,
@@ -460,16 +462,18 @@ pub mod tests {
         .unwrap()
     }
 
+    // Hold moves delisted proceeds to cash.
     #[test]
-    fn hold_moves_delisted_proceeds_to_cash() {
+    fn delisting_cash() {
         let p = small();
         let w = p.hold(0, &[0, 1], &[0.5, 0.5], 2).unwrap();
         assert!((w[0] - (0.5 * 1.02 + 0.5 * 0.5)).abs() < 1e-15);
         assert!((w[1] - (0.5 * 1.02 * 1.01 + 0.25 * 1.01)).abs() < 1e-15);
     }
 
+    // Missing return in the delisting month is a total loss.
     #[test]
-    fn missing_return_in_the_delisting_month_is_a_total_loss() {
+    fn missing_delisting_return() {
         let mut p = small();
         p.r[(1, 1)] = f64::NAN;
         let w = p.hold(0, &[0, 1], &[0.5, 0.5], 2).unwrap();
@@ -477,16 +481,18 @@ pub mod tests {
         assert!((w[1] - 0.5 * 1.02 * 1.01).abs() < 1e-15);
     }
 
+    // Missing return while listed is refused.
     #[test]
-    fn missing_return_while_listed_is_refused() {
+    fn missing_listed_return() {
         let mut p = small();
         p.ls[1] = 4;
         assert!(p.hold(0, &[1], &[1.0], 2).is_err());
         assert!(p.hold(0, &[0], &[1.0], 4).is_err(), "incomplete horizon");
     }
 
+    /// Cutoff hides future entrant and delisted name cannot be bought.
     #[test]
-    fn cutoff_hides_future_entrant_and_delisted_name_cannot_be_bought() {
+    fn cutoff_future() {
         let n = f64::NAN;
         let r = DMatrix::from_row_slice(3, 2, &[0.1, n, 0.1, n, 0.1, 0.2]);
         let me = DMatrix::from_row_slice(3, 2, &[1.0, n, 1.0, n, 1.0, 2.0]);
@@ -521,8 +527,9 @@ pub mod tests {
         assert_eq!(elig(&a, 2, 1, 3).unwrap(), elig(&b, 2, 1, 3).unwrap());
     }
 
+    /// Missing calendar month is rejected.
     #[test]
-    fn missing_calendar_month_is_rejected() {
+    fn missing_month() {
         let r = DMatrix::from_element(2, 1, 0.1);
         assert!(
             P::new(vec![199001, 199003], vec![1], DMatrix::zeros(2, 1), r.clone(), r, vec![0.0; 2], None, None)
@@ -530,8 +537,9 @@ pub mod tests {
         );
     }
 
+    // Missing selection dates remain in the sample.
     #[test]
-    fn missing_selection_dates_remain_in_the_sample() {
+    fn missing_selection_dates() {
         let p = small();
         let o = run(&p, |_, _| Err("solver failed".into()), [0, 1], 1, 1, 3, 2).unwrap();
         assert_eq!(o.len(), 2);
@@ -549,8 +557,9 @@ pub mod tests {
         assert_eq!((o[0].status.as_str(), o[0].cols.clone(), o[0].pc.clone()), ("ok", vec![0], vec![1]));
     }
 
+    /// Invalid selection never indexes the panel.
     #[test]
-    fn invalid_selection_never_indexes_the_panel() {
+    fn invalid_selection() {
         let p = small();
         for cols in [vec![999], vec![0, 0], vec![2]] {
             let o = run(
@@ -570,8 +579,9 @@ pub mod tests {
         assert!(p.hold(0, &[0, 0], &[0.5, 0.5], 1).is_err());
     }
 
+    /// Cutoff columns map back to the holding panel.
     #[test]
-    fn cutoff_columns_map_back_to_the_holding_panel() {
+    fn cutoff_columns() {
         let p = small();
         let q = p.upto(0);
         assert_eq!(q.j, [0, 1]);

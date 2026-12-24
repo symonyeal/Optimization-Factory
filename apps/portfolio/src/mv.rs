@@ -231,8 +231,9 @@ mod tests {
     use crate::crt::St;
     use crate::x::Sn;
 
+    // Perspective split of singular covariance is zero.
     #[test]
-    fn perspective_split_of_singular_covariance_is_zero() {
+    fn singular_perspective_split() {
         let s = DMatrix::from_row_slice(2, 2, &[1.0, 1.0, 1.0, 1.0]);
         let (q, pi) = split(&s);
         assert!(pi.iter().all(|&p| p.abs() < 1e-15) && (q - &s).amax() < 1e-15);
@@ -243,16 +244,18 @@ mod tests {
         assert_eq!(a.w.unwrap(), [0.0, 1.0]);
     }
 
+    // Zero deadline starts no solve.
     #[test]
-    fn zero_deadline_starts_no_solve() {
+    fn zero_deadline() {
         let s = DMatrix::identity(2, 2);
         let x = Xk::new(2, 1, 0.0, 1.0, Sn::Le).unwrap();
         let a = f1(&[0.01, 0.02], &s, x, 1.0, None, false, Some(0.0), 0.0).unwrap();
         assert!(a.w.is_none() && a.c.st == St::Limit);
     }
 
+    /// Indefinite covariance is rejected.
     #[test]
-    fn indefinite_covariance_is_rejected() {
+    fn indefinite_covariance() {
         let s = DMatrix::from_row_slice(2, 2, &[1.0, 2.0, 2.0, 1.0]);
         let x = Xk::new(2, 1, 0.0, 1.0, Sn::Le).unwrap();
         assert!(f1(&[0.0, 0.0], &s, x, 1.0, None, false, None, 0.0).is_err());

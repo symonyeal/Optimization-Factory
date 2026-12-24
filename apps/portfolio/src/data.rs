@@ -530,8 +530,9 @@ mod tests {
         p
     }
 
+    /// Orlib pins and shapes.
     #[test]
-    fn orlib_pins_and_shapes() {
+    fn orlib_shapes() {
         let p = port(1, None).unwrap();
         assert_eq!((p.n, p.s.shape()), (31, (31, 31)));
         assert_eq!(portef(1, None).unwrap().ef.len(), 2000);
@@ -542,8 +543,9 @@ mod tests {
         assert!(pinned("port1").is_ok());
     }
 
+    /// Trailing indtrack series refused unless asked.
     #[test]
-    fn trailing_indtrack_series_refused_unless_asked() {
+    fn trailing_series() {
         assert!(indtrack(7, None, false).is_err());
         let d = indtrack(7, None, true).unwrap();
         assert_eq!((d.n, d.drop), (1318, d.t + 1));
@@ -571,8 +573,9 @@ mod tests {
         assert!(indtrack(1, Some(&tmp("i3.txt", "1 1\n1 1\n2\n")), false).is_err());
     }
 
+    // Crsp missing stays missing and extra field refused.
     #[test]
-    fn crsp_missing_stays_missing_and_extra_field_refused() {
+    fn crsp_missing_and_extra() {
         let h = "permno,PERMCO,mthcaldt,SHRCD,EXCHCD,PRC,SHROUT,RET,DLSTCD,DLRET\n";
         let p = tmp(
             "c1.csv",
@@ -597,8 +600,9 @@ mod tests {
         assert!(crsp(&p, &[11]).unwrap_err().contains("repeated"));
     }
 
+    /// French rf parser.
     #[test]
-    fn french_rf_parser() {
+    fn french_rf() {
         let b = "This file was created using the 202608 CRSP database.\n\n,Mkt-RF,SMB,HML,RF\n199001, 1, 2, 3, 0.57\n199002, 1, 2, 3, 0.57\n\n Annual\n";
         let r = rf(&tmp("rf1.csv", b)).unwrap();
         assert!(r.mo == [199001, 199002] && (r.rf[0] - 0.0057).abs() < 1e-15);
@@ -611,8 +615,9 @@ mod tests {
         assert_eq!(mseq(199011, 199102), [199011, 199012, 199101, 199102]);
     }
 
+    /// Failed rf acceptance preserves the previous input.
     #[test]
-    fn failed_rf_acceptance_preserves_the_previous_input() {
+    fn rf_acceptance() {
         let old = tmp("accepted-rf.csv", "accepted bytes");
         let pending = tmp("pending-rf.csv", "partial HTTP response");
         assert!(accept_rf(&pending, &old).is_err());

@@ -323,7 +323,7 @@ fn cpsat_integer_form() {
 /// Bounds that cross by e on the scale max(1, |z|): closed up to CLOSE, a conflict above FEAS, and
 /// unresolved between the two even when the arm claims an optimum.
 #[test]
-fn crossed_bounds_have_three_outcomes() {
+fn crossed_bounds() {
     let mut m = Model::new(false);
     m.bin(1.0);
     for z in [0.0, 1.0, -1.0, 1000.0] {
@@ -385,8 +385,9 @@ fn false_proofs() {
     assert_eq!(grade(&v, Ref::Opt(20.0)), Grade::Wrong);
 }
 
+/// A contradictory report blocks a proof, in either order.
 #[test]
-fn contradictory_reports_block_proofs() {
+fn proof_conflict() {
     let mut m = Model::new(false);
     m.bin(1.0);
     for proof in [out("p", St::Infeasible, None, None, &[]), out("p", St::Optimal, Some(1.0), Some(1.0), &[1.0])] {
@@ -399,8 +400,9 @@ fn contradictory_reports_block_proofs() {
     }
 }
 
+/// An unbounded claim with a finite dual bound is a conflict.
 #[test]
-fn unbounded_with_a_finite_dual_bound() {
+fn finite_bound() {
     let a = out("a", St::Unbounded, None, Some(0.0), &[]);
     assert_eq!(join("k", &knap(), vec![a], 1.0).0.st, St::Conflict);
 }
@@ -413,8 +415,9 @@ fn ray_model() -> Model {
     m
 }
 
+/// recedes checks the recession cone and the objective.
 #[test]
-fn recedes_checks_cone_and_objective() {
+fn recession() {
     let m = ray_model();
     assert!(recedes(&m, &[2.0]));
     assert!(!recedes(&m, &[-1.0]), "leaves a >= 0 and worsens the objective");
@@ -425,8 +428,9 @@ fn recedes_checks_cone_and_objective() {
     assert!(!recedes(&k, &[-1.0, 0.0]), "a >= 0 refuses a falling");
 }
 
+/// An unbounded verdict needs a point and a ray.
 #[test]
-fn unbounded_needs_point_and_ray() {
+fn unbounded_ray() {
     // HiGHS answers with model status 9, SCIP with Unbounded; both arms must prove it the same way.
     let m = ray_model();
     for (b, st, engine) in [(Backend::Highs, Status::InfOrUnbd, "highs"), (Backend::Scip, Status::Unbounded, "scip")] {
@@ -440,8 +444,9 @@ fn unbounded_needs_point_and_ray() {
     }
 }
 
+/// A false no-optimum claim proves nothing.
 #[test]
-fn a_false_no_optimum_claim_proves_nothing() {
+fn false_claim() {
     // An engine wrongly reports "infeasible or unbounded" on a bounded model: the arm finds a
     // feasible point but no ray, so it reports an incumbent, not a proof.
     let fake = |st| lp::Run {
@@ -464,8 +469,9 @@ fn a_false_no_optimum_claim_proves_nothing() {
     }
 }
 
+/// A row with tiny coefficients refuses a false ray.
 #[test]
-fn a_tiny_row_refuses_a_false_ray() {
+fn tiny_row() {
     // min -x, x integer, x >= 0, 1e-7 x <= 1: bounded (x = 1e7). d = (1) misses the row by 1e-7,
     // inside an absolute 1e-6 slack but all of the row's activity.
     let mut m = Model::new(false);
@@ -476,8 +482,9 @@ fn a_tiny_row_refuses_a_false_ray() {
     assert_eq!(join("t", &m, vec![o], 1.0).0.st, St::Limit);
 }
 
+/// A checked ray contradicts any other proof.
 #[test]
-fn a_checked_ray_contradicts_other_proofs() {
+fn ray_conflict() {
     let m = ray_model();
     let u = Out { ray: vec![1.0], ..out("u", St::Unbounded, Some(-1.0), None, &[1.0]) };
     for p in [out("p", St::Infeasible, None, None, &[]), out("p", St::Optimal, Some(-1.0), Some(-1.0), &[1.0])] {
@@ -485,16 +492,18 @@ fn a_checked_ray_contradicts_other_proofs() {
     }
 }
 
+/// An unproven claim with a bad point is only a limit.
 #[test]
-fn an_unproven_claim_with_a_bad_point_is_only_a_limit() {
+fn bad_point() {
     // No ray, and x = 0 violates a >= 1: the arm is a limit whose incumbent fails, not a conflict.
     let m = ray_model();
     let o = out("u", St::Unbounded, Some(0.0), None, &[0.0]);
     assert_eq!(join("b", &m, vec![o], 1.0).0.st, St::Limit);
 }
 
+/// The jump arm finds points that replay on the model.
 #[test]
-fn jump_arm_finds_points_that_replay() {
+fn jump_points() {
     let arm = |set: &[(&str, &str)]| Arm::new("j", "jump", set);
     for (m, z) in [(knap(), 20.0), (pack(), 8.0), (signs(), 3.0)] {
         let o = run(&m, &arm(&[]), 0.5, None, None).unwrap();

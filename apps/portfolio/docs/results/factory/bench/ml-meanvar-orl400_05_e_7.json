@@ -4,9 +4,9 @@
   "better_primal": false,
   "bundle": {
     "code": {
-      "commit": "a41636b683cf8eeb113bd9ab26928ca06bc8035a",
+      "commit": "e756916538cd88a48503c2c04e797f738fc31884",
       "dirty": false,
-      "source": "921e313121ddda34ba81248afbd564d07654844e2a92cd9b24d417fe0e5df582"
+      "source": "f5a09cb3568f594e8a6b46a4c27182837e84304c37f641aea079c1c6f5dafc3c"
     },
     "command": [
       "pf",
@@ -21,7 +21,7 @@
     "host": {
       "arch": "x86_64",
       "cpu": "AMD64 Family 25 Model 68 Stepping 1, AuthenticAMD",
-      "node": "DESKTOP-5OHCPE2",
+      "node": "windows-i5-1335u",
       "os": "windows",
       "pf": "0.2.0",
       "scip": 10.0
@@ -34,7 +34,7 @@
       "name": "meanvar-orl400_05_e_7",
       "tl": 60.0
     },
-    "payload": "ba0bfaf6c239640d95c2b78a9f139d5cf3fc25010d2237fe463b67800306840b",
+    "payload": "d467177a85527a2ecfc3a9c83eb01f8e970523582376ae9d6788257b1f884a1c",
     "schema": 3
   },
   "c": {
@@ -51,9 +51,9 @@
     "sg": 1.0,
     "sn": "min",
     "st": "limit",
-    "t": 59.627407
+    "t": 59.6992493
   },
   "db": 99.48264321,
   "pb": 99.48264489,
-  "wall": 60.1382065
+  "wall": 60.195808
 }

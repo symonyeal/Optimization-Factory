@@ -4,9 +4,9 @@
   "better_primal": false,
   "bundle": {
     "code": {
-      "commit": "a41636b683cf8eeb113bd9ab26928ca06bc8035a",
+      "commit": "e756916538cd88a48503c2c04e797f738fc31884",
       "dirty": false,
-      "source": "921e313121ddda34ba81248afbd564d07654844e2a92cd9b24d417fe0e5df582"
+      "source": "f5a09cb3568f594e8a6b46a4c27182837e84304c37f641aea079c1c6f5dafc3c"
     },
     "command": [
       "pf",
@@ -21,7 +21,7 @@
     "host": {
       "arch": "x86_64",
       "cpu": "AMD64 Family 25 Model 68 Stepping 1, AuthenticAMD",
-      "node": "DESKTOP-5OHCPE2",
+      "node": "windows-i5-1335u",
       "os": "windows",
       "pf": "0.2.0",
       "scip": 10.0
@@ -34,26 +34,26 @@
       "name": "portfol_shortfall100_04",
       "tl": 60.0
     },
-    "payload": "1277f2b6fe4617e4ca59a0f6711f558b5f40c05e576bf0f6ab796e6c8069701a",
+    "payload": "d1b451b0ec3fd84a535f1b60201d199123cce471db6aeb14b8f107ce11c7c659",
     "schema": 3
   },
   "c": {
-    "bd": -1.1295682276149848,
+    "bd": -1.1295511021639637,
     "bs": "SCIP getDualbound",
     "f": -1.1178789499774595,
     "first": "TimeLimit",
-    "g": 0.010456657796231828,
+    "g": 0.010441338202798743,
     "msg": "TimeLimit",
-    "nd": 1598,
+    "nd": 1681,
     "ps": true,
-    "rg": 0.010456657796231828,
+    "rg": 0.010441338202798743,
     "rt": -1.1337366907492041,
     "sg": 1.0,
     "sn": "min",
     "st": "limit",
-    "t": 59.3518061
+    "t": 59.3859837
   },
   "db": -1.117880091,
   "pb": -1.117878946,
-  "wall": 59.4332745
+  "wall": 59.4611745
 }

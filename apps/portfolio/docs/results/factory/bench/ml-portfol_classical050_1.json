@@ -4,9 +4,9 @@
   "better_primal": false,
   "bundle": {
     "code": {
-      "commit": "a41636b683cf8eeb113bd9ab26928ca06bc8035a",
+      "commit": "e756916538cd88a48503c2c04e797f738fc31884",
       "dirty": false,
-      "source": "921e313121ddda34ba81248afbd564d07654844e2a92cd9b24d417fe0e5df582"
+      "source": "f5a09cb3568f594e8a6b46a4c27182837e84304c37f641aea079c1c6f5dafc3c"
     },
     "command": [
       "pf",
@@ -21,7 +21,7 @@
     "host": {
       "arch": "x86_64",
       "cpu": "AMD64 Family 25 Model 68 Stepping 1, AuthenticAMD",
-      "node": "DESKTOP-5OHCPE2",
+      "node": "windows-i5-1335u",
       "os": "windows",
       "pf": "0.2.0",
       "scip": 10.0
@@ -34,7 +34,7 @@
       "name": "portfol_classical050_1",
       "tl": 60.0
     },
-    "payload": "c02f431e037ea1a27a8ab4cb1c65c67f87eaaf31dc768a2c1fa71b96ab4aafe8",
+    "payload": "14a98fd5973f030b8edbe0200e060ee4b9803c5ebc86d2e7f48eb420b2f59ab9",
     "schema": 3
   },
   "c": {
@@ -44,16 +44,16 @@
     "first": "TimeLimit",
     "g": 0.00565467391582164,
     "msg": "TimeLimit",
-    "nd": 53268,
+    "nd": 56969,
     "ps": true,
     "rg": 0.00565467391582164,
     "rt": -0.09777420668167543,
     "sg": 1.0,
     "sn": "min",
     "st": "limit",
-    "t": 59.050879
+    "t": 59.9529312
   },
   "db": -0.09476011805,
   "pb": -0.09476011791,
-  "wall": 59.091502
+  "wall": 59.9990406
 }

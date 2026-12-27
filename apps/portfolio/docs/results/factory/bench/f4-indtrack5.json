@@ -6,9 +6,9 @@
   "b_out": 1.2573138498545953,
   "bundle": {
     "code": {
-      "commit": "a41636b683cf8eeb113bd9ab26928ca06bc8035a",
+      "commit": "e756916538cd88a48503c2c04e797f738fc31884",
       "dirty": false,
-      "source": "921e313121ddda34ba81248afbd564d07654844e2a92cd9b24d417fe0e5df582"
+      "source": "f5a09cb3568f594e8a6b46a4c27182837e84304c37f641aea079c1c6f5dafc3c"
     },
     "command": [
       "pf",
@@ -23,7 +23,7 @@
     "host": {
       "arch": "x86_64",
       "cpu": "AMD64 Family 25 Model 68 Stepping 1, AuthenticAMD",
-      "node": "DESKTOP-5OHCPE2",
+      "node": "windows-i5-1335u",
       "os": "windows",
       "pf": "0.2.0",
       "scip": 10.0
@@ -37,7 +37,7 @@
       "k": 5,
       "tl": 60.0
     },
-    "payload": "719cc82fbc892391743e567b53046317f93ea29bb15de7d4e236f56549c86251",
+    "payload": "336edb6fc58bc0e921524983506f51eef8d3ef34fc01e14220fd326e68f37797",
     "schema": 3
   },
   "c1": {
@@ -54,7 +54,7 @@
     "sg": 1.0,
     "sn": "min",
     "st": "opt",
-    "t": 0.0283041
+    "t": 0.0263615
   },
   "c2": {
     "bd": 0.0,
@@ -70,11 +70,11 @@
     "sg": 1.0,
     "sn": "min",
     "st": "opt",
-    "t": 0.024314
+    "t": 0.0245633
   },
   "drop": 0,
   "names": 10,
   "te_in": 0.02342531417912563,
   "te_out": 0.020877435118456394,
-  "wall": 0.0633226
+  "wall": 0.0605081
 }

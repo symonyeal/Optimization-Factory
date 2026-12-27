@@ -28,6 +28,9 @@ const EPS: f64 = 1e-6;
 const CAP: usize = 400;
 /// Rounds a cut may stay slack with zero dual before it leaves the LP at a node change.
 const AGE: u32 = 10;
+/// Rounds over which the LP value must move for the cutting to go on, at the root and below it.
+/// The root of a sparse graph can stay on one value for several rounds and then fall far.
+const STALL: (usize, usize) = (10, 3);
 
 pub struct Settings {
     /// Wall-clock budget in seconds.
@@ -347,6 +350,8 @@ fn work(hub: &Hub, id: usize) -> Tally {
             ps.sum[k][usize::from(c)] += (parent - bound).max(0) as f64 / dist;
             ps.cnt[k][usize::from(c)] += 1;
         }
+        // A solve cut short can end above the bound the parent proved for this subtree.
+        let bound = bound.min(parent);
         let Some(x) = x else {
             hub.finish(Vec::new(), None); // pruned
             continue;
@@ -422,6 +427,8 @@ fn work(hub: &Hub, id: usize) -> Tally {
 /// fixings ([`fixings`]).
 fn cut_loop(hub: &Hub, lp: &mut Lp, fix: &[(usize, bool)], l: &[i64], u: &[i64]) -> (i64, Option<Vec<f64>>, Fix) {
     let mut history: Vec<i64> = Vec::new();
+    // LP values: `history` is rounded to the granule and can stand still while the LP moves.
+    let mut value: Vec<f64> = Vec::new();
     loop {
         lp.tally.rounds += 1;
         let t = Instant::now();
@@ -470,6 +477,12 @@ fn cut_loop(hub: &Hub, lp: &mut Lp, fix: &[(usize, bool)], l: &[i64], u: &[i64])
                     lp.tally.shrunk.push((sh.qubo, hub.lower() - value));
                 }
             }
+            // Annealing at rounds r = 1, 2, 4, … with 64r² sweeps, at most 2²⁵ vertex visits.
+            let r = lp.tally.rounds;
+            if r.is_power_of_two() {
+                let most = (1 << 25) / hub.g.n.max(1) as u64;
+                hub.offer(hub.g.anneal(r, r.saturating_mul(64 * r).min(most) as u32));
+            }
         }
         lp.tally.split[1] += t.elapsed().as_secs_f64();
         if bound <= hub.lower() {
@@ -480,10 +493,12 @@ fn cut_loop(hub: &Hub, lp: &mut Lp, fix: &[(usize, bool)], l: &[i64], u: &[i64])
         lp.tally.split[2] += t.elapsed().as_secs_f64();
         let fresh: Vec<Cut> = found.into_iter().filter(|c| !lp.pool.contains(c)).collect();
         history.push(bound);
+        value.push(hub.w.iter().zip(&x).map(|(&w, x)| w as f64 * x).sum());
         let fractional = x.iter().any(|&v| (v - 0.5).abs() < 0.5 - EPS);
-        let stalled = fractional && history.len() > 3 && {
+        let w = if fix.is_empty() { STALL.0 } else { STALL.1 };
+        let stalled = fractional && history.len() > w && {
             let t = history.len() - 1;
-            (history[t - 3] - history[t]) as f64 <= 1e-3 * (history[t] - hub.lower()) as f64
+            value[t - w] - value[t] <= 1e-3 * (value[t] - hub.lower() as f64)
         };
         if fresh.is_empty() || stalled || hub.out_of_time() || !optimal {
             // Every round's bound is valid; a solve cut short can weaken the last one.

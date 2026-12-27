@@ -22,6 +22,14 @@ use std::time::Instant;
 /// Scale of the fixed-point duals in [`safe_bound`]: 2^20.
 const SCALE: i128 = 1 << 20;
 
+/// Walks rebuilt per start in [`Graph::separate`]. Rebuilding all of them, up to n² a round, took 63
+/// of 65 s on the 38-team POLIP model, and a round adds a few hundred cuts at most.
+const WALKS: usize = 4;
+
+/// λ of the point ½ + λ(x − ½) that [`Graph::separate`] searches first. On the 34- and 38-team POLIP
+/// models 0.8 to 0.98 did equally well, 0.7 worse and 1 (x itself) worst.
+const PULL: f64 = 0.9;
+
 /// A simple cycle: vertices `vs` and `(edge, in Q)` joining `vs[i]` to `vs[i + 1]`, cyclically.
 type Ring = (Vec<usize>, Vec<(usize, bool)>);
 
@@ -423,11 +431,12 @@ impl Graph {
         out
     }
 
-    /// Violated odd-cycle inequalities with violation above `eps`, most violated first,
-    /// at most `cap`. `cycles` are checked first; unless they fill `cap`, the exact
+    /// Violated odd-cycle inequalities with violation above `eps`, most violated first at the
+    /// point searched, at most `cap`. `cycles` are checked first; unless they fill `cap`, the exact
     /// shortest-path separation over the doubled graph runs as well (Rehfeldt, Koch &
-    /// Shinano 2023, §2): from every start, the shortest odd closed walk and the walks
-    /// through twin pairs, each reduced to a simple odd cycle and split at its chords.
+    /// Shinano 2023, §2): from a start, the shortest odd closed walk and the walks through
+    /// twin pairs, the [`WALKS`] shortest of them, each reduced to a simple odd cycle and
+    /// split at its chords.
     pub fn separate(&self, x: &[f64], cycles: &[Vec<usize>], eps: f64, cap: usize) -> Vec<Cut> {
         let mut found: Vec<(Cut, f64)> = cycles
             .par_iter()
@@ -437,14 +446,31 @@ impl Graph {
             })
             .collect();
         if found.len() < cap {
-            let x: Vec<f64> = x.iter().map(|v| v.clamp(0.0, 1.0)).collect();
             let lift = self.doubled();
-            found.par_extend(
-                (0..self.n)
-                    .into_par_iter()
-                    .flat_map_iter(|s| self.odd_walks(&lift, &x, s, eps))
-                    .map(|(cut, cost)| (cut, 1.0 - cost)),
-            );
+            // At a nearly integral x many cycles tie at cost near 0, and the search returns long
+            // ones. ½ satisfies every odd-cycle inequality, so one violated at ½ + λ(x − ½) with
+            // λ < 1 is violated by more at x, and there every edge costs at least (1 − λ)/2, which
+            // favours short cycles. Only when that finds nothing does x itself decide.
+            for lam in [PULL, 1.0] {
+                let x: Vec<f64> = x.iter().map(|v| 0.5 + lam * (v.clamp(0.0, 1.0) - 0.5)).collect();
+                // A start on a cycle already found is skipped, in groups so that the result does
+                // not depend on the threads; a violated point still yields a cut.
+                let mut seen = vec![false; self.n];
+                for s in (0..self.n).step_by(32) {
+                    let new: Vec<(Cut, f64)> = (s..self.n.min(s + 32))
+                        .into_par_iter()
+                        .filter(|&s| !seen[s])
+                        .flat_map_iter(|s| self.odd_walks(&lift, &x, s, eps))
+                        .collect();
+                    for &k in new.iter().flat_map(|(cut, _)| &cut.e) {
+                        (seen[self.e[k].0], seen[self.e[k].1]) = (true, true);
+                    }
+                    found.extend(new.into_iter().map(|(cut, cost)| (cut, 1.0 - cost)));
+                }
+                if !found.is_empty() {
+                    break;
+                }
+            }
         }
         // Most violated first; a cut from several plaquettes has one violation.
         found.sort_by(|a, b| b.1.total_cmp(&a.1).then_with(|| a.0.e.cmp(&b.0.e)).then_with(|| a.0.q.cmp(&b.0.q)));
@@ -501,11 +527,15 @@ impl Graph {
         // Path s → node as (edge, in Q, vertex reached).
         let path =
             |a: usize| search.arcs_to(g, a).into_iter().map(|b| (edge[b], inq[b], g.head[b] / 2)).collect::<Vec<_>>();
-        let mut walks = Vec::new();
-        if d[2 * s + 1] < top {
-            walks.push(path(2 * s + 1));
+        // The walk through the pair of v costs d₀ + d₁; at v = s it is the shortest one, d₀ = 0.
+        let mut best: Vec<(f64, usize)> =
+            (0..self.n).map(|v| (d[2 * v] + d[2 * v + 1], v)).filter(|b| b.0 < top).collect();
+        if best.len() > WALKS {
+            best.select_nth_unstable_by(WALKS, |a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
+            best.truncate(WALKS);
         }
-        for v in (0..self.n).filter(|&v| v != s && d[2 * v] + d[2 * v + 1] < top) {
+        let mut walks = Vec::new();
+        for (_, v) in best {
             let mut w = path(2 * v);
             let back = path(2 * v + 1);
             // Mirror of s → (v, 1), traversed from v: step i leaves the vertex step i reached.

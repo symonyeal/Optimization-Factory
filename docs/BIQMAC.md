@@ -304,3 +304,25 @@ As in the frozen table: times in seconds, `>60 (g%)` an uncertified run with fin
 | qof-auto-par | 2039cea | 11/14 | 25.16 | 31/138 | 51.91 |
 
 Both runs certify the same 42 instances. Of the 107 uncertified runs with a one-core `qof-auto` run to compare, 39 ended with a higher upper bound than one core before the fix and 6 after it. Among those sent to the SDP bound the count falls from 34 to 0. The six left (be250.3, be250.8, bqp250-2, pm1s_100.1, pm1s_100.3 and pm1s_100.6) were sent to the cycle relaxation, which this fix does not touch; five of them were above one core before the fix as well. On the 110 instances neither run certified, the re-run's upper bound is lower on 69 and higher on 22. w09_100.2 now ends at 2,749, against 2,929 before the fix and 2,791 on one core. Two runs overran the budget by more than a second, by at most 1.8 s (gka5f). The specialist table and the gap ranges in the post hoc section keep the f187700 run and are not updated: the re-run certifies the same instances, but 22 of the 27 uncertified gaps in its all-core column change (w09_100.2 from 7.0% to 0.4%).
+
+## Separation, stall rule and annealing (2026-12-26, post hoc)
+
+**Cause.** On the 38-team [POLIP model](SOURCES.md#polip-sched-instances) the committed engine (3de2eed) spent 63 of 65 s in separation and ended at 674 to 730; MINLPLib lists 682 as the optimum (sporttournament38). Every start of the shortest-path separation rebuilt all its violated walks, up to n² a round. At a nearly integral LP point many cycles tie at cost near 0, and the search returned long ones. The root also stopped cutting after three rounds without progress in the rounded bound.
+
+**Changes** in `crates/discrete/src/maxcut.rs` and `branch.rs`:
+
+- *Walk cap.* A start rebuilds its four shortest violated walks, and a start that lies on a cycle already found in the round is skipped. A violated point still always yields a cut.
+- *Pulled point.* The shortest-path search runs first at ½ + 0.9(x − ½), and at x only when neither that nor the short cycles tested before it gave a cut. The point ½ satisfies every odd-cycle inequality, so one violated at the pulled point is violated by more at x. Fractional costs there favour short cycles. This is a fixed-step variant of in-out separation ([Ben-Ameur & Neto 2007](https://doi.org/10.1002/net.20137)) with ½ as the inner point.
+- *Stall rule.* Progress is read from the LP value instead of the bound rounded to the weights' common divisor, over ten rounds at the root and three below it.
+- *Annealing.* Where the shrinking heuristic is on, the solver anneals from a new seed at rounds 1, 2, 4, … with 64r² sweeps at round r, at most 2²⁵ vertex visits.
+- *Parent bound.* A node keeps the smaller of its own bound and its parent's, as the SDP solver does since 2039cea. `tree_bound` in `crates/discrete/tests/maxcut.rs` fails without it (478 against a root bound of 471).
+
+**Check.** The committed and the new build side by side, one thread each, 20 s, on 27 development instances: at most three of each family's harder ones, drawn with seed 20261226 from the names whose SHA-256 is divisible by 4, and the POLIP models of 22, 28, 34 and 44 teams. The machine also ran MIP timings, so the times are only comparable within a pair.
+
+| | 3de2eed | New |
+| --- | ---: | ---: |
+| Certified | 4 | 5 |
+| Better cut than the other build | 0 | 9 |
+| Tighter upper bound than the other build | 4 | 11 |
+
+On the four instances both certify the time ratio is 0.68 (geometric mean), nearly all of it from t3g6_7777; the other three are near 1. The gain is on sparse graphs: 28 teams 2.0 s against no certificate in 20 s, 34 teams 554 to 558 against 548 to 613, 44 teams 920 to 936 against 916 to 1,170, t3g6_7777 1.1 s against 5.3 s. On dense graphs neither bound moves much, and `qof-auto` sends those to the semidefinite bound. The walk cap and the root window were chosen on the 38-team model, the pull factor on the 34- and 38-team models, and earlier variants also ran on these 27, which include the 34-team model. So this is a development result, not an independent test; the held-out set was not run again.

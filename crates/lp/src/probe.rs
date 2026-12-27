@@ -12,11 +12,11 @@ pub struct Probe {
 
 impl Model {
     /// Tighten binary bounds in place. On contradiction leave the model intact.
-    /// Models with quadratic or indicator rows stay as they are.
+    /// Models with nonlinear or indicator rows stay as they are.
     /// A zero trial budget still runs ordinary propagation to closure.
     pub fn probe(&mut self, budget: usize) -> Probe {
         let mut stats = Probe::default();
-        if !self.qa.is_empty() || !self.when.is_empty() {
+        if !self.qa.is_empty() || !self.ea.is_empty() || !self.when.is_empty() {
             return stats;
         }
         let mut state = State { m: self, rows: vec![Vec::new(); self.n()], x: vec![None; self.n()], trail: Vec::new() };

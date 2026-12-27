@@ -1,5 +1,5 @@
-//! A `Model` solved by SCIP 10 through russcip. SCIP takes a linear objective, so x'Q₀x moves into
-//! an epigraph row: min c'x + z with x'Q₀x − z ≤ 0 (max: ≥ 0), z free. Spatial branching needs finite
+//! A `Model` solved by SCIP 10 through russcip. SCIP takes a linear objective, so x'Q₀x + e₀(x) moves into
+//! an epigraph row: min c'x + z with x'Q₀x + e₀(x) − z ≤ 0 (max: ≥ 0), z free. Spatial branching needs finite
 //! bounds on the columns of nonconvex terms, and an unbounded LP relaxation of the epigraph stalls
 //! SCIP (measured: free columns in a convex objective never terminate), so models bound them.
 
@@ -8,7 +8,7 @@ use std::collections::HashMap;
 use russcip::prelude::*;
 use russcip::{ParamSetting, ProblemCreated, Status as St, Variable};
 
-use crate::{Model, Options, Run, Sol, Status};
+use crate::{Model, Op, Options, Run, Sol, Status};
 
 fn col(s: &mut russcip::Model<russcip::ProblemCreated>, l: f64, u: f64, c: f64, int: bool) -> Variable {
     let v = var().obj(c);
@@ -27,7 +27,8 @@ fn col(s: &mut russcip::Model<russcip::ProblemCreated>, l: f64, u: f64, c: f64, 
 }
 
 /// One setting of `Options::set`: a preset of one plugin kind, SCIP's `emphasis` for the whole search,
-/// else a parameter set with the type SCIP holds. An emphasis keeps the parameters set before it.
+/// else a parameter set with the type SCIP holds. An emphasis keeps the parameters set before it. The presets leave
+/// Lagromory cuts off, as SCIP's defaults do: in SCIP 10.0.2 they cut off optima of quadratic models.
 fn param(s: russcip::Model<ProblemCreated>, k: &str, v: &str) -> russcip::Model<ProblemCreated> {
     let e = || match v {
         "default" => ParamSetting::Default,
@@ -36,10 +37,13 @@ fn param(s: russcip::Model<ProblemCreated>, k: &str, v: &str) -> russcip::Model<
         "off" => ParamSetting::Off,
         _ => panic!("SCIP {k} takes default, aggressive, fast or off, not {v}"),
     };
+    let sound = |s: russcip::Model<ProblemCreated>| {
+        s.set_int_param("separating/lagromory/freq", -1).expect("separating/lagromory/freq")
+    };
     match k {
         "heuristics" => return s.set_heuristics(e()),
         "presolving" => return s.set_presolving(e()),
-        "separating" => return s.set_separating(e()),
+        "separating" => return sound(s.set_separating(e())),
         "emphasis" => {
             use scip_sys as c;
             let p = match v {
@@ -56,7 +60,7 @@ fn param(s: russcip::Model<ProblemCreated>, k: &str, v: &str) -> russcip::Model<
             // SAFETY: live SCIP in its problem stage, where parameters may change.
             let r = unsafe { c::SCIPsetEmphasis(s.scip_ptr(), p, 1) };
             assert_eq!(r, c::SCIP_Retcode_SCIP_OKAY, "SCIP emphasis {v}");
-            return s;
+            return sound(s);
         }
         _ => {}
     }
@@ -141,13 +145,120 @@ fn only(s: &russcip::Model<ProblemCreated>, m: &Model, x: &[Variable], (i, z, v)
     [(m.hi[i], 1.0), (m.lo[i], -1.0)].into_iter().filter(|(b, _)| b.is_finite()).map(side).collect()
 }
 
-/// Sets z to the point v of the model's columns x, and each slack to the least value its row allows.
-fn fill(p: *mut scip_sys::SCIP, z: &russcip::Solution<'_>, x: &[Variable], v: &[f64], slack: &[Slack]) {
+/// The epigraph variable of a nonlinear objective, with a model that holds only the objective's nonlinear part.
+struct Top {
+    z: *mut scip_sys::SCIP_VAR,
+    m: Model,
+}
+
+/// What SCIP adds to the model's columns.
+#[derive(Default)]
+struct More {
+    slack: Vec<Slack>,
+    top: Option<Top>,
+}
+
+/// Sets z to the point v of the model's columns x, each slack to the least value its row allows and the
+/// epigraph variable to the objective's nonlinear part.
+fn fill(p: *mut scip_sys::SCIP, z: &russcip::Solution<'_>, x: &[Variable], v: &[f64], more: &More) {
     x.iter().zip(v).for_each(|(x, &v)| z.set_val(x, v));
-    for t in slack {
-        let s = t.j.iter().zip(&t.a).map(|(&j, a)| a * v[j]).sum::<f64>() - t.b;
+    let slack = |t: &Slack| (t.s, (t.j.iter().zip(&t.a).map(|(&j, a)| a * v[j]).sum::<f64>() - t.b).max(0.0));
+    let top = more.top.iter().map(|t| (t.z, t.m.bend(v))).filter(|t| t.1.is_finite());
+    for (y, b) in more.slack.iter().map(slack).chain(top) {
         // SAFETY: live SCIP, a solution of it that is not handed over yet, and one of its variables.
-        unsafe { scip_sys::SCIPsetSolVal(p, z.inner(), t.s, s.max(0.0)) };
+        unsafe { scip_sys::SCIPsetSolVal(p, z.inner(), y, b) };
+    }
+}
+
+/// The model's steps as SCIP expressions over its columns x, null where neither a row nor the objective uses the
+/// step. Each is held once, until `Steps` is dropped.
+struct Steps {
+    p: *mut scip_sys::SCIP,
+    x: Vec<*mut scip_sys::SCIP_VAR>,
+    e: Vec<*mut scip_sys::SCIP_EXPR>,
+}
+
+impl Steps {
+    fn new(s: &russcip::Model<ProblemCreated>, m: &Model, x: &[Variable]) -> Steps {
+        let mut t =
+            Steps { p: s.scip_ptr(), x: x.iter().map(Variable::inner).collect(), e: Vec::with_capacity(m.ops.len()) };
+        for (o, live) in m.ops.iter().zip(m.live()) {
+            let e = if live { t.make(o) } else { std::ptr::null_mut() };
+            t.e.push(e);
+        }
+        t
+    }
+
+    fn make(&self, o: &Op) -> *mut scip_sys::SCIP_EXPR {
+        use scip_sys as c;
+        let (p, mut e, f, d) = (self.p, std::ptr::null_mut(), None, std::ptr::null_mut());
+        let of = |k: &[usize]| k.iter().map(|&k| self.e[k]).collect::<Vec<_>>();
+        // SAFETY: live SCIP in its problem stage, its own variables, earlier expressions that `self` holds, and
+        // arrays of the given length, which SCIP copies.
+        let r = unsafe {
+            match o {
+                Op::Num(v) => c::SCIPcreateExprValue(p, &mut e, *v, f, d),
+                Op::Var(j) => c::SCIPcreateExprVar(p, &mut e, self.x[*j], f, d),
+                Op::Sum(v, t) => {
+                    let (k, mut a): (Vec<usize>, Vec<f64>) = t.iter().copied().unzip();
+                    let mut k = of(&k);
+                    c::SCIPcreateExprSum(p, &mut e, k.len() as i32, k.as_mut_ptr(), a.as_mut_ptr(), *v, f, d)
+                }
+                Op::Prod(k) => {
+                    let mut k = of(k);
+                    c::SCIPcreateExprProduct(p, &mut e, k.len() as i32, k.as_mut_ptr(), 1.0, f, d)
+                }
+                Op::Pow(k, q) => c::SCIPcreateExprPow(p, &mut e, self.e[*k], *q, f, d),
+                Op::Exp(k) => c::SCIPcreateExprExp(p, &mut e, self.e[*k], f, d),
+                Op::Log(k) => c::SCIPcreateExprLog(p, &mut e, self.e[*k], f, d),
+                Op::Abs(k) => c::SCIPcreateExprAbs(p, &mut e, self.e[*k], f, d),
+                Op::Sin(k) => c::SCIPcreateExprSin(p, &mut e, self.e[*k], f, d),
+                Op::Cos(k) => c::SCIPcreateExprCos(p, &mut e, self.e[*k], f, d),
+            }
+        };
+        assert_eq!(r, c::SCIP_Retcode_SCIP_OKAY, "SCIP expression {o:?}");
+        e
+    }
+
+    /// The row lo <= Σ a_j x_j + Σ v x_j x_k + Σ steps <= hi, the columns a given as SCIP variables.
+    fn row(&self, lo: f64, a: &[(*mut scip_sys::SCIP_VAR, f64)], q: &[(usize, usize, f64)], e: &[usize], hi: f64) {
+        use scip_sys as c;
+        let ok = |r| assert_eq!(r, c::SCIP_Retcode_SCIP_OKAY, "SCIP nonlinear row");
+        let (p, d) = (self.p, std::ptr::null_mut());
+        // SAFETY: live SCIP in its problem stage. The sum holds its terms and the row its own copy of the sum, so
+        // what is created here is released here; the row stays with SCIP, and russcip releases every original row
+        // once when it frees the model, which is the reference of its creation.
+        unsafe {
+            let var = |x| {
+                let mut e = std::ptr::null_mut();
+                ok(c::SCIPcreateExprVar(p, &mut e, x, None, d));
+                e
+            };
+            let mut mine: Vec<_> = a.iter().map(|&(x, _)| var(x)).collect();
+            for &(j, k, _) in q {
+                let (mut e, mut f) = (std::ptr::null_mut(), [var(self.x[j]), var(self.x[k])]);
+                ok(c::SCIPcreateExprProduct(p, &mut e, 2, f.as_mut_ptr(), 1.0, None, d));
+                f.iter_mut().for_each(|e| ok(c::SCIPreleaseExpr(p, e)));
+                mine.push(e);
+            }
+            let mut t: Vec<_> = mine.iter().copied().chain(e.iter().map(|&e| self.e[e])).collect();
+            let one = std::iter::repeat_n(1.0, e.len());
+            let mut a: Vec<f64> = a.iter().map(|t| t.1).chain(q.iter().map(|t| t.2)).chain(one).collect();
+            let (mut s, mut k, inf) = (std::ptr::null_mut(), std::ptr::null_mut(), c::SCIPinfinity(p));
+            ok(c::SCIPcreateExprSum(p, &mut s, t.len() as i32, t.as_mut_ptr(), a.as_mut_ptr(), 0.0, None, d));
+            ok(c::SCIPcreateConsBasicNonlinear(p, &mut k, c"steps".as_ptr(), s, lo.max(-inf), hi.min(inf)));
+            ok(c::SCIPaddCons(p, k));
+            mine.iter_mut().chain([&mut s]).for_each(|e| ok(c::SCIPreleaseExpr(p, e)));
+        }
+    }
+}
+
+impl Drop for Steps {
+    fn drop(&mut self) {
+        // SAFETY: live SCIP and the expressions that `new` created, each released once.
+        self.e.iter_mut().filter(|e| !e.is_null()).for_each(|e| unsafe {
+            scip_sys::SCIPreleaseExpr(self.p, e);
+        });
     }
 }
 
@@ -360,12 +471,20 @@ pub fn solve(m: &Model, o: &Options<'_>) -> Run {
         q[i].push((j, k, v));
     }
     let when: HashMap<usize, (usize, bool)> = m.when.iter().map(|&(i, j, v)| (i, (j, v))).collect();
-    let mut slack = Vec::new();
+    let steps = Steps::new(&s, m, &x);
+    let mut e: Vec<Vec<usize>> = vec![Vec::new(); m.m()];
+    m.ea.iter().for_each(|&(i, r)| e[i].push(r));
+    let mut more = More::default();
     for i in 0..m.m() {
         let r = m.p[i] as usize..m.p[i + 1] as usize;
         if let Some(&(z, v)) = when.get(&i) {
-            assert!(q[i].is_empty(), "an indicator row is linear");
-            slack.extend(only(&s, m, &x, (i, z, v)));
+            assert!(q[i].is_empty() && e[i].is_empty(), "an indicator row is linear");
+            more.slack.extend(only(&s, m, &x, (i, z, v)));
+            continue;
+        }
+        if !e[i].is_empty() {
+            let a: Vec<_> = m.terms(i).map(|(j, a)| (x[j].inner(), a)).collect();
+            steps.row(m.lo[i], &a, &q[i], &e[i], m.hi[i]);
             continue;
         }
         let lin: Vec<&Variable> = m.j[r.clone()].iter().map(|&j| &x[j as usize]).collect();
@@ -378,32 +497,41 @@ pub fn solve(m: &Model, o: &Options<'_>) -> Run {
             s.add_cons_quadratic(lin, &mut a, q1, q2, &mut v, m.lo[i], m.hi[i], &format!("q{i}"));
         }
     }
-    if !m.qc.is_empty() {
+    if !(m.qc.is_empty() && m.ec.is_empty()) {
         let z = s.add(var().obj(1.0).cont(..));
-        let (q1, q2): (Vec<&Variable>, Vec<&Variable>) = m.qc.iter().map(|&(j, k, _)| (&x[j], &x[k])).unzip();
-        let mut v: Vec<f64> = m.qc.iter().map(|t| t.2).collect();
         let (lo, hi) = if m.max { (0.0, f64::INFINITY) } else { (f64::NEG_INFINITY, 0.0) };
-        s.add_cons_quadratic(vec![&z], &mut [-1.0], q1, q2, &mut v, lo, hi, "obj");
+        if m.ec.is_empty() {
+            let (q1, q2): (Vec<&Variable>, Vec<&Variable>) = m.qc.iter().map(|&(j, k, _)| (&x[j], &x[k])).unzip();
+            let mut v: Vec<f64> = m.qc.iter().map(|t| t.2).collect();
+            s.add_cons_quadratic(vec![&z], &mut [-1.0], q1, q2, &mut v, lo, hi, "obj");
+        } else {
+            steps.row(lo, &[(z.inner(), -1.0)], &m.qc, &m.ec, hi);
+        }
+        let ops = if m.ec.is_empty() { vec![] } else { m.ops.clone() };
+        more.top = Some(Top { z: z.inner(), m: Model { qc: m.qc.clone(), ec: m.ec.clone(), ops, ..Model::default() } });
     }
+    drop(steps);
     if let Some(f) = o.lazy.clone() {
         defer(&s, &x, f);
     }
     if let Some(x0) = o.start {
         assert_eq!(x0.len(), m.n(), "a start gives every column");
         let z = s.create_orig_sol();
-        fill(s.scip_ptr(), &z, &x, x0, &slack);
+        fill(s.scip_ptr(), &z, &x, x0, &more);
         // A rejected start (infeasible, or worse than none) is not an error.
         let _ = s.add_sol(z);
     }
-    if let Some(f) = o.point.clone().filter(|_| m.int.iter().any(|&b| b)) {
+    // An LP has one optimum and no points on the way to it.
+    let search = m.int.iter().any(|&b| b) || !m.linear();
+    if let Some(f) = o.point.clone().filter(|_| search) {
         let x = x.iter().map(Variable::inner).collect();
         s.add(eventhdlr(Points { x, f }).name("points"));
     }
-    if let Some(f) = o.feed.clone().filter(|_| m.int.iter().any(|&b| b)) {
+    if let Some(f) = o.feed.clone().filter(|_| search) {
         use russcip::HeurTiming as T;
         // Every stage at which SCIP takes a solution, so a long root still hears of one.
         let when = T::BEFORE_NODE | T::DURING_LP_LOOP | T::AFTER_LP_LOOP | T::DURING_PRESOL_LOOP | T::AFTER_PROP_LOOP;
-        s.add(heur(Fed { x: x.clone(), slack, f }).name("feed").timing(when));
+        s.add(heur(Fed { x: x.clone(), more, f }).name("feed").timing(when));
     }
     let trace = std::env::var_os("MIP_TRACE").is_some();
     if trace {
@@ -496,7 +624,7 @@ impl russcip::Eventhdlr for Points {
 /// Offers SCIP each point of f, over the model's columns x.
 struct Fed {
     x: Vec<Variable>,
-    slack: Vec<Slack>,
+    more: More,
     f: crate::Feed,
 }
 
@@ -504,7 +632,7 @@ impl Heuristic for Fed {
     fn execute(&mut self, m: russcip::Model<russcip::Solving>, _: HeurTiming, _: bool) -> HeurResult {
         let Some(v) = (self.f)() else { return HeurResult::DidNotRun };
         let z = m.create_orig_sol();
-        fill(m.scip_ptr(), &z, &self.x, &v, &self.slack);
+        fill(m.scip_ptr(), &z, &self.x, &v, &self.more);
         // SAFETY: live SCIP, a solution of it not yet handed over, and this heuristic by its name.
         // SCIP's presolve prints the name of the best solution's heuristic without a null check.
         unsafe { scip_sys::SCIPsolSetHeur(z.inner(), scip_sys::SCIPfindHeur(m.scip_ptr(), c"feed".as_ptr())) };

@@ -184,6 +184,25 @@ fn scip_names_its_memory_limit() {
     assert_eq!((r.sol.st, r.stop, r.feasible), (Status::Limit, "memory", false));
 }
 
+/// Two presets of SCIP 10.0.2 switch on Lagromory cuts, which here lose the optimum -113.5 at (0, 3, 5, 0, 1) (by enumeration)
+/// and prove -111.5.
+#[test]
+fn scip_presets() {
+    let mut m = Model::new(false);
+    for (j, (u, c, q)) in [(5.0, -18.0, 2.5), (8.0, -20.0, 2.0), (6.0, -17.0, 1.0), (3.0, -9.0, 4.0), (4.0, -15.0, 3.5)]
+        .into_iter()
+        .enumerate()
+    {
+        m.int(0.0, u, c);
+        m.qobj(j, j, q);
+    }
+    m.le([(0, 29.0), (1, 13.0), (2, 15.0), (3, 29.0), (4, 10.0)], 131.0);
+    m.le([(0, 22.0), (1, 3.0), (2, 7.0), (3, 13.0), (4, 9.0)], 243.0);
+    let z = [("separating", "aggressive"), ("emphasis", "optimality")]
+        .map(|(k, v)| m.scip(&Options { set: &[(k.into(), v.into())], ..Options::default() }).sol.obj);
+    assert!(z.iter().all(|z| (z - -113.5).abs() < 1e-6), "{z:?}");
+}
+
 /// Unknown scip parameter.
 #[test]
 #[should_panic(expected = "unknown SCIP parameter")]

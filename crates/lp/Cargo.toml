@@ -1,6 +1,6 @@
 [package]
 name = "lp"
-description = "A sparse mixed-integer quadratically constrained program, solved by HiGHS (linear) or SCIP (quadratic)"
+description = "A sparse mixed-integer nonlinear program, solved by HiGHS (linear) or SCIP (nonlinear)"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

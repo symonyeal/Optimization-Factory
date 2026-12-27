@@ -48,16 +48,18 @@ const PASSES: usize = 20;
 /// hi finite, a_j x_j <= hi - (least activity of the other terms), and symmetrically for lo.
 /// Every feasible point satisfies the new bounds. Only integer columns are tightened, rounding
 /// inward with a margin that keeps rounding error from cutting an integer value; continuous
-/// bounds stay as given, so rounding error cannot cross them.
-fn tighten(m: &Model, l: &mut [f64], u: &mut [f64]) {
+/// bounds stay as given, so rounding error cannot cross them. Nonlinear and indicator rows are skipped.
+pub fn tighten(m: &Model, l: &mut [f64], u: &mut [f64]) {
     // The rounding error of v is relative to the terms it came from, of magnitude w.
     let snap = |v: f64, w: f64, up: bool| {
         let e = 1e-7 * v.abs().max(w).max(1.0);
         if up { (v - e).ceil() } else { (v + e).floor() }
     };
+    let mut skip = m.bent();
+    m.when.iter().for_each(|&(i, _, _)| skip[i] = true);
     for _ in 0..PASSES {
         let mut moved = false;
-        for i in 0..m.m() {
+        for i in (0..m.m()).filter(|&i| !skip[i]) {
             let r = m.p[i] as usize..m.p[i + 1] as usize;
             let t: Vec<(usize, f64)> = r.map(|k| (m.j[k] as usize, m.a[k])).filter(|e| e.1 != 0.0).collect();
             // Least and greatest activity of each term; sums of the finite ones, counts of the infinite.
@@ -123,8 +125,8 @@ fn overflows(t: impl Iterator<Item = (usize, f64)>, l: &[i64], u: &[i64]) -> boo
 
 /// The integer form of m, or why it has none.
 pub fn ip(m: &Model) -> Result<Ip, String> {
-    if !m.qc.is_empty() || !m.qa.is_empty() {
-        return Err("quadratic terms".into());
+    if !m.linear() {
+        return Err("nonlinear terms".into());
     }
     assert!(m.when.is_empty(), "the integer form takes the flat form of indicator rows");
     let n = m.n();

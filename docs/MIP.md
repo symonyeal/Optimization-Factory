@@ -1,9 +1,9 @@
 # Portfolio MIP solver and MIPLIB benchmark
 
-`mip` ([crates/mip](../crates/mip)) solves a linear MIP in MPS format by racing several solver
-configurations, called arms, on the same instance. Each arm is HiGHS 1.16.1, SCIP 10.0.2, the
+`mip` ([crates/mip](../crates/mip)) solves a linear MIP in MPS format, or a [nonlinear model](#nonlinear-models) in AMPL's `.nl`
+format, by racing several solver configurations, called arms, on the same instance. Each arm is HiGHS 1.16.1, SCIP 10.0.2, the
 branch-and-price solver GCG 4.0.2 ([below](#dantzigwolfe-arm)), the factory's Benders decomposition ([below](#benders-arm)),
-CP-SAT (OR-Tools 9.15) or the SAT solver Glucose 4.2 with its own settings, running in its own process.
+CP-SAT (OR-Tools 9.15), the SAT solver Glucose 4.2 or SHOT 2.0.0 (nonlinear models) with its own settings, running in its own process.
 CP-SAT and Glucose take integer models only ([below](#cp-sat-and-sat-arms)). The first arm to prove optimality, infeasibility or unboundedness
 ends the race. An unbounded verdict needs two checked pieces of evidence: a feasible point, which
 the race replays like any incumbent, and an improving recession direction d of the continuous
@@ -18,7 +18,7 @@ point, so it certifies the claim only up to these tolerances. When HiGHS or SCIP
 unbounded), or reports unbounded without a point, the arm solves the model with objective 0 in its
 remaining time to find the point; an infeasible objective-0 model proves the first kind
 infeasible. A claim without a checked direction keeps its point as an incumbent and the race goes
-on. Models with quadratic objectives or rows never get an unbounded verdict. `-o` writes no file
+on. Nonlinear models, quadratic ones included, never get an unbounded verdict. `-o` writes no file
 for an unbounded verdict. Each command runs
 on a thread with a 1 GiB stack reservation, as SCIP overflowed the 1 MiB Windows default on
 supportcase31. `mip bench` runs a MIPLIB 2017 set this way on every core, grades each result against
@@ -151,10 +151,15 @@ event precedes validation. Only replay on the original model can validate that p
 
 ## Default arms
 
-`mip portfolio -k K` prints the first K arms of the default schedule. Settings use the solvers' own
+`mip portfolio -k K` prints the default arms for K cores. Below 8 cores they are the first K arms of the table,
+one thread each. From 8 on, HiGHS runs on four threads (arm highs-t4) in place of arm 2, beside arms 1, 3, 4 and 5,
+and further cores go to the arms from 6 on. Settings use the solvers' own
 names (HiGHS options; SCIP parameters, plus `heuristics`, `presolving` and `separating` set to
 `default`, `aggressive`, `fast` or `off`, and `emphasis` set to `cpsolver`, `easycip`, `feasibility`,
-`hardlp`, `optimality` or `numerics` for SCIP's preset of the whole search).
+`hardlp`, `optimality` or `numerics` for SCIP's preset of the whole search). In SCIP 10.0.2 `separating aggressive` and `optimality`
+also switch on the Lagromory separator, which SCIP's defaults leave off. It can cut off the optimum of a model with a quadratic
+objective: SCIP's own program with this one setting changed ended with a worse optimum on 12 of 1,900 small random integer models
+with a convex quadratic objective and on none of 1,900 linear ones. The factory keeps it off in every preset; a setting of its own can switch it on.
 
 | # | Arm | Engine | Settings |
 | ---: | --- | --- | --- |
@@ -163,12 +168,29 @@ names (HiGHS options; SCIP parameters, plus `heuristics`, `presolving` and `sepa
 | 3 | scip-heur | SCIP | heuristics aggressive, seed shift 1 |
 | 4 | scip-perm2 | SCIP | variable and constraint permutation seed 2, seed shift 2 |
 | 5 | highs-s1 | HiGHS | random_seed 1, mip_heuristic_effort 0.3 |
-| 6 | scip-sepa | SCIP | separating aggressive, seed shift 3 |
+| 6 | scip-sepa | SCIP | separating aggressive (no Lagromory cuts), seed shift 3 |
 | 7 | scip-pre | SCIP | presolving aggressive, seed shift 4 |
 | 8 | highs-s2 | HiGHS | random_seed 2 |
 | 9+ | scip-perm*i*, i = 8, 9, … | SCIP | permutation seed i, seed shift i |
 
-The order is a starting hypothesis. It is not tuned yet. Native MIP arms request relative gap 1e-9 and absolute gap zero by default.
+**Measured on 26 and 27 December 2026**, 60 s a model. Seventeen configurations, among them presets of SCIP that no arm used,
+first ran by themselves (14 on one core, 3 on four) on 24 development models that the default arms had not proved in 20 s. No single one stood out, so the four that
+complemented each other best became the candidate for four cores. The candidate for eight had won on 30 other models before
+(8 proofs against 7, time ratio 0.783). Both then met the default on development models that had not chosen them, without those the
+default had proved in under 2 s. The default had run on all of these models before, which favours it. The rule was fixed before these
+runs: a candidate needs no new wrong answer, no fewer proofs, and either more proofs or less time where both prove.
+
+| | 4 cores | 8 cores |
+| --- | --- | --- |
+| Candidate | highs, scip-heur, scip-pre and SCIP with emphasis `easycip` | highs-t4, scip, scip-heur, scip-perm2, highs-s1 |
+| Models | 60 | 30 |
+| Proofs, default and candidate | 27 and 25 | 14 and 15 |
+| Candidate's time over the default's where both prove, geometric mean (95% interval) | 0.855 (0.721 to 1.013) on 25 | 0.807 (0.748 to 0.871) on 14 |
+| Outcome | default stays | candidate is the default from 8 cores on |
+
+The proofs include dale-cta and, on eight cores, australia-abs-cta, whose reference values are wrong ([Grading](#grading)). dale-cta is
+one of the two that only the four-core default proved. Low-priority builds and tests ran on the same laptop. The eight-core default of that time included
+scip-sepa with Lagromory cuts still on; neither candidate has that arm. Line-ups for more than eight cores are not measured, nor are longer limits. Native MIP arms request relative gap 1e-9 and absolute gap zero by default.
 A portfolio file (`-p`) replaces the default: either a list of arms, the same JSON as `mip portfolio`
 prints, or a list of rules ([next section](#rules-on-the-constraint-hypergraph)). This file is the
 interface for agentic tuning ([below](#agentic-tuning)).
@@ -343,6 +365,74 @@ proved 8. 32 had no block. In 17 the race ended the arm at the deadline before i
 happened to 8 of the 17, and with SCIP's arm in its place to 3. Some of these
 models were used to fix the arm, and 16 come from the 58 held back for a final test, so this is no independent test. On general models it is weak, as expected, so it is not in the default schedule. A rule file or the caller chooses it.
 
+## Nonlinear models
+
+`lp::Model` takes nonlinear terms in rows and objective ([expr.rs](../crates/lp/src/expr.rs)): sums, products, constant powers,
+exp, log, absolute value, sine and cosine, stored as a list of steps so that a shared subexpression is kept once. Constants, linear terms,
+squares of a column and products of two columns that are terms of a sum join the model's linear and quadratic parts, so a linear model written
+with expressions stays linear. Nothing is multiplied out: (x − 1)² stays a nonlinear step, which HiGHS does not take.
+
+**Files.** `mip` reads text `.nl` files, the format AMPL, Pyomo and JuMP write ([nl.rs](../crates/lp/src/nl.rs)). Division, square
+root, minimum, maximum, tangent, the hyperbolic functions and their inverses are built from the steps above, and a^b with a variable
+exponent becomes exp(b log a), which asks for a > 0. A file with anything else (arcsine, arctangent, floor, if-then-else, logical
+or complementarity rows, special ordered sets, imported functions, the binary form) is refused with the line and the reason.
+
+**Engines.** Two take these models:
+
+- **SCIP** searches for the global optimum by spatial branch-and-bound, convex or not. Its proofs can fail (false optima, below). Each step becomes one SCIP expression.
+- **SHOT 2.0.0** ([shot.rs](../crates/mip/src/shot.rs), [source](SOURCES.md#shot-and-its-test-models)) works by outer approximation: a sequence of MIPs with
+  supporting hyperplanes, and NLPs for points. It proves optima of convex models. On nonconvex ones it is mainly a source of
+  points. The race writes the model as an `.nl` file and starts the program that `MIP_SHOT` names directly, so a finished race ends it. It reports once, at its end, and
+  takes no points; its point then goes to the arms still running.
+
+```sh
+export MIP_SHOT=/opt/SHOT/SHOT     # without it the default schedule has SCIP arms only
+mip solve model.nl -k 4 -t 600
+```
+
+Without a rule file, a nonlinear model gets the SCIP arms of the default schedule with SHOT second. HiGHS, GCG, Benders, CP-SAT, Glucose
+and the local search refuse it, except that HiGHS takes a convex quadratic objective over linear rows and continuous columns.
+
+**What is accepted from SHOT.** It gives columns without bounds a bound of its own (2·10⁹ for integers, 10¹² for the variable that
+stands for a nonlinear objective), and its bound and its infeasibility proof hold only inside those. So its bound counts only when every integer column
+is bounded within 2·10⁹, by its own bounds or by the linear rows, and the bound is below 10¹² in size, and infeasibility only when the objective is not nonlinear as well. Infeasibility
+that SHOT marks as local is a limit here.
+
+**Tolerances.** Rows hold to 1e-6, so a point can pass the true optimum by 1e-6 times a row's price, and two correct engines can
+disagree by that much. The engines stop at a gap of 1e-6, a nonlinear model closes at 1e-5 instead of 1e-9, and bounds that cross
+conflict from 1e-4 instead of 1e-6. Its grade allows 1e-4 for the same reason. Points replay as before, and a row without a value at a
+point, such as the logarithm of a negative number, counts as violated.
+
+**Measured on 27 December 2026** on [SHOT's own test models](SOURCES.md#shot-and-its-test-models) with known optima: 85 converted from OSiL (by
+SHOT's own folders 59 convex, 23 nonconvex and 3 without a label), and the 82 of MINLPTests.jl, which are small. 20 s a model, 8 cores in use, the times as in [Grading](#grading).
+
+| Arms | Cores a model | Proved, of 85 | Time (s) | Proved, of 82 | Time (s) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| scip | 1 | 72 | 3.00 | 80 | 0.41 |
+| shot | 1 | 67 | 4.07 | 54 | 4.64 |
+| scip, scip-heur | 2 | 74 | 2.72 | 80 | 0.40 |
+| scip, shot | 2 | 79 | 2.05 | 80 | 0.38 |
+| scip, scip-heur, scip-perm2, scip-sepa | 4 | 78 | 2.21 | 80 | 0.37 |
+| scip, shot, scip-heur, scip-perm2 | 4 | 78 and one false | 1.87 | 80 | 0.37 |
+
+- **SHOT in the second place.** On two cores it proved five models of the 85 that scip-heur in its place did not, and lost none; where both prove, the
+  time ratio is 0.85 (95% interval 0.71 to 1.01). On four cores the counts are equal: the line-up with SHOT gains one model and makes a false claim on another,
+  ex1252a, which the SCIP arms proved. Its time ratio is 0.83 (0.73 to 0.94) on the 77 both prove. Each line-up ran once; a repeat of scip and shot on
+  two cores proved 78, because nvs05 closes only at the time limit. The models are SHOT's own choice and favour it. More than four cores are not measured.
+- **Agreement.** 114 models are proved by each engine alone, and on them the optima agree within 9.4e-7 relative. Apart from the false one
+  every proved optimum is within 2.4e-6 of its reference. On fo7 SHOT alone returned a point that failed the replay, so it was dropped.
+- **False optima.** SCIP 10.0.2 can lose the optimum of a nonconvex model. In the last line of the table scip-perm2 called 131,564.57 optimal
+  for ex1252a, whose optimum is 128,893.74. Points are replayed, but nothing checks a bound: the race notices only if some arm finds a better
+  point before it ends. On one
+  core under four permutations of rows and columns SCIP gave 621 correct proofs in 668 runs and 2 false ones, both on ex1252a. SCIP's own program does
+  the same: on a file of that model it ended 3 of 12 permutations within 40 s, 2 of them with a false optimum. The factory's arm made 7 false claims in 12
+  permutations of 45 s; what separates the two rates is not known beyond a dependence on the last digits of the coefficients.
+- **What was tried against it**, same runs. A feasibility tolerance of 1e-8 gave 623 correct proofs and 2 false ones, on nvs21 instead. Without cutting
+  planes there was no false one but only 592 correct; without Gomory, strong Chvátal–Gomory and aggregation cuts, 614 and 1 false. The rule, fixed before the cut runs, was
+  the fewest false proofs with at most 1% fewer correct ones, so SCIP's settings stay. Where a nonconvex optimum matters, solve it again
+  with `separating` set to `off` (1.32 times the time here). Another seed that ends elsewhere exposes a false optimum, but two that agree do not rule one
+  out: on ex1252a two permutations gave the same false value.
+
 ## Rules on the constraint hypergraph
 
 `mip features FILE` reads the instance as a hypergraph H: one vertex per column, one hyperedge per row,
@@ -353,6 +443,7 @@ holding the row's columns. It prints the shape of H in one JSON line:
 | `n`, `m`, `nz` | columns, rows, nonzeros |
 | `binary`, `integer`, `continuous` | columns by type |
 | `equality` | rows with equal sides |
+| `nonlinear` | rows with a quadratic or other nonlinear term; they are in none of the classes below |
 | `setppc`, `varbound`, `knapsack`, `general` | row classes, tested in this order: unit coefficients on binaries with a side of 1; two columns; binaries with integral coefficients of one sign and one finite side; the rest. A coarse form of the MIPLIB 2017 classification |
 | `blocks`, `largest` | connected components of H that hold a row, and the share of all rows in the biggest one. Empty rows belong to no block |
 | `edge_max`, `edge_mean` | row lengths |
@@ -390,7 +481,7 @@ Build once: `cargo +1.99.1 build --release --locked -p mip`. The binary is `targ
 ```sh
 # Fetch the 240 benchmark instances (uncompressed), benchmark-v2.test and miplib2017-v38.solu.
 python miplib.py /data/miplib
-# One instance, 8 arms, one hour.
+# One instance, 8 cores, one hour.
 mip solve /data/miplib/neos-911970.mps -k 8 -t 3600
 # The benchmark: all cores, 4 arms per instance (so cores/4 instances at a time), two hours each.
 mip bench /data/miplib -s /data/miplib/miplib2017-v38.solu -l /data/miplib/benchmark-v2.test -t 7200 -k 4 -o run.jsonl
@@ -446,6 +537,7 @@ priority ran on the same machine during part of this, so the larger counts may b
   - `=best= o`: a dual bound beyond o as above; an infeasible or unbounded claim.
   - `=inf=`: any incumbent, or an optimal or unbounded claim.
   - `=unbd=`: an optimal or infeasible claim.
+  - A [nonlinear model](#nonlinear-models)'s incumbent may pass o by 1e-4 · t(o).
 - **solved**: a proof (optimal, infeasible or unbounded) that is not wrong.
 - **unsolved**: everything else (limit, killed, error).
 
@@ -469,7 +561,7 @@ checked for this.
 point once more after the clock stops. `mip strict` rounds the integer columns, drops the rows whose
 indicator is off and solves the continuous columns again with HiGHS at tolerance 1e-9, for at most 10 s in
 a process of its own. The verdict records the result as `strict`: `{"at": z}` or `"infeasible"`, and
-nothing for a quadratic model or an unfinished LP. `mip summary` prints a `TOLERANCE` line where it is
+nothing for a nonlinear model or an unfinished LP. `mip summary` prints a `TOLERANCE` line where it is
 infeasible or differs from the optimum by more than 1e-4. It does not change the grade. This is the repair
 step of exact SCIP ([Eifler and Gleixner 2021](https://arxiv.org/abs/2101.09141), section 3) with a
 floating-point LP, so it tests the point more sharply and proves nothing about the bound.

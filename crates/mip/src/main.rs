@@ -1,5 +1,5 @@
-//! `mip`: race a portfolio of HiGHS, SCIP, CP-SAT and SAT arms on an MPS file, or run a MIPLIB
-//! benchmark. Each arm is a child process: this binary (`mip arm`), or Python for CP-SAT. HiGHS
+//! `mip`: race a portfolio of arms on an MPS or `.nl` file, or run a benchmark over a folder of them.
+//! Each arm is a child process: this binary (`mip arm`), Python for CP-SAT or SHOT's own program. HiGHS
 //! fixes its thread pool per process, a killed process frees its memory at once, and one arm's
 //! crash leaves the race intact.
 //! docs/MIP.md gives the commands and the benchmark protocol.
@@ -14,14 +14,18 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use lp::Model;
-use mip::{Arm, Grade, Out, Ref, Rule, St, Verdict, grade, join, pick, plan, portfolio, replay, shape, solu, tally};
+use mip::{
+    Arm, Grade, Out, Ref, Rule, Shot, St, Verdict, curved, grade, join, pick, plan, portfolio, replay, shape, solu,
+    tally,
+};
 
 const USAGE: &str = "usage:
-  mip solve FILE.mps [-t SECONDS] [-k CORES] [-p PORTFOLIO.json] [-m MB] [-r 0|1] [-x 0|1] [-o FILE.sol]
+  mip solve FILE [-t SECONDS] [-k CORES] [-p PORTFOLIO.json] [-m MB] [-r 0|1] [-x 0|1] [-o FILE.sol]
   mip bench DIR -s FILE.solu [-l LIST] [-t SECONDS] [-k CORES] [-c CORES] [-p PORTFOLIO.json] [-m MB] [-r 0|1] [-x 0|1] -o RESULTS.jsonl
   mip summary RESULTS.jsonl -s FILE.solu [-t SECONDS]
-  mip features FILE.mps [-p PORTFOLIO.json] [-g FILE.hgr]
-  mip portfolio [-k CORES]";
+  mip features FILE [-p PORTFOLIO.json] [-g FILE.hgr]
+  mip portfolio [-k CORES]
+FILE is an MPS file or, with the ending .nl, a text .nl file.";
 
 /// Command-line flags `-x value` after the positional arguments.
 struct Flags(HashMap<String, String>);
@@ -96,7 +100,9 @@ fn rules(f: &Flags) -> Result<Vec<Rule>, String> {
 /// The rule for m and its leading arms that fit k cores, at least one; the default portfolio when
 /// no rule fits.
 fn choose(rules: &[Rule], m: &Model, k: usize) -> (String, Vec<Arm>) {
-    let Some(r) = pick(rules, &shape(m)) else { return ("default".into(), portfolio(k)) };
+    let Some(r) = pick(rules, &shape(m)) else {
+        return ("default".into(), if m.linear() { portfolio(k) } else { curved(k) });
+    };
     let mut c = 0;
     let fits = |a: &&Arm| {
         c += a.cores();
@@ -105,24 +111,28 @@ fn choose(rules: &[Rule], m: &Model, k: usize) -> (String, Vec<Arm>) {
     (r.name.clone(), r.arms.iter().take_while(fits).cloned().collect())
 }
 
-/// An instance file: name.mps, uncompressed (the linked HiGHS reads no gzip).
+/// The endings of instance files, uncompressed (the linked HiGHS reads no gzip).
+const ENDS: [&str; 2] = [".mps", ".nl"];
+
+/// The file of instance `name`.
 fn instance(dir: &Path, name: &str) -> Option<PathBuf> {
-    Some(dir.join(format!("{name}.mps"))).filter(|p| p.exists())
+    ENDS.iter().map(|e| dir.join(format!("{name}{e}"))).find(|p| p.exists())
 }
 
-/// The instance name of a file or list entry: its file name without `.gz` and `.mps`.
+/// The instance name of a file or list entry: its file name without `.gz` and the ending.
 fn stem(p: &str) -> String {
     let f = Path::new(p.trim()).file_name().map_or(p.trim().to_string(), |f| f.to_string_lossy().into_owned());
     let f = f.strip_suffix(".gz").unwrap_or(&f);
-    f.strip_suffix(".mps").unwrap_or(f).to_string()
+    ENDS.iter().find_map(|e| f.strip_suffix(e)).unwrap_or(f).to_string()
 }
 
-/// A running arm: its process, the thread that reads its reports and returns the last one, and
-/// the way to send it points, None when its engine takes none.
+/// A running arm: its process, the thread that reads its reports and returns the last one, the way to
+/// send it points, None when its engine takes none, and where SHOT leaves its results.
 struct Kid {
     ch: Child,
     out: Option<std::thread::JoinHandle<Option<Out>>>,
     send: Option<Sender<Arc<str>>>,
+    shot: Option<Shot>,
 }
 
 /// Race the arms on one file: spawn each, end the race at a replayed proof or the shared
@@ -149,17 +159,20 @@ fn race(path: &Path, name: &str, m: &Model, arms: &[Arm], how: Terms, t0: Instan
     let share = mem.map(|mb| {
         mb / arms.iter().filter(|a| matches!(a.engine.as_str(), "scip" | "dw" | "benders")).count().max(1) as f64
     });
-    // CP-SAT reads its model on standard input; the other engines are this binary's `arm`.
-    let spawn = |a: &Arm, mem: Option<f64>| -> Result<Child, String> {
+    // CP-SAT reads its model on standard input and SHOT from a file; the other engines are this binary's `arm`.
+    let spawn = |a: &Arm, mem: Option<f64>| -> Result<(Child, Option<Shot>), String> {
         let tau = tau - t0.elapsed().as_secs_f64() - reserve;
         if tau <= 0.0 {
             return Err("deadline before worker launch".into());
         }
-        let (mut c, d) = if a.engine == "cpsat" {
-            // Only a model with indicators needs a flat copy.
-            let f = if m.when.is_empty() { None } else { Some(m.clone().flat()?) };
-            let (c, d) = mip::cpsat(f.as_ref().unwrap_or(m), a, tau)?;
-            (c, Some(d))
+        // Only a model with indicators needs a flat copy.
+        let flat = || if m.when.is_empty() { Ok(None) } else { m.clone().flat().map(Some) };
+        let (mut c, d, shot) = if a.engine == "cpsat" {
+            let (c, d) = mip::cpsat(flat()?.as_ref().unwrap_or(m), a, tau)?;
+            (c, Some(d), None)
+        } else if a.engine == "shot" {
+            let (c, s) = mip::shot(flat()?.as_ref().unwrap_or(m), a, tau)?;
+            (c, None, Some(s))
         } else {
             let mut c = Command::new(&exe);
             c.arg("arm").arg(path).arg(serde_json::to_string(a).unwrap());
@@ -167,7 +180,7 @@ fn race(path: &Path, name: &str, m: &Model, arms: &[Arm], how: Terms, t0: Instan
             if let Some(mb) = mem {
                 c.args(["-m", &mb.to_string()]);
             }
-            (c, None)
+            (c, None, None)
         };
         let trace = std::env::var_os("MIP_TRACE").is_some();
         let mut ch = c
@@ -185,7 +198,7 @@ fn race(path: &Path, name: &str, m: &Model, arms: &[Arm], how: Terms, t0: Instan
         {
             std::thread::spawn(move || si.write_all(d.as_bytes()));
         }
-        Ok(ch)
+        Ok((ch, shot))
     };
     // Points the arms report, with the reporting arm's index. The race keeps `tx`, so waiting on
     // `rx` never fails early.
@@ -193,7 +206,7 @@ fn race(path: &Path, name: &str, m: &Model, arms: &[Arm], how: Terms, t0: Instan
     // An arm that cannot start (no integer form for CP-SAT, no interpreter) reports Error at once.
     let start = |i: usize, a: &Arm, mem: Option<f64>, o: &mut Option<Out>| -> Option<Kid> {
         match spawn(a, mem) {
-            Ok(mut ch) => {
+            Ok((mut ch, shot)) => {
                 // Drain stdout on its own thread, which ends when the arm exits: a large point
                 // would otherwise fill the pipe and block the arm. Keep the last complete line:
                 // the final report, or the latest streamed point of an arm that did not finish.
@@ -228,7 +241,7 @@ fn race(path: &Path, name: &str, m: &Model, arms: &[Arm], how: Terms, t0: Instan
                     });
                     send
                 });
-                Some(Kid { ch, out: Some(out), send })
+                Some(Kid { ch, out: Some(out), send, shot })
             }
             Err(e) => {
                 eprintln!("{name}: arm {}: {e}", a.name);
@@ -261,13 +274,18 @@ fn race(path: &Path, name: &str, m: &Model, arms: &[Arm], how: Terms, t0: Instan
         let secs = t0.elapsed().as_secs_f64();
         let mut proof = false;
         for (i, k) in kids.iter_mut().enumerate() {
-            let Some(Kid { ch, out, .. }) = k else { continue };
+            let Some(Kid { ch, out, shot, .. }) = k else { continue };
             if out.as_ref().is_some_and(|h| h.is_finished()) && ch.try_wait().ok().flatten().is_some() {
                 let last = out.take().unwrap().join().unwrap_or_default();
                 let status = ch.wait();
                 if std::env::var_os("MIP_TRACE").is_some() {
                     let record = format!("{} exit {status:?}", ch.id());
                     eprintln!("{record}");
+                }
+                let last = shot.take().map_or(last, |s| s.out(m, &arms[i].name));
+                // SHOT's point is not on the pipe that the reader passes on.
+                if let (true, Some(o)) = (swap && arms[i].engine == "shot", &last) {
+                    let _ = tx.send((i, o.x.clone()));
                 }
                 let o = match (last, status.is_ok_and(|s| s.success())) {
                     (Some(o), true) => Out { secs, ..o },
@@ -352,7 +370,8 @@ fn kept(o: Option<Out>, name: &str, st: St, secs: f64) -> Out {
 }
 
 fn parse(path: &Path) -> Result<Model, String> {
-    Model::mps(path.to_str().ok_or("non-UTF-8 path")?).map_err(|e| format!("{}: {e}", path.display()))
+    let read = if path.extension().is_some_and(|e| e == "nl") { Model::nl } else { Model::mps };
+    read(path.to_str().ok_or("non-UTF-8 path")?).map_err(|e| format!("{}: {e}", path.display()))
 }
 
 /// Stack reserved for the command thread. SCIP recurses deeply on some models (supportcase31
@@ -516,8 +535,7 @@ fn features(rest: &[String]) -> Result<(), String> {
     }
     if let Some(g) = f.get("g") {
         // hMETIS has no empty hyperedge, so empty rows are left out.
-        let e = (0..m.m()).map(|i| m.cols(i).collect::<Vec<_>>()).filter(|e| !e.is_empty());
-        let h = hyper::Hg::new(m.n(), e);
+        let h = hyper::Hg::new(m.n(), mip::graph(&m).into_iter().filter(|e| !e.is_empty()));
         std::fs::write(g, h.hgr()).map_err(|e| format!("{g}: {e}"))?;
     }
     println!("{j}");
@@ -602,7 +620,7 @@ fn bench(rest: &[String]) -> Result<(), String> {
             let mut v: Vec<String> = std::fs::read_dir(&dir)
                 .map_err(|e| format!("{}: {e}", dir.display()))?
                 .filter_map(|e| e.ok().map(|e| e.file_name().to_string_lossy().into_owned()))
-                .filter(|n| n.ends_with(".mps"))
+                .filter(|n| ENDS.iter().any(|e| n.ends_with(e)))
                 .map(|n| stem(&n))
                 .collect();
             v.sort();
@@ -648,6 +666,7 @@ fn bench(rest: &[String]) -> Result<(), String> {
                                     winner: None,
                                     rule: None,
                                     strict: None,
+                                    curved: false,
                                     arms: vec![],
                                 },
                                 None,

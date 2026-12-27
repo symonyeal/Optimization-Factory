@@ -16,16 +16,26 @@ fn out(arm: &str, st: St, z: Option<f64>, zb: Option<f64>, x: &[f64]) -> Out {
     Out { z, zb, x: x.to_vec(), ..Out::lost(arm, st, 1.0) }
 }
 
-// Every default arm solves.
+/// The default arms fill k cores exactly, no two alike, on linear and nonlinear models.
+#[test]
+fn default_cores() {
+    for k in 1..=20 {
+        for arms in [portfolio(k), crate::curved(k)] {
+            let mut names: Vec<&str> = arms.iter().map(|a| a.name.as_str()).collect();
+            names.sort();
+            names.dedup();
+            assert_eq!((arms.iter().map(Arm::cores).sum::<usize>(), names.len()), (k, arms.len()), "{names:?}");
+        }
+    }
+    let names: Vec<String> = portfolio(9).into_iter().map(|a| a.name).collect();
+    assert_eq!(names, ["highs-t4", "scip", "scip-heur", "scip-perm2", "highs-s1", "scip-sepa"]);
+}
+
+/// Every one-thread default arm solves. HiGHS keeps one thread count per process, so highs-t4 is not run here.
 #[test]
 fn default_arms() {
     let m = knap();
-    let arms = portfolio(10);
-    let mut names: Vec<&str> = arms.iter().map(|a| a.name.as_str()).collect();
-    names.sort();
-    names.dedup();
-    assert_eq!(names.len(), 10);
-    for a in &arms {
+    for a in &portfolio(7) {
         let o = run(&m, a, 30.0, Some(1024.0), None, None).unwrap();
         assert_eq!((o.st, o.z), (St::Optimal, Some(20.0)), "{}", a.name);
         assert_eq!(o.x, [4.0, 0.0], "{}", a.name);
@@ -135,6 +145,7 @@ fn shape_hypergraph() {
         integer: 1,
         continuous: 2,
         equality: 1,
+        nonlinear: 0,
         setppc: 1,
         varbound: 1,
         knapsack: 1,
@@ -147,6 +158,19 @@ fn shape_hypergraph() {
         degree_mean: 8.0 / 6.0,
     };
     assert_eq!(s, want);
+}
+
+/// A nonlinear row is a class of its own, and its edge holds the columns of its nonlinear terms.
+#[test]
+fn shape_nonlinear() {
+    let mut m = blocks();
+    let e = m.op(lp::Op::Var(5));
+    let e = m.op(lp::Op::Exp(e));
+    m.nrow(0.0, [(0, 1.0)], e, 9.0);
+    m.qrow(0.0, [(3, 1.0)], [(3, 4, 1.0)], 9.0);
+    let s = shape(&m);
+    assert_eq!((s.nonlinear, s.setppc, s.varbound, s.nz, s.blocks), (2, 1, 1, 10, 2));
+    assert_eq!((s.edge_max, s.edge_mean, s.degree_max), (3, 12.0 / 5.0, 3));
 }
 
 // Rules choose arms by shape.
@@ -430,7 +454,7 @@ fn unbounded_ray() {
     let m = ray_model();
     for (b, st, engine) in [(Backend::Highs, Status::InfOrUnbd, "highs"), (Backend::Scip, Status::Unbounded, "scip")] {
         assert_eq!(m.run(b, &Options { time: 30.0, ..Options::default() }).sol.st, st, "{b:?}");
-        let arm = portfolio(10).into_iter().find(|a| a.engine == engine).unwrap();
+        let arm = portfolio(7).into_iter().find(|a| a.engine == engine).unwrap();
         let o = run(&m, &arm, 30.0, None, None, None).unwrap();
         assert_eq!((o.st, o.ray.len()), (St::Unbounded, 1), "{b:?}");
         assert_eq!(join("u", &m, vec![o.clone()], 1.0).0.st, St::Unbounded, "{b:?}");

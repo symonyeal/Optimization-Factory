@@ -28,9 +28,10 @@ Every algorithm below is written in this repository. The exact ones are tested a
 | Selective pickup and delivery, capacitated routing | Adaptive large neighbourhood search (Ropke and Pisinger 2006), a heuristic | `vrp` |
 | Minimal transversals (hitting sets) | MMCS enumeration with twin reduction and a size bound (Murakami and Uno 2014); Berge's algorithm; FK-A and FK-B duality tests and dualization (Fredman and Khachiyan 1996) | `transversal` |
 | Hypergraph ranking | Zhou's normalized operator and ranking (Zhou, Huang and Schölkopf 2006) | `hyper` |
-| General LP, MILP, QP | Models are built here and solved by HiGHS (linear, convex QP) or SCIP (nonconvex, MIQP); lexicographic objectives; an independent solution check | `lp` |
+| General LP, MILP, QP, MINLP | Models are built here and solved by HiGHS (linear, convex QP) or SCIP (nonconvex, MIQP, general nonlinear); lexicographic objectives; an independent solution check | `lp` |
 | Dantzig–Wolfe decomposition | Branch-price-and-cut on given or detected blocks, by GCG 4.0.2 ([notes](docs/MIP.md#dantzigwolfe-arm)) | `lp` `Model::dw` |
 | Benders decomposition | Branch-and-cut on a master of the integer and shared columns; parallel block LPs, in-out cuts at the root, cut right sides recomputed by weak duality (Benders 1962; Fischetti, Ljubić and Sinnl 2017; [notes](docs/MIP.md#benders-arm)) | `lp` `Model::benders` |
+| Nonlinear models from `.nl` files, portfolio | The same race with SCIP and [SHOT](https://github.com/coin-or/SHOT) as engines ([notes](docs/MIP.md#nonlinear-models)) | `lp` `Model::nl`, `mip` |
 | Linear MIP from MPS, portfolio | Arms (HiGHS, SCIP, with settings, GCG, Benders, CP-SAT, or Glucose SAT) race in separate processes; incumbents replayed on the original model, dual bounds combined across arms; MIPLIB benchmark runner and grader | `mip` |
 | Elementary flux modes | Double description in exact integer arithmetic with a combinatorial adjacency test (Fukuda and Prodon 1996) | `apps/metabolic` `dd` |
 | Random numbers for the heuristics and tests | xorshift64* (Vigna 2016) | `rng` |
@@ -39,7 +40,7 @@ Every algorithm below is written in this repository. The exact ones are tested a
 
 - **Written here:** every algorithm in the table, the command-line program, the benchmark adapters and checkers, and the Lean proofs.
 - **HiGHS** (through the `highs` crate) solves the linear programs inside `branch`, `mcf` and `longest`. This repository writes the formulations, cuts, pricing and branching; HiGHS solves each LP or MILP.
-- **`lp`** builds general models (sparse rows, optional quadratic terms) and sends them to HiGHS when linear or convex QP and to **SCIP** (through `russcip`, bundled SCIP 10.0.2) otherwise. The network and Max-Cut modules keep the `highs` crate because they add rows and columns to a live LP; both link the one HiGHS 1.16.1 from `highs-sys`.
+- **`lp`** builds general models (sparse rows, optional quadratic and other nonlinear terms) and sends them to HiGHS when linear or convex QP and to **SCIP** (through `russcip`, bundled SCIP 10.0.2) otherwise. The network and Max-Cut modules keep the `highs` crate because they add rows and columns to a live LP; both link the one HiGHS 1.16.1 from `highs-sys`.
 - **faer** supplies the dense linear algebra for `sdp`; **rayon** runs the parallel loops; **serde_json** reads the example data.
 - **SCIP, HiGHS, D-Wave samplers and SciPy** (Python) are the competing solvers in the benchmarks, not parts of the factory.
 

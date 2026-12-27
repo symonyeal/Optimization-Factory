@@ -1,10 +1,10 @@
-//! A sparse mixed-integer quadratically constrained program and its solve.
+//! A sparse mixed-integer nonlinear program and its solve.
 //!
-//!   optimise  c0 + c'x + x'Q₀x   subject to  lo_i <= a_i'x + x'Q_i x <= hi_i,  l <= x <= u,
+//!   optimise  c0 + c'x + x'Q₀x + e₀(x)   subject to  lo_i <= a_i'x + x'Q_i x + e_i(x) <= hi_i,  l <= x <= u,
 //!             x_j integer for j in J.
 //!
-//! Linear models go to HiGHS (highs-sys); models with any quadratic term go to SCIP 10, which solves
-//! nonconvex ones to global optimality by spatial branch and bound. Either solver runs a linear
+//! Linear models go to HiGHS (highs-sys); models with any quadratic or other nonlinear term go to SCIP 10,
+//! which solves nonconvex ones to global optimality by spatial branch and bound. Either solver runs a linear
 //! model (`solve_on`), so each can check the other.
 //!
 //! Legend
@@ -12,21 +12,26 @@
 //!   c, c0 ... objective and constant             lo, hi .. row bounds (±INF when open)
 //!   l, u .... column bounds                      int ..... true on the integer columns J
 //!   qc ...... Q₀ as terms (j, k, v): v x_j x_k   qa ...... Q_i as terms (i, j, k, v)
+//!   ops ..... steps of the nonlinear terms (expr.rs)
+//!   ec ...... e₀ as steps, summed                ea ...... e_i as pairs (i, step), summed
 //!   when .... indicators (i, j, v): row i holds only where the binary x_j = v
 //!   y ....... row duals of an LP solved by HiGHS, HiGHS sign: c - A'y is the reduced cost
 
 mod benders;
 mod dw;
+mod expr;
 mod highs;
 pub mod ipm;
 pub mod ldl;
 mod mps;
+mod nl;
 #[cfg(test)]
 mod options;
 mod probe;
 mod scip;
 use std::collections::{HashMap, HashSet};
 
+pub use expr::Op;
 pub use probe::Probe;
 
 pub use highs::{Feed, Lazy, Line, Options, Point, Run, version};
@@ -85,6 +90,9 @@ pub struct Model {
     pub a: Vec<f64>,
     pub qc: Vec<(usize, usize, f64)>,
     pub qa: Vec<(usize, usize, usize, f64)>,
+    pub ops: Vec<Op>,
+    pub ec: Vec<usize>,
+    pub ea: Vec<(usize, usize)>,
     /// At most one indicator per row. SCIP takes them as they are, the other engines in `flat` form.
     pub when: Vec<(usize, usize, bool)>,
     /// The solvers' row (and HiGHS's integrality) tolerance when set; both default to 1e-6. A
@@ -191,9 +199,21 @@ impl Model {
         self.qc.push((j, k, v));
     }
 
-    /// True when the model has no quadratic term.
+    /// True when the model has no quadratic and no other nonlinear term.
     pub fn linear(&self) -> bool {
-        self.qc.is_empty() && self.qa.is_empty()
+        self.quadratic() && self.qc.is_empty() && self.qa.is_empty()
+    }
+
+    /// True when every nonlinear term is quadratic.
+    pub fn quadratic(&self) -> bool {
+        self.ec.is_empty() && self.ea.is_empty()
+    }
+
+    /// True on the rows with a quadratic or other nonlinear term.
+    pub fn bent(&self) -> Vec<bool> {
+        let mut b = vec![false; self.m()];
+        self.qa.iter().map(|t| t.0).chain(self.ea.iter().map(|t| t.0)).for_each(|i| b[i] = true);
+        b
     }
 
     /// The linear columns of row i.
@@ -206,7 +226,7 @@ impl Model {
         (self.p[i] as usize..self.p[i + 1] as usize).map(|k| (self.j[k] as usize, self.a[k]))
     }
 
-    /// Row values a_i'x + x'Q_i x.
+    /// Row values a_i'x + x'Q_i x + e_i(x).
     pub fn ax(&self, x: &[f64]) -> Vec<f64> {
         let mut r: Vec<f64> = (0..self.m())
             .map(|i| (self.p[i] as usize..self.p[i + 1] as usize).map(|k| self.a[k] * x[self.j[k] as usize]).sum())
@@ -214,13 +234,27 @@ impl Model {
         for &(i, j, k, v) in &self.qa {
             r[i] += v * x[j] * x[k];
         }
+        if !self.ea.is_empty() {
+            let v = self.vals(x);
+            self.ea.iter().for_each(|&(i, e)| r[i] += v[e]);
+        }
         r
     }
 
-    /// The objective c0 + c'x + x'Q₀x.
+    /// The objective c0 + c'x + x'Q₀x + e₀(x).
     pub fn obj(&self, x: &[f64]) -> f64 {
         let l: f64 = self.c.iter().zip(x).map(|(c, x)| c * x).sum();
-        self.c0 + l + self.qc.iter().map(|&(j, k, v)| v * x[j] * x[k]).sum::<f64>()
+        self.c0 + l + self.bend(x)
+    }
+
+    /// The nonlinear part x'Q₀x + e₀(x) of the objective.
+    fn bend(&self, x: &[f64]) -> f64 {
+        let q: f64 = self.qc.iter().map(|&(j, k, v)| v * x[j] * x[k]).sum();
+        if self.ec.is_empty() {
+            return q;
+        }
+        let v = self.vals(x);
+        q + self.ec.iter().map(|&e| v[e]).sum::<f64>()
     }
 
     /// The rows whose indicator x_j = v fails at x, x_j rounded: x may violate them.
@@ -248,7 +282,8 @@ impl Model {
     /// becomes the rows a'x <= hi + M (x_j ≠ v) and a'x >= lo - M' (x_j ≠ v), M and M' the least
     /// integers that free the row over the column bounds: the same integer points, a weaker
     /// relaxation. A column at distance e from an integer frees M e of the row, so the solver
-    /// tolerance shrinks with M, to 1e-9 at the least. Errors where M is infinite and where `fits` does.
+    /// tolerance shrinks with M, to 1e-9 at the least. Errors where M is infinite, where an indicator row is
+    /// nonlinear and where `fits` does.
     pub fn flat(self) -> Result<Model, String> {
         let m = self;
         m.fits()?;
@@ -258,11 +293,17 @@ impl Model {
         let when: HashMap<usize, (usize, bool)> = m.when.iter().map(|&(i, j, v)| (i, (j, v))).collect();
         let mut f = Model { lo: vec![], hi: vec![], p: vec![0], j: vec![], a: vec![], when: vec![], ..m.clone() };
         let mut top: f64 = 1.0;
+        // The new place of each row without an indicator.
+        let mut at = vec![0; m.m()];
+        let bent = m.bent();
+        if let Some(i) = when.keys().find(|&&i| bent[i]) {
+            return Err(format!("indicator row {i} is nonlinear"));
+        }
         for i in 0..m.m() {
             let r = m.p[i] as usize..m.p[i + 1] as usize;
             let t: Vec<(usize, f64)> = r.map(|k| (m.j[k] as usize, m.a[k])).collect();
             let Some(&(j, v)) = when.get(&i) else {
-                f.row(m.lo[i], t, m.hi[i]);
+                at[i] = f.row(m.lo[i], t, m.hi[i]);
                 continue;
             };
             let least: f64 = t.iter().map(|&(j, a)| (a * m.l[j]).min(a * m.u[j])).sum();
@@ -287,18 +328,22 @@ impl Model {
                 };
             }
         }
+        f.qa.iter_mut().for_each(|t| t.0 = at[t.0]);
+        f.ea.iter_mut().for_each(|t| t.0 = at[t.0]);
         f.feastol = Some(m.feastol.unwrap_or(1e-6).min((1e-6 / top).max(1e-9)));
         Ok(f)
     }
 
-    /// The largest violation by x of a bound, a row or integrality: the replay every solution passes.
+    /// The largest violation by x of a bound, a row or integrality: the replay every solution passes. A row
+    /// without a value at x, such as a logarithm of a negative number, is violated infinitely.
     pub fn viol(&self, x: &[f64]) -> f64 {
         let col = (0..self.n()).map(|j| {
             let r = if self.int[j] { (x[j] - x[j].round()).abs() } else { 0.0 };
             r.max(self.l[j] - x[j]).max(x[j] - self.u[j])
         });
         let (ax, off) = (self.ax(x), self.off(x));
-        let row = (0..self.m()).filter(|i| !off.contains(i)).map(|i| (self.lo[i] - ax[i]).max(ax[i] - self.hi[i]));
+        let miss = |i: usize| if ax[i].is_nan() { INF } else { (self.lo[i] - ax[i]).max(ax[i] - self.hi[i]) };
+        let row = (0..self.m()).filter(|i| !off.contains(i)).map(miss);
         col.chain(row).fold(0.0, |a, b| if b > a { b } else { a })
     }
 
@@ -358,7 +403,7 @@ impl Model {
     /// default 1e-6). OUTPUT the solution of each stage; the sequence stops at the first
     /// non-optimal stage.
     pub fn lex(&self, objs: &[(&[f64], f64)]) -> Vec<Sol> {
-        assert!(self.qc.is_empty(), "lex takes linear objectives");
+        assert!(self.qc.is_empty() && self.ec.is_empty(), "lex takes linear objectives");
         let mut m = self.clone();
         let mut out = Vec::new();
         for &(c, tol) in objs {

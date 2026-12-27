@@ -1,7 +1,7 @@
 //! A portfolio MIP solver. Each of k arms, an engine with its settings, solves the same instance in
-//! its own process; the first proof ends the race. Engines: HiGHS and SCIP on any model, CP-SAT on
-//! the integer form of a model (ip.rs), a SAT solver on pure binary models (sat.rs), and a local
-//! search for points on linear models (jump.rs). Every arm solves the same
+//! its own process; the first proof ends the race. Engines: HiGHS on linear models, SCIP on any model, SHOT on
+//! nonlinear ones (shot.rs), CP-SAT on the integer form of a model (ip.rs), a SAT solver on pure binary models
+//! (sat.rs), and a local search for points on linear models (jump.rs). Every arm solves the same
 //! original model, so the arms' results combine: the best replayed incumbent is a primal bound and
 //! the best dual bound of any arm is valid, and the instance closes when the two meet within CLOSE
 //! even if no single arm closed it. docs/MIP.md gives the design and the benchmark protocol.
@@ -11,7 +11,7 @@
 //!   z ...... objective of a replayed incumbent     zb ..... dual bound (a lower bound when minimising)
 //!   s ...... +1 minimising, -1 maximising, so s z is minimised and s zb <= s z
 //!   tau .... seconds per instance; every arm runs at most tau
-//!   gap .... |z - zb| / max(1, |z|); an instance closes at gap <= CLOSE
+//!   gap .... |z - zb| / max(1, |z|); an instance closes at gap <= CLOSE, a nonlinear one at NEAR
 
 use std::collections::HashMap;
 
@@ -23,13 +23,20 @@ mod ip;
 mod jump;
 mod sat;
 mod shape;
+mod shot;
 pub use cpsat::cpsat;
-pub use shape::{Rule, Shape, pick, plan, shape};
+pub use shape::{Rule, Shape, graph, pick, plan, shape};
+pub use shot::{Shot, shot};
 
 /// The relative gap used in scoring (MIPLIB's benchmark rule).
 pub const GAP: f64 = 1e-4;
 /// Numerical search tolerance, separate from historical scoring.
 const CLOSE: f64 = 1e-9;
+/// `CLOSE` of a nonlinear model. Its rows hold to FEAS, so a point may pass the optimum by FEAS times a row's
+/// price; the engines stop at a tenth of this.
+const NEARLY: f64 = 1e-5;
+/// The gap at which engines stop on a nonlinear model.
+const NEAR: f64 = 1e-6;
 /// The largest violation of a replayed incumbent (see `viol`).
 pub const FEAS: f64 = 1e-6;
 
@@ -97,7 +104,7 @@ pub fn strict(m: &Model, x: &[f64], time: f64) -> Option<Strict> {
 
 /// An engine with settings by the solver's own names: `highs` and `scip` (see `lp::Options::set`),
 /// `dw` (Dantzig–Wolfe decomposition by GCG, `lp::Model::dw`; ends at once on a model without blocks),
-/// `cpsat` (CP-SAT parameters, cpsat.rs), `sat` (no settings, sat.rs) and `jump` (`seed`, jump.rs).
+/// `cpsat` (CP-SAT parameters, cpsat.rs), `shot` (SHOT options, shot.rs), `sat` (no settings, sat.rs) and `jump` (`seed`, jump.rs).
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Arm {
     pub name: String,
@@ -112,9 +119,13 @@ impl Arm {
         Arm { name: name.to_string(), engine: engine.to_string(), set }
     }
 
-    /// The threads the arm runs: `threads` of HiGHS and Benders, `num_workers` of CP-SAT, else 1.
+    /// The threads the arm runs: `threads` of HiGHS and Benders, `num_workers` of CP-SAT, SHOT's MIP threads, else 1.
     pub fn cores(&self) -> usize {
-        let key = if matches!(self.engine.as_str(), "highs" | "benders") { "threads" } else { "num_workers" };
+        let key = match self.engine.as_str() {
+            "highs" | "benders" => "threads",
+            "shot" => "Dual.MIP.NumberOfThreads",
+            _ => "num_workers",
+        };
         self.set.iter().rev().find(|(k, _)| k == key).and_then(|(_, v)| v.parse().ok()).unwrap_or(1).max(1)
     }
 
@@ -125,7 +136,7 @@ impl Arm {
 
     pub fn check(&self) -> Result<(), String> {
         match self.engine.as_str() {
-            "highs" | "scip" | "dw" | "benders" | "cpsat" => Ok(()),
+            "highs" | "scip" | "dw" | "benders" | "cpsat" | "shot" => Ok(()),
             "sat" if self.set.is_empty() => Ok(()),
             "sat" => Err(format!("arm {}: the sat engine takes no settings", self.name)),
             "jump" if self.set.iter().all(|(k, _)| k == "seed") => Ok(()),
@@ -135,48 +146,50 @@ impl Arm {
     }
 }
 
-/// The first k arms of the default schedule. Arms differ in engine, emphasis and random seed:
+/// The i-th one-thread arm of the default schedule. Arms differ in engine, emphasis and random seed:
 /// run-to-run variability on MIPLIB is large, and a seed is the cheapest diversity. SCIP leads
-/// because it is the stronger engine on MIPLIB; the order is a starting point for tuning with
-/// `mip bench`, not a measured optimum. Past the eighth arm, SCIP permutation seeds continue.
+/// because it is the stronger engine on MIPLIB. Past the eighth arm, SCIP permutation seeds continue.
+fn nth(i: usize) -> Arm {
+    let perm = |t: usize| {
+        let (name, t) = (format!("scip-perm{t}"), t.to_string());
+        let set = [
+            ("randomization/permutationseed", t.as_str()),
+            ("randomization/permutevars", "true"),
+            ("randomization/permuteconss", "true"),
+            ("randomization/randomseedshift", &t),
+        ];
+        Arm::new(&name, "scip", &set)
+    };
+    match i {
+        0 => Arm::new("scip", "scip", &[]),
+        1 => Arm::new("highs", "highs", &[]),
+        2 => Arm::new("scip-heur", "scip", &[("heuristics", "aggressive"), ("randomization/randomseedshift", "1")]),
+        3 => perm(2),
+        4 => Arm::new("highs-s1", "highs", &[("random_seed", "1"), ("mip_heuristic_effort", "0.3")]),
+        5 => Arm::new("scip-sepa", "scip", &[("separating", "aggressive"), ("randomization/randomseedshift", "3")]),
+        6 => Arm::new("scip-pre", "scip", &[("presolving", "aggressive"), ("randomization/randomseedshift", "4")]),
+        7 => Arm::new("highs-s2", "highs", &[("random_seed", "2")]),
+        _ => perm(i),
+    }
+}
+
+/// The default arms for k cores: below 8 the first k one-thread arms; from 8 on HiGHS runs on four threads
+/// beside the arms 0, 2, 3 and 4, and the arms from 5 on fill what is left (measured, docs/MIP.md).
 pub fn portfolio(k: usize) -> Vec<Arm> {
-    let base = [
-        Arm::new("scip", "scip", &[]),
-        Arm::new("highs", "highs", &[]),
-        Arm::new("scip-heur", "scip", &[("heuristics", "aggressive"), ("randomization/randomseedshift", "1")]),
-        Arm::new(
-            "scip-perm2",
-            "scip",
-            &[
-                ("randomization/permutationseed", "2"),
-                ("randomization/permutevars", "true"),
-                ("randomization/permuteconss", "true"),
-                ("randomization/randomseedshift", "2"),
-            ],
-        ),
-        Arm::new("highs-s1", "highs", &[("random_seed", "1"), ("mip_heuristic_effort", "0.3")]),
-        Arm::new("scip-sepa", "scip", &[("separating", "aggressive"), ("randomization/randomseedshift", "3")]),
-        Arm::new("scip-pre", "scip", &[("presolving", "aggressive"), ("randomization/randomseedshift", "4")]),
-        Arm::new("highs-s2", "highs", &[("random_seed", "2")]),
-    ];
-    (0..k)
-        .map(|i| match base.get(i) {
-            Some(a) => a.clone(),
-            None => {
-                let t = i.to_string();
-                Arm::new(
-                    &format!("scip-perm{i}"),
-                    "scip",
-                    &[
-                        ("randomization/permutationseed", &t),
-                        ("randomization/permutevars", "true"),
-                        ("randomization/permuteconss", "true"),
-                        ("randomization/randomseedshift", &t),
-                    ],
-                )
-            }
-        })
-        .collect()
+    if k < 8 {
+        return (0..k).map(nth).collect();
+    }
+    let wide = Arm::new("highs-t4", "highs", &[("threads", "4")]);
+    std::iter::once(wide).chain([0, 2, 3, 4].into_iter().chain(5..k - 3).map(nth)).collect()
+}
+
+/// The first k arms for a nonlinear model: the one-thread SCIP arms of the default schedule, with SHOT second where
+/// `MIP_SHOT` names its program.
+pub fn curved(k: usize) -> Vec<Arm> {
+    let mut a: Vec<Arm> = (0..).map(nth).filter(|a| a.engine == "scip").take(k).collect();
+    a.splice(1..1, std::env::var_os("MIP_SHOT").map(|_| Arm::new("shot", "shot", &[])));
+    a.truncate(k);
+    a
 }
 
 /// How an arm or an instance ended. `Killed`: stopped by the race. `Conflict`: arms contradict
@@ -244,9 +257,15 @@ impl Out {
     }
 }
 
-/// Solve m, in `Model::flat` form unless the engine is SCIP, with arm a for tau seconds at gap CLOSE; `mem` caps SCIP's memory
-/// in MB, and a HiGHS, SCIP or `jump` arm passes each improving point to `point` as it finds it and
-/// asks `feed` for points found elsewhere. A `cpsat` arm runs in Python instead, through `cpsat`.
+/// The gap at which m closes, and how far bounds may cross before they contradict each other.
+fn meets(m: &Model) -> (f64, f64) {
+    if m.linear() { (CLOSE, FEAS) } else { (NEARLY, GAP) }
+}
+
+/// Solve m, in `Model::flat` form unless the engine is SCIP, with arm a for tau seconds at gap CLOSE, or NEAR when
+/// m is nonlinear; `mem` caps SCIP's memory in MB, and a HiGHS, SCIP or `jump` arm passes each improving point to
+/// `point` as it finds it and asks `feed` for points found elsewhere. A `cpsat` arm runs in Python instead,
+/// through `cpsat`, and a `shot` arm in SHOT's program, through `shot`.
 pub fn run(
     m: &Model,
     a: &Arm,
@@ -263,15 +282,19 @@ pub fn run(
         "benders" => Backend::Benders,
         "sat" => return sat::solve(m, &a.name, tau),
         "jump" => return jump::solve(m, &a.name, &a.set, tau, point, feed),
-        _ => return Err(format!("arm {}: a cpsat arm runs through mip::cpsat", a.name)),
+        e => return Err(format!("arm {}: a {e} arm runs through mip::{e}", a.name)),
     };
+    if b != Backend::Scip && !(m.linear() || b == Backend::Highs && m.quadratic() && m.qa.is_empty()) {
+        return Err(format!("arm {}: the model is nonlinear", a.name));
+    }
+    let (gap, absolute) = if m.linear() { (CLOSE, 0.0) } else { (NEAR, NEAR) };
     let mut set = a.set.clone();
     if let (Backend::Scip | Backend::Dw | Backend::Benders, Some(mb)) = (b, mem) {
         set.push(("limits/memory".to_string(), mb.to_string()));
     }
     let t0 = std::time::Instant::now();
     let r =
-        m.run(b, &Options { time: tau, gap: CLOSE, absolute: Some(0.0), set: &set, point, feed, ..Options::default() });
+        m.run(b, &Options { time: tau, gap, absolute: Some(absolute), set: &set, point, feed, ..Options::default() });
     if std::env::var_os("MIP_TRACE").is_some() {
         let record = format!(
             "{} result {} {:?} {} {} {:?}",
@@ -290,6 +313,8 @@ pub fn run(
     let st = match r.sol.st {
         Status::Optimal => St::Optimal,
         Status::Infeasible => St::Infeasible,
+        // A nonlinear model seldom closes further than the gap asked for.
+        Status::Limit if r.stop == "gap" && !m.linear() => St::Optimal,
         Status::Limit => St::Limit,
         Status::InfOrUnbd | Status::Unbounded | Status::Error(_) => St::Error,
     };
@@ -332,7 +357,7 @@ fn no_optimum(
     let x = if r.feasible && r.sol.x.len() == m.n() {
         Some(r.sol.x)
     } else {
-        let m0 = Model { c0: 0.0, c: vec![0.0; m.n()], qc: vec![], ..m.clone() };
+        let m0 = Model { c0: 0.0, c: vec![0.0; m.n()], qc: vec![], ec: vec![], ..m.clone() };
         let r0 = m0.run(b, &Options { time: left(), gap: CLOSE, absolute: Some(0.0), set, ..Options::default() });
         o.stop = r0.stop.to_string();
         if r.sol.st == Status::InfOrUnbd && r0.sol.st == Status::Infeasible {
@@ -381,7 +406,7 @@ const RAY: f64 = 1e-9;
 /// Scaled to max|d| = 1: a component may cross a finite bound by RAY; a row activity a_i'd may
 /// cross 0 on a finite side by RAY · sum_j |a_ij d_j|, so a row of tiny coefficients gets no
 /// absolute slack; and s c'd < -FEAS · max(1, max|c|). This is a floating-point check, not an
-/// exact rational one. Models with a quadratic objective, quadratic rows or indicators are refused.
+/// exact rational one. Nonlinear models and models with indicators are refused.
 pub fn recedes(m: &Model, d: &[f64]) -> bool {
     let top = d.iter().fold(0.0, |a: f64, v| a.max(v.abs()));
     if d.len() != m.n() || !top.is_finite() || top == 0.0 || !m.linear() || !m.when.is_empty() {
@@ -421,6 +446,9 @@ pub struct Verdict {
     /// With `Optimal`: `strict` of the best point, run after the clock stops.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub strict: Option<Strict>,
+    /// The model is nonlinear, so its values are compared at GAP.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub curved: bool,
     pub arms: Vec<Out>,
 }
 
@@ -431,10 +459,11 @@ pub fn gap(z: f64, zb: f64) -> f64 {
 /// Combine the arms' reports on m, taken `secs` of wall time. An incumbent counts only if x
 /// replays on m within FEAS and to its reported value; an arm whose incumbent fails becomes a
 /// Conflict. An unbounded claim also needs a ray that passes `recedes`, else it counts as a limit.
-/// Bounds that cross by more than FEAS conflict; a crossing between CLOSE and FEAS stays a limit.
-/// OUTPUT the verdict and the best point.
+/// Bounds that cross by more than FEAS conflict; a crossing between CLOSE and FEAS stays a limit. For a
+/// nonlinear model the two are NEARLY and GAP. OUTPUT the verdict and the best point.
 pub fn join(name: &str, m: &Model, mut outs: Vec<Out>, secs: f64) -> (Verdict, Option<Vec<f64>>) {
     let s = if m.max { -1.0 } else { 1.0 };
+    let (close, cross) = meets(m);
     let mut best: Option<(f64, Vec<f64>)> = None;
     let mut conflict = false;
     for o in &mut outs {
@@ -513,7 +542,7 @@ pub fn join(name: &str, m: &Model, mut outs: Vec<Out>, secs: f64) -> (Verdict, O
     let z = best.as_ref().map(|b| b.0);
     let first = |t: St| outs.iter().filter(|o| o.st == t).min_by(|a, b| a.secs.total_cmp(&b.secs));
     let g = z.zip(zb).map(|(z, zb)| gap(z, zb));
-    let crossed = z.zip(zb).is_some_and(|(z, zb)| s * zb > s * z + FEAS * z.abs().max(1.0));
+    let crossed = z.zip(zb).is_some_and(|(z, zb)| s * zb > s * z + cross * z.abs().max(1.0));
     let (st, winner) =
         if conflict || crossed || (first(St::Unbounded).is_some() && (first(St::Infeasible).is_some() || zb.is_some()))
         {
@@ -522,7 +551,7 @@ pub fn join(name: &str, m: &Model, mut outs: Vec<Out>, secs: f64) -> (Verdict, O
             if z.is_some() { (St::Conflict, None) } else { (St::Infeasible, Some(o.arm.clone())) }
         } else if let Some(o) = first(St::Unbounded) {
             (St::Unbounded, Some(o.arm.clone()))
-        } else if g.is_some_and(|g| g <= CLOSE) {
+        } else if g.is_some_and(|g| g <= close) {
             (St::Optimal, first(St::Optimal).map(|o| o.arm.clone()))
         } else if outs.iter().all(|o| o.st == St::Error) {
             (St::Error, None)
@@ -540,6 +569,7 @@ pub fn join(name: &str, m: &Model, mut outs: Vec<Out>, secs: f64) -> (Verdict, O
         winner,
         rule: None,
         strict: None,
+        curved: !m.linear(),
         arms: outs,
     };
     (v, best.map(|b| b.1))
@@ -588,11 +618,11 @@ pub enum Grade {
 /// Grade a verdict against its reference. Wrong: a bound or incumbent beyond a proven optimum,
 /// a dual bound beyond a known solution, a status that contradicts the reference, or a Conflict.
 /// Solved: a closed instance whose value matches a proven optimum within GAP (any closed
-/// instance when the reference has no optimum).
+/// instance when the reference has no optimum). An incumbent of a nonlinear model may pass the optimum by GAP.
 pub fn grade(v: &Verdict, r: Ref) -> Grade {
     let s = if v.max { -1.0 } else { 1.0 };
-    let tol = |o: f64| FEAS * o.abs().max(1.0);
-    let beyond_dual = |o: f64| v.zb.is_some_and(|b| s * b > s * o + tol(o) + GAP * o.abs().max(1.0));
+    let tol = |o: f64| if v.curved { GAP } else { FEAS } * o.abs().max(1.0);
+    let beyond_dual = |o: f64| v.zb.is_some_and(|b| s * b > s * o + (GAP + FEAS) * o.abs().max(1.0));
     let wrong = v.st == St::Conflict
         || (v.st == St::Optimal
             && v.z.zip(v.zb).is_none_or(|(z, b)| !z.is_finite() || !b.is_finite() || gap(z, b) > GAP))

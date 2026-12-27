@@ -292,7 +292,10 @@ impl crate::Model {
         assert!(self.p[0] == 0 && self.p.is_sorted() && self.p[m] as usize == self.a.len());
         assert!(self.j.iter().all(|&j| (j as usize) < n));
         assert!(self.qc.iter().all(|&(j, k, _)| j < n && k < n));
-        assert!(self.qa.is_empty(), "HiGHS takes no quadratic rows");
+        assert!(
+            self.qa.is_empty() && self.quadratic(),
+            "HiGHS takes no nonlinear rows and no objective beyond a quadratic"
+        );
         assert!(self.when.is_empty(), "HiGHS takes the flat form of indicator rows");
         assert!(opts.lazy.is_none(), "HiGHS takes no rows on demand");
         assert!(self.qc.is_empty() || !self.int.iter().any(|&b| b), "HiGHS takes no integer QP");

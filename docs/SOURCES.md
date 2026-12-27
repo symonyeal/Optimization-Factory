@@ -20,6 +20,12 @@ ZIB's [POLIP library](https://polip.zib.de/maxcut/) lists 23 Max-Cut models `sch
 
 [SecureFinAI-Lab/Ising_Model_Instances](https://huggingface.co/datasets/SecureFinAI-Lab/Ising_Model_Instances) on Hugging Face, licence OpenMDW-1.0 (permissive; the licence text must accompany redistributed copies, so the instances are not stored in this repository). A collection of Ising models gathered from about ten machine-learning and quantum-simulation papers, about 2.7 GB, mostly Monte Carlo spin samples. The 86 files registered in [ISING.md](ISING.md) come from three of those sources: deep reinforcement learning for spin-glass ground states (DRL), variational neural annealing (VNA) and a D-Wave study of 3D spin glasses (DWAVE). They were retrieved on 2026-12-10 at revision `cc015e0015a72534b9a8d62616e8e82ab243151d` and are pinned by SHA-256 in [ising_sources.json](../benchmarks/ising_sources.json). Files give `n m` then `i j J` with real `J`; no ground energies are included.
 
+## SHOT and its test models
+
+[SHOT](https://github.com/coin-or/SHOT) 2.0.0 (Lundell, Kronqvist and Westerlund, *The supporting hyperplane optimization toolkit for convex MINLP*, J. Glob. Optim. 84, 2022), EPL-2.0, runs as a separate program; nothing of it is linked or stored here. The official Windows build `SHOT-2.0.0-windows-x86_64.zip` (52,089,588 bytes, SHA-256 `de80291ba809abc17192e4f14b2c3115a1f813c2cdd662a092e08bea78985f79`) was retrieved on 2026-12-26; it brings its own HiGHS, Cbc and Ipopt.
+
+Its source tree at tag v2.0.0 (commit `dede5e5bfebf2627ac1c12efb28e9d32e808a3e1`, folder `test/data/instances`) holds the models used in [Nonlinear models](MIP.md#nonlinear-models), with reference values: 82 `.nl` files of [MINLPTests.jl](https://github.com/jump-dev/MINLPTests.jl), and 108 files in OSiL form, 105 from [SHOT_benchmark_problems](https://github.com/andreaslundell/SHOT_benchmark_problems) with values of [MINLPLib](https://www.minlplib.org) and 3 from [AMPL MP](https://github.com/ampl/mp). The OSiL files were converted to `.nl` with a script outside the repository. Fifteen appear in two or three of its groups, byte for byte, which leaves 85 different models. None is stored here.
+
 ## Max-Cut competitors
 
 | Solver | Status here |

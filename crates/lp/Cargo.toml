@@ -12,6 +12,7 @@ links = "factory_lp"
 [dependencies]
 faer = { workspace = true, features = ["sparse-linalg"] }
 highs-sys.workspace = true
+rayon.workspace = true
 russcip.workspace = true
 scip-sys.workspace = true
 

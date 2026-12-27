@@ -65,6 +65,82 @@ Restore the arms to MIPLIB's 1e-4 closure. When an instance closes, accept the a
 Measure this against 1c449bb on the development set (253 training models). Both variants must have
 zero wrong grades.
 
+## Search and checking, from recent AI-assisted mathematics (added 26 December 2026)
+
+| Practice | Source | Here |
+| --- | --- | --- |
+| A search finds every weakness of its scorer. Score in exact or interval arithmetic, or by a conservative bound | Georgiev, Gómez-Serrano, Tao and Wagner with AlphaEvolve ([paper](https://arxiv.org/abs/2511.02864), [Tao's account](https://terrytao.wordpress.com/2025/11/05/mathematical-exploration-and-discovery-at-scale/)) | Four MIPLIB reference optima exist only within a tolerance. Every optimal verdict now carries a [strict value](MIP.md#grading) |
+| Repair a floating-point solution before trusting it, and write a certificate that a small program checks | [Eifler and Gleixner 2021](https://arxiv.org/abs/2101.09141); [SCIP's exact mode](https://www.scipopt.org/doc/html/EXACT.php) with [VIPR](https://github.com/scipopt/vipr) | The repair is done in floating point. The certificate is open: exact mode needs GMP, MPFR and Boost, and the installed SCIP has no `exact/enable` |
+| Language models write a solver's branching and cut selection, scored by running the solver | [MILP-Evo 2026](https://arxiv.org/abs/2607.18252) | Not started. Arms and rules are JSON, so a model can propose them and `mip bench` can score them on the development models |
+| Language models propose inequality families, screened by tests and not by proofs | [Yazdani et al. 2026](https://arxiv.org/abs/2508.11850) | Not adopted: a cut that is wrong on an unseen model gives a false optimum |
+
+The rule drawn from these: search freely over choices that can only cost time (settings, arm order, branching,
+selection among valid cuts), and ask for a proof or an exact check of anything that can change an answer.
+
+## What to add next (assessed 26 December 2026)
+
+Both decompositions are in: [Dantzig–Wolfe by GCG 4.0.2](MIP.md#dantzigwolfe-arm), as an arm and as `lp::Model::dw`, for blocks
+joined by few rows, and [Benders](MIP.md#benders-arm), as an arm and as `lp::Model::benders`, for blocks joined by few columns.
+
+The newer bundle v0.15.0 with SCIP 10.1.1 and GCG 4.1.0 was compared and not adopted: it proved more on MIPLIB models but called a
+feasible model infeasible ([numbers](MIP.md#dantzigwolfe-arm)). Compare again at the next release.
+
+The rest is ordered by what the factory cannot do today, then by effort. Licences and dates were read from
+GitHub and crates.io on 26 December 2026. Apart from the small nonlinear trial in the first row, none has been run here.
+
+| Order | Addition | What it gives that is missing | Source and licence | Effort |
+| --- | --- | --- | --- | --- |
+| 1 | **General nonlinear models** | The model type stops at quadratic terms. SCIP, already linked, solves logarithms, exponentials, powers and sines to global optimality and reads `.nl` files; both were tried on one small model. This opens [MINLPLib](#minlplib-and-oximo-added-26-december-2026) | Library already linked | M: nonlinear rows in `lp::Model`, their replay in `viol`, a `.nl` reader |
+| 2 | **Exact vehicle routing** by branch-price-and-cut | The pieces exist apart: `net::price` prices *ng*-routes, `apps/fleet` has the set-partitioning master with rounded capacity cuts and a certified bound, and `net::vrp` finds routes without a bound. Missing are branching on that master and rank-1 cuts, then one general module in `net` for capacitated routing and time windows | Own code. [RouteOpt](https://github.com/Zhengzhong-You/RouteOpt) (GPL-3.0, pushed 2026-12-17) stays outside the product as the comparison | L |
+| 3 | **Lazy clause generation** with proofs: [Pumpkin](https://github.com/ConSol-Lab/Pumpkin) | Scheduling and cumulative constraints, and infeasibility proofs that a separate checker reads. It would take the integer form that CP-SAT and SAT take now, without Python | Rust crate `pumpkin-solver` 0.5.0, MIT or Apache-2.0, pushed 2026-12-24 | S for the arm, M for the proof check |
+| 4 | **Exact SCIP with VIPR certificates** | A proof that no floating-point tolerance enters (method 4 above) | Apache-2.0; a source build with GMP, MPFR and Boost | M |
+| 5 | **Domain-independent dynamic programming**: [didp-rs](https://github.com/domain-independent-dp/didp-rs) | Sequencing with time windows and other models whose state is small and whose MIP bound is weak | Rust crate `rpid` 0.4.0, MIT or Apache-2.0, pushed 2026-09-17 | S–M: one adapter per problem, no MPS input |
+
+Orders 1 and 2 are the two that widen what the factory can prove. Order 3 fits its certificates best for the
+least code.
+
+### SHOT and SPRINTS (assessed 26 December 2026)
+
+Read on GitHub, not run here.
+
+| | [SHOT](https://github.com/coin-or/SHOT) 2.0.0 | [SPRINTS](https://github.com/IdahoLabResearch/SPRINTS) |
+| --- | --- | --- |
+| What it is | Mixed-integer nonlinear solver by polyhedral outer approximation. Global on convex models; on nonconvex ones a heuristic with a valid bound | Interval branch-and-bound for nonlinear and integer models on a GPU, in PyTorch |
+| State | COIN-OR, since 2018; release of 12 November 2026 with a Windows program, HiGHS, Cbc and Ipopt included; last commit 26 December 2026 | Public since 3 November 2026, no release, 1 star. Its status page says the bounds are too weak on its harder MINLPLib cases |
+| Licence | EPL-2.0 | LGPL-2.1 |
+| Fit | **Use as a second engine** for order 1: it runs as its own process on `.nl` files, so nothing is linked. On convex models it checks SCIP's optima, on others only points and bounds | **Do not adopt now.** It is built on PyTorch with CUDA and this machine has no NVIDIA GPU; its speed on a processor was not tried. Its own status page is the second reason |
+
+SHOT's own table says that with HiGHS, Cbc or SCIP it re-solves its linear master many times, and adds cuts inside one search tree only with CPLEX or
+Gurobi. `Options::lazy` gives the factory that single tree on SCIP. Whether supporting hyperplanes there beat SCIP's own
+nonlinear handling is a question for a paired run, after order 1.
+
+## MINLPLib and oximo (added 26 December 2026)
+
+**MINLPLib as a second target.** [jiazhangstern/minlplib-open-instances](https://github.com/jiazhangstern/minlplib-open-instances)
+(MIT code, CC BY 4.0 data) reports bounds, points and certificates for nonconvex
+[MINLPLib](https://www.minlplib.org) instances that the library's table does not mark as solved. On
+26 December 2026 it counts 327 of 522 closed, and its table lists 98 as open. Most of its bounds are
+floating-point or solver claims by its own classes, and 46 closures had been rerun from a clean copy.
+The library's instance pages list the bounds of up to nine solvers, Gurobi among them, so they give a
+comparison on named instances without a Gurobi licence. Settings and hardware differ, so it is not a
+matched one.
+
+Two of the 98 are Max-Cut models from sets the factory already runs:
+
+| MINLPLib instance | Source | Closed on its library page by | Factory |
+| --- | --- | --- | --- |
+| ising2_5-300_5555 | Biq Mac ising2.5-300_5555 | Gurobi, BARON | optimal at 8579363 in 0.40 s, one node, one thread ([Biq Mac](BIQMAC.md) run, 10 December 2026) |
+| sporttournament38 | POLIP sched-38-4711 | Gurobi (682) | open: 674 to 730 after 65 s at 3de2eed; not run since the [separation change](BIQMAC.md#separation-stall-rule-and-annealing-2026-12-26-post-hoc) |
+
+The next step there is every MINLPLib instance that is a Max-Cut or a QUBO, before any general
+nonlinear model.
+
+**oximo.** [oximo-rs/oximo](https://github.com/oximo-rs/oximo) (MIT or Apache-2.0) is an algebraic
+modelling layer. Its SCIP backend uses russcip 0.11, the version used here, and its HiGHS backend the
+`highs` crate, so putting it under `lp` would add a layer and no solver. One part fills a gap here:
+`oximo-io` reads `.nl` files, which general MINLPLib models need. It has not been tested here. It also
+reads the MPS `INDICATORS` section, which `lp` now reads itself.
+
 ## Product path
 
 The product is **certified optimization**: each answer comes with a replayed point, a combined bound,

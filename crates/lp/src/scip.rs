@@ -3,6 +3,8 @@
 //! bounds on the columns of nonconvex terms, and an unbounded LP relaxation of the epigraph stalls
 //! SCIP (measured: free columns in a convex objective never terminate), so models bound them.
 
+use std::collections::HashMap;
+
 use russcip::prelude::*;
 use russcip::{ParamSetting, ProblemCreated, Status as St, Variable};
 
@@ -24,7 +26,8 @@ fn col(s: &mut russcip::Model<russcip::ProblemCreated>, l: f64, u: f64, c: f64, 
     s.add(v)
 }
 
-/// One setting of `Options::set`: an emphasis name, else a parameter set with the type SCIP holds.
+/// One setting of `Options::set`: a preset of one plugin kind, SCIP's `emphasis` for the whole search,
+/// else a parameter set with the type SCIP holds. An emphasis keeps the parameters set before it.
 fn param(s: russcip::Model<ProblemCreated>, k: &str, v: &str) -> russcip::Model<ProblemCreated> {
     let e = || match v {
         "default" => ParamSetting::Default,
@@ -37,6 +40,24 @@ fn param(s: russcip::Model<ProblemCreated>, k: &str, v: &str) -> russcip::Model<
         "heuristics" => return s.set_heuristics(e()),
         "presolving" => return s.set_presolving(e()),
         "separating" => return s.set_separating(e()),
+        "emphasis" => {
+            use scip_sys as c;
+            let p = match v {
+                "cpsolver" => c::SCIP_ParamEmphasis_SCIP_PARAMEMPHASIS_CPSOLVER,
+                "easycip" => c::SCIP_ParamEmphasis_SCIP_PARAMEMPHASIS_EASYCIP,
+                "feasibility" => c::SCIP_ParamEmphasis_SCIP_PARAMEMPHASIS_FEASIBILITY,
+                "hardlp" => c::SCIP_ParamEmphasis_SCIP_PARAMEMPHASIS_HARDLP,
+                "optimality" => c::SCIP_ParamEmphasis_SCIP_PARAMEMPHASIS_OPTIMALITY,
+                "numerics" => c::SCIP_ParamEmphasis_SCIP_PARAMEMPHASIS_NUMERICS,
+                _ => panic!(
+                    "SCIP emphasis takes cpsolver, easycip, feasibility, hardlp, optimality or numerics, not {v}"
+                ),
+            };
+            // SAFETY: live SCIP in its problem stage, where parameters may change.
+            let r = unsafe { c::SCIPsetEmphasis(s.scip_ptr(), p, 1) };
+            assert_eq!(r, c::SCIP_Retcode_SCIP_OKAY, "SCIP emphasis {v}");
+            return s;
+        }
         _ => {}
     }
     let name = std::ffi::CString::new(k).unwrap();
@@ -62,6 +83,254 @@ fn param(s: russcip::Model<ProblemCreated>, k: &str, v: &str) -> russcip::Model<
     .unwrap_or_else(|_| panic!("SCIP parameter {k} rejects {v}"))
 }
 
+/// The slack SCIP adds to one side of an indicator row: s >= a'x - b, the sign of a and b turned for a'x >= b.
+struct Slack {
+    s: *mut scip_sys::SCIP_VAR,
+    j: Vec<usize>,
+    a: Vec<f64>,
+    b: f64,
+}
+
+/// Adds row i of m, which holds where the binary z = v, as SCIP's indicator constraints, one per finite side.
+fn only(s: &russcip::Model<ProblemCreated>, m: &Model, x: &[Variable], (i, z, v): (usize, usize, bool)) -> Vec<Slack> {
+    use scip_sys as c;
+    let (p, r) = (s.scip_ptr(), m.p[i] as usize..m.p[i + 1] as usize);
+    let j: Vec<usize> = m.j[r.clone()].iter().map(|&j| j as usize).collect();
+    let mut y: Vec<_> = j.iter().map(|&j| x[j].inner()).collect();
+    let ok = |r| assert_eq!(r, c::SCIP_Retcode_SCIP_OKAY, "SCIP indicator row {i}");
+    let side = |(b, e): (f64, f64)| {
+        let mut a: Vec<f64> = m.a[r.clone()].iter().map(|a| e * a).collect();
+        let mut k = std::ptr::null_mut();
+        // SAFETY: live SCIP in its problem stage, its own variables and arrays of n entries, which it copies.
+        // When russcip frees the model it releases every original row and column once. For k that is the
+        // reference of its creation; k itself owns its linear row and slack, so each gets one more.
+        unsafe {
+            let (n, y, a) = (a.len() as i32, y.as_mut_ptr(), a.as_mut_ptr());
+            // The flags of SCIPcreateConsBasicIndicator: initial, separate, enforce, check and propagate;
+            // not local, dynamic, removable or sticking at its node.
+            let name = c"when".as_ptr();
+            let v = u32::from(v);
+            ok(c::SCIPcreateConsIndicatorGeneric(
+                p,
+                &mut k,
+                name,
+                x[z].inner(),
+                n,
+                y,
+                a,
+                e * b,
+                v,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                0,
+                0,
+                0,
+                0,
+            ));
+            ok(c::SCIPaddCons(p, k));
+            let (l, s) = (c::SCIPgetLinearConsIndicator(k), c::SCIPgetSlackVarIndicator(k));
+            ok(c::SCIPcaptureCons(p, l));
+            ok(c::SCIPcaptureVar(p, s));
+            Slack { s, j: j.clone(), a: std::slice::from_raw_parts(a, n as usize).to_vec(), b: e * b }
+        }
+    };
+    [(m.hi[i], 1.0), (m.lo[i], -1.0)].into_iter().filter(|(b, _)| b.is_finite()).map(side).collect()
+}
+
+/// Sets z to the point v of the model's columns x, and each slack to the least value its row allows.
+fn fill(p: *mut scip_sys::SCIP, z: &russcip::Solution<'_>, x: &[Variable], v: &[f64], slack: &[Slack]) {
+    x.iter().zip(v).for_each(|(x, &v)| z.set_val(x, v));
+    for t in slack {
+        let s = t.j.iter().zip(&t.a).map(|(&j, a)| a * v[j]).sum::<f64>() - t.b;
+        // SAFETY: live SCIP, a solution of it that is not handed over yet, and one of its variables.
+        unsafe { scip_sys::SCIPsetSolVal(p, z.inner(), t.s, s.max(0.0)) };
+    }
+}
+
+/// Rows on demand over the model's columns x, as a constraint handler without constraints of its own.
+struct Later {
+    x: Vec<*mut scip_sys::SCIP_VAR>,
+    f: crate::Lazy,
+}
+
+/// `Later`'s callbacks. SCIP passes its live handles and a result to fill.
+mod later {
+    use std::ffi::{c_int, c_uint};
+    use std::ptr::null_mut;
+
+    use scip_sys::{self as c, SCIP, SCIP_CONS, SCIP_CONSHDLR, SCIP_RESULT, SCIP_RETCODE, SCIP_SOL};
+
+    use super::Later;
+
+    const OKAY: SCIP_RETCODE = c::SCIP_Retcode_SCIP_OKAY;
+
+    /// The rows the solution z violates by SCIP's tolerance, z null for the LP's or pseudo solution.
+    unsafe fn ask(s: *mut SCIP, h: *mut SCIP_CONSHDLR, z: *mut SCIP_SOL) -> Option<Vec<crate::Line>> {
+        // SAFETY: the handler's data is the Later that `defer` boxed, freed by `free` alone.
+        unsafe {
+            let d = &*(c::SCIPconshdlrGetData(h) as *const Later);
+            let v: Vec<f64> = d.x.iter().map(|&x| c::SCIPgetSolVal(s, z, x)).collect();
+            let mut r = (d.f)(&v)?;
+            r.retain(|(lo, t, hi)| {
+                let a = t.iter().map(|&(j, a)| a * v[j]).sum();
+                c::SCIPisFeasLT(s, a, *lo) != 0 || c::SCIPisFeasGT(s, a, *hi) != 0
+            });
+            Some(r)
+        }
+    }
+
+    /// Adds the violated rows to the problem. The handler runs after integrality and the linear rows, so a
+    /// row added before is met by the point, and an answer without a violated row accepts it.
+    unsafe fn enforce(s: *mut SCIP, h: *mut SCIP_CONSHDLR, result: *mut SCIP_RESULT) -> SCIP_RETCODE {
+        // SAFETY: live SCIP while solving, its own columns, arrays of n entries that it copies, and a row
+        // released once after it is added.
+        unsafe {
+            let d = &*(c::SCIPconshdlrGetData(h) as *const Later);
+            // Asking for the LP again leaves the node open for the interrupt, where INFEASIBLE could prune it.
+            let Some(rows) = ask(s, h, null_mut()) else {
+                *result = c::SCIP_Result_SCIP_SOLVELP;
+                return c::SCIPinterruptSolve(s);
+            };
+            *result = if rows.is_empty() { c::SCIP_Result_SCIP_FEASIBLE } else { c::SCIP_Result_SCIP_CONSADDED };
+            let inf = c::SCIPinfinity(s);
+            for (lo, t, hi) in rows {
+                let (mut x, mut a): (Vec<_>, Vec<f64>) = t.iter().map(|&(j, a)| (d.x[j], a)).unzip();
+                let (mut k, n) = (null_mut(), x.len() as c_int);
+                let (lo, hi, name) = (lo.max(-inf), hi.min(inf), c"later".as_ptr());
+                for r in [
+                    c::SCIPcreateConsBasicLinear(s, &mut k, name, n, x.as_mut_ptr(), a.as_mut_ptr(), lo, hi),
+                    c::SCIPaddCons(s, k),
+                    c::SCIPreleaseCons(s, &mut k),
+                ] {
+                    if r != OKAY {
+                        return r;
+                    }
+                }
+            }
+        }
+        OKAY
+    }
+
+    pub unsafe extern "C" fn enforce_lp(
+        s: *mut SCIP,
+        h: *mut SCIP_CONSHDLR,
+        _: *mut *mut SCIP_CONS,
+        _: c_int,
+        _: c_int,
+        _: c_uint,
+        result: *mut SCIP_RESULT,
+    ) -> SCIP_RETCODE {
+        // SAFETY: see the module.
+        unsafe { enforce(s, h, result) }
+    }
+
+    pub unsafe extern "C" fn enforce_ps(
+        s: *mut SCIP,
+        h: *mut SCIP_CONSHDLR,
+        _: *mut *mut SCIP_CONS,
+        _: c_int,
+        _: c_int,
+        _: c_uint,
+        over: c_uint,
+        result: *mut SCIP_RESULT,
+    ) -> SCIP_RETCODE {
+        // SAFETY: see the module. A pseudo solution costlier than the incumbent needs no rows.
+        unsafe {
+            if over != 0 {
+                *result = c::SCIP_Result_SCIP_DIDNOTRUN;
+                return OKAY;
+            }
+            enforce(s, h, result)
+        }
+    }
+
+    pub unsafe extern "C" fn check(
+        s: *mut SCIP,
+        h: *mut SCIP_CONSHDLR,
+        _: *mut *mut SCIP_CONS,
+        _: c_int,
+        z: *mut SCIP_SOL,
+        _: c_uint,
+        _: c_uint,
+        _: c_uint,
+        _: c_uint,
+        result: *mut SCIP_RESULT,
+    ) -> SCIP_RETCODE {
+        // SAFETY: see the module.
+        unsafe {
+            let fine = ask(s, h, z).is_some_and(|r| r.is_empty());
+            *result = if fine { c::SCIP_Result_SCIP_FEASIBLE } else { c::SCIP_Result_SCIP_INFEASIBLE };
+        }
+        OKAY
+    }
+
+    /// Any row may come, so no column may move in either direction without asking.
+    pub unsafe extern "C" fn lock(
+        s: *mut SCIP,
+        h: *mut SCIP_CONSHDLR,
+        _: *mut SCIP_CONS,
+        kind: c::SCIP_LOCKTYPE,
+        pos: c_int,
+        neg: c_int,
+    ) -> SCIP_RETCODE {
+        // SAFETY: see the module; SCIP locks once the transformed problem exists.
+        unsafe {
+            let d = &*(c::SCIPconshdlrGetData(h) as *const Later);
+            for &x in &d.x {
+                let mut t = null_mut();
+                let r = c::SCIPgetTransformedVar(s, x, &mut t);
+                if r != OKAY || t.is_null() {
+                    return if r == OKAY { c::SCIP_Retcode_SCIP_ERROR } else { r };
+                }
+                let r = c::SCIPaddVarLocksType(s, t, kind, pos + neg, pos + neg);
+                if r != OKAY {
+                    return r;
+                }
+            }
+        }
+        OKAY
+    }
+
+    pub unsafe extern "C" fn free(_: *mut SCIP, h: *mut SCIP_CONSHDLR) -> SCIP_RETCODE {
+        // SAFETY: the box of `defer`, taken back once.
+        unsafe { drop(Box::from_raw(c::SCIPconshdlrGetData(h) as *mut Later)) };
+        OKAY
+    }
+}
+
+/// Registers the rows on demand. russcip's own handler locks no column, which lets presolve fix a
+/// column against rows it has not seen. Priorities lie below every handler of SCIP's.
+fn defer(s: &russcip::Model<ProblemCreated>, x: &[Variable], f: crate::Lazy) {
+    use scip_sys as c;
+    let d = Box::into_raw(Box::new(Later { x: x.iter().map(Variable::inner).collect(), f }));
+    let (p, mut h, low) = (s.scip_ptr(), std::ptr::null_mut(), -9_000_000);
+    let (name, text) = (c"later".as_ptr(), c"rows on demand".as_ptr());
+    // SAFETY: live SCIP in its problem stage, the callbacks above, and data that `free` takes back.
+    unsafe {
+        let r = c::SCIPincludeConshdlrBasic(
+            p,
+            &mut h,
+            name,
+            text,
+            low,
+            low,
+            -1,
+            0,
+            Some(later::enforce_lp),
+            Some(later::enforce_ps),
+            Some(later::check),
+            Some(later::lock),
+            d as *mut c::SCIP_CONSHDLRDATA,
+        );
+        assert_eq!(r, c::SCIP_Retcode_SCIP_OKAY, "SCIP rows on demand");
+        assert_eq!(c::SCIPsetConshdlrFree(p, h, Some(later::free)), c::SCIP_Retcode_SCIP_OKAY);
+    }
+}
+
 pub fn solve(m: &Model, o: &Options<'_>) -> Run {
     let s = russcip::Model::default();
     let s = if std::env::var_os("MILP_LOG").is_some() { s } else { s.hide_output() };
@@ -77,14 +346,28 @@ pub fn solve(m: &Model, o: &Options<'_>) -> Run {
     };
     let s = if o.presolve == Some(false) { s.set_presolving(ParamSetting::Off) } else { s };
     let s = o.set.iter().fold(s, |s, (k, v)| param(s, k, v));
+    // Symmetries and independent parts of the rows listed need not be those of the rows still to come.
+    let hold = [
+        ("misc/usesymmetry", "0"),
+        ("constraints/components/maxprerounds", "0"),
+        ("constraints/components/propfreq", "-1"),
+    ];
+    let s = hold.iter().filter(|_| o.lazy.is_some()).fold(s, |s, (k, v)| param(s, k, v));
     let mut s = if m.max { s.maximize() } else { s.minimize() };
     let x: Vec<Variable> = (0..m.n()).map(|j| col(&mut s, m.l[j], m.u[j], m.c[j], m.int[j])).collect();
     let mut q: Vec<Vec<(usize, usize, f64)>> = vec![Vec::new(); m.m()];
     for &(i, j, k, v) in &m.qa {
         q[i].push((j, k, v));
     }
+    let when: HashMap<usize, (usize, bool)> = m.when.iter().map(|&(i, j, v)| (i, (j, v))).collect();
+    let mut slack = Vec::new();
     for i in 0..m.m() {
         let r = m.p[i] as usize..m.p[i + 1] as usize;
+        if let Some(&(z, v)) = when.get(&i) {
+            assert!(q[i].is_empty(), "an indicator row is linear");
+            slack.extend(only(&s, m, &x, (i, z, v)));
+            continue;
+        }
         let lin: Vec<&Variable> = m.j[r.clone()].iter().map(|&j| &x[j as usize]).collect();
         let mut a = m.a[r].to_vec();
         if q[i].is_empty() {
@@ -102,18 +385,25 @@ pub fn solve(m: &Model, o: &Options<'_>) -> Run {
         let (lo, hi) = if m.max { (0.0, f64::INFINITY) } else { (f64::NEG_INFINITY, 0.0) };
         s.add_cons_quadratic(vec![&z], &mut [-1.0], q1, q2, &mut v, lo, hi, "obj");
     }
+    if let Some(f) = o.lazy.clone() {
+        defer(&s, &x, f);
+    }
     if let Some(x0) = o.start {
         assert_eq!(x0.len(), m.n(), "a start gives every column");
         let z = s.create_orig_sol();
-        for (v, &xj) in x.iter().zip(x0) {
-            z.set_val(v, xj);
-        }
+        fill(s.scip_ptr(), &z, &x, x0, &slack);
         // A rejected start (infeasible, or worse than none) is not an error.
         let _ = s.add_sol(z);
     }
     if let Some(f) = o.point.clone().filter(|_| m.int.iter().any(|&b| b)) {
         let x = x.iter().map(Variable::inner).collect();
         s.add(eventhdlr(Points { x, f }).name("points"));
+    }
+    if let Some(f) = o.feed.clone().filter(|_| m.int.iter().any(|&b| b)) {
+        use russcip::HeurTiming as T;
+        // Every stage at which SCIP takes a solution, so a long root still hears of one.
+        let when = T::BEFORE_NODE | T::DURING_LP_LOOP | T::AFTER_LP_LOOP | T::DURING_PRESOL_LOOP | T::AFTER_PROP_LOOP;
+        s.add(heur(Fed { x: x.clone(), slack, f }).name("feed").timing(when));
     }
     let trace = std::env::var_os("MIP_TRACE").is_some();
     if trace {
@@ -131,7 +421,26 @@ pub fn solve(m: &Model, o: &Options<'_>) -> Run {
         let record = format!("{} scip {:?} mem {used} {total} {extern_}", std::process::id(), r.status());
         eprintln!("{record}");
     }
-    let st = match r.status() {
+    let (st, stop) = ended(r.status());
+    let mut out = Sol { st, obj: f64::NAN, bound: f64::NAN, x: vec![], y: vec![] };
+    let mut feasible = false;
+    if matches!(st, Status::Optimal | Status::Limit) {
+        out.bound = r.best_bound() + m.c0;
+        if let Some(b) = r.best_sol() {
+            out.x = x.iter().map(|v| b.val(v)).collect();
+            out.obj = m.obj(&out.x);
+            feasible = true;
+        }
+    }
+    let mip = m.int.iter().any(|&b| b);
+    let gap = if feasible { (out.obj - out.bound).abs() / out.obj.abs().max(1e-10) } else { f64::NAN };
+    let code = if matches!(st, Status::Error(_)) { -1 } else { 0 };
+    Run { sol: out, nodes: mip.then_some(r.n_nodes() as i64), gap, code, feasible, stop }
+}
+
+/// SCIP's status as ours, and the limit that stopped it (`Run::stop`).
+pub fn ended(s: St) -> (Status, &'static str) {
+    let st = match s {
         St::Optimal => Status::Optimal,
         St::Infeasible => Status::Infeasible,
         St::Unbounded => Status::Unbounded,
@@ -149,7 +458,7 @@ pub fn solve(m: &Model, o: &Options<'_>) -> Run {
         | St::RestartLimit => Status::Limit,
         _ => Status::Error(-1),
     };
-    let stop = match r.status() {
+    let stop = match s {
         St::NodeLimit | St::TotalNodeLimit | St::StallNodeLimit => "nodes",
         St::TimeLimit => "time",
         St::MemoryLimit => "memory",
@@ -160,20 +469,7 @@ pub fn solve(m: &Model, o: &Options<'_>) -> Run {
         St::UserInterrupt | St::Terminate => "interrupt",
         _ => "",
     };
-    let mut out = Sol { st, obj: f64::NAN, bound: f64::NAN, x: vec![], y: vec![] };
-    let mut feasible = false;
-    if matches!(st, Status::Optimal | Status::Limit) {
-        out.bound = r.best_bound() + m.c0;
-        if let Some(b) = r.best_sol() {
-            out.x = x.iter().map(|v| b.val(v)).collect();
-            out.obj = m.obj(&out.x);
-            feasible = true;
-        }
-    }
-    let mip = m.int.iter().any(|&b| b);
-    let gap = if feasible { (out.obj - out.bound).abs() / out.obj.abs().max(1e-10) } else { f64::NAN };
-    let code = if matches!(st, Status::Error(_)) { -1 } else { 0 };
-    Run { sol: out, nodes: mip.then_some(r.n_nodes() as i64), gap, code, feasible, stop }
+    (st, stop)
 }
 
 /// Passes each new best solution, as values of the model's columns x, to f.
@@ -194,6 +490,30 @@ impl russcip::Eventhdlr for Points {
                 self.x.iter().map(|&j| unsafe { scip_sys::SCIPgetSolVal(m.scip_ptr(), b.inner(), j) }).collect();
             (self.f)(&v);
         }
+    }
+}
+
+/// Offers SCIP each point of f, over the model's columns x.
+struct Fed {
+    x: Vec<Variable>,
+    slack: Vec<Slack>,
+    f: crate::Feed,
+}
+
+impl Heuristic for Fed {
+    fn execute(&mut self, m: russcip::Model<russcip::Solving>, _: HeurTiming, _: bool) -> HeurResult {
+        let Some(v) = (self.f)() else { return HeurResult::DidNotRun };
+        let z = m.create_orig_sol();
+        fill(m.scip_ptr(), &z, &self.x, &v, &self.slack);
+        // SAFETY: live SCIP, a solution of it not yet handed over, and this heuristic by its name.
+        // SCIP's presolve prints the name of the best solution's heuristic without a null check.
+        unsafe { scip_sys::SCIPsolSetHeur(z.inner(), scip_sys::SCIPfindHeur(m.scip_ptr(), c"feed".as_ptr())) };
+        // SCIP checks the point on the original problem and frees it unless it is feasible and better.
+        // russcip fails the solve when a find leaves the count of stored solutions as it was, which
+        // happens once the storage (`limits/maxsol`) is full.
+        let k = m.n_sols();
+        let found = m.add_sol(z).is_ok() && m.n_sols() > k;
+        if found { HeurResult::FoundSol } else { HeurResult::NoSolFound }
     }
 }
 

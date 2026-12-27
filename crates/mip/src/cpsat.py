@@ -1,6 +1,7 @@
 """The CP-SAT arm of mip. Reads the integer form of a model as JSON on stdin (crates/mip/src/cpsat.rs)
-and prints one arm report: {arm, st, z, zb, nodes, secs, x}. The race runs this directly, so a
-killed arm leaves no solver behind."""
+and prints arm reports {arm, st, z, zb, nodes, secs, x}: a new best point as a limit report without
+a bound, at most one per 0.5 s, and the final report last. The race runs this directly, so a killed
+arm leaves no solver behind."""
 
 import json
 import math
@@ -27,7 +28,29 @@ s.parameters.max_time_in_seconds = max(0.0, d["tau"] - (time.time() - t0))
 for k, v in d["set"]:
     if not s.parameters.merge_text_format(f"{k}: {v}"):
         sys.exit(f"{d['arm']}: unknown CP-SAT setting {k}: {v}")
-r = s.solve(m)
+
+
+def report(st, x, zb=None, nodes=None):
+    # z is the model objective of x, so an incumbent replays whether or not c is exact.
+    z = d["c0"] + sum(a * v for a, v in zip(d["obj"], x)) if x else None
+    out = {"arm": d["arm"], "st": st, "z": z, "zb": zb, "nodes": nodes, "secs": time.time() - t0, "x": x}
+    print(json.dumps(out), flush=True)
+
+
+def values(value):
+    return [float(v if v is not None else value(y[k])) for k, v in enumerate(d["fix"])]
+
+
+class Points(cp_model.CpSolverSolutionCallback):
+    last = -math.inf
+
+    def on_solution_callback(self):
+        if time.time() - self.last >= 0.5:
+            report("limit", values(self.value))
+            self.last = time.time()
+
+
+r = s.solve(m, Points())
 
 found = r in (cp_model.OPTIMAL, cp_model.FEASIBLE)
 # Without an exact objective the form decides feasibility only, so OPTIMAL proves nothing.
@@ -39,17 +62,5 @@ def z(v):
     return d["z0"] + d["s"] * v / d["f"] if math.isfinite(v) else None
 
 
-x = [float(v if v is not None else s.value(y[k])) for k, v in enumerate(d["fix"])] if found else []
-
-
-out = {
-    "arm": d["arm"],
-    "st": st,
-    # The model objective of x, so an incumbent replays whether or not c is exact.
-    "z": d["c0"] + sum(a * v for a, v in zip(d["obj"], x)) if found else None,
-    "zb": z(s.best_objective_bound) if c is not None and st in ("optimal", "limit") else None,
-    "nodes": s.num_branches,
-    "secs": time.time() - t0,
-    "x": x,
-}
-print(json.dumps(out))
+zb = z(s.best_objective_bound) if c is not None and st in ("optimal", "limit") else None
+report(st, values(s.value) if found else [], zb, s.num_branches)

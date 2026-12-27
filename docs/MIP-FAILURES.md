@@ -250,20 +250,22 @@ threads, solver version and the perturbed instances.
 ### 6. Reader rejections and wrong grades (5 instances)
 
 - **Reader:** momentum1 and var-smallemery-m6j6 are rejected because HiGHS drops small coefficients
-  when it reads them.
+  when it reads them. Fixed on 26 December 2026 by a [native reader](MIP.md#reading-a-model); neither
+  has been run again.
 - **Replay:** neos-4954672-berkel and rocII-5-11 grade as conflicts. One SCIP point violated rows by
   9.4e-6 on the first and by 1.0e-6 on the second, under a replay tolerance of 1e-6.
-- **binkar10_1:** graded wrong because the HiGHS incumbent is 0.82 above the optimum. Its dual
-  bound also lies above the optimum.
+- **binkar10_1:** graded wrong because the HiGHS incumbent is 0.82 above the reference value and its
+  dual bound lies above it too. The reference belongs to a point that misses integrality by 8e-7;
+  MIPLIB lists 6742.2 as its exact objective, which the incumbent matches ([Grading](MIP.md#grading)).
 
 **Features:**
 
-- An exact MPS reader in `lp`.
+- An exact MPS reader in `lp` (done).
 - Point repair before rejection: fix the integer columns, re-solve the LP at a tighter feasibility
   tolerance, and replay the result.
 
-binkar10_1 stays wrong under the 1e-9 closure (campaign report). It needs the certification step in
-[ROADMAP.md](ROADMAP.md).
+binkar10_1 stays graded wrong under the 1e-9 closure (campaign report), since the grade follows the
+reference file.
 
 ## Static features: solved versus unsolved
 

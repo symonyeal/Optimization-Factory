@@ -13,7 +13,7 @@ fn knap() -> Model {
 }
 
 fn out(arm: &str, st: St, z: Option<f64>, zb: Option<f64>, x: &[f64]) -> Out {
-    Out { arm: arm.into(), st, z, zb, nodes: None, secs: 1.0, x: x.to_vec(), stop: String::new(), ray: vec![] }
+    Out { z, zb, x: x.to_vec(), ..Out::lost(arm, st, 1.0) }
 }
 
 // Every default arm solves.
@@ -26,7 +26,7 @@ fn default_arms() {
     names.dedup();
     assert_eq!(names.len(), 10);
     for a in &arms {
-        let o = run(&m, a, 30.0, Some(1024.0), None).unwrap();
+        let o = run(&m, a, 30.0, Some(1024.0), None, None).unwrap();
         assert_eq!((o.st, o.z), (St::Optimal, Some(20.0)), "{}", a.name);
         assert_eq!(o.x, [4.0, 0.0], "{}", a.name);
     }
@@ -180,17 +180,7 @@ fn replay_side_scaling() {
     assert!(viol(&m, &[157344.610329, 0.0]) <= FEAS);
     assert!(viol(&m, &[157343.61033, 0.0]) > FEAS);
     assert!(viol(&m, &[157344.61033, 0.5]) > FEAS);
-    let o = Out {
-        arm: "a".into(),
-        st: St::Limit,
-        z: Some(157344.610329),
-        zb: None,
-        nodes: None,
-        secs: 1.0,
-        x: vec![157344.610329, 0.0],
-        stop: String::new(),
-        ray: vec![],
-    };
+    let o = out("a", St::Limit, Some(157344.610329), None, &[157344.610329, 0.0]);
     let (v, _) = join("c2", &m, vec![o], 1.0);
     assert_eq!(v.st, St::Limit);
 }
@@ -259,12 +249,12 @@ fn empty() -> Model {
 #[test]
 fn sat_arm() {
     let arm = Arm::new("sat", "sat", &[]);
-    let o = run(&pack(), &arm, 30.0, None, None).unwrap();
+    let o = run(&pack(), &arm, 30.0, None, None, None).unwrap();
     assert_eq!((o.st, o.z, o.zb), (St::Optimal, Some(8.0), Some(8.0)));
     assert_eq!(o.x, [1.0, 0.0, 1.0]);
     let mut m = pack();
     m.ge([(0, 1.0), (1, 1.0), (2, 1.0)], 3.0);
-    assert_eq!(run(&m, &arm, 30.0, None, None).unwrap().st, St::Infeasible);
+    assert_eq!(run(&m, &arm, 30.0, None, None, None).unwrap().st, St::Infeasible);
     // Three pigeons, two holes: propagation fixes nothing, so the search itself proves UNSAT.
     let mut h = Model::new(false);
     let x: Vec<Vec<usize>> = (0..3).map(|_| (0..2).map(|_| h.bin(1.0)).collect()).collect();
@@ -275,12 +265,12 @@ fn sat_arm() {
         h.le(x.iter().map(|p| (p[k], 1.0)), 1.0);
     }
     assert!(ip::ip(&h).unwrap().fix.iter().all(Option::is_none));
-    assert_eq!(run(&h, &arm, 30.0, None, None).unwrap().st, St::Infeasible);
-    let o = run(&signs(), &arm, 30.0, None, None).unwrap();
+    assert_eq!(run(&h, &arm, 30.0, None, None, None).unwrap().st, St::Infeasible);
+    let o = run(&signs(), &arm, 30.0, None, None, None).unwrap();
     assert_eq!((o.st, o.z, o.x.as_slice()), (St::Optimal, Some(3.0), &[1.0, 0.0, 0.0, 1.0][..]));
-    assert_eq!(run(&empty(), &arm, 30.0, None, None).unwrap().st, St::Infeasible);
+    assert_eq!(run(&empty(), &arm, 30.0, None, None, None).unwrap().st, St::Infeasible);
     // General integers are not the SAT arm's, and it takes no settings.
-    assert!(run(&knap(), &arm, 30.0, None, None).is_err());
+    assert!(run(&knap(), &arm, 30.0, None, None, None).is_err());
     assert!(Arm::new("s", "sat", &[("x", "1")]).check().is_err());
 }
 
@@ -297,24 +287,29 @@ fn cpsat_integer_form() {
         let (mut c, d) = cpsat(m, &Arm::new("cp", "cpsat", set), 30.0).unwrap();
         let mut ch = c.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn().unwrap();
         ch.stdin.take().unwrap().write_all(d.as_bytes()).unwrap();
-        let t = ch.wait_with_output().unwrap().stdout;
-        serde_json::from_slice::<Out>(&t).ok()
+        let t = String::from_utf8(ch.wait_with_output().unwrap().stdout).unwrap();
+        let mut o: Vec<Out> = t.lines().map(|l| serde_json::from_str(l).unwrap()).collect();
+        let last = o.pop();
+        // Points come before the final report, each a limit without a bound that replays on m.
+        assert!(o.iter().all(|o| (o.st, o.zb) == (St::Limit, None) && o.z == replay(m, &o.x)));
+        last.map(|l| (o.len(), l))
     };
     for (m, z, x) in [(knap(), 20.0, vec![4.0, 0.0]), (pack(), 8.0, vec![1.0, 0.0, 1.0])] {
-        let o = solve(&m, &[("num_workers", "2")]).unwrap();
+        let (k, o) = solve(&m, &[("num_workers", "2")]).unwrap();
+        assert!(k > 0);
         assert_eq!((o.st, o.z, o.zb), (St::Optimal, Some(z), Some(z)));
         let (v, p) = join("k", &m, vec![o], 1.0);
         assert_eq!((v.st, p.unwrap()), (St::Optimal, x));
     }
     assert!(solve(&knap(), &[("no_such_parameter", "1")]).is_none());
-    let o = solve(&signs(), &[]).unwrap();
+    let (_, o) = solve(&signs(), &[]).unwrap();
     assert_eq!((o.st, o.z), (St::Optimal, Some(3.0)));
-    assert_eq!(solve(&empty(), &[]).unwrap().st, St::Infeasible);
+    assert_eq!(solve(&empty(), &[]).unwrap().1.st, St::Infeasible);
     // An objective with no integer scaling: CP-SAT finds a point, claims nothing, and its
     // incumbent replays on the model.
     let mut m = knap();
     m.c[0] = 1.0 / 3.0;
-    let o = solve(&m, &[]).unwrap();
+    let (_, o) = solve(&m, &[]).unwrap();
     assert_eq!((o.st, o.zb), (St::Limit, None));
     let (v, p) = join("k", &m, vec![o], 1.0);
     assert_ne!(v.st, St::Conflict);
@@ -436,7 +431,7 @@ fn unbounded_ray() {
     for (b, st, engine) in [(Backend::Highs, Status::InfOrUnbd, "highs"), (Backend::Scip, Status::Unbounded, "scip")] {
         assert_eq!(m.run(b, &Options { time: 30.0, ..Options::default() }).sol.st, st, "{b:?}");
         let arm = portfolio(10).into_iter().find(|a| a.engine == engine).unwrap();
-        let o = run(&m, &arm, 30.0, None, None).unwrap();
+        let o = run(&m, &arm, 30.0, None, None, None).unwrap();
         assert_eq!((o.st, o.ray.len()), (St::Unbounded, 1), "{b:?}");
         assert_eq!(join("u", &m, vec![o.clone()], 1.0).0.st, St::Unbounded, "{b:?}");
         let bad = Out { ray: vec![-1.0], ..o };
@@ -506,7 +501,7 @@ fn bad_point() {
 fn jump_points() {
     let arm = |set: &[(&str, &str)]| Arm::new("j", "jump", set);
     for (m, z) in [(knap(), 20.0), (pack(), 8.0), (signs(), 3.0)] {
-        let o = run(&m, &arm(&[]), 0.5, None, None).unwrap();
+        let o = run(&m, &arm(&[]), 0.5, None, None, None).unwrap();
         assert_eq!((o.st, o.z, o.zb), (St::Limit, Some(z), None));
         assert!(viol(&m, &o.x) <= FEAS);
     }
@@ -515,19 +510,43 @@ fn jump_points() {
     let mut m = Model::new(false);
     let (x, y) = (m.int(0.0, 10.0, 1.0), m.var(0.0, 2.5, 1.0));
     m.eq([(x, 1.0), (y, 2.0)], 7.0);
-    let o = run(&m, &arm(&[("seed", "3")]), 0.5, None, None).unwrap();
+    let o = run(&m, &arm(&[("seed", "3")]), 0.5, None, None, None).unwrap();
     assert!(o.z.is_some_and(|z| z <= 7.0) && viol(&m, &o.x) <= FEAS);
     // Without an objective the first point ends the search.
     let mut f = knap();
     f.c = vec![0.0; 2];
-    assert!(run(&f, &arm(&[]), 5.0, None, None).unwrap().secs < 1.0);
+    assert!(run(&f, &arm(&[]), 5.0, None, None, None).unwrap().secs < 1.0);
     // An infeasible model gives no point and runs to the deadline.
-    let o = run(&empty(), &arm(&[]), 0.2, None, None).unwrap();
+    let o = run(&empty(), &arm(&[]), 0.2, None, None, None).unwrap();
     assert_eq!((o.st, o.z, o.x.len()), (St::Limit, None, 0));
     // Settings and model classes the engine refuses.
     assert!(arm(&[("heur", "1")]).check().is_err());
-    assert!(run(&knap(), &arm(&[("seed", "x")]), 0.1, None, None).is_err());
+    assert!(run(&knap(), &arm(&[("seed", "x")]), 0.1, None, None, None).is_err());
     let mut q = knap();
     q.qobj(0, 1, 1.0);
-    assert!(run(&q, &arm(&[]), 0.1, None, None).is_err());
+    assert!(run(&q, &arm(&[]), 0.1, None, None, None).is_err());
+}
+
+/// A point that only the tolerance allows moves, or is lost, under `strict`.
+#[test]
+fn strict_point() {
+    // max y - 10 b, y <= 1e6 b, y in [l, 1], b integer in [0, 5]: 0 at b = 0, y = 0.
+    let model = |l: f64| {
+        let mut m = Model::new(true);
+        let (b, y) = (m.int(0., 5., -10.), m.var(l, 1., 1.));
+        m.le([(y, 1.), (b, -1e6)], 0.);
+        m
+    };
+    let x = [5e-7, 0.5];
+    assert!(replay(&model(0.), &x).unwrap() > 0.49);
+    assert_eq!(strict(&model(0.), &x, 10.), Some(Strict::At(0.)));
+    assert_eq!(strict(&model(0.5), &x, 10.), Some(Strict::Infeasible));
+    // The same row under the indicator b = 1 does not bind at b = 0.
+    let mut m = model(0.);
+    m.when.push((0, 0, true));
+    assert_eq!(strict(&m, &x, 10.), Some(Strict::At(1.)));
+    // An integer value outside its bounds, and a model that is not linear.
+    assert_eq!(strict(&model(0.), &[6., 1.], 10.), Some(Strict::Infeasible));
+    m.qobj(1, 1, 1.);
+    assert_eq!(strict(&m, &x, 10.), None);
 }

@@ -12,18 +12,24 @@
 //!   c, c0 ... objective and constant             lo, hi .. row bounds (±INF when open)
 //!   l, u .... column bounds                      int ..... true on the integer columns J
 //!   qc ...... Q₀ as terms (j, k, v): v x_j x_k   qa ...... Q_i as terms (i, j, k, v)
+//!   when .... indicators (i, j, v): row i holds only where the binary x_j = v
 //!   y ....... row duals of an LP solved by HiGHS, HiGHS sign: c - A'y is the reduced cost
 
+mod benders;
+mod dw;
 mod highs;
 pub mod ipm;
 pub mod ldl;
+mod mps;
 #[cfg(test)]
 mod options;
 mod probe;
 mod scip;
+use std::collections::{HashMap, HashSet};
+
 pub use probe::Probe;
 
-pub use highs::{Options, Point, Run, version};
+pub use highs::{Feed, Lazy, Line, Options, Point, Run, version};
 
 pub const INF: f64 = f64::INFINITY;
 
@@ -32,6 +38,10 @@ pub const INF: f64 = f64::INFINITY;
 pub enum Backend {
     Highs,
     Scip,
+    /// Dantzig–Wolfe decomposition by GCG, with the blocks it detects; see [`Model::dw`].
+    Dw,
+    /// Benders decomposition with the integer columns as master; see [`Model::benders`].
+    Benders,
 }
 
 /// How a solve ended.
@@ -75,6 +85,8 @@ pub struct Model {
     pub a: Vec<f64>,
     pub qc: Vec<(usize, usize, f64)>,
     pub qa: Vec<(usize, usize, usize, f64)>,
+    /// At most one indicator per row. SCIP takes them as they are, the other engines in `flat` form.
+    pub when: Vec<(usize, usize, bool)>,
     /// The solvers' row (and HiGHS's integrality) tolerance when set; both default to 1e-6. A
     /// nonlinear row's slack, or a big-M row's integrality slack, can carry into the objective; a
     /// tighter tolerance removes that, at a cost in time.
@@ -189,6 +201,11 @@ impl Model {
         self.j[self.p[i] as usize..self.p[i + 1] as usize].iter().map(|&j| j as usize)
     }
 
+    /// The terms (j, a_ij) of row i.
+    pub fn terms(&self, i: usize) -> impl Iterator<Item = (usize, f64)> + '_ {
+        (self.p[i] as usize..self.p[i + 1] as usize).map(|k| (self.j[k] as usize, self.a[k]))
+    }
+
     /// Row values a_i'x + x'Q_i x.
     pub fn ax(&self, x: &[f64]) -> Vec<f64> {
         let mut r: Vec<f64> = (0..self.m())
@@ -206,14 +223,82 @@ impl Model {
         self.c0 + l + self.qc.iter().map(|&(j, k, v)| v * x[j] * x[k]).sum::<f64>()
     }
 
+    /// The rows whose indicator x_j = v fails at x, x_j rounded: x may violate them.
+    pub fn off(&self, x: &[f64]) -> HashSet<usize> {
+        self.when.iter().filter(|&&(_, j, v)| (x[j].round() == 1.0) != v).map(|w| w.0).collect()
+    }
+
+    /// Whether the engines keep every row: they drop coefficients of 1e-9 and less, an error where those
+    /// can move a row by more than 1e-7.
+    pub fn fits(&self) -> Result<(), String> {
+        for i in 0..self.m() {
+            let tiny = (self.p[i] as usize..self.p[i + 1] as usize).filter(|&k| self.a[k].abs() <= 1e-9);
+            let reach = |k: usize| {
+                let j = self.j[k] as usize;
+                self.a[k].abs() * self.l[j].abs().max(self.u[j].abs())
+            };
+            if tiny.map(reach).sum::<f64>() > 1e-7 {
+                return Err(format!("row {i}: the engines drop its coefficients of 1e-9 and less"));
+            }
+        }
+        Ok(())
+    }
+
+    /// The model without indicators, over the same columns. An indicator row lo <= a'x <= hi if x_j = v
+    /// becomes the rows a'x <= hi + M (x_j ≠ v) and a'x >= lo - M' (x_j ≠ v), M and M' the least
+    /// integers that free the row over the column bounds: the same integer points, a weaker
+    /// relaxation. A column at distance e from an integer frees M e of the row, so the solver
+    /// tolerance shrinks with M, to 1e-9 at the least. Errors where M is infinite and where `fits` does.
+    pub fn flat(self) -> Result<Model, String> {
+        let m = self;
+        m.fits()?;
+        if m.when.is_empty() {
+            return Ok(m);
+        }
+        let when: HashMap<usize, (usize, bool)> = m.when.iter().map(|&(i, j, v)| (i, (j, v))).collect();
+        let mut f = Model { lo: vec![], hi: vec![], p: vec![0], j: vec![], a: vec![], when: vec![], ..m.clone() };
+        let mut top: f64 = 1.0;
+        for i in 0..m.m() {
+            let r = m.p[i] as usize..m.p[i + 1] as usize;
+            let t: Vec<(usize, f64)> = r.map(|k| (m.j[k] as usize, m.a[k])).collect();
+            let Some(&(j, v)) = when.get(&i) else {
+                f.row(m.lo[i], t, m.hi[i]);
+                continue;
+            };
+            let least: f64 = t.iter().map(|&(j, a)| (a * m.l[j]).min(a * m.u[j])).sum();
+            let most: f64 = t.iter().map(|&(j, a)| (a * m.l[j]).max(a * m.u[j])).sum();
+            // (M, side, sign): a'x + sign M (x_j ≠ v) meets the side.
+            for (big, b, s) in [(most - m.hi[i], m.hi[i], -1.0), (m.lo[i] - least, m.lo[i], 1.0)] {
+                if b.is_infinite() || big <= 0.0 {
+                    continue;
+                }
+                if !big.is_finite() {
+                    return Err(format!("indicator row {i} has no finite big-M"));
+                }
+                let big = big.ceil();
+                top = top.max(big);
+                // x_j ≠ v is 1 - x_j for v = 1 and x_j for v = 0.
+                let (a, b) = if v { (-s * big, b - s * big) } else { (s * big, b) };
+                let t = t.iter().copied().chain([(j, a)]);
+                if s < 0.0 {
+                    f.le(t, b)
+                } else {
+                    f.ge(t, b)
+                };
+            }
+        }
+        f.feastol = Some(m.feastol.unwrap_or(1e-6).min((1e-6 / top).max(1e-9)));
+        Ok(f)
+    }
+
     /// The largest violation by x of a bound, a row or integrality: the replay every solution passes.
     pub fn viol(&self, x: &[f64]) -> f64 {
         let col = (0..self.n()).map(|j| {
             let r = if self.int[j] { (x[j] - x[j].round()).abs() } else { 0.0 };
             r.max(self.l[j] - x[j]).max(x[j] - self.u[j])
         });
-        let ax = self.ax(x);
-        let row = (0..self.m()).map(|i| (self.lo[i] - ax[i]).max(ax[i] - self.hi[i]));
+        let (ax, off) = (self.ax(x), self.off(x));
+        let row = (0..self.m()).filter(|i| !off.contains(i)).map(|i| (self.lo[i] - ax[i]).max(ax[i] - self.hi[i]));
         col.chain(row).fold(0.0, |a, b| if b > a { b } else { a })
     }
 
@@ -230,6 +315,8 @@ impl Model {
         match b {
             Backend::Highs => self.highs(&Options::default()).sol,
             Backend::Scip => self.scip(&Options::default()).sol,
+            Backend::Dw => self.dw(&Options::default(), &[]).sol,
+            Backend::Benders => self.benders(&Options::default(), &[]).sol,
         }
     }
 
@@ -239,11 +326,29 @@ impl Model {
         scip::solve(self, opts)
     }
 
-    /// `highs` or `scip` by backend.
+    /// Solve a linear model by Dantzig–Wolfe decomposition: `master` names the rows that link the
+    /// blocks, and with none GCG looks for blocks itself. Without two blocks it ends at once with
+    /// `Run::stop` "blocks". `start`, `point` and `feed` are not used.
+    pub fn dw(&self, opts: &Options<'_>, master: &[usize]) -> Run {
+        assert!(!opts.time.is_nan() && opts.time >= 0. && opts.gap >= 0.);
+        dw::solve(self, opts, master)
+    }
+
+    /// Solve a linear model by Benders decomposition: a master over the integer columns and those
+    /// `link` names, and one LP for each connected part of the rest, solved on `threads` threads.
+    /// Without such a part it ends at once with `Run::stop` "blocks".
+    pub fn benders(&self, opts: &Options<'_>, link: &[usize]) -> Run {
+        assert!(!opts.time.is_nan() && opts.time >= 0. && opts.gap >= 0.);
+        benders::solve(self, opts, link)
+    }
+
+    /// `highs`, `scip`, `dw` or `benders` by backend.
     pub fn run(&self, b: Backend, opts: &Options<'_>) -> Run {
         match b {
             Backend::Highs => self.highs(opts),
             Backend::Scip => self.scip(opts),
+            Backend::Dw => self.dw(opts, &[]),
+            Backend::Benders => self.benders(opts, &[]),
         }
     }
 

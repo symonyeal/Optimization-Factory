@@ -1,0 +1,31 @@
+//! Indicator rows through the `mip` binary: every engine solves the flat form, and the race replays
+//! its point on the model as read.
+
+use std::process::Command;
+
+use mip::{St, Strict, Verdict};
+
+/// min -3a - 2b - 2c - s, a + b + c <= 1 if s = 1, a + b + c <= 2 if s = 0, all binary: the optimum is
+/// -5 at s = 0. Without the indicators' rows it is -8, with both rows always on -4.
+const MODEL: &str = "NAME when\nROWS\n N z\n L one\n L two\nCOLUMNS\n M 'MARKER' 'INTORG'
+ a z -3 one 1\n a two 1\n b z -2 one 1\n b two 1\n c z -2 one 1\n c two 1\n s z -1
+ M 'MARKER' 'INTEND'\nRHS\n RHS one 1 two 2\nINDICATORS\n IF one s 1\n IF two s 0\nENDATA\n";
+
+#[test]
+fn indicator_arms() {
+    let p = std::env::temp_dir().join(format!("mip-when-{}.mps", std::process::id()));
+    let file = p.with_extension("json");
+    std::fs::write(&p, MODEL).unwrap();
+    // CP-SAT runs where its interpreter is named.
+    let cp = std::env::var_os("MIP_PYTHON").map(|_| "cpsat");
+    for e in ["highs", "scip", "sat", "jump"].into_iter().chain(cp) {
+        std::fs::write(&file, format!(r#"[{{"name":"{e}","engine":"{e}"}}]"#)).unwrap();
+        let mut c = Command::new(env!("CARGO_BIN_EXE_mip"));
+        c.arg("solve").arg(&p).arg("-p").arg(&file).args(["-k", "1", "-t", if e == "jump" { "1" } else { "20" }]);
+        let v: Verdict = serde_json::from_slice(&c.output().unwrap().stdout).unwrap();
+        let st = if e == "jump" { St::Limit } else { St::Optimal };
+        assert_eq!((v.st, v.z), (st, Some(-5.0)), "{v:?}");
+        assert_eq!(v.strict, (e != "jump").then_some(Strict::At(-5.0)), "{v:?}");
+    }
+    let _ = (std::fs::remove_file(p), std::fs::remove_file(file));
+}

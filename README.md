@@ -29,7 +29,9 @@ Every algorithm below is written in this repository. The exact ones are tested a
 | Minimal transversals (hitting sets) | MMCS enumeration with twin reduction and a size bound (Murakami and Uno 2014); Berge's algorithm; FK-A and FK-B duality tests and dualization (Fredman and Khachiyan 1996) | `transversal` |
 | Hypergraph ranking | Zhou's normalized operator and ranking (Zhou, Huang and Schölkopf 2006) | `hyper` |
 | General LP, MILP, QP | Models are built here and solved by HiGHS (linear, convex QP) or SCIP (nonconvex, MIQP); lexicographic objectives; an independent solution check | `lp` |
-| Linear MIP from MPS, portfolio | Arms (HiGHS, SCIP, with settings, CP-SAT, or Glucose SAT) race in separate processes; incumbents replayed on the original model, dual bounds combined across arms; MIPLIB benchmark runner and grader | `mip` |
+| Dantzig–Wolfe decomposition | Branch-price-and-cut on given or detected blocks, by GCG 4.0.2 ([notes](docs/MIP.md#dantzigwolfe-arm)) | `lp` `Model::dw` |
+| Benders decomposition | Branch-and-cut on a master of the integer and shared columns; parallel block LPs, in-out cuts at the root, cut right sides recomputed by weak duality (Benders 1962; Fischetti, Ljubić and Sinnl 2017; [notes](docs/MIP.md#benders-arm)) | `lp` `Model::benders` |
+| Linear MIP from MPS, portfolio | Arms (HiGHS, SCIP, with settings, GCG, Benders, CP-SAT, or Glucose SAT) race in separate processes; incumbents replayed on the original model, dual bounds combined across arms; MIPLIB benchmark runner and grader | `mip` |
 | Elementary flux modes | Double description in exact integer arithmetic with a combinatorial adjacency test (Fukuda and Prodon 1996) | `apps/metabolic` `dd` |
 | Random numbers for the heuristics and tests | xorshift64* (Vigna 2016) | `rng` |
 

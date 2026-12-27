@@ -1457,6 +1457,7 @@ version = "0.2.0"
 dependencies = [
  "faer",
  "highs-sys",
+ "rayon",
  "russcip",
  "scip-sys",
 ]

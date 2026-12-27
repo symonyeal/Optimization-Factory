@@ -21,6 +21,9 @@ pub fn version() -> String {
 /// An owned HiGHS instance, destroyed on drop.
 pub struct H(*mut c_void);
 
+// SAFETY: the instance has one owner and keeps no data of the thread that made it.
+unsafe impl Send for H {}
+
 impl Drop for H {
     fn drop(&mut self) {
         // SAFETY: created by Highs_create and destroyed once.
@@ -105,6 +108,66 @@ impl H {
         st != -1
     }
 
+    pub fn text(&self, k: &str, v: &str) {
+        let (k, v) = (CString::new(k).unwrap(), CString::new(v).unwrap());
+        // SAFETY: live handle, NUL-terminated key and value.
+        let rc = unsafe { highs_sys::Highs_setStringOptionValue(self.0, k.as_ptr(), v.as_ptr()) };
+        assert_eq!(rc, 0, "invalid HiGHS option {k:?} = {v:?}");
+    }
+
+    /// The LP min c'x + c0, lo <= Ax <= hi, l <= x <= u, the rows of A as terms.
+    pub fn load(&self, c0: f64, c: &[f64], l: &[f64], u: &[f64], lo: &[f64], hi: &[f64], rows: &[Vec<(usize, f64)>]) {
+        let mut p = vec![0 as Hi];
+        p.extend(rows.iter().scan(0, |k, r| {
+            *k += r.len() as Hi;
+            Some(*k)
+        }));
+        let (j, a): (Vec<Hi>, Vec<f64>) = rows.iter().flatten().map(|&(j, a)| (j as Hi, a)).unzip();
+        assert!(self.pass(1, c0, c, l, u, lo, hi, &p, &j, &a, &[], None), "HiGHS rejects the LP");
+    }
+
+    /// New sides for the rows i; the basis stays.
+    pub fn sides(&self, i: &[usize], lo: &[f64], hi: &[f64]) {
+        let i: Vec<Hi> = i.iter().map(|&i| i as Hi).collect();
+        // SAFETY: live handle, three arrays of the stated length, the rows ascending.
+        let rc = unsafe {
+            highs_sys::Highs_changeRowsBoundsBySet(self.0, i.len() as Hi, i.as_ptr(), lo.as_ptr(), hi.as_ptr())
+        };
+        assert_ne!(rc, -1, "HiGHS rejects the sides");
+    }
+
+    /// One more row; the basis stays.
+    pub fn add(&self, lo: f64, t: &[(usize, f64)], hi: f64) {
+        let (j, a): (Vec<Hi>, Vec<f64>) = t.iter().map(|&(j, a)| (j as Hi, a)).unzip();
+        // SAFETY: live handle, two arrays of the stated length.
+        let rc = unsafe { highs_sys::Highs_addRow(self.0, lo, hi, j.len() as Hi, j.as_ptr(), a.as_ptr()) };
+        assert_ne!(rc, -1, "HiGHS rejects the row");
+    }
+
+    /// Forgets the basis and the solution.
+    pub fn clear(&self) {
+        // SAFETY: live handle.
+        unsafe { highs_sys::Highs_clearSolver(self.0) };
+    }
+
+    /// The multipliers of the m rows that prove the last LP infeasible.
+    pub fn ray(&self, m: usize) -> Option<Vec<f64>> {
+        let (mut has, mut r) = (0, vec![0.0; m]);
+        // SAFETY: live handle, one writable HighsInt and an array of one entry per row.
+        let rc = unsafe { highs_sys::Highs_getDualRay(self.0, &mut has, r.as_mut_ptr()) };
+        (rc != -1 && has == 1).then_some(r)
+    }
+
+    /// `run` stopped after `time` seconds. HiGHS measures its limit from the last reset of its clocks.
+    pub fn within(&self, time: f64) -> Hi {
+        if time.is_finite() {
+            // SAFETY: live handle.
+            unsafe { highs_sys::Highs_zeroAllClocks(self.0) };
+            self.real("time_limit", time);
+        }
+        self.run()
+    }
+
     /// Highs_run, then the model status.
     pub fn run(&self) -> Hi {
         // SAFETY: live handle.
@@ -137,11 +200,16 @@ impl H {
 /// Time in seconds, relative and absolute MIP gaps, integrality tolerance, a full primal start and
 /// backend settings `set` as (name, value) text, the solver's own names: HiGHS options
 /// (`random_seed`, `mip_heuristic_effort`) or SCIP parameters (`randomization/randomseedshift`,
-/// and `heuristics`, `presolving`, `separating` = default | aggressive | fast | off for its
-/// emphasis settings). None keeps the solver default. A relative gap of 1e-9 is the factory default.
+/// `heuristics`, `presolving`, `separating` = default | aggressive | fast | off, and `emphasis` =
+/// cpsolver | easycip | feasibility | hardlp | optimality | numerics for its presets). None keeps the
+/// solver default. A relative gap of 1e-9 is the factory default.
 /// `point`, when given, receives each improving point of a MIP over the model's own columns as the
 /// engine finds it (HiGHS's improving-solution callback, SCIP's best-solution event), so a caller
 /// that may lose the engine before it returns keeps its incumbents. The engine waits while it runs.
+/// `feed`, when given, is the way in: the engine asks it for a point found elsewhere, HiGHS at the
+/// root and before every dive, SCIP between presolve rounds, LPs and nodes. The engine checks the
+/// point on the original model, prunes with it if it improves, and ignores it otherwise.
+/// `lazy`, when given, holds the rows too many to list, SCIP only: see [`Lazy`].
 #[derive(Clone)]
 pub struct Options<'a> {
     pub time: f64,
@@ -152,10 +220,20 @@ pub struct Options<'a> {
     pub start: Option<&'a [f64]>,
     pub set: &'a [(String, String)],
     pub point: Option<Point>,
+    pub feed: Option<Feed>,
+    pub lazy: Option<Lazy>,
 }
 
 /// A receiver of improving points; see [`Options`].
 pub type Point = std::sync::Arc<dyn Fn(&[f64]) + Send + Sync>;
+/// A source of points over the model's columns, None when it has nothing new; see [`Options`].
+pub type Feed = std::sync::Arc<dyn Fn() -> Option<Vec<f64>> + Send + Sync>;
+/// A row lo <= Σ a_j x_j <= hi as (lo, terms (j, a_j), hi).
+pub type Line = (f64, Vec<(usize, f64)>, f64);
+/// Rows on demand. SCIP calls it with each point that satisfies the rows it has and is
+/// integral to its tolerance; the answer is valid rows of the model, at least one of them violated unless
+/// the point is feasible. None gives up: the solve ends with `Status::Error`.
+pub type Lazy = std::sync::Arc<dyn Fn(&[f64]) -> Option<Vec<Line>> + Send + Sync>;
 
 impl std::fmt::Debug for Options<'_> {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -168,6 +246,8 @@ impl std::fmt::Debug for Options<'_> {
             .field("start", &self.start)
             .field("set", &self.set)
             .field("point", &self.point.is_some())
+            .field("feed", &self.feed.is_some())
+            .field("lazy", &self.lazy.is_some())
             .finish()
     }
 }
@@ -183,6 +263,8 @@ impl Default for Options<'_> {
             start: None,
             set: &[],
             point: None,
+            feed: None,
+            lazy: None,
         }
     }
 }
@@ -201,70 +283,6 @@ pub struct Run {
 }
 
 impl crate::Model {
-    /// Read an uncompressed linear MPS through HiGHS. Reject parser warnings,
-    /// quadratic objectives and semi-continuous or semi-integer domains.
-    pub fn mps(path: &str) -> Result<Self, &'static str> {
-        use highs_sys::*;
-        let path = CString::new(path).map_err(|_| "invalid path")?;
-        let h = H::new();
-        // SAFETY: live handle and NUL-terminated filename. Dimensions come from
-        // this same handle, which is not modified between queries and export.
-        let (n, m, nz) = unsafe {
-            let rc = Highs_readModel(h.0, path.as_ptr());
-            if rc > 0 {
-                return Err(
-                    "unsupported MPS: HiGHS reader warning, possible coefficient loss (MILP_LOG=1 for details)",
-                );
-            }
-            if rc < 0 || Highs_getHessianNumNz(h.0) != 0 {
-                return Err("expected a linear model readable without warnings");
-            }
-            (Highs_getNumCol(h.0), Highs_getNumRow(h.0), Highs_getNumNz(h.0))
-        };
-        if n <= 0 || m <= 0 || nz <= 0 {
-            return Err("empty matrix");
-        }
-        let mut model = Self::new(false);
-        let mut kind = vec![0; n as usize];
-        model.c.resize(n as usize, 0.0);
-        model.l.resize(n as usize, 0.0);
-        model.u.resize(n as usize, 0.0);
-        model.lo.resize(m as usize, 0.0);
-        model.hi.resize(m as usize, 0.0);
-        model.p.resize(m as usize + 1, 0);
-        model.j.resize(nz as usize, 0);
-        model.a.resize(nz as usize, 0.0);
-        let (mut cols, mut rows, mut count, mut sense) = (0, 0, 0, 0);
-        // SAFETY: disjoint buffers of n column, m row, m+1 start and nz matrix entries.
-        let rc = unsafe {
-            Highs_getLp(
-                h.0,
-                ROWWISE,
-                &mut cols,
-                &mut rows,
-                &mut count,
-                &mut sense,
-                &mut model.c0,
-                model.c.as_mut_ptr(),
-                model.l.as_mut_ptr(),
-                model.u.as_mut_ptr(),
-                model.lo.as_mut_ptr(),
-                model.hi.as_mut_ptr(),
-                model.p.as_mut_ptr(),
-                model.j.as_mut_ptr(),
-                model.a.as_mut_ptr(),
-                kind.as_mut_ptr(),
-            )
-        };
-        if rc != 0 || (cols, rows, count) != (n, m, nz) || kind.iter().any(|&k| k != 0 && k != 1) {
-            return Err("unsupported domain or incomplete HiGHS export");
-        }
-        model.p[m as usize] = nz;
-        model.max = sense == -1;
-        model.int = kind.into_iter().map(|k| k == 1).collect();
-        Ok(model)
-    }
-
     /// Solve a linear model or a continuous QP. A start contains one value per column.
     pub fn highs(&self, opts: &Options<'_>) -> Run {
         let (n, m) = (self.n(), self.m());
@@ -275,6 +293,8 @@ impl crate::Model {
         assert!(self.j.iter().all(|&j| (j as usize) < n));
         assert!(self.qc.iter().all(|&(j, k, _)| j < n && k < n));
         assert!(self.qa.is_empty(), "HiGHS takes no quadratic rows");
+        assert!(self.when.is_empty(), "HiGHS takes the flat form of indicator rows");
+        assert!(opts.lazy.is_none(), "HiGHS takes no rows on demand");
         assert!(self.qc.is_empty() || !self.int.iter().any(|&b| b), "HiGHS takes no integer QP");
         assert!(!opts.time.is_nan() && opts.time >= 0. && opts.gap >= 0.);
         solve(self, opts)
@@ -346,29 +366,40 @@ fn solve(m: &crate::Model, opts: &Options<'_>) -> Run {
             return Run { sol: s, nodes: None, gap: f64::NAN, code: -1, feasible: false, stop: "" };
         }
     }
-    if let Some(f) = opts.point.as_ref().filter(|_| mip) {
-        /// Passes HiGHS's improving point, in the columns of the model it was given, to f.
-        unsafe extern "C" fn improving(
-            _: std::ffi::c_int,
+    if mip && (opts.point.is_some() || opts.feed.is_some()) {
+        /// Passes HiGHS's improving point to `point`, and the point of `feed` to HiGHS, both in
+        /// the columns of the model HiGHS was given.
+        unsafe extern "C" fn exchange(
+            kind: std::ffi::c_int,
             _: *const std::ffi::c_char,
             out: *const highs_sys::HighsCallbackDataOut,
-            _: *mut highs_sys::HighsCallbackDataIn,
-            f: *mut c_void,
+            input: *mut highs_sys::HighsCallbackDataIn,
+            opts: *mut c_void,
         ) {
-            // SAFETY: f is the &Point registered below, alive for the whole run; HiGHS passes
-            // its output record and a solution of mip_solution_size entries, or null.
+            // SAFETY: opts is the &Options registered below, alive for the whole run; HiGHS passes
+            // its output record, a solution of mip_solution_size entries or null, and an input
+            // record that Highs_setCallbackSolution fills from x, whose length it checks.
             unsafe {
-                let (f, o) = (&*(f as *const Point), &*out);
-                if !o.mip_solution.is_null() {
+                let (opts, o) = (&*(opts as *const Options<'_>), &*out);
+                if kind == highs_sys::kHighsCallbackCallbackMipUserSolution {
+                    if let Some(x) = opts.feed.as_ref().and_then(|f| f()) {
+                        highs_sys::Highs_setCallbackSolution(input, x.len() as Hi, x.as_ptr());
+                    }
+                } else if let Some(f) = opts.point.as_ref().filter(|_| !o.mip_solution.is_null()) {
                     f(std::slice::from_raw_parts(o.mip_solution, o.mip_solution_size as usize));
                 }
             }
         }
-        // SAFETY: live handle; f outlives h.run() below, the only call that fires the callback.
-        // A failed registration only leaves the run without streamed points.
+        // SAFETY: live handle; opts outlives h.run() below, the only call that fires the callback.
+        // A failed registration only leaves the run without exchanged points.
         unsafe {
-            highs_sys::Highs_setCallback(h.0, Some(improving), f as *const Point as *mut c_void);
-            highs_sys::Highs_startCallback(h.0, highs_sys::kHighsCallbackMipImprovingSolution);
+            highs_sys::Highs_setCallback(h.0, Some(exchange), opts as *const Options<'_> as *mut c_void);
+            if opts.point.is_some() {
+                highs_sys::Highs_startCallback(h.0, highs_sys::kHighsCallbackMipImprovingSolution);
+            }
+            if opts.feed.is_some() {
+                highs_sys::Highs_startCallback(h.0, highs_sys::kHighsCallbackCallbackMipUserSolution);
+            }
         }
     }
     let ms = h.run();
@@ -445,17 +476,6 @@ fn hessian(m: &crate::Model) -> Option<(Vec<Hi>, Vec<Hi>, Vec<f64>)> {
     p.pop();
     let (i, v) = e.iter().map(|&(_, r, x)| (r as Hi, x)).unzip();
     Some((p, i, v))
-}
-
-#[test]
-fn mixed_mps() {
-    let m = crate::Model::mps("tests/mixed.mps").unwrap();
-    assert!(m.max);
-    assert_eq!(m.int, [true, false]);
-    assert_eq!(m.obj(&[1.0, 2.0]), 10.0);
-    assert_eq!(m.ax(&[1.0, 2.0]), [4.0, 2.0]);
-    assert_eq!(m.viol(&[0.0, 0.0]), 1.0);
-    assert_eq!(m.solve().obj, 10.0);
 }
 
 #[test]

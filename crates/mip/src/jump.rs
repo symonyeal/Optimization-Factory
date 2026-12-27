@@ -10,8 +10,9 @@
 //!
 //! A point that violates no row is replayed and kept, and the objective row s c x <= hi_0 is
 //! tightened below it, so the search goes on for a better point: by 1 when the objective is
-//! integral on integer columns, else by GAP max(1, |z|). The arm returns its best point with status
-//! Limit and no bound; it proves nothing.
+//! integral on integer columns, else by GAP max(1, |z|). In a race the arm hands each point on as it
+//! finds it, and moves to a better point of another arm, whose objective it then has to beat. It
+//! returns its own best point with status Limit and no bound; it proves nothing.
 //!
 //! Legend
 //!   r ...... row activities a_i x, the objective row last
@@ -23,7 +24,7 @@ use std::time::Instant;
 
 use lp::Model;
 
-use crate::{FEAS, GAP, Out, St, viol};
+use crate::{GAP, Out, St, replay};
 
 /// xorshift64* (Vigna 2016), the stream of base::rng::Rng, so a seed gives the same sequence. Copied
 /// rather than depended on: a new dependency changes Cargo.lock, which the panels, portfolio and
@@ -228,6 +229,22 @@ impl Search {
         (t != v).then(|| (t, self.f(j, v) - self.f(j, t)))
     }
 
+    /// Move to y, integers rounded and every column clamped into its bounds.
+    fn go(&mut self, y: &[f64]) {
+        for j in 0..self.x.len() {
+            let v = if self.int[j] { y[j].round() } else { y[j] };
+            self.x[j] = v.max(self.l[j]).min(self.u[j]);
+        }
+        self.exact();
+    }
+
+    /// Require an objective lower than that of x by at least d.
+    fn below(&mut self, d: f64) {
+        let o = self.r.len() - 1;
+        self.hi[o] = self.hi[o].min(self.r[o]) - d;
+        self.mark(o);
+    }
+
     fn set(&mut self, j: usize, t: f64) {
         let d = t - self.x[j];
         self.x[j] = t;
@@ -240,7 +257,15 @@ impl Search {
 }
 
 /// Search m for points for tau seconds from the arm's `seed` (default 0); Err on a quadratic model.
-pub fn solve(m: &Model, name: &str, set: &[(String, String)], tau: f64) -> Result<Out, String> {
+/// Each point found goes to `point`, and better points come in from `feed`.
+pub fn solve(
+    m: &Model,
+    name: &str,
+    set: &[(String, String)],
+    tau: f64,
+    point: Option<lp::Point>,
+    feed: Option<lp::Feed>,
+) -> Result<Out, String> {
     let t0 = Instant::now();
     if !m.linear() {
         return Err(format!("arm {name}: the jump engine takes linear models"));
@@ -254,7 +279,10 @@ pub fn solve(m: &Model, name: &str, set: &[(String, String)], tau: f64) -> Resul
     let s = if m.max { -1.0 } else { 1.0 };
     let o = m.m();
     let lattice = (0..m.n()).all(|j| m.c[j] == 0.0 || (m.int[j] && m.c[j].fract() == 0.0));
+    let step = |z: f64| if lattice { 1.0 } else { GAP * z.abs().max(1.0) };
     let mut best: Option<(f64, Vec<f64>)> = None;
+    // s z of the best point known, found here or fed.
+    let mut top = f64::INFINITY;
     let mut cand = Vec::with_capacity(K);
     let mut moves: u64 = 0;
     let over = || t0.elapsed().as_secs_f64() >= tau;
@@ -264,20 +292,32 @@ pub fn solve(m: &Model, name: &str, set: &[(String, String)], tau: f64) -> Resul
         if over() {
             break;
         }
+        if let Some(x) = feed.as_ref().and_then(|f| f())
+            && let Some(z) = replay(m, &x).filter(|z| s * z < top)
+        {
+            top = s * z;
+            if g.rp[o] == g.rp[o + 1] {
+                break;
+            }
+            g.go(&x);
+            g.below(step(z));
+        }
         moves += 1;
         if moves.is_multiple_of(FRESH) || g.bad.is_empty() {
             g.exact();
         }
         if g.bad.is_empty() {
-            let z = m.obj(&g.x);
-            if viol(m, &g.x) <= FEAS && best.as_ref().is_none_or(|b| s * z < s * b.0) {
+            if let Some(z) = replay(m, &g.x).filter(|z| s * z < top) {
+                top = s * z;
+                if let Some(f) = &point {
+                    f(&g.x);
+                }
                 best = Some((z, g.x.clone()));
             }
             if g.rp[o] == g.rp[o + 1] {
                 break;
             }
-            g.hi[o] = g.r[o] - if lattice { 1.0 } else { GAP * z.abs().max(1.0) };
-            g.mark(o);
+            g.below(step(m.c0 + s * g.r[o]));
             continue;
         }
         let i = g.bad[rng.below(g.bad.len() as u64) as usize];
@@ -288,19 +328,19 @@ pub fn solve(m: &Model, name: &str, set: &[(String, String)], tau: f64) -> Resul
         } else {
             cand.extend((0..K).map(|_| p + rng.below((q - p) as u64) as usize));
         }
-        let mut top: Option<(usize, f64, f64)> = None;
+        let mut pick: Option<(usize, f64, f64)> = None;
         for &k in &cand {
             if over() {
                 break;
             }
             let j = g.rj[k];
             if let Some((t, gain)) = g.jump(j)
-                && top.is_none_or(|b| gain > b.2)
+                && pick.is_none_or(|b| gain > b.2)
             {
-                top = Some((j, t, gain));
+                pick = Some((j, t, gain));
             }
         }
-        match top {
+        match pick {
             Some((j, t, gain)) if gain > 0.0 => g.set(j, t),
             _ => g.w[i] += 1.0,
         }

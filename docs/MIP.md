@@ -1,8 +1,9 @@
 # Portfolio MIP solver and MIPLIB benchmark
 
 `mip` ([crates/mip](../crates/mip)) solves a linear MIP in MPS format by racing several solver
-configurations, called arms, on the same instance. Each arm is HiGHS 1.16.1, SCIP 10.0.2, CP-SAT
-(OR-Tools 9.15) or the SAT solver Glucose 4.2 with its own settings, running in its own process.
+configurations, called arms, on the same instance. Each arm is HiGHS 1.16.1, SCIP 10.0.2, the
+branch-and-price solver GCG 4.0.2 ([below](#dantzigwolfe-arm)), the factory's Benders decomposition ([below](#benders-arm)),
+CP-SAT (OR-Tools 9.15) or the SAT solver Glucose 4.2 with its own settings, running in its own process.
 CP-SAT and Glucose take integer models only ([below](#cp-sat-and-sat-arms)). The first arm to prove optimality, infeasibility or unboundedness
 ends the race. An unbounded verdict needs two checked pieces of evidence: a feasible point, which
 the race replays like any incumbent, and an improving recession direction d of the continuous
@@ -34,10 +35,32 @@ instance (performance variability), and engines differ from one instance to the 
 different arms and keeping the first proof turns that variability into speed. Process isolation is the
 mechanism:
 
-- HiGHS fixes its thread pool at the first solve in a process, and every factory model uses one
-  thread. Each arm runs single-threaded in its own process.
+- HiGHS fixes its thread pool at the first solve in a process, so each arm runs in its own process,
+  with one thread unless its settings ask for more (`threads` of HiGHS, `num_workers` of CP-SAT).
 - A finished race kills the other arms and frees their memory at once. A crash in one arm leaves the others running.
 - Every arm reads the same original MPS, so the bounds of all arms are valid for the instance (below).
+
+## Reading a model
+
+`lp::Model::mps` ([mps.rs](../crates/lp/src/mps.rs)) reads uncompressed linear MPS, fixed or free, with
+`OBJSENSE`, `RANGES`, integer markers, `LAZYCONS` rows and `INDICATORS`. It takes the whole model or
+refuses the file: an unknown section, a duplicate entry, a semi-continuous column, a negative upper bound
+without a lower one, a coefficient of 1e20 and more, or a name with spaces is an error. The set names of
+`RHS`, `RANGES` and `BOUNDS` are ignored. It replaced the HiGHS reader on 26 December 2026. On the 690
+collection models of up to 12 MB, 652 read identically in every field, 34 more now read, and 4 are refused
+by both for a coefficient of 1e20 or more. Two of the 34, bc and bc1, are refused before solving (below).
+With all files cached it took 18 s for the 690, the HiGHS reader 75 s. The 375 larger files, 12 MB to several GB, have
+not been compared yet.
+
+An indicator row holds only where its binary column has the given value. The replay checks that rule
+as written. SCIP takes these rows as its own indicator constraints and branches on them without an M; a
+point from another arm gets the least slack that each of them needs. The other engines get `Model::flat`,
+the same columns with each indicator row in big-M form, M taken from the column bounds. An infinite M is an error. Because a binary at distance e from an integer
+frees M·e of its row, the engines' tolerance shrinks with the largest M, to 1e-9 at the least. Above
+M = 1000 that no longer holds M·e to 1e-6; the replay and the [strict value](#grading) catch what is left.
+
+HiGHS and SCIP drop coefficients of 1e-9 and less. `Model::fits` refuses a model where they can move a row by
+more than 1e-7 over the column bounds, as in bc and bc1. On momentum1 and var-smallemery-m6j6 they cannot.
 
 ## Combining arms
 
@@ -77,6 +100,49 @@ on a1c1s1, 20 s race, arms whose engine limit was set past the deadline: both we
 race replayed the SCIP point (13780.39, presolve on) and the HiGHS point (12237.99). Parsing, process creation, polling, cleanup and replay can exceed the
 requested limit.
 
+### Point exchange
+
+The streamed points also go to the other arms while they run. The parent replays each point on the
+original model and sends one that beats every earlier point to all other arms whose engine takes
+points, as a line on their standard input. An engine picks up the latest point it was sent:
+
+| Engine | Gives | Takes |
+| --- | --- | --- |
+| `highs` | improving-solution callback | user-solution callback, at the root and before every dive |
+| `scip` | best-solution event | a heuristic plugin, called between presolve rounds, LPs and nodes |
+| `jump` | each point found | moves to the point and then has to beat its objective |
+| `cpsat` | solution callback | nothing: the search has no entry for a point once it runs |
+| `sat` | nothing | nothing |
+
+HiGHS and SCIP check a received point again on the original problem, then prune with its objective
+like any incumbent of their own. A rejected point changes nothing. Only points are exchanged. Bounds
+stay with their arms and meet in the parent. An arm's report counts the points it took (`fed`).
+`-x 0` turns the exchange off.
+
+**Measured on 26 December 2026**, exchange off against on: 60 development models, the first four default
+arms, 60 s, three models at a time, 2,500 MB for the SCIP arms of a model, the two variants alternating
+in blocks of six models.
+
+| | `-x 0` | `-x 1` |
+| --- | ---: | ---: |
+| Solved | 15 | 14 |
+| Graded wrong | 0 | 1 (dale-cta, reference error, [Grading](#grading)) |
+| Shifted geometric mean time | 47.4 s | 46.3 s |
+| With a point | 57 | 57 |
+| At the reference value | 23 | 26 |
+| Points taken by arms | 0 | 595 |
+
+Fourteen models were proved by both. Their time ratio on to off, each time shifted by 10 s, is 0.91
+(geometric mean, 95% interval 0.79 to 1.05), and the median is near 1; disctom (11.3 s to 0.8 s) and
+pigeon-10 (17.3 s to 4.7 s) carry the difference. Off alone proved brasil in 52 s, on alone dale-cta in
+18 s. Of the 44 that neither proved, 14 ended with a better point with exchange and 12 with a worse one.
+A gain is not established at 60 s. The rule fixed before the run was no fewer proofs and no wrong answer.
+Exchange meets it only with dale-cta counted as proved, which was decided after the run on the evidence
+under [Grading](#grading). It stays on for that reason. Builds, tests and Max-Cut runs at the lowest
+priority overlapped both variants. A first run of the same comparison is void, because a point arriving during
+presolve crashed SCIP: SCIP 10.0.2 prints the heuristic that found the best solution after each presolve
+stage without testing for none. The arms now name their own heuristic, and the test `fed_presolve` covers it.
+
 Set `MIP_TRACE=1` for diagnostic stderr records keyed by process ID. Capture receipt times on
 one monotonic clock and drain stderr continuously. SCIP emits up to 512 progress events per arm.
 Concurrent writes can interleave. Treat malformed records and absent events as missing. A point
@@ -86,7 +152,8 @@ event precedes validation. Only replay on the original model can validate that p
 
 `mip portfolio -k K` prints the first K arms of the default schedule. Settings use the solvers' own
 names (HiGHS options; SCIP parameters, plus `heuristics`, `presolving` and `separating` set to
-`default`, `aggressive`, `fast` or `off` for SCIP's emphasis settings).
+`default`, `aggressive`, `fast` or `off`, and `emphasis` set to `cpsolver`, `easycip`, `feasibility`,
+`hardlp`, `optimality` or `numerics` for SCIP's preset of the whole search).
 
 | # | Arm | Engine | Settings |
 | ---: | --- | --- | --- |
@@ -134,7 +201,7 @@ arm's: each arm reports the model objective of its point, not the scaled one.
 | `sat` | `{"name": "sat", "engine": "sat"}` | Glucose 4.2 through RustSAT 0.7.5 | pure binary models with an integer form | none |
 | `jump` | `{"name": "jump", "engine": "jump"}` | weighted local search after Feasibility Jump, in this crate ([jump.rs](../crates/mip/src/jump.rs)) | linear models | `seed` (default 0) |
 
-- **CP-SAT** runs as `python -c` with the embedded [cpsat.py](../crates/mip/src/cpsat.py); the race spawns
+- **CP-SAT** prints a new best point as it finds it, at most one per 0.5 s. It runs as `python -c` with the embedded [cpsat.py](../crates/mip/src/cpsat.py); the race spawns
   Python directly, so a finished race kills it like any arm. The interpreter is `MIP_PYTHON`, else
   `python`, and it needs `pip install ortools`. An unknown parameter makes the arm fail. Point
   `MIP_PYTHON` at the interpreter itself, not a launcher or venv shim, or a kill may leave CP-SAT
@@ -150,8 +217,9 @@ arm's: each arm reports the model objective of its point, not the scaled one.
   it takes a random violated row, tries up to 24 of its columns at the value that minimises the
   weighted violation, moves the best one if it lowers that violation, and otherwise adds 1 to the
   row's weight. Each feasible
-  point tightens an objective cutoff row. It reports `limit` with its best replayed point.
-- None of these arms reads `-m`; the memory budget is split among SCIP arms only.
+  point, its own or one from another arm, tightens an objective cutoff row. It reports `limit` with
+  the best point it found itself.
+- None of these arms reads `-m`; the memory budget is split among the SCIP and decomposition arms.
 
 An arm whose model has no integer form reports `error` at once and the race continues. None of these engines
 is in the default schedule; a rule routes them, for example
@@ -172,6 +240,89 @@ coefficients also carry eight decimals, past the k ≤ 6 scaling. One run of thr
 a measure of their value on the benchmark. A check with a 13-pigeon, 12-hole instance, which HiGHS
 refutes at once and CP-SAT without presolve does not, ended the race in 0.20 s with the CP-SAT arm
 killed and no Python process running `cp_model` left (rerun 2026-12-15 after the audit fixes).
+
+## Dantzig–Wolfe arm
+
+`{"name": "dw", "engine": "dw"}` runs [GCG](https://gcg.or.rwth-aachen.de/) 4.0.2, the branch-price-and-cut
+solver of the SCIP Optimization Suite 10, through its C interface ([dw.rs](../crates/lp/src/dw.rs)). It
+comes in the same bundle as SCIP, so it adds no download. Settings are SCIP's and GCG's parameters.
+
+Order the rows so that the model reads min Σₖ cₖ'xₖ with Σₖ Aₖxₖ ≥ b, the linking rows, and xₖ ∈ Xₖ, the
+blocks. The decomposition replaces each Xₖ by the convex hull of its points and generates those points by
+solving one small MIP per block. Its root bound is at least the LP bound, and can only be better where some
+block's LP relaxation has a fractional vertex (Geoffrion 1974). GCG then branches and cuts on that master problem.
+
+- **Blocks.** `lp::Model::dw(opts, master)` takes the linking rows from the caller, which knows them when it
+  built the model. The arm passes none, and GCG searches for a structure on the presolved rows.
+- **No blocks.** With fewer than two blocks the arm stops at once with `stop` = `blocks`, and its core is free.
+- **Points and bounds** go through the same replay, combination and streaming as the other arms'. It sends its
+  points to the other arms and takes none.
+
+`MIP_TRACE=1` prints the number of blocks and GCG's max-white score. The score does not say whether the
+decomposition pays: over 25 models in 10 s it was 0.97 on ab71-20-100, where the arm ended 32% from its bound,
+and 0.13 on gap-8-48, which only this arm proves in 30 s. So no rule on the score is in the default schedule.
+
+GCG's Benders mode (`relaxing/gcg/mode` = 1) does not run in this bundle: GCG 4.0.2 asks SCIP for the
+parameter `benders/gcg/lnscheck`, which SCIP 10.0.2 does not have. GCG's own program fails the same way.
+
+The factory stays on this bundle although a newer one exists. On 26 December 2026 the bundle v0.15.0 (SCIP 10.1.1,
+GCG 4.1.0) ran against v0.12.0 (SCIP 10.0.2, GCG 4.0.2) with the same `mip`. The rule, fixed first: replace the old one with no new wrong
+answer, no crash and no fewer proofs.
+
+| Test | v0.12.0 | v0.15.0 |
+| --- | --- | --- |
+| `dw`, 30 structured models, one core, 30 s | 25 proved | 23 proved, time ratio on the 23 proved by both 1.007 (95% interval 0.915 to 1.107) |
+| `scip`, 48 development models, one core, 60 s | 16 proved | 20 proved, time ratio on 16 0.902 (0.765 to 1.064) |
+| Graded wrong | 1: australia-abs-cta | 3: australia-abs-cta, dale-cta and amaze22012-06-28i |
+
+The first two are [known errors of the reference values](#grading). The third is new and real: 10.1.1 calls the model `infeasible`, and a
+point of value 0 replays on it.
+
+SCIP's own program reproduces the wrong answer on the problem as our arm builds it, written to a file: 10.1.1 returns `infeasible`
+at default settings, 10.0.2 the optimum 0, and so does 10.1.1 with `misc/usesymmetry` = 0. Given the point, 10.1.1 accepts it. On the
+original MPS file 10.1.1 found the optimum in all six runs tried, so the fault depends on how the same model is written down.
+
+## Benders arm
+
+`{"name": "benders", "engine": "benders", "set": [["threads", "4"]]}` splits a model the other way: few *columns* tie the blocks
+together ([benders.rs](../crates/lp/src/benders.rs), written here on HiGHS and SCIP). Write the model as
+min c'y + Σₖ dₖ'xₖ with loₖ ≤ Tₖy + Wₖxₖ ≤ hiₖ. Once y is fixed the blocks are separate LPs with values Qₖ(y), and the master keeps y
+and one column θₖ ≥ Qₖ(y) per block, known through cuts from the blocks' LP duals (Benders 1962).
+
+- **Master.** The integer columns, the continuous columns the caller names in `lp::Model::benders(opts, link)`, and every row on
+  them alone. Without names, the continuous columns in the most rows join if that at least halves the largest block, such as a
+  capacity that every period shares. The blocks are the connected parts of the rest. A block is an LP, so integer
+  second-stage decisions stay in the master: always correct, not always fast.
+- **Cuts.** The right side of each cut is recomputed from the multipliers by weak duality, so a cut does not inherit the LP
+  solver's error. Two tolerances remain: the rounding of that sum, and reduced costs and coefficients of 10⁻⁹ and less on a column
+  without a bound, which count as 0. A ray of an infeasible block gives a cut the same way. A model found infeasible at the root
+  rests on HiGHS's status, as in the HiGHS arm.
+- **Root.** Cuts at points between the master's optimum and the best known point (Ben-Ameur and Neto 2007; Fischetti, Ljubić and
+  Sinnl 2017) until the LP bound stops moving.
+- **Tree.** SCIP solves the master and asks for cuts at each integer point through `Options::lazy`, rows on demand, which any model
+  can use. The blocks' solutions complete each point to one of the whole model.
+- **Threads.** The block LPs of one point are solved at the same time, each from its last basis.
+- **No blocks.** Without a continuous column outside the master the arm stops with `stop` = `blocks`. `stop` = `tolerance` means SCIP
+  closed the master but the point costs more than 10⁻⁶ relative above its bound; the arm then claims no optimum. `stop` = `numerics` means a block gave no usable cut.
+
+Measured on 26 December 2026 on 14 generated models with fresh seeds, 30 s, a machine with 8 cores; the mean has shift 1 s and
+counts an open model at 30 s. These are the families the
+method is made for: location with and without capacities and demand scenarios, network design under scenarios, and capacity
+expansion with storage. They say nothing about other models.
+
+| Engine | Cores | Proved | Shifted geometric mean |
+| --- | --- | --- | --- |
+| Benders | 4 | 13 of 14 | 1.5 s |
+| Benders | 1 | 13 of 14 | 2.7 s |
+| HiGHS | 4 | 11 of 14 | 4.4 s |
+| SCIP | 1 | 9 of 14 | 7.1 s |
+
+Every optimum agreed. The gains grow with size: plant-25-50-100 (25 sites, 50 customers, 100 scenarios) took 4.3 s on 4 cores,
+where HiGHS and SCIP ended 100% from their bounds. plant-30-60-200 stayed open at 1.5%.
+
+On 110 MIPLIB development models, none in the benchmark set but some used to fix the arm, it gave no wrong answer in 10 s on one core and
+proved 8. 32 had no block. In 17 the race ended the arm at the deadline before it could report its bound; run again, that
+happened to 8 of the 17, and with SCIP's arm in its place to 3. On general models it is weak, as expected, so it is not in the default schedule. A rule file or the caller chooses it.
 
 ## Rules on the constraint hypergraph
 
@@ -194,7 +345,8 @@ experiments outside the solver. Empty rows are left out of that file.
 
 A rule file is a list of rules. Each names a closed range for any of the features above except the three probe counts, and the arms to race
 when every range holds. The first matching rule wins. A rule without `when` matches everything, so it
-serves as the fallback; if no rule matches, the default portfolio runs. `-k` still caps the arms per instance.
+serves as the fallback; if no rule matches, the default portfolio runs. `-k` caps the cores: the rule's arms
+start in order while their threads fit, and the first always starts.
 
 ```json
 [
@@ -229,8 +381,9 @@ mip summary run.jsonl -s /data/miplib/miplib2017-v38.solu -t 7200
 mip features /data/miplib/pk1.mps -p rules.json -g pk1.hgr
 ```
 
-`-c` sets the core count (default: all logical processors) and `-m` the memory in MB per instance,
-split evenly among its SCIP arms as `limits/memory` (HiGHS takes no memory limit, so it is not covered).
+`-k` sets the cores of one instance, `-c` the cores of the whole run (default: all logical processors) and `-m` the memory in MB per instance,
+split evenly among its SCIP, GCG and Benders arms as `limits/memory` (HiGHS takes no memory limit, so neither its arms nor the
+block LPs of Benders are covered).
 SCIP counts its own allocations plus an estimate for its LP solver. On large models the share can
 run out before presolve ends. When every SCIP arm has stopped at its memory limit and at least a
 tenth of the time remains, the race runs the first SCIP arm again, once, with the whole `-m` budget,
@@ -242,12 +395,26 @@ uncompressed instance. Keep it beside the results.
 
 ### Choosing k
 
-Total arms running = cores. With C cores and k arms per instance, ⌊C/k⌋ instances run at once.
+With C cores and k cores per instance, ⌊C/k⌋ instances run at once.
 Larger k gives each instance more diversity but runs fewer instances at a time. For a fixed time
 limit per instance, the solved count is the main measure, and wall time decides how long the campaign takes.
 The OptinAGI study cited in [Agentic MIP](AGENTIC-MIP.md) used 12 vCPUs per instance for two hours.
 A comparable run sets `-k 12 -c 12` per instance stream. Memory, not cores, is usually the limit on
 the large instances. Give each concurrent instance enough RAM (`-m`), or lower ⌊C/k⌋.
+
+### Threads inside one arm
+
+HiGHS's `threads` option sets how many workers search its tree. Measured on 26 December 2026 with
+one HiGHS arm on ten development models, 60 s, one model at a time, on 16 logical processors:
+
+| Threads | Solved | Speedup where 1 thread and this count both solve | Node rate against 1 thread on the other five |
+| ---: | ---: | --- | ---: |
+| 1 | 6 of 10 | | |
+| 4 | 5 of 10 | geometric mean 1.59 on 5 models, 1.27 to 2.08 | 2.55 |
+| 8 | 5 of 10 | geometric mean 2.05 on 5 models, 1.59 to 2.61 | 3.86 |
+
+pigeon-13 closed in 57.0 s on one thread and on neither larger count. Small Max-Cut jobs at the lowest
+priority ran on the same machine during part of this, so the larger counts may be understated.
 
 ## Grading
 
@@ -262,6 +429,30 @@ the large instances. Give each concurrent instance enough RAM (`-m`), or lower �
   - `=unbd=`: an optimal or infeasible claim.
 - **solved**: a proof (optimal, infeasible or unbounded) that is not wrong.
 - **unsolved**: everything else (limit, killed, error).
+
+**Four reference optima are not attained by an exact point.** The `.solu` file takes the best objective
+among MIPLIB's solutions, which may miss integrality and rows by the usual tolerance. The instance pages
+also list each solution's exact objective. Checked on 26 December 2026 after a wrong grade:
+
+| Instance | `.solu` | Integrality violation | Exact, same solution | Factory |
+| --- | ---: | ---: | ---: | --- |
+| [australia-abs-cta](https://miplib.zib.de/instance_details_australia-abs-cta.html) | 106.0589 | 8e-6 | 106.9047 | optimal at 106.90466814, SCIP and HiGHS bounds agree |
+| [binkar10_1](https://miplib.zib.de/instance_details_binkar10_1.html) | 6741.3800 | 8e-7 | 6742.2 | HiGHS point 6742.200024, bound 6741.5395 at the 1e-4 gap of that run |
+| [shiftreg5-1](https://miplib.zib.de/instance_details_shiftreg5-1.html) | 520.2562 | 6e-7 | 522.7033; another listed point, exactly integral, has 522.5230 | HiGHS bound 520.8399 in 60 s |
+| [dale-cta](https://miplib.zib.de/instance_details_dale-cta.html) | 0 | no solution listed | | optimal at 0.49637985 (SCIP); HiGHS finds the same optimum on 15,374 of the 20,097 rows, a lower bound for all; both prove the model infeasible with every priced column at 0 |
+
+All four still grade as wrong here because the grade follows the `.solu` file, and that rule stays. A
+report with a wrong grade on one of them should cite this table. The other references have not been
+checked for this.
+
+**Strict value.** The factory's own optima could fail the same way, so a race that ends optimal checks its
+point once more after the clock stops. `mip strict` rounds the integer columns, drops the rows whose
+indicator is off and solves the continuous columns again with HiGHS at tolerance 1e-9, for at most 10 s in
+a process of its own. The verdict records the result as `strict`: `{"at": z}` or `"infeasible"`, and
+nothing for a quadratic model or an unfinished LP. `mip summary` prints a `TOLERANCE` line where it is
+infeasible or differs from the optimum by more than 1e-4. It does not change the grade. This is the repair
+step of exact SCIP ([Eifler and Gleixner 2021](https://arxiv.org/abs/2101.09141), section 3) with a
+floating-point LP, so it tests the point more sharply and proves nothing about the bound.
 
 The time measure is the shifted geometric mean, shift 10 s. An unsolved or wrong instance counts at
 the time limit. Times are wall seconds per instance from the parent read through the verdict, including MPS
@@ -336,8 +527,6 @@ arm, a root-LP arm, point repair) by the failures each addresses.
 
 - Tune the default arm order on a development subset of the 1,065-instance collection, then confirm on
   the 240-instance benchmark. Do not tune on the benchmark itself.
-- Share incumbents: restart arms with the best incumbent as a start (`lp::Options::start`) after a
-  first round. SCIP and HiGHS both accept a start.
 - Widen the integer form: detect implied integer continuous columns (an objective variable defined by
   an integer row, for example), so CP-SAT and SAT reach instances such as mas76 and markshare_4_0.
 - Measure CP-SAT with several workers against the same cores spent on SCIP arms.

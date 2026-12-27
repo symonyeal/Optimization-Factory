@@ -9,18 +9,19 @@ use std::io::{BufRead, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::mpsc::{Sender, channel};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use lp::Model;
-use mip::{Arm, Grade, Out, Ref, Rule, St, Verdict, grade, join, pick, plan, portfolio, shape, solu, tally};
+use mip::{Arm, Grade, Out, Ref, Rule, St, Verdict, grade, join, pick, plan, portfolio, replay, shape, solu, tally};
 
 const USAGE: &str = "usage:
-  mip solve FILE.mps [-t SECONDS] [-k ARMS] [-p PORTFOLIO.json] [-m MB] [-r 0|1] [-o FILE.sol]
-  mip bench DIR -s FILE.solu [-l LIST] [-t SECONDS] [-k ARMS] [-c CORES] [-p PORTFOLIO.json] [-m MB] [-r 0|1] -o RESULTS.jsonl
+  mip solve FILE.mps [-t SECONDS] [-k CORES] [-p PORTFOLIO.json] [-m MB] [-r 0|1] [-x 0|1] [-o FILE.sol]
+  mip bench DIR -s FILE.solu [-l LIST] [-t SECONDS] [-k CORES] [-c CORES] [-p PORTFOLIO.json] [-m MB] [-r 0|1] [-x 0|1] -o RESULTS.jsonl
   mip summary RESULTS.jsonl -s FILE.solu [-t SECONDS]
   mip features FILE.mps [-p PORTFOLIO.json] [-g FILE.hgr]
-  mip portfolio [-k ARMS]";
+  mip portfolio [-k CORES]";
 
 /// Command-line flags `-x value` after the positional arguments.
 struct Flags(HashMap<String, String>);
@@ -60,12 +61,30 @@ fn cores() -> usize {
     std::thread::available_parallelism().map_or(1, |n| n.get())
 }
 
-/// `-r`: whether a race reruns SCIP with the whole budget after memory stops (default 1).
-fn rerun(f: &Flags) -> Result<bool, String> {
-    match f.get("r") {
+/// The switch k, on unless it is 0.
+fn switch(f: &Flags, k: &str) -> Result<bool, String> {
+    match f.get(k) {
         None | Some("1") => Ok(true),
         Some("0") => Ok(false),
-        Some(v) => Err(format!("-r: expected 0 or 1, not {v}")),
+        Some(v) => Err(format!("-{k}: expected 0 or 1, not {v}")),
+    }
+}
+
+/// How a race runs: its time limit `-t`, the instance's memory budget `-m` in MB, whether SCIP
+/// reruns with the whole budget after memory stops (`-r`), and whether the arms exchange points
+/// (`-x`).
+#[derive(Clone, Copy)]
+struct Terms {
+    tau: f64,
+    mem: Option<f64>,
+    rerun: bool,
+    swap: bool,
+}
+
+impl Terms {
+    fn parse(f: &Flags, tau: f64) -> Result<Terms, String> {
+        let mem = Some(f.num::<f64>("m", 0.0)?).filter(|&v| v > 0.0);
+        Ok(Terms { tau: f.cap(tau)?, mem, rerun: switch(f, "r")?, swap: switch(f, "x")? })
     }
 }
 
@@ -74,12 +93,16 @@ fn rules(f: &Flags) -> Result<Vec<Rule>, String> {
     f.get("p").map_or(Ok(vec![]), |p| plan(&read(p)?).map_err(|e| format!("{p}: {e}")))
 }
 
-/// The rule and the first k of its arms for m; the default portfolio when no rule fits.
+/// The rule for m and its leading arms that fit k cores, at least one; the default portfolio when
+/// no rule fits.
 fn choose(rules: &[Rule], m: &Model, k: usize) -> (String, Vec<Arm>) {
-    match pick(rules, &shape(m)) {
-        Some(r) => (r.name.clone(), r.arms.iter().take(k).cloned().collect()),
-        None => ("default".into(), portfolio(k)),
-    }
+    let Some(r) = pick(rules, &shape(m)) else { return ("default".into(), portfolio(k)) };
+    let mut c = 0;
+    let fits = |a: &&Arm| {
+        c += a.cores();
+        c == a.cores() || c <= k
+    };
+    (r.name.clone(), r.arms.iter().take_while(fits).cloned().collect())
 }
 
 /// An instance file: name.mps, uncompressed (the linked HiGHS reads no gzip).
@@ -94,23 +117,25 @@ fn stem(p: &str) -> String {
     f.strip_suffix(".mps").unwrap_or(f).to_string()
 }
 
+/// A running arm: its process, the thread that reads its reports and returns the last one, and
+/// the way to send it points, None when its engine takes none.
+struct Kid {
+    ch: Child,
+    out: Option<std::thread::JoinHandle<Option<Out>>>,
+    send: Option<Sender<Arc<str>>>,
+}
+
 /// Race the arms on one file: spawn each, end the race at a replayed proof or the shared
 /// deadline, and combine the reports. `mem` MB is the instance's budget, split evenly among the
-/// SCIP arms (HiGHS takes no memory limit). When every SCIP arm has stopped at its memory limit
+/// SCIP and GCG arms (HiGHS takes no memory limit). When every SCIP arm has stopped at its memory limit
 /// with at least a tenth of the time left, the first SCIP arm runs again, once, with the whole
 /// budget: the share was too small for this model, and the stopped arms no longer hold memory.
-/// `rerun` false (`-r 0`) turns that rerun off.
-#[allow(clippy::too_many_arguments)]
-fn race(
-    path: &Path,
-    name: &str,
-    m: &Model,
-    arms: &[Arm],
-    tau: f64,
-    mem: Option<f64>,
-    rerun: bool,
-    t0: Instant,
-) -> (Verdict, Option<Vec<f64>>) {
+///
+/// With `swap`, the race passes points between the arms: each point an arm reports is replayed
+/// here, and one that beats every earlier point goes to all other arms that take points. Bounds
+/// stay with their arms, and each engine checks a point again before it prunes with it.
+fn race(path: &Path, name: &str, m: &Model, arms: &[Arm], how: Terms, t0: Instant) -> (Verdict, Option<Vec<f64>>) {
+    let Terms { tau, mem, rerun, swap } = how;
     let exe = std::env::current_exe().expect("own path");
     // Allow one interval for termination and one for the worker to stop and report. Engines
     // overrun their own limit by 0.9 to 11.5 s on three development models of 2 to 21 s read time
@@ -121,7 +146,9 @@ fn race(
     let read = t0.elapsed().as_secs_f64();
     let cleanup = (tau * 0.2).min(0.05);
     let reserve = cleanup + (tau * 0.25).min(0.25 + read);
-    let share = mem.map(|mb| mb / arms.iter().filter(|a| a.engine == "scip").count().max(1) as f64);
+    let share = mem.map(|mb| {
+        mb / arms.iter().filter(|a| matches!(a.engine.as_str(), "scip" | "dw" | "benders")).count().max(1) as f64
+    });
     // CP-SAT reads its model on standard input; the other engines are this binary's `arm`.
     let spawn = |a: &Arm, mem: Option<f64>| -> Result<Child, String> {
         let tau = tau - t0.elapsed().as_secs_f64() - reserve;
@@ -129,19 +156,22 @@ fn race(
             return Err("deadline before worker launch".into());
         }
         let (mut c, d) = if a.engine == "cpsat" {
-            let (c, d) = mip::cpsat(m, a, tau)?;
+            // Only a model with indicators needs a flat copy.
+            let f = if m.when.is_empty() { None } else { Some(m.clone().flat()?) };
+            let (c, d) = mip::cpsat(f.as_ref().unwrap_or(m), a, tau)?;
             (c, Some(d))
         } else {
             let mut c = Command::new(&exe);
-            c.arg("arm").arg(path).arg(serde_json::to_string(a).unwrap()).arg(tau.to_string());
+            c.arg("arm").arg(path).arg(serde_json::to_string(a).unwrap());
+            c.args(["-t", &tau.to_string(), "-x", if swap { "1" } else { "0" }]);
             if let Some(mb) = mem {
-                c.arg(mb.to_string());
+                c.args(["-m", &mb.to_string()]);
             }
             (c, None)
         };
         let trace = std::env::var_os("MIP_TRACE").is_some();
         let mut ch = c
-            .stdin(if d.is_some() { Stdio::piped() } else { Stdio::null() })
+            .stdin(if d.is_some() || swap && a.takes() { Stdio::piped() } else { Stdio::null() })
             .stdout(Stdio::piped())
             .stderr(if trace { Stdio::inherit() } else { Stdio::null() })
             .spawn()
@@ -150,31 +180,55 @@ fn race(
             let record = format!("{} spawn {} {mem:?}", ch.id(), serde_json::to_string(a).unwrap());
             eprintln!("{record}");
         }
-        if let (Some(d), Some(mut si)) = (d, ch.stdin.take()) {
+        if let Some(d) = d
+            && let Some(mut si) = ch.stdin.take()
+        {
             std::thread::spawn(move || si.write_all(d.as_bytes()));
         }
         Ok(ch)
     };
-    type Kid = Option<(Child, Option<std::thread::JoinHandle<String>>)>;
+    // Points the arms report, with the reporting arm's index. The race keeps `tx`, so waiting on
+    // `rx` never fails early.
+    let (tx, rx) = channel::<(usize, Vec<f64>)>();
     // An arm that cannot start (no integer form for CP-SAT, no interpreter) reports Error at once.
-    let start = |a: &Arm, mem: Option<f64>, o: &mut Option<Out>| -> Kid {
+    let start = |i: usize, a: &Arm, mem: Option<f64>, o: &mut Option<Out>| -> Option<Kid> {
         match spawn(a, mem) {
             Ok(mut ch) => {
                 // Drain stdout on its own thread, which ends when the arm exits: a large point
                 // would otherwise fill the pipe and block the arm. Keep the last complete line:
                 // the final report, or the latest streamed point of an arm that did not finish.
                 let mut so = std::io::BufReader::new(ch.stdout.take().unwrap());
-                let h = std::thread::spawn(move || {
-                    let (mut last, mut line) = (String::new(), String::new());
+                let (tag, tx) = (a.name.clone(), tx.clone());
+                let out = std::thread::spawn(move || {
+                    let (mut last, mut line) = (None, String::new());
                     while so.read_line(&mut line).is_ok_and(|k| k > 0) {
                         if line.ends_with('\n') {
-                            std::mem::swap(&mut last, &mut line);
+                            // Engines may print lines of their own, as GCG's detectors do.
+                            if let Some(o) = reported(&line, &tag) {
+                                if swap && !o.x.is_empty() {
+                                    let _ = tx.send((i, o.x.clone()));
+                                }
+                                last = Some(o);
+                            }
                         }
                         line.clear();
                     }
                     last
                 });
-                Some((ch, Some(h)))
+                // Write on another thread: an arm may be slow to read a large point. Only the
+                // latest waiting point is written, the best so far.
+                let send = ch.stdin.take().map(|mut si| {
+                    let (send, get) = channel::<Arc<str>>();
+                    std::thread::spawn(move || {
+                        while let Ok(t) = get.recv() {
+                            if writeln!(si, "{}", get.try_iter().last().unwrap_or(t)).is_err() {
+                                break;
+                            }
+                        }
+                    });
+                    send
+                });
+                Some(Kid { ch, out: Some(out), send })
             }
             Err(e) => {
                 eprintln!("{name}: arm {}: {e}", a.name);
@@ -185,24 +239,37 @@ fn race(
     };
     let mut arms = arms.to_vec();
     let mut outs: Vec<Option<Out>> = vec![None; arms.len()];
-    let mut kids: Vec<Kid> = arms.iter().zip(&mut outs).map(|(a, o)| start(a, share, o)).collect();
+    let mut kids: Vec<Option<Kid>> =
+        arms.iter().zip(&mut outs).enumerate().map(|(i, (a, o))| start(i, a, share, o)).collect();
+    // s z and the text of the best point that replayed.
+    let s = if m.max { -1.0 } else { 1.0 };
+    let mut pool: Option<(f64, Arc<str>)> = None;
     let mut again = mem.filter(|_| rerun && share != mem);
     let mut over = false;
     while !over && outs.iter().any(Option::is_none) {
         let left = tau - cleanup - t0.elapsed().as_secs_f64();
-        std::thread::sleep(Duration::from_secs_f64(left.clamp(0.0, 0.02)));
+        let next = rx.recv_timeout(Duration::from_secs_f64(left.clamp(0.0, 0.02)));
+        for (i, x) in next.into_iter().chain(rx.try_iter()) {
+            let better = |z: &f64| pool.as_ref().is_none_or(|p| *z < p.0);
+            let Some(z) = replay(m, &x).map(|z| s * z).filter(better) else { continue };
+            let text: Arc<str> = serde_json::to_string(&x).unwrap().into();
+            for k in kids.iter().enumerate().filter(|&(j, _)| j != i).filter_map(|(_, k)| k.as_ref()) {
+                let _ = k.send.as_ref().map(|t| t.send(text.clone()));
+            }
+            pool = Some((z, text));
+        }
         let secs = t0.elapsed().as_secs_f64();
         let mut proof = false;
         for (i, k) in kids.iter_mut().enumerate() {
-            let Some((ch, h)) = k else { continue };
-            if h.as_ref().is_some_and(|h| h.is_finished()) && ch.try_wait().ok().flatten().is_some() {
-                let t = h.take().unwrap().join().unwrap_or_default();
+            let Some(Kid { ch, out, .. }) = k else { continue };
+            if out.as_ref().is_some_and(|h| h.is_finished()) && ch.try_wait().ok().flatten().is_some() {
+                let last = out.take().unwrap().join().unwrap_or_default();
                 let status = ch.wait();
                 if std::env::var_os("MIP_TRACE").is_some() {
                     let record = format!("{} exit {status:?}", ch.id());
                     eprintln!("{record}");
                 }
-                let o = match (reported(&t, &arms[i].name), status.is_ok_and(|s| s.success())) {
+                let o = match (last, status.is_ok_and(|s| s.success())) {
                     (Some(o), true) => Out { secs, ..o },
                     (o, false) => kept(o, &arms[i].name, St::Error, secs),
                     (None, true) => Out::lost(&arms[i].name, St::Error, secs),
@@ -223,7 +290,11 @@ fn race(
             let mut a = scip().next().unwrap().0.clone();
             a.name += "-mem";
             let mut o = None;
-            kids.push(start(&a, Some(mb), &mut o));
+            let k = start(kids.len(), &a, Some(mb), &mut o);
+            if let (Some(t), Some((_, text))) = (k.as_ref().and_then(|k| k.send.as_ref()), &pool) {
+                let _ = t.send(text.clone());
+            }
+            kids.push(k);
             arms.push(a);
             outs.push(o);
             again = None;
@@ -231,7 +302,7 @@ fn race(
     }
     let secs = t0.elapsed().as_secs_f64();
     for (k, (o, a)) in kids.into_iter().zip(outs.iter_mut().zip(&arms)) {
-        if let Some((mut ch, h)) = k.filter(|_| o.is_none()) {
+        if let Some(Kid { mut ch, out, .. }) = k.filter(|_| o.is_none()) {
             if std::env::var_os("MIP_TRACE").is_some() {
                 let record = format!("{} stop", ch.id());
                 eprintln!("{record}");
@@ -243,13 +314,28 @@ fn race(
                 eprintln!("{record}");
             }
             // The pipe closes with the process, so the reader ends.
-            let t = h.and_then(|h| h.join().ok()).unwrap_or_default();
-            *o = Some(kept(reported(&t, &a.name), &a.name, St::Killed, secs));
+            let last = out.and_then(|h| h.join().ok()).flatten();
+            *o = Some(kept(last, &a.name, St::Killed, secs));
         }
     }
     let (mut v, x) = join(name, m, outs.into_iter().map(Option::unwrap).collect(), secs);
     v.secs = t0.elapsed().as_secs_f64();
+    v.strict = x.as_ref().filter(|_| v.st == St::Optimal && m.linear()).and_then(|x| repair(path, x));
     (v, x)
+}
+
+/// The LP time limit of `repair` in seconds.
+const REPAIR: f64 = 10.0;
+
+/// `mip::strict` of x in a process of its own, so an engine fault costs the answer and not the run.
+fn repair(path: &Path, x: &[f64]) -> Option<mip::Strict> {
+    let mut c = Command::new(std::env::current_exe().ok()?);
+    c.arg("strict").arg(path).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null());
+    let mut ch = c.spawn().ok()?;
+    let sent = writeln!(ch.stdin.take()?, "{}", serde_json::to_string(x).ok()?);
+    let out = ch.wait_with_output().ok()?;
+    sent.ok()?;
+    serde_json::from_slice(&out.stdout).ok()?
 }
 
 /// Arm `name`'s report in line t, if t is one.
@@ -261,7 +347,8 @@ fn reported(t: &str, name: &str) -> Option<Out> {
 /// The race replays the point like any other.
 fn kept(o: Option<Out>, name: &str, st: St, secs: f64) -> Out {
     let lost = Out::lost(name, st, secs);
-    o.filter(|o| o.st == St::Limit && o.zb.is_none()).map_or(lost.clone(), |o| Out { z: o.z, x: o.x, ..lost })
+    let streamed = o.filter(|o| o.st == St::Limit && o.zb.is_none());
+    streamed.map_or(lost.clone(), |o| Out { z: o.z, x: o.x, fed: o.fed, ..lost })
 }
 
 fn parse(path: &Path) -> Result<Model, String> {
@@ -284,11 +371,20 @@ fn main() {
 fn cli(a: &[String]) -> Result<(), String> {
     let (cmd, rest) = a.split_first().ok_or("")?;
     match cmd.as_str() {
-        // Child side of a race: FILE ARM_JSON SECONDS [MB]; prints Out lines, the final report last.
+        // Child side of a race: FILE ARM_JSON [-t SECONDS] [-m MB] [-x 0|1]; prints Out lines, the final
+        // report last, and with -x 1 reads points on standard input, one JSON array per line.
         "arm" => arm(rest),
         "solve" => solve(rest),
         "bench" => bench(rest),
         "summary" => summary(rest),
+        // Child side of `repair`: FILE [-t SECONDS], the point on standard input as a JSON array.
+        "strict" => {
+            let (pos, f) = Flags::parse(rest)?;
+            let m = parse(Path::new(pos.first().ok_or("missing FILE")?))?;
+            let x: Vec<f64> = serde_json::from_reader(std::io::stdin()).map_err(|e| e.to_string())?;
+            println!("{}", serde_json::to_string(&mip::strict(&m, &x, f.num("t", REPAIR)?)).unwrap());
+            Ok(())
+        }
         "features" => features(rest),
         "portfolio" => {
             let (_, f) = Flags::parse(rest)?;
@@ -301,17 +397,15 @@ fn cli(a: &[String]) -> Result<(), String> {
 
 fn arm(rest: &[String]) -> Result<(), String> {
     let t0 = Instant::now();
-    let [path, json, seconds, tail @ ..] = rest else {
-        return Err("expected FILE ARM_JSON SECONDS [MB]".into());
+    let (pos, f) = Flags::parse(rest)?;
+    let [path, json] = &pos[..] else {
+        return Err("expected FILE ARM_JSON [-t SECONDS] [-m MB] [-x 0|1]".into());
     };
-    let mem = match tail {
-        [] => None,
-        [mb] => Some(mb.parse().map_err(|_| "invalid MB")?),
-        _ => return Err("unexpected arm arguments".into()),
-    };
-    let tau: f64 = seconds.parse().map_err(|_| "seconds")?;
+    let Terms { tau, mem, swap, .. } = Terms::parse(&f, 3600.0)?;
     let arm: Arm = serde_json::from_str(json).map_err(|e| e.to_string())?;
     let m = parse(Path::new(path))?;
+    // SCIP branches on indicator rows itself, without a big M.
+    let m = if arm.engine == "scip" { m.fits().map(|()| m)? } else { m.flat()? };
     if std::env::var_os("MIP_TRACE").is_some() {
         let record = format!("{} read {}", std::process::id(), t0.elapsed().as_secs_f64());
         eprintln!("{record}");
@@ -324,6 +418,24 @@ fn arm(rest: &[String]) -> Result<(), String> {
     let put = slot.clone();
     let point: lp::Point =
         Arc::new(move |x: &[f64]| *put.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = Some(x.to_vec()));
+    // Points of other arms wait in `inbox`, the newest replacing an unread one. The reader blocks on
+    // standard input until the race closes it or this process ends, so no one joins it.
+    let inbox: Arc<Mutex<Option<Vec<f64>>>> = Arc::default();
+    let fed = Arc::new(AtomicUsize::new(0));
+    let feed: Option<lp::Feed> = swap.then(|| {
+        let (put, get, fed) = (inbox.clone(), inbox, fed.clone());
+        std::thread::spawn(move || {
+            for x in std::io::stdin().lines().map_while(Result::ok).filter_map(|l| serde_json::from_str(&l).ok()) {
+                *put.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = Some(x);
+            }
+        });
+        Arc::new(move || {
+            let x = get.lock().unwrap_or_else(std::sync::PoisonError::into_inner).take();
+            fed.fetch_add(usize::from(x.is_some()), Ordering::Relaxed);
+            x
+        }) as lp::Feed
+    });
+    let taken = || fed.load(Ordering::Relaxed);
     let done = std::sync::atomic::AtomicBool::new(false);
     let o = std::thread::scope(|s| {
         let w = s.spawn(|| {
@@ -335,18 +447,21 @@ fn arm(rest: &[String]) -> Result<(), String> {
                 let p = slot.lock().unwrap_or_else(std::sync::PoisonError::into_inner).take();
                 if let Some(x) = p {
                     let z = Some(m.obj(&x));
-                    let o = Out { z, x, secs: t0.elapsed().as_secs_f64(), ..Out::lost(&arm.name, St::Limit, 0.0) };
+                    let secs = t0.elapsed().as_secs_f64();
+                    let o = Out { z, x, secs, fed: taken(), ..Out::lost(&arm.name, St::Limit, 0.0) };
                     let _ = writeln!(std::io::stdout().lock(), "{}", serde_json::to_string(&o).unwrap());
                 }
             }
         });
         // An engine panic (a rejected setting) becomes this arm's error, after the writer stops.
-        let o = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| mip::run(&m, &arm, left, mem, Some(point))));
+        let o =
+            std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| mip::run(&m, &arm, left, mem, Some(point), feed)));
         done.store(true, Ordering::Release);
         w.thread().unpark();
         o.map_err(|_| format!("arm {}: the engine panicked", arm.name))?
     })?;
-    println!("{}", serde_json::to_string(&o).unwrap());
+    // On a line of its own, whatever the engine left on the last one.
+    println!("\n{}", serde_json::to_string(&Out { fed: taken(), ..o }).unwrap());
     Ok(())
 }
 
@@ -361,8 +476,7 @@ fn solve(rest: &[String]) -> Result<(), String> {
     let m = parse(path)?;
     let (rule, arms) = choose(&rules, &m, f.num("k", cores())?);
     let name = stem(&path.to_string_lossy());
-    let mem = Some(f.num::<f64>("m", 0.0)?).filter(|&v| v > 0.0);
-    let (mut v, x) = race(path, &name, &m, &arms, f.cap(3600.0)?, mem, rerun(&f)?, t0);
+    let (mut v, x) = race(path, &name, &m, &arms, Terms::parse(&f, 3600.0)?, t0);
     v.rule = Some(rule);
     println!("{}", serde_json::to_string_pretty(&v).unwrap());
     // An unbounded verdict's point is only a feasibility witness, not a solution.
@@ -445,6 +559,13 @@ fn report(rows: &[Verdict], r: &HashMap<String, Ref>, tau: f64) {
     wins.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(b.0)));
     println!("{}", serde_json::to_string(&tally(&g, tau)).unwrap());
     println!("proofs by arm: {wins:?}");
+    let held: Vec<(&Verdict, mip::Strict)> = rows.iter().filter_map(|v| v.strict.map(|s| (v, s))).collect();
+    println!("optima held to 1e-9: {}", held.len());
+    for (v, s) in &held {
+        if !matches!((v.z, s), (Some(z), mip::Strict::At(e)) if mip::gap(z, *e) <= mip::GAP) {
+            println!("TOLERANCE {} z={:?} strict={s:?}", v.name, v.z);
+        }
+    }
     let short: Vec<&str> =
         rows.iter().filter(|v| v.arms.iter().any(|a| a.stop == "memory")).map(|v| v.name.as_str()).collect();
     println!("memory limit stopped an arm on {} instances: {short:?}", short.len());
@@ -466,12 +587,10 @@ fn bench(rest: &[String]) -> Result<(), String> {
     let dir = PathBuf::from(pos.first().ok_or("missing DIR")?);
     let r = solu(&read(f.get("s").ok_or("missing -s")?)?);
     let out = PathBuf::from(f.get("o").ok_or("missing -o")?);
-    let (c, tau) = (f.num("c", cores())?, f.cap(7200.0)?);
+    let (c, how) = (f.num("c", cores())?, Terms::parse(&f, 7200.0)?);
+    let tau = how.tau;
     let rules = rules(&f)?;
     let k = f.num("k", c.min(4))?;
-    let mem = f.num::<f64>("m", 0.0)?;
-    let mem = (mem > 0.0).then_some(mem);
-    let again = rerun(&f)?;
     let names: Vec<String> = match f.get("l") {
         Some(l) => read(l)?.lines().filter(|l| !l.trim().is_empty()).map(stem).collect(),
         None => {
@@ -489,7 +608,7 @@ fn bench(rest: &[String]) -> Result<(), String> {
     let done: HashSet<String> = load(&out)?.into_iter().map(|v| v.name).collect();
     let todo: Vec<String> = names.into_iter().filter(|n| !done.contains(n)).collect();
     let w = (c / k.max(1)).max(1);
-    eprintln!("{} to run, {} done; up to {k} arms each, {w} at a time, {tau} s", todo.len(), done.len());
+    eprintln!("{} to run, {} done; {k} cores each, {w} at a time, {tau} s", todo.len(), done.len());
     let file = Arc::new(Mutex::new(
         std::fs::OpenOptions::new().create(true).append(true).open(&out).map_err(|e| e.to_string())?,
     ));
@@ -506,7 +625,7 @@ fn bench(rest: &[String]) -> Result<(), String> {
                     let (v, _) = match parse(&path) {
                         Ok(m) => {
                             let (rule, arms) = choose(&rules, &m, k);
-                            let (mut v, x) = race(&path, name, &m, &arms, tau, mem, again, t0);
+                            let (mut v, x) = race(&path, name, &m, &arms, how, t0);
                             v.rule = Some(rule);
                             (v, x)
                         }
@@ -523,6 +642,7 @@ fn bench(rest: &[String]) -> Result<(), String> {
                                     secs: t0.elapsed().as_secs_f64(),
                                     winner: None,
                                     rule: None,
+                                    strict: None,
                                     arms: vec![],
                                 },
                                 None,
@@ -560,13 +680,13 @@ fn unreadable() {
     assert!(verdicts(&b"{\n"[..]).is_err());
 }
 
-/// The rerun switch takes only zero or one.
+/// A switch takes only zero or one.
 #[test]
-fn rerun_flag() {
-    let f = |v: &str| Flags::parse(&["-r".into(), v.into()]).map(|(_, f)| rerun(&f)).unwrap();
+fn switches() {
+    let f = |v: &str| Flags::parse(&["-r".into(), v.into()]).map(|(_, f)| switch(&f, "r")).unwrap();
     assert_eq!((f("0"), f("1")), (Ok(false), Ok(true)));
     assert!(f("yes").is_err());
-    assert_eq!(rerun(&Flags::parse(&[]).unwrap().1), Ok(true));
+    assert_eq!(switch(&Flags::parse(&[]).unwrap().1, "x"), Ok(true));
 }
 
 /// An unfinished arm keeps its streamed point only.

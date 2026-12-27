@@ -34,8 +34,8 @@ const CLOSE: f64 = 1e-9;
 pub const FEAS: f64 = 1e-6;
 
 /// The largest violation by x of m: a bound or row side b missed by v counts v / max(1, |b|), and
-/// integrality counts absolutely. An absolute test rejected a point SCIP reported on mas76: a side
-/// of 157344.61 missed by 1.0e-6.
+/// integrality counts absolutely; a row whose indicator fails at x counts nothing. An absolute test
+/// rejected a point SCIP reported on mas76: a side of 157344.61 missed by 1.0e-6.
 pub fn viol(m: &Model, x: &[f64]) -> f64 {
     let d = |b: f64, e: f64| if b.is_finite() { e / b.abs().max(1.0) } else { 0.0 };
     let miss = |lo: f64, v: f64, hi: f64| d(lo, lo - v).max(d(hi, v - hi));
@@ -43,12 +43,60 @@ pub fn viol(m: &Model, x: &[f64]) -> f64 {
         let r = if m.int[j] { (x[j] - x[j].round()).abs() } else { 0.0 };
         r.max(miss(m.l[j], x[j], m.u[j]))
     });
-    let ax = m.ax(x);
-    let row = (0..m.m()).map(|i| if ax[i].is_finite() { miss(m.lo[i], ax[i], m.hi[i]) } else { f64::INFINITY });
+    let (ax, off) = (m.ax(x), m.off(x));
+    let row = (0..m.m())
+        .filter(|i| !off.contains(i))
+        .map(|i| if ax[i].is_finite() { miss(m.lo[i], ax[i], m.hi[i]) } else { f64::INFINITY });
     col.chain(row).fold(0.0, |a, b| if b > a { b } else { a })
 }
 
+/// The objective of x on m when x replays: one finite value per column, violating m by at most FEAS.
+pub fn replay(m: &Model, x: &[f64]) -> Option<f64> {
+    let valid = x.len() == m.n() && x.iter().all(|v| v.is_finite());
+    valid.then(|| m.obj(x)).filter(|z| z.is_finite() && viol(m, x) <= FEAS)
+}
+
+/// What is left of a point once it is held to STRICT: its objective, or nothing.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Strict {
+    At(f64),
+    Infeasible,
+}
+
+/// Row and bound tolerance of `strict`.
+const STRICT: f64 = 1e-9;
+
+/// The best objective at x's integer columns, rounded: the continuous columns are solved again by
+/// HiGHS at tolerance STRICT in `time` seconds. This is the repair step of exact SCIP (Eifler and
+/// Gleixner, arXiv:2101.09141, section 3) with a floating-point LP in place of the exact one. A point
+/// that only FEAS allows, such as a big-M column at 1e-7, moves or becomes infeasible. None when m is
+/// not linear or the LP did not finish.
+pub fn strict(m: &Model, x: &[f64], time: f64) -> Option<Strict> {
+    if !m.linear() || x.len() != m.n() {
+        return None;
+    }
+    let mut f = Model { feastol: Some(STRICT), when: vec![], ..m.clone() };
+    for i in m.off(x) {
+        (f.lo[i], f.hi[i]) = (f64::NEG_INFINITY, f64::INFINITY);
+    }
+    for j in (0..m.n()).filter(|&j| m.int[j]) {
+        let v = x[j].round();
+        if v < m.l[j] || v > m.u[j] {
+            return Some(Strict::Infeasible);
+        }
+        (f.l[j], f.u[j], f.int[j]) = (v, v, false);
+    }
+    let r = f.run(Backend::Highs, &Options { time, ..Options::default() });
+    match r.sol.st {
+        Status::Optimal => Some(Strict::At(r.sol.obj)),
+        Status::Infeasible => Some(Strict::Infeasible),
+        _ => None,
+    }
+}
+
 /// An engine with settings by the solver's own names: `highs` and `scip` (see `lp::Options::set`),
+/// `dw` (Dantzig–Wolfe decomposition by GCG, `lp::Model::dw`; ends at once on a model without blocks),
 /// `cpsat` (CP-SAT parameters, cpsat.rs), `sat` (no settings, sat.rs) and `jump` (`seed`, jump.rs).
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Arm {
@@ -64,9 +112,20 @@ impl Arm {
         Arm { name: name.to_string(), engine: engine.to_string(), set }
     }
 
+    /// The threads the arm runs: `threads` of HiGHS and Benders, `num_workers` of CP-SAT, else 1.
+    pub fn cores(&self) -> usize {
+        let key = if matches!(self.engine.as_str(), "highs" | "benders") { "threads" } else { "num_workers" };
+        self.set.iter().rev().find(|(k, _)| k == key).and_then(|(_, v)| v.parse().ok()).unwrap_or(1).max(1)
+    }
+
+    /// Whether the engine takes points of other arms while it runs.
+    pub fn takes(&self) -> bool {
+        matches!(self.engine.as_str(), "highs" | "scip" | "benders" | "jump")
+    }
+
     pub fn check(&self) -> Result<(), String> {
         match self.engine.as_str() {
-            "highs" | "scip" | "cpsat" => Ok(()),
+            "highs" | "scip" | "dw" | "benders" | "cpsat" => Ok(()),
             "sat" if self.set.is_empty() => Ok(()),
             "sat" => Err(format!("arm {}: the sat engine takes no settings", self.name)),
             "jump" if self.set.iter().all(|(k, _)| k == "seed") => Ok(()),
@@ -159,6 +218,13 @@ pub struct Out {
     /// by `join` with `recedes`.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub ray: Vec<f64>,
+    /// Points of other arms the engine took from the race.
+    #[serde(default, skip_serializing_if = "none")]
+    pub fed: usize,
+}
+
+fn none(k: &usize) -> bool {
+    *k == 0
 }
 
 impl Out {
@@ -173,28 +239,39 @@ impl Out {
             x: vec![],
             stop: String::new(),
             ray: vec![],
+            fed: 0,
         }
     }
 }
 
-/// Solve m with arm a for tau seconds at gap CLOSE; `mem` caps SCIP's memory in MB, and a HiGHS or
-/// SCIP arm passes each improving point to `point` as it finds it. A `cpsat` arm runs in Python
-/// instead, through `cpsat`.
-pub fn run(m: &Model, a: &Arm, tau: f64, mem: Option<f64>, point: Option<lp::Point>) -> Result<Out, String> {
+/// Solve m, in `Model::flat` form unless the engine is SCIP, with arm a for tau seconds at gap CLOSE; `mem` caps SCIP's memory
+/// in MB, and a HiGHS, SCIP or `jump` arm passes each improving point to `point` as it finds it and
+/// asks `feed` for points found elsewhere. A `cpsat` arm runs in Python instead, through `cpsat`.
+pub fn run(
+    m: &Model,
+    a: &Arm,
+    tau: f64,
+    mem: Option<f64>,
+    point: Option<lp::Point>,
+    feed: Option<lp::Feed>,
+) -> Result<Out, String> {
     a.check()?;
     let b = match a.engine.as_str() {
         "highs" => Backend::Highs,
         "scip" => Backend::Scip,
+        "dw" => Backend::Dw,
+        "benders" => Backend::Benders,
         "sat" => return sat::solve(m, &a.name, tau),
-        "jump" => return jump::solve(m, &a.name, &a.set, tau),
+        "jump" => return jump::solve(m, &a.name, &a.set, tau, point, feed),
         _ => return Err(format!("arm {}: a cpsat arm runs through mip::cpsat", a.name)),
     };
     let mut set = a.set.clone();
-    if let (Backend::Scip, Some(mb)) = (b, mem) {
+    if let (Backend::Scip | Backend::Dw | Backend::Benders, Some(mb)) = (b, mem) {
         set.push(("limits/memory".to_string(), mb.to_string()));
     }
     let t0 = std::time::Instant::now();
-    let r = m.run(b, &Options { time: tau, gap: CLOSE, absolute: Some(0.0), set: &set, point, ..Options::default() });
+    let r =
+        m.run(b, &Options { time: tau, gap: CLOSE, absolute: Some(0.0), set: &set, point, feed, ..Options::default() });
     if std::env::var_os("MIP_TRACE").is_some() {
         let record = format!(
             "{} result {} {:?} {} {} {:?}",
@@ -228,6 +305,7 @@ pub fn run(m: &Model, a: &Arm, tau: f64, mem: Option<f64>, point: Option<lp::Poi
         x: if r.feasible { r.sol.x } else { vec![] },
         stop: r.stop.to_string(),
         ray: vec![],
+        fed: 0,
     })
 }
 
@@ -265,7 +343,7 @@ fn no_optimum(
     if let Some(x) = x {
         o.z = Some(m.obj(&x));
         o.x = x;
-        let linear = m.qc.is_empty() && m.qa.is_empty();
+        let linear = m.linear() && m.when.is_empty();
         o.ray = if linear { cone(m, left()).unwrap_or_default() } else { vec![] };
         o.st = if o.ray.is_empty() { St::Limit } else { St::Unbounded };
     }
@@ -303,10 +381,10 @@ const RAY: f64 = 1e-9;
 /// Scaled to max|d| = 1: a component may cross a finite bound by RAY; a row activity a_i'd may
 /// cross 0 on a finite side by RAY · sum_j |a_ij d_j|, so a row of tiny coefficients gets no
 /// absolute slack; and s c'd < -FEAS · max(1, max|c|). This is a floating-point check, not an
-/// exact rational one. Models with a quadratic objective or rows are refused.
+/// exact rational one. Models with a quadratic objective, quadratic rows or indicators are refused.
 pub fn recedes(m: &Model, d: &[f64]) -> bool {
     let top = d.iter().fold(0.0, |a: f64, v| a.max(v.abs()));
-    if d.len() != m.n() || !top.is_finite() || top == 0.0 || !m.qc.is_empty() || !m.qa.is_empty() {
+    if d.len() != m.n() || !top.is_finite() || top == 0.0 || !m.linear() || !m.when.is_empty() {
         return false;
     }
     let d: Vec<f64> = d.iter().map(|v| v / top).collect();
@@ -340,6 +418,9 @@ pub struct Verdict {
     /// The portfolio rule that chose the arms.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub rule: Option<String>,
+    /// With `Optimal`: `strict` of the best point, run after the clock stops.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub strict: Option<Strict>,
     pub arms: Vec<Out>,
 }
 
@@ -378,12 +459,10 @@ pub fn join(name: &str, m: &Model, mut outs: Vec<Out>, secs: f64) -> (Verdict, O
         if o.x.is_empty() && o.z.is_none() && o.st != St::Optimal {
             continue;
         }
-        let valid = o.x.len() == m.n() && o.x.iter().all(|v| v.is_finite());
-        let z = if valid { m.obj(&o.x) } else { f64::NAN };
-        let feasible = valid && viol(m, &o.x) <= FEAS;
-        if !z.is_finite() || o.z.is_none_or(|r| !r.is_finite() || (r - z).abs() > FEAS * z.abs().max(1.0)) || !feasible
-        {
-            if valid && std::env::var_os("MIP_TRACE").is_some() {
+        let at = replay(m, &o.x);
+        let Some(z) = at.filter(|z| o.z.is_some_and(|r| (r - z).abs() <= FEAS * z.abs().max(1.0))) else {
+            if o.x.len() == m.n() && std::env::var_os("MIP_TRACE").is_some() {
+                let z = m.obj(&o.x);
                 let pid = std::process::id();
                 let tag = &o.arm;
                 for (j, &v) in o.x.iter().enumerate() {
@@ -397,7 +476,8 @@ pub fn join(name: &str, m: &Model, mut outs: Vec<Out>, secs: f64) -> (Verdict, O
                         break;
                     }
                 }
-                for (i, v) in m.ax(&o.x).into_iter().enumerate() {
+                let off = m.off(&o.x);
+                for (i, v) in m.ax(&o.x).into_iter().enumerate().filter(|(i, _)| !off.contains(i)) {
                     let d = (m.lo[i] - v).max(v - m.hi[i]);
                     if d > FEAS * (if v < m.lo[i] { m.lo[i] } else { m.hi[i] }).abs().max(1.0) {
                         let record = format!("{pid} reject {tag} row {i} {v} {} {} {d} {z}", m.lo[i], m.hi[i]);
@@ -407,11 +487,11 @@ pub fn join(name: &str, m: &Model, mut outs: Vec<Out>, secs: f64) -> (Verdict, O
                 }
             }
             // A feasible vector can refute a competing proof even when its reported cost is wrong.
-            conflict |= proof || feasible;
+            conflict |= proof || at.is_some();
             o.st = St::Conflict;
             o.x.clear();
             continue;
-        }
+        };
         if std::env::var_os("MIP_TRACE").is_some() {
             let record = format!("{} replay {} {z}", std::process::id(), o.arm);
             eprintln!("{record}");
@@ -449,7 +529,19 @@ pub fn join(name: &str, m: &Model, mut outs: Vec<Out>, secs: f64) -> (Verdict, O
         } else {
             (St::Limit, None)
         };
-    let v = Verdict { name: name.to_string(), max: m.max, st, z, zb, gap: g, secs, winner, rule: None, arms: outs };
+    let v = Verdict {
+        name: name.to_string(),
+        max: m.max,
+        st,
+        z,
+        zb,
+        gap: g,
+        secs,
+        winner,
+        rule: None,
+        strict: None,
+        arms: outs,
+    };
     (v, best.map(|b| b.1))
 }
 

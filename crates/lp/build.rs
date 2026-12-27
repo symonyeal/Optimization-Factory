@@ -9,6 +9,8 @@ fn main() {
     // Dependents (examples) read this as DEP_FACTORY_LP_SCIP_LIBDIR, to give their binaries an rpath.
     if let Ok(lib) = env::var("DEP_SCIP_LIBDIR") {
         println!("cargo:scip_libdir={lib}");
+        // GCG, the Dantzig–Wolfe solver of the same bundle (dw.rs).
+        println!("cargo:rustc-link-lib=dylib={}", if t.contains("windows") { "libgcg" } else { "gcg" });
     }
     if t.contains("windows") {
         copy_scip_dlls();

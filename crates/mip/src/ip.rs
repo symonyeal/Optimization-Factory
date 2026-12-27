@@ -126,6 +126,7 @@ pub fn ip(m: &Model) -> Result<Ip, String> {
     if !m.qc.is_empty() || !m.qa.is_empty() {
         return Err("quadratic terms".into());
     }
+    assert!(m.when.is_empty(), "the integer form takes the flat form of indicator rows");
     let n = m.n();
     let (mut tl, mut tu) = (m.l.clone(), m.u.clone());
     tighten(m, &mut tl, &mut tu);

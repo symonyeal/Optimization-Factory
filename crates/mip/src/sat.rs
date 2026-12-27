@@ -107,15 +107,6 @@ pub fn solve(m: &Model, name: &str, tau: f64) -> Result<Out, String> {
     let _ = timer.join();
     let st = st?;
     let z = best.as_ref().map(|x| m.obj(x));
-    Ok(Out {
-        arm: name.to_string(),
-        st,
-        z,
-        zb: if st == St::Optimal { z } else { None },
-        nodes: None,
-        secs: t0.elapsed().as_secs_f64(),
-        x: best.unwrap_or_default(),
-        stop: String::new(),
-        ray: vec![],
-    })
+    let zb = if st == St::Optimal { z } else { None };
+    Ok(Out { z, zb, x: best.unwrap_or_default(), ..Out::lost(name, st, t0.elapsed().as_secs_f64()) })
 }

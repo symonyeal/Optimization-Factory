@@ -1,4 +1,4 @@
-//! AMPL `.nl` files in text form (D. M. Gay, "Writing .nl Files", 2005). A file is read whole or
+//! AMPL `.nl` files, read in text and binary form and written as text (D. M. Gay, "Writing .nl Files", 2005). A file is read whole or
 //! refused: logical rows, complementarity, imported functions, a second objective and an operator without
 //! a form in `Op` (arcsine, arctangent, floor, if-then-else) are errors, never a silent change of the model.
 //! Starting points, dual values and suffixes are skipped.
@@ -15,47 +15,153 @@ use crate::{INF, Model, Op};
 const WIDE: usize = 10_000_000;
 
 impl Model {
-    /// Read a text `.nl` file.
+    /// Read an `.nl` file.
     pub fn nl(path: &str) -> Result<Model, String> {
         let b = std::fs::read(path).map_err(|e| e.to_string())?;
-        if b.first() == Some(&b'b') {
-            return Err("a binary .nl file; only the text form is read".into());
-        }
-        let mut r = Reader {
-            text: std::str::from_utf8(&b).map_err(|e| e.to_string())?.lines(),
-            line: 0,
-            m: Model::new(false),
-            var: vec![],
-            shared: vec![],
-        };
-        r.file().map_err(|e| format!("line {}: {e}", r.line))?;
+        let mut r = Reader { x: Items { b, at: 0, bin: false }, m: Model::new(false), var: vec![], shared: vec![] };
+        r.file().map_err(|e| format!("{}: {e}", r.x.place()))?;
         Ok(r.m)
     }
 }
 
 /// The file so far. `var` holds the step of each column once an expression has used it, and `shared` the
 /// steps of the file's defined variables.
-struct Reader<'a> {
-    text: std::str::Lines<'a>,
-    line: usize,
+struct Reader {
+    x: Items,
     m: Model,
     var: Vec<Option<usize>>,
     shared: Vec<Option<usize>>,
 }
 
-/// Header counts by their place in the file's lines.
-fn counts(l: &str) -> Result<Vec<usize>, String> {
-    l.split_whitespace().map(|t| t.parse().map_err(|_| format!("{t} is not a count"))).collect()
+/// The items of a file. Both forms start with ten lines of text and then hold the same items in the same order:
+/// tags of one character, whole numbers and real numbers. The binary form (`bin`) writes the numbers in 4 and
+/// 8 bytes, low byte first, and has no lines.
+struct Items {
+    b: Vec<u8>,
+    at: usize,
+    bin: bool,
 }
 
-fn num(t: Option<&str>) -> Result<f64, String> {
-    let t = t.ok_or("a number is missing")?;
-    t.parse().ok().filter(|v: &f64| v.is_finite()).ok_or_else(|| format!("{t} is not a finite number"))
-}
+impl Items {
+    fn place(&self) -> String {
+        if self.bin {
+            format!("byte {}", self.at)
+        } else {
+            format!("line {}", 1 + self.b[..self.at].iter().filter(|&&c| c == b'\n').count())
+        }
+    }
 
-fn index(t: Option<&str>, n: usize) -> Result<usize, String> {
-    let t = t.ok_or("an index is missing")?;
-    t.parse().ok().filter(|&j| j < n).ok_or_else(|| format!("{t} is not an index below {n}"))
+    fn blanks(&mut self) {
+        while matches!(self.b.get(self.at), Some(b' ' | b'\t' | b'\r')) {
+            self.at += 1;
+        }
+    }
+
+    /// Past the end of this line of text.
+    fn end(&mut self) {
+        let k = self.b[self.at..].iter().position(|&c| c == b'\n');
+        self.at = k.map_or(self.b.len(), |k| self.at + k + 1);
+    }
+
+    /// To the first item of the next line that has one, `#` starting a comment.
+    fn line(&mut self) {
+        if self.bin {
+            return;
+        }
+        if self.at > 0 && self.b[self.at - 1] != b'\n' {
+            self.end();
+        }
+        self.blanks();
+        while matches!(self.b.get(self.at), Some(b'\n' | b'#')) {
+            self.end();
+            self.blanks();
+        }
+    }
+
+    fn take(&mut self, k: usize) -> Result<&[u8], String> {
+        let from = self.at;
+        self.at = from.checked_add(k).filter(|&e| e <= self.b.len()).ok_or("the file is cut short")?;
+        Ok(&self.b[from..self.at])
+    }
+
+    /// The tag that starts a line, None at the end of the file.
+    fn tag(&mut self) -> Option<char> {
+        self.line();
+        self.take(1).ok().map(|c| c[0] as char)
+    }
+
+    /// The next word on this line of text.
+    fn word(&mut self) -> Result<String, String> {
+        self.blanks();
+        let k = self.b[self.at..].iter().position(|c| c.is_ascii_whitespace() || *c == b'#');
+        let w = self.take(k.unwrap_or(self.b.len() - self.at).max(usize::from(k.is_none())))?;
+        if w.is_empty() { Err("a number is missing".into()) } else { Ok(String::from_utf8_lossy(w).into_owned()) }
+    }
+
+    fn num(&mut self) -> Result<f64, String> {
+        let (v, t) = if self.bin {
+            let v = f64::from_le_bytes(self.take(8)?.try_into().unwrap());
+            (Some(v), v.to_string())
+        } else {
+            let t = self.word()?;
+            (t.parse().ok(), t)
+        };
+        v.filter(|v| v.is_finite()).ok_or_else(|| format!("{t} is not a finite number"))
+    }
+
+    /// A whole number of k bytes in the binary form.
+    fn whole(&mut self, k: usize) -> Result<f64, String> {
+        if !self.bin {
+            return self.num();
+        }
+        let b = self.take(k)?;
+        Ok(if k == 2 {
+            i16::from_le_bytes([b[0], b[1]]).into()
+        } else {
+            i32::from_le_bytes([b[0], b[1], b[2], b[3]]).into()
+        })
+    }
+
+    /// A whole number below n.
+    fn int(&mut self, n: usize) -> Result<usize, String> {
+        let t = if self.bin { self.whole(4)?.to_string() } else { self.word()? };
+        t.parse().ok().filter(|&j| j < n).ok_or_else(|| format!("{t} is not an index below {n}"))
+    }
+
+    fn count(&mut self) -> Result<usize, String> {
+        self.int(usize::MAX)
+    }
+
+    /// Past k lines, in the binary form k items of w bytes.
+    fn skip(&mut self, k: usize, w: usize) -> Result<(), String> {
+        if self.bin {
+            return self.take(k.saturating_mul(w)).map(|_| ());
+        }
+        (0..k).try_for_each(|_| self.tag().map(|_| ()).ok_or_else(|| "the file is cut short".into()))
+    }
+
+    /// The name of a suffix.
+    fn name(&mut self) -> Result<String, String> {
+        if self.bin {
+            let k = self.count()?;
+            return self.take(k).map(|w| String::from_utf8_lossy(w).into_owned());
+        }
+        self.word()
+    }
+
+    /// The counts on a line of the header.
+    fn counts(&mut self) -> Result<Vec<usize>, String> {
+        self.line();
+        let mut c = vec![self.count()?];
+        loop {
+            self.blanks();
+            if matches!(self.b.get(self.at), None | Some(b'\n' | b'#')) {
+                c.resize(c.len().max(6), 0);
+                return Ok(c);
+            }
+            c.push(self.count()?);
+        }
+    }
 }
 
 /// A bound or side, infinite from magnitude 1e20 on, as in MPS files.
@@ -63,26 +169,20 @@ fn open(v: f64) -> f64 {
     if v.abs() >= 1e20 { v.signum() * INF } else { v }
 }
 
-impl<'a> Reader<'a> {
-    /// The next line without its comment, None at the end of the file.
-    fn next(&mut self) -> Option<&'a str> {
-        self.line += 1;
-        self.text.next().map(|l| l.split('#').next().unwrap().trim())
-    }
-
-    fn need(&mut self) -> Result<&'a str, String> {
-        self.next().ok_or_else(|| "the file is cut short".into())
-    }
-
+impl Reader {
     fn file(&mut self) -> Result<(), String> {
-        if !self.need()?.starts_with('g') {
-            return Err("not a text .nl file".into());
-        }
-        let mut h = Vec::new();
-        for _ in 0..9 {
-            let mut c = counts(self.need()?)?;
-            c.resize(c.len().max(6), 0);
-            h.push(c);
+        let bin = match self.x.tag() {
+            Some('g') => false,
+            Some('b') => true,
+            _ => return Err("not an .nl file".into()),
+        };
+        let h = (0..9).map(|_| self.x.counts()).collect::<Result<Vec<_>, _>>()?;
+        if bin {
+            self.x.end();
+            self.x.bin = true;
+            if h[4][2] > 1 {
+                return Err("a binary file with the high byte first".into());
+            }
         }
         let (n, m, sum) = (h[0][0], h[0][1], h[8].iter().sum());
         for (bad, what) in
@@ -108,23 +208,23 @@ impl<'a> Reader<'a> {
         (self.var, self.shared) = (vec![None; n], vec![None; sum]);
         let (mut lin, mut root, mut side) = (vec![vec![]; m], vec![None; m], None);
         let (mut cost, mut bounds) = (None, false);
-        while let Some(l) = self.next() {
-            let Some(tag) = l.chars().next() else { continue };
-            let mut t = l[tag.len_utf8()..].split_whitespace();
+        // Coefficients announced and not yet read; without them a file cut between two segments would pass.
+        let mut left = [h[6][0], h[6][1]];
+        while let Some(tag) = self.x.tag() {
             match tag {
                 'C' => {
-                    let i = index(t.next(), m)?;
+                    let i = self.x.int(m)?;
                     root[i] = Some(self.expr()?);
                 }
                 'O' => {
-                    index(t.next(), 1)?;
-                    self.m.max = index(t.next(), 2)? == 1;
+                    self.x.int(1)?;
+                    self.m.max = self.x.int(2)? == 1;
                     cost = Some(self.expr()?);
                 }
                 'V' => {
-                    let i =
-                        index(t.next(), n + sum)?.checked_sub(n).ok_or("a defined variable takes a column's place")?;
-                    let k = index(t.next(), usize::MAX)?;
+                    let i = self.x.int(n + sum)?.checked_sub(n).ok_or("a defined variable takes a column's place")?;
+                    let k = self.x.count()?;
+                    self.x.count()?;
                     let mut a = Vec::new();
                     for (j, v) in self.terms(k)? {
                         a.push((self.col(j), v));
@@ -133,12 +233,16 @@ impl<'a> Reader<'a> {
                     self.shared[i] = Some(self.m.op(Op::Sum(0.0, a)));
                 }
                 'J' => {
-                    let i = index(t.next(), m)?;
-                    lin[i] = self.terms(index(t.next(), usize::MAX)?)?;
+                    let i = self.x.int(m)?;
+                    let k = self.x.count()?;
+                    left[0] = left[0].checked_sub(k).ok_or("more coefficients than the header says")?;
+                    lin[i] = self.terms(k)?;
                 }
                 'G' => {
-                    index(t.next(), 1)?;
-                    for (j, v) in self.terms(index(t.next(), usize::MAX)?)? {
+                    self.x.int(1)?;
+                    let k = self.x.count()?;
+                    left[1] = left[1].checked_sub(k).ok_or("more coefficients than the header says")?;
+                    for (j, v) in self.terms(k)? {
                         self.m.c[j] += v;
                     }
                 }
@@ -149,16 +253,22 @@ impl<'a> Reader<'a> {
                         (self.m.l[j], self.m.u[j]) = self.range()?;
                     }
                 }
-                'x' | 'd' | 'k' | 'K' | 'S' => {
-                    // `S` names its suffix kind before the count, and the suffix after it. Suffixes are hints, except
-                    // those that hold special ordered sets (sosno, sosref).
-                    let k = if tag == 'S' { t.nth(1) } else { t.next() };
-                    if tag == 'S' && t.next().is_some_and(|s| s.starts_with("sos")) {
+                'x' | 'd' => {
+                    let k = self.x.count()?;
+                    self.x.skip(k, 12)?;
+                }
+                'k' | 'K' => {
+                    let k = self.x.count()?;
+                    self.x.skip(k, 4)?;
+                }
+                // Suffixes are hints, except those that hold special ordered sets (sosno, sosref). Bit 4 of the
+                // kind marks real values.
+                'S' => {
+                    let (kind, k) = (self.x.count()?, self.x.count()?);
+                    if self.x.name()?.starts_with("sos") {
                         return Err("special ordered sets".into());
                     }
-                    for _ in 0..index(k, usize::MAX)? {
-                        self.need()?;
-                    }
+                    self.x.skip(k, if kind & 4 > 0 { 12 } else { 8 })?;
                 }
                 'F' => return Err("imported functions".into()),
                 'L' => return Err("logical rows".into()),
@@ -167,6 +277,9 @@ impl<'a> Reader<'a> {
         }
         if n > 0 && !bounds || m > 0 && side.is_none() {
             return Err("the bounds of the columns or rows are missing".into());
+        }
+        if left != [0, 0] {
+            return Err("fewer coefficients than the header says".into());
         }
         for ((t, e), (lo, hi)) in lin.into_iter().zip(root).zip(side.unwrap_or_default()) {
             match e {
@@ -180,31 +293,31 @@ impl<'a> Reader<'a> {
         Ok(())
     }
 
-    /// k lines `column value`.
+    /// k pairs of a column and its value.
     fn terms(&mut self, k: usize) -> Result<Vec<(usize, f64)>, String> {
         let n = self.m.n();
         (0..k)
             .map(|_| {
-                let mut t = self.need()?.split_whitespace();
-                Ok((index(t.next(), n)?, num(t.next())?))
+                self.x.line();
+                Ok((self.x.int(n)?, self.x.num()?))
             })
             .collect()
     }
 
-    /// A line of the `r` or `b` segment.
+    /// An item of the `r` or `b` segment.
     fn range(&mut self) -> Result<(f64, f64), String> {
-        let mut t = self.need()?.split_whitespace();
-        let (k, mut v) = (t.next().unwrap_or(""), || num(t.next()).map(open));
+        let k = self.x.tag().ok_or("the file is cut short")?;
+        let mut v = || self.x.num().map(open);
         Ok(match k {
-            "0" => (v()?, v()?),
-            "1" => (-INF, v()?),
-            "2" => (v()?, INF),
-            "3" => (-INF, INF),
-            "4" => {
+            '0' => (v()?, v()?),
+            '1' => (-INF, v()?),
+            '2' => (v()?, INF),
+            '3' => (-INF, INF),
+            '4' => {
                 let b = v()?;
                 (b, b)
             }
-            "5" => return Err("a complementarity row".into()),
+            '5' => return Err("a complementarity row".into()),
             _ => return Err(format!("unknown bound type {k}")),
         })
     }
@@ -214,32 +327,38 @@ impl<'a> Reader<'a> {
         *self.var[j].get_or_insert_with(|| self.m.op(Op::Var(j)))
     }
 
-    /// An expression in prefix form, one operator or operand a line; the operators still open wait on a
-    /// stack, so a deep expression needs no recursion. OUTPUT its step.
+    /// An expression in prefix form; the operators still open wait on a stack, so a deep expression needs no
+    /// recursion. OUTPUT its step.
     fn expr(&mut self) -> Result<usize, String> {
         let mut open: Vec<(usize, usize, Vec<usize>)> = Vec::new();
         loop {
-            let l = self.need()?;
-            let (tag, t) = l.split_at_checked(1).ok_or("an operator is missing")?;
+            let tag = self.x.tag().ok_or("the file is cut short")?;
             let n = self.m.n();
             let mut e = match tag {
-                "n" | "s" | "l" => {
-                    let v = num(Some(t))?;
+                'n' | 's' | 'l' => {
+                    let v = match tag {
+                        'n' => self.x.num()?,
+                        's' => self.x.whole(2)?,
+                        _ => self.x.whole(4)?,
+                    };
                     self.m.op(Op::Num(v))
                 }
-                "v" => {
-                    let j = index(Some(t), n + self.shared.len())?;
+                'v' => {
+                    let j = self.x.int(n + self.shared.len())?;
                     if j < n {
                         self.col(j)
                     } else {
                         self.shared[j - n].ok_or("a defined variable before its definition")?
                     }
                 }
-                "o" => {
-                    let code = index(Some(t), usize::MAX)?;
+                'o' => {
+                    let code = self.x.count()?;
                     let k = match code {
                         0..=3 | 5 | 76 | 78 => 2,
-                        11 | 12 | 54 => index(Some(self.need()?), usize::MAX)?,
+                        11 | 12 | 54 => {
+                            self.x.line();
+                            self.x.count()?
+                        }
                         _ => 1,
                     };
                     if k == 0 {
@@ -248,7 +367,7 @@ impl<'a> Reader<'a> {
                     open.push((code, k, Vec::new()));
                     continue;
                 }
-                _ => return Err(format!("unknown operand {l}")),
+                _ => return Err(format!("unknown operand {tag}")),
             };
             loop {
                 let Some(f) = open.last_mut() else { return Ok(e) };
@@ -564,13 +683,13 @@ mod tests {
 
     use crate::{INF, Model, Op, Status};
 
-    fn temp(tag: &str, text: &str) -> PathBuf {
+    fn temp(tag: &str, text: impl AsRef<[u8]>) -> PathBuf {
         let p = std::env::temp_dir().join(format!("lp-{tag}-{}.nl", std::process::id()));
         std::fs::write(&p, text).unwrap();
         p
     }
 
-    fn read(tag: &str, text: &str) -> Result<Model, String> {
+    fn read(tag: &str, text: impl AsRef<[u8]>) -> Result<Model, String> {
         let p = temp(tag, text);
         let m = Model::nl(p.to_str().unwrap());
         std::fs::remove_file(p).unwrap();
@@ -620,13 +739,13 @@ mod tests {
         ];
         let points = [(0.1, 0.9), (0.4, 0.3), (0.9, 0.5)];
         for (o, f) in two {
-            let m = read("two", &cost(0, &format!("O0 0\n{o}\nv0\nv1"))).unwrap();
+            let m = read("two", cost(0, &format!("O0 0\n{o}\nv0\nv1"))).unwrap();
             for (x, y) in points {
                 assert!((m.obj(&[x, y]) - f(x, y)).abs() < 1e-14, "{o} at {x}, {y}: {}", m.obj(&[x, y]));
             }
         }
         for (o, f) in one {
-            let m = read("one", &cost(0, &format!("O0 0\n{o}\nv1"))).unwrap();
+            let m = read("one", cost(0, &format!("O0 0\n{o}\nv1"))).unwrap();
             for (_, y) in points {
                 assert!((m.obj(&[0.0, y]) - f(y)).abs() < 1e-14, "{o} at {y}: {} {}", m.obj(&[0.0, y]), f(y));
             }
@@ -636,7 +755,7 @@ mod tests {
     /// A defined variable w = 2 v0 + exp(v1) used twice: max w² + w at (0.9, 0.9).
     #[test]
     fn defined() {
-        let m = read("shared", &cost(1, "V2 1 0\n0 2\no44\nv1\nO0 1\no0\no2\nv2\nv2\nv2")).unwrap();
+        let m = read("shared", cost(1, "V2 1 0\n0 2\no44\nv1\nO0 1\no0\no2\nv2\nv2\nv2")).unwrap();
         let w = |x: f64, y: f64| 2.0 * x + y.exp();
         assert!(m.max && (m.obj(&[0.3, 0.7]) - w(0.3, 0.7) * (w(0.3, 0.7) + 1.0)).abs() < 1e-13);
         let s = m.solve();
@@ -660,11 +779,56 @@ mod tests {
             ("S0 1 sosno\n0 1", "special ordered sets"),
             ("Q0", "unknown segment Q"),
         ] {
-            let e = read("bad", &cost(0, body)).unwrap_err();
+            let e = read("bad", cost(0, body)).unwrap_err();
             assert!(e.contains(why), "{body}: {e}");
         }
-        assert!(read("bin", "b3 1 1 0\n").unwrap_err().contains("binary"));
         assert!(read("cut", "g3 1 1 0\n 2 0\n").unwrap_err().contains("cut short"));
+    }
+
+    /// The binary form of a text file that writes every real number with a point: a tag where a line has one,
+    /// also before the numbers of a bound, 4 bytes for an integer (2 after `s`), 8 for a real, a name with its length.
+    fn binary(text: &str) -> Vec<u8> {
+        let from = text.match_indices('\n').nth(9).unwrap().0 + 1;
+        let mut b = text[..from].replacen('g', "b", 1).into_bytes();
+        let mut part = ' ';
+        for l in text[from..].lines() {
+            let c = l.chars().next().unwrap();
+            if c.is_ascii_uppercase() || "rbkxd".contains(c) {
+                part = c;
+            }
+            let tagged = c.is_ascii_alphabetic() || "rb".contains(part);
+            b.extend(tagged.then_some(c as u8));
+            for w in l[usize::from(tagged)..].split_whitespace() {
+                match w.parse::<i32>() {
+                    Ok(v) if c == 's' => b.extend((v as i16).to_le_bytes()),
+                    Ok(v) => b.extend(v.to_le_bytes()),
+                    Err(_) if w.contains('.') => b.extend(w.parse::<f64>().unwrap().to_le_bytes()),
+                    Err(_) => b.extend((w.len() as i32).to_le_bytes().into_iter().chain(w.bytes())),
+                }
+            }
+        }
+        b
+    }
+
+    /// Every segment and operand reads the same in both forms, and a binary file is whole or refused.
+    #[test]
+    fn both_forms() {
+        let text = "g3 1 1 0\n 2 2 1 0 0\n 1 1\n 0 0\n 2 2 2\n 0 0 1 1\n 0 0 0 1 0\n 3 1\n 0 0\n 0 1 0 0 0\n\
+            S0 1 note\n1 -3\nS5 2 weight\n0 1.5\n1 2.5\nV2 1 0\n0 2.0\no44\nv1\nC0\no54\n3\nv0\ns-7\nl70000\nC1\nn0.0\n\
+            O0 1\no2\nv2\nv1\nd1\n0 1.0\nx2\n0 .5\n1 1.0\nr\n1 70003.5\n0 -1.0 4.0\nb\n0 .5 2.5\n4 1.0\nk1\n2\n\
+            J0 1\n0 1.0\nJ1 2\n0 1.0\n1 -1.0\nG0 1\n0 0.25\n";
+        let (a, b) = (read("text", text).unwrap(), read("bin", binary(text)).unwrap());
+        assert_eq!(format!("{a:?}"), format!("{b:?}"));
+        assert!(b.max && b.u == [2.5, 1.0] && b.hi == [10.5, 4.0] && b.int == [false, true]);
+        assert!((b.obj(&[0.5, 1.0]) - (1.0 + 1f64.exp() + 0.125)).abs() < 1e-14);
+        let whole = binary(text);
+        for k in 0..whole.len() {
+            assert!(read("part", &whole[..k]).is_err(), "{k}");
+        }
+        assert!(
+            read("order", text.replace("0 0 1 1", "0 0 2 1").replacen('g', "b", 1)).unwrap_err().contains("high byte")
+        );
+        assert!(read("sos", binary(&text.replace("note", "sosno"))).unwrap_err().contains("special ordered sets"));
     }
 
     /// A model with every kind of column, row and step returns from its file with the same values.

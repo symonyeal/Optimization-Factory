@@ -372,10 +372,10 @@ exp, log, absolute value, sine and cosine, stored as a list of steps so that a s
 squares of a column and products of two columns that are terms of a sum join the model's linear and quadratic parts, so a linear model written
 with expressions stays linear. Nothing is multiplied out: (x − 1)² stays a nonlinear step, which HiGHS does not take.
 
-**Files.** `mip` reads text `.nl` files, the format AMPL, Pyomo and JuMP write ([nl.rs](../crates/lp/src/nl.rs)). Division, square
+**Files.** `mip` reads `.nl` files in text and binary form, the format AMPL, Pyomo and JuMP write ([nl.rs](../crates/lp/src/nl.rs)). Division, square
 root, minimum, maximum, tangent, the hyperbolic functions and their inverses are built from the steps above, and a^b with a variable
 exponent becomes exp(b log a), which asks for a > 0. A file with anything else (arcsine, arctangent, floor, if-then-else, logical
-or complementarity rows, special ordered sets, imported functions, the binary form) is refused with the line and the reason.
+or complementarity rows, special ordered sets, imported functions) is refused with the place and the reason.
 
 **Engines.** Two take these models:
 
@@ -396,7 +396,7 @@ and the local search refuse it, except that HiGHS takes a convex quadratic objec
 **What is accepted from SHOT.** It gives columns without bounds a bound of its own (2·10⁹ for integers, 10¹² for the variable that
 stands for a nonlinear objective), and its bound and its infeasibility proof hold only inside those. So its bound counts only when every integer column
 is bounded within 2·10⁹, by its own bounds or by the linear rows, and the bound is below 10¹² in size, and infeasibility only when the objective is not nonlinear as well. Infeasibility
-that SHOT marks as local is a limit here.
+that SHOT marks as local is a limit here. A point that fails the replay is dropped and the bound stays, since it does not rest on the point; the race goes on.
 
 **Tolerances.** Rows hold to 1e-6, so a point can pass the true optimum by 1e-6 times a row's price, and two correct engines can
 disagree by that much. The engines stop at a gap of 1e-6, a nonlinear model closes at 1e-5 instead of 1e-9, and bounds that cross

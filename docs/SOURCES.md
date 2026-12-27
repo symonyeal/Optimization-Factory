@@ -26,6 +26,18 @@ ZIB's [POLIP library](https://polip.zib.de/maxcut/) lists 23 Max-Cut models `sch
 
 Its source tree at tag v2.0.0 (commit `dede5e5bfebf2627ac1c12efb28e9d32e808a3e1`, folder `test/data/instances`) holds the models used in [Nonlinear models](MIP.md#nonlinear-models), with reference values: 82 `.nl` files of [MINLPTests.jl](https://github.com/jump-dev/MINLPTests.jl), and 108 files in OSiL form, 105 from [SHOT_benchmark_problems](https://github.com/andreaslundell/SHOT_benchmark_problems) with values of [MINLPLib](https://www.minlplib.org) and 3 from [AMPL MP](https://github.com/ampl/mp). The OSiL files were converted to `.nl` with a script outside the repository. Fifteen appear in two or three of its groups, byte for byte, which leaves 85 different models. None is stored here.
 
+## MINLPLib
+
+[MINLPLib](https://www.minlplib.org) is a public library of 1,633 nonlinear models with the best known points and bounds, 1,609 of them as `.nl` files. Retrieved on 27 December 2026 and kept outside the repository:
+
+| File | Bytes | SHA-256 |
+| --- | ---: | --- |
+| `minlplib_nl.zip` | 198,690,481 | `84befd1ae362e39d2cb7fcdf268bbc842f4b581b5245fac7345812f4a0c97513` |
+| `minlplib.solu` | 158,980 | `1e56fab3cd3715d3608aa412019f0109bd7a79a66d55ecb58cb0f8994a8284b4` |
+| `instancedata.csv` | 704,625 | `d5d14fda6236564025f56b3b90e65b0165bfcaa34a409b29baceac249a72e2e3` |
+
+The reader takes 1,603 of the files, 52 of them binary, and refuses 6 that have special ordered sets. On all it takes, the columns, rows, integer columns and sense agree with `instancedata.csv`, which names no sense for the three models without an objective.
+
 ## Max-Cut competitors
 
 | Solver | Status here |

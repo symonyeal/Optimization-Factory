@@ -25,7 +25,7 @@ const USAGE: &str = "usage:
   mip summary RESULTS.jsonl -s FILE.solu [-t SECONDS]
   mip features FILE [-p PORTFOLIO.json] [-g FILE.hgr]
   mip portfolio [-k CORES]
-FILE is an MPS file or, with the ending .nl, a text .nl file.";
+FILE is an MPS file or, with the ending .nl, an AMPL .nl file.";
 
 /// Command-line flags `-x value` after the positional arguments.
 struct Flags(HashMap<String, String>);

@@ -10,7 +10,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 use lp::Model;
 
-use crate::{Arm, NEAR, Out, St, ip};
+use crate::{Arm, NEAR, Out, St, ip, replay};
 
 /// SHOT bounds an unbounded integer column by this and the variable of a nonlinear objective by `TOP`.
 const WIDE: f64 = 2e9;
@@ -61,7 +61,7 @@ impl Shot {
 /// value, global dual bound, seconds, iterations, 0, nodes and `#`. Its bounds hold within the bounds SHOT gives
 /// to unbounded columns, so no claim is taken where an integer column can pass `WIDE` by its bounds and the linear
 /// rows, no bound beyond `TOP`, and no infeasibility of a model with a nonlinear objective, whose variable may be what is cut off.
-/// An unbounded claim is never taken. The point is rounded to integers; the race replays it.
+/// An unbounded claim is never taken. The point is rounded to integers and dropped if it then fails the replay, which the bound does not rest on.
 fn report(m: &Model, arm: &str, col: &[usize], trace: &str, osrl: &str) -> Out {
     let t: Vec<&str> = trace.trim().rsplit(',').collect();
     let num = |k: usize| t.get(k).and_then(|v| v.parse::<f64>().ok()).filter(|v| v.is_finite());
@@ -79,9 +79,9 @@ fn report(m: &Model, arm: &str, col: &[usize], trace: &str, osrl: &str) -> Out {
             x[j] = if m.int[j] { v.round() } else { v };
         }
     }
-    if m.n() > 0 && x.iter().all(|v| v.is_finite()) {
-        o.z = Some(m.obj(&x)).filter(|z| z.is_finite());
-        o.x = if o.z.is_some() { x } else { vec![] };
+    o.z = replay(m, &x);
+    if o.z.is_some() {
+        o.x = x;
     }
     let straight = m.qc.is_empty() && m.ec.is_empty();
     o.st = match t.get(8).copied() {
@@ -123,6 +123,11 @@ mod tests {
         assert_eq!((o.st, o.z, o.zb, o.x, o.nodes), (St::Optimal, Some(3.5), Some(3.5), vec![3.0, 0.5], Some(7)));
         let o = read(&model(9.0), "8,3,3.5,1.25", POINT);
         assert_eq!((o.st, o.z, o.zb), (St::Limit, Some(3.5), Some(1.25)));
+        // A point that misses a row is no point, and without one there is no optimum; the bound does not rest on it.
+        let mut m = model(9.0);
+        m.le([(0, 1.0), (1, 1.0)], 3.49999);
+        let o = read(&m, "1,1,3.4999999,3.4", POINT);
+        assert_eq!((o.st, o.z, o.zb, o.x.len()), (St::Limit, None, Some(3.4), 0));
     }
 
     /// What SHOT proves within bounds of its own, or only locally, is no claim here.

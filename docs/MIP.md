@@ -49,13 +49,14 @@ without a lower one, a coefficient of 1e20 and more, or a name with spaces is an
 `RHS`, `RANGES` and `BOUNDS` are ignored. It replaced the HiGHS reader on 26 December 2026. On the 690
 collection models of up to 12 MB, 652 read identically in every field, 34 more now read, and 4 are refused
 by both for a coefficient of 1e20 or more. Two of the 34, bc and bc1, are refused before solving (below).
-With all files cached it took 18 s for the 690, the HiGHS reader 75 s. The 375 larger files, 12 MB to several GB, have
-not been compared yet.
+With all files cached it took 18 s for the 690, the HiGHS reader 75 s. Of the 289 files of 12 to 120 MB, 271 read identically, 2 are
+refused by both and 16 more now read, 3 of which are then refused because the engines would drop coefficients of 1e-9 and less; it took 102 s, the HiGHS reader 347 s. The 86 files above 120 MB have not been compared.
 
 An indicator row holds only where its binary column has the given value. The replay checks that rule
-as written. SCIP takes these rows as its own indicator constraints and branches on them without an M; a
-point from another arm gets the least slack that each of them needs. The other engines get `Model::flat`,
-the same columns with each indicator row in big-M form, M taken from the column bounds. An infinite M is an error. Because a binary at distance e from an integer
+as written. The engines get `Model::flat`, the same columns with each indicator row in big-M form, M taken from the column
+bounds. An infinite M is an error, except for SCIP, which then takes the rows as its own indicator constraints and branches on
+them without an M. With SCIP alone on 18 development models, 60 s, the big-M form proved 6 and SCIP's own rows 2, with points on 11 and 5. One of the 6,
+rpp22falsei, took 59 s and ended without a point in a rerun. Because a binary at distance e from an integer
 frees M·e of its row, the engines' tolerance shrinks with the largest M, to 1e-9 at the least. Above
 M = 1000 that no longer holds M·e to 1e-6; the replay and the [strict value](#grading) catch what is left.
 
@@ -257,10 +258,27 @@ block's LP relaxation has a fractional vertex (Geoffrion 1974). GCG then branche
 - **No blocks.** With fewer than two blocks the arm stops at once with `stop` = `blocks`, and its core is free.
 - **Points and bounds** go through the same replay, combination and streaming as the other arms'. It sends its
   points to the other arms and takes none.
+- **Continuous columns.** On a model with one, the arm reports its best point and claims nothing, with `stop` = `continuous`. GCG 4.0.2 ended
+  beasleyC1 as optimal at 102, where the optimum is 85, and gave arki001 a bound of 7603032 above its optimum 7580813. Those are 2 of the 23
+  bounds it gave on such models among the 110 below; none of its 8 bounds on integer models was false. The arm fails on both
+  with GCG's setting for continuous columns (`relaxing/gcg/mipdiscretization`) on or off. GCG's own program gives the same 102 when it runs `optimize`
+  alone; after a separate `detect` it claimed nothing false in 40 s.
 
 `MIP_TRACE=1` prints the number of blocks and GCG's max-white score. The score does not say whether the
 decomposition pays: over 25 models in 10 s it was 0.97 on ab71-20-100, where the arm ended 32% from its bound,
 and 0.13 on gap-8-48, which only this arm proves in 30 s. So no rule on the score is in the default schedule.
+
+Measured on 26 and 27 December 2026, before the rule on continuous columns:
+
+- **Race** on 15 generated models with blocks, fresh seeds, four cores, 30 s. The default arms proved 12 with a shifted geometric mean of 3.4 s;
+  with this arm in place of `scip-perm2` they proved 14 in 2.0 s.
+- **Alone** on the 110 MIPLIB models of the [Benders test](#benders-arm), one core, 20 s. This arm called 15 optimal, SCIP 39 and HiGHS 42. One of
+  the 15 is false (beasleyC1), and 10 of them have continuous columns, so the arm would now claim 5. SCIP's and HiGHS's counts include rocI-3-11,
+  which grades as wrong (see the reference optima below). On opt1217 the arm found the optimum with an infinite bound, which graded as a conflict.
+  Of the 110 models 16 come from the 58 held back for a final test, so this comparison chooses no default arm.
+
+The arm won 6 of the 15 races, all on integer models. So it belongs in a rule or a caller's portfolio for assignment, packing and
+similar models, and not in the default schedule.
 
 GCG's Benders mode (`relaxing/gcg/mode` = 1) does not run in this bundle: GCG 4.0.2 asks SCIP for the
 parameter `benders/gcg/lnscheck`, which SCIP 10.0.2 does not have. GCG's own program fails the same way.
@@ -320,9 +338,10 @@ expansion with storage. They say nothing about other models.
 Every optimum agreed. The gains grow with size: plant-25-50-100 (25 sites, 50 customers, 100 scenarios) took 4.3 s on 4 cores,
 where HiGHS and SCIP ended 100% from their bounds. plant-30-60-200 stayed open at 1.5%.
 
-On 110 MIPLIB development models, none in the benchmark set but some used to fix the arm, it gave no wrong answer in 10 s on one core and
+On 110 MIPLIB models, none in the benchmark set, it gave no wrong answer in 10 s on one core and
 proved 8. 32 had no block. In 17 the race ended the arm at the deadline before it could report its bound; run again, that
-happened to 8 of the 17, and with SCIP's arm in its place to 3. On general models it is weak, as expected, so it is not in the default schedule. A rule file or the caller chooses it.
+happened to 8 of the 17, and with SCIP's arm in its place to 3. Some of these
+models were used to fix the arm, and 16 come from the 58 held back for a final test, so this is no independent test. On general models it is weak, as expected, so it is not in the default schedule. A rule file or the caller chooses it.
 
 ## Rules on the constraint hypergraph
 
@@ -430,7 +449,7 @@ priority ran on the same machine during part of this, so the larger counts may b
 - **solved**: a proof (optimal, infeasible or unbounded) that is not wrong.
 - **unsolved**: everything else (limit, killed, error).
 
-**Four reference optima are not attained by an exact point.** The `.solu` file takes the best objective
+**Five reference optima are not attained by an exact point, or appear not to be.** The `.solu` file takes the best objective
 among MIPLIB's solutions, which may miss integrality and rows by the usual tolerance. The instance pages
 also list each solution's exact objective. Checked on 26 December 2026 after a wrong grade:
 
@@ -440,8 +459,9 @@ also list each solution's exact objective. Checked on 26 December 2026 after a w
 | [binkar10_1](https://miplib.zib.de/instance_details_binkar10_1.html) | 6741.3800 | 8e-7 | 6742.2 | HiGHS point 6742.200024, bound 6741.5395 at the 1e-4 gap of that run |
 | [shiftreg5-1](https://miplib.zib.de/instance_details_shiftreg5-1.html) | 520.2562 | 6e-7 | 522.7033; another listed point, exactly integral, has 522.5230 | HiGHS bound 520.8399 in 60 s |
 | [dale-cta](https://miplib.zib.de/instance_details_dale-cta.html) | 0 | no solution listed | | optimal at 0.49637985 (SCIP); HiGHS finds the same optimum on 15,374 of the 20,097 rows, a lower bound for all; both prove the model infeasible with every priced column at 0 |
+| [rocI-3-11](https://miplib.zib.de/instance_details_rocI-3-11.html) | -50403 | 0; it violates a row by 1e-6 | not listed | SCIP and HiGHS each end optimal at -50303 |
 
-All four still grade as wrong here because the grade follows the `.solu` file, and that rule stays. A
+All five still grade as wrong here because the grade follows the `.solu` file, and that rule stays. A
 report with a wrong grade on one of them should cite this table. The other references have not been
 checked for this.
 

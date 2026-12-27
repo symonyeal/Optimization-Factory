@@ -1,5 +1,5 @@
-//! Indicator rows through the `mip` binary: every engine solves the flat form, and the race replays
-//! its point on the model as read.
+//! Indicator rows through the `mip` binary: every engine solves the flat form, SCIP its own constraints
+//! where that form has no finite M, and the race replays the point on the model as read.
 
 use std::process::Command;
 
@@ -28,4 +28,26 @@ fn indicator_arms() {
         assert_eq!(v.strict, (e != "jump").then_some(Strict::At(-5.0)), "{v:?}");
     }
     let _ = (std::fs::remove_file(p), std::fs::remove_file(file));
+}
+
+/// min -x, x <= 5 if s = 1, x <= 3 if s = 0, x without an upper bound: no finite M, and the optimum -5.
+const FREE: &str = "NAME free\nROWS\n N z\n L one\n L two\nCOLUMNS\n x z -1 one 1\n x two 1
+ M 'MARKER' 'INTORG'\n s z 0\n M 'MARKER' 'INTEND'\nRHS\n RHS one 5 two 3\nBOUNDS\n BV b s
+INDICATORS\n IF one s 1\n IF two s 0\nENDATA\n";
+
+#[test]
+fn unbounded_row() {
+    let p = std::env::temp_dir().join(format!("mip-free-{}.mps", std::process::id()));
+    std::fs::write(&p, FREE).unwrap();
+    let arm = |e: &str| {
+        let json = format!(r#"{{"name":"{e}","engine":"{e}"}}"#);
+        let o =
+            Command::new(env!("CARGO_BIN_EXE_mip")).arg("arm").arg(&p).arg(json).args(["-t", "20"]).output().unwrap();
+        (String::from_utf8(o.stdout).unwrap(), String::from_utf8(o.stderr).unwrap())
+    };
+    let (scip, highs) = (arm("scip"), arm("highs"));
+    let _ = std::fs::remove_file(&p);
+    let v: serde_json::Value = serde_json::from_str(scip.0.lines().last().unwrap()).unwrap();
+    assert!(v["st"] == "optimal" && (v["z"].as_f64().unwrap() + 5.0).abs() < 1e-6, "{v}");
+    assert!((highs.0 + &highs.1).contains("no finite big-M"));
 }

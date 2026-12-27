@@ -325,4 +325,34 @@ Both runs certify the same 42 instances. Of the 107 uncertified runs with a one-
 | Better cut than the other build | 0 | 9 |
 | Tighter upper bound than the other build | 4 | 11 |
 
-On the four instances both certify the time ratio is 0.68 (geometric mean), nearly all of it from t3g6_7777; the other three are near 1. The 38-team model is not among the 27, and the final build has not run on it. The gain is on sparse graphs: 28 teams 2.0 s against no certificate in 20 s, 34 teams 554 to 558 against 548 to 613, 44 teams 920 to 936 against 916 to 1,170, t3g6_7777 1.1 s against 5.3 s. On dense graphs neither bound moves much, and `qof-auto` sends those to the semidefinite bound. The walk cap and the root window were chosen on the 38-team model, the pull factor on the 34- and 38-team models, and earlier variants also ran on these 27, which include the 34-team model. So this is a development result, not an independent test; the held-out set was not run again.
+On the four instances both certify the time ratio is 0.68 (geometric mean), nearly all of it from t3g6_7777; the other three are near 1. The gain is on sparse graphs: 28 teams 2.0 s against no certificate in 20 s, 34 teams 554 to 558 against 548 to 613, 44 teams 920 to 936 against 916 to 1,170, t3g6_7777 1.1 s against 5.3 s. On dense graphs neither bound moves much, and `qof-auto` sends those to the semidefinite bound. The walk cap and the root window were chosen on the 38-team model, the pull factor on the 34- and 38-team models, and earlier variants also ran on these 27, which include the 34-team model. So this is a development result, not an independent test; the held-out set was not run again.
+
+**Tournament models.** The [POLIP models](SOURCES.md#polip-sched-instances) of 28 to 50 teams, 60 s, the two builds side by side on 8 threads each
+(27 December 2026). Each cell is the best cut and the upper bound. The last column is the best known value in MINLPLib's
+sporttournament models. The 28-, 34-, 38- and 44-team models had already run during development.
+
+| Teams | 3de2eed | New | Best known |
+| ---: | --- | --- | ---: |
+| 28 | optimal at 384 in 6.5 s | optimal at 384 in 1.1 s | not listed |
+| 30 | 422 to 434 | 422 to 423 | 422 |
+| 32 | 478 to 489 | 478 to 482 | 478 |
+| 34 | 552 to 562 | 554 to 557 | 554 |
+| 36 | 600 to 604 | 602 to 605 | 602 |
+| 38 | 682 to 692 | 682 to 686 | 682 |
+| 40 | 742 to 766 | 746 to 756 | 746 |
+| 42 | 846 to 887 | 850 to 861 | 850 |
+| 44 | 920 to 967 | 920 to 932 | 922 |
+| 46 | 1,030 to 1,090 | 1,034 to 1,044 | 1,034 |
+| 48 | 1,148 to 1,235 | 1,150 to 1,167 | 1,154 |
+| 50 | 1,192 to 1,348 | 1,196 to 1,215 | 1,198 |
+
+The new build finds the best known value on 8 of the 11 listed models and the old one on 3; on the 8 not run before, 6 and 2. Its upper bound is lower on 10 of the 11; the 36-team model is the exception, 605 against 604.
+
+**Pulled point alone.** The same 27 instances, one thread, 20 s, with the pulled point and without it, the rest equal (27 December 2026). Both
+certify the same 6. The gain is on the larger tournament models: 28 teams 0.9 s against 6.8 s, 44 teams 920 to 934 against 920 to 1,029.
+It costs time on the 22-team model, 16.0 s against 7.8 s, and its upper bound is looser on 12 instances, by at most 0.7%. It is tighter on 4. It stays.
+
+**Development protocol.** `qof` with the new code on the 85 development instances, 60 s, one thread, six at once: 32 certified, the same
+instances as engine f187700, a better cut on 16 and a worse one on none. `biqmac.py check` passed. Upper bounds of runs
+that hit the time limit cannot be compared across days. On 48 instances the new run's is looser, but on eight of those, run again side by side,
+f187700 was looser than in its own earlier run on all eight. There the new code, 3de2eed and f187700 differ by at most 0.7%.

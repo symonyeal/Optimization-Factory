@@ -130,7 +130,7 @@ Two of the 98 are Max-Cut models from sets the factory already runs:
 | MINLPLib instance | Source | Closed on its library page by | Factory |
 | --- | --- | --- | --- |
 | ising2_5-300_5555 | Biq Mac ising2.5-300_5555 | Gurobi, BARON | optimal at 8579363 in 0.40 s, one node, one thread ([Biq Mac](BIQMAC.md) run, 10 December 2026) |
-| sporttournament38 | POLIP sched-38-4711 | Gurobi (682) | open: 674 to 730 after 65 s at 3de2eed; not run since the [separation change](BIQMAC.md#separation-stall-rule-and-annealing-2026-12-26-post-hoc) |
+| sporttournament38 | POLIP sched-38-4711 | Gurobi (682) | 682 to 686 after 60 s on 8 threads ([Biq Mac](BIQMAC.md#separation-stall-rule-and-annealing-2026-12-26-post-hoc)), so open here |
 
 The next step there is every MINLPLib instance that is a Max-Cut or a QUBO, before any general
 nonlinear model.

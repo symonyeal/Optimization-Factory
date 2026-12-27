@@ -107,6 +107,10 @@ fn ok(r: SCIP_RETCODE, what: &str) {
 /// that share no column; empty, GCG searches for a structure itself. Without at least two blocks
 /// the run ends at once with stop "blocks": the reformulation would only repeat the model.
 /// `Options::set` takes GCG's and SCIP's parameters; `start` and `feed` are not used.
+///
+/// With a continuous column the run returns its best point and claims nothing: status Limit, no bound, stop
+/// "continuous". GCG 4.0.2 ends beasleyC1 "optimal" at 102, optimum 85, and puts a bound above the
+/// optimum of arki001, with `relaxing/gcg/mipdiscretization` on and off.
 pub fn solve(m: &Model, o: &Options<'_>, master: &[usize]) -> Run {
     assert!(m.linear() && m.when.is_empty(), "Dantzig–Wolfe takes linear models in flat form");
     let mut d = Dw { g: null_mut(), x: Vec::with_capacity(m.n()), r: Vec::with_capacity(m.m()), tap: None };
@@ -206,11 +210,17 @@ pub fn solve(m: &Model, o: &Options<'_>, master: &[usize]) -> Run {
         }
         ok(GCGsolve(d.g), "solve");
         let (st, stop) = crate::scip::ended(russcip::Status::from(c::SCIPgetStatus(s)));
+        let mixed = m.int.contains(&false);
+        let (st, stop) =
+            if mixed && !matches!(st, Status::Error(_)) { (Status::Limit, "continuous") } else { (st, stop) };
         let mut sol = Sol { st, obj: f64::NAN, bound: f64::NAN, x: vec![], y: vec![] };
         let z = c::SCIPgetBestSol(s);
         let feasible = matches!(st, Status::Optimal | Status::Limit) && !z.is_null();
-        if matches!(st, Status::Optimal | Status::Limit) {
-            sol.bound = GCGgetDualbound(d.g) + m.c0;
+        // The master of a finished run may end cut off, with an infinite bound.
+        match st {
+            Status::Optimal => sol.bound = c::SCIPgetDualbound(s) + m.c0,
+            Status::Limit if !mixed => sol.bound = GCGgetDualbound(d.g) + m.c0,
+            _ => {}
         }
         if feasible {
             sol.x = d.x.iter().map(|&x| c::SCIPgetSolVal(s, z, x)).collect();
@@ -259,6 +269,22 @@ mod tests {
             assert!((r.sol.obj - z.obj).abs() < 1e-6 && (r.sol.bound - z.obj).abs() < 1e-6, "{r:?} {z:?}");
             assert!(m.viol(&r.sol.x) < 1e-6);
         }
+    }
+
+    /// Overtime o_i >= 0 at a cost of 3 a unit makes the model mixed: a point within the model, and no claim.
+    #[test]
+    fn continuous() {
+        let (mut m, link) = assign(4, 16);
+        let (lo, hi) = (m.lo.clone(), m.hi.clone());
+        let rows: Vec<Vec<(usize, f64)>> = (0..m.m()).map(|i| m.terms(i).collect()).collect();
+        (m.lo, m.hi, m.p, m.j, m.a) = (vec![], vec![], vec![0], vec![], vec![]);
+        for (i, r) in rows.into_iter().enumerate() {
+            let over = (!link.contains(&i)).then(|| (m.var(0.0, 40.0, 3.0), -1.0));
+            m.row(lo[i], r.into_iter().chain(over), hi[i]);
+        }
+        let (z, r) = (m.solve().obj, m.dw(&Options::default(), &link));
+        assert_eq!((r.sol.st, r.stop, r.sol.bound.is_nan()), (Status::Limit, "continuous", true));
+        assert!(r.feasible && m.viol(&r.sol.x) < 1e-6 && r.sol.obj > z - 1e-6, "{r:?} {z}");
     }
 
     /// Improving points arrive as they are found, on the model's columns, the last at the optimum.

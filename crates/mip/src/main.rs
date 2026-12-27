@@ -404,8 +404,13 @@ fn arm(rest: &[String]) -> Result<(), String> {
     let Terms { tau, mem, swap, .. } = Terms::parse(&f, 3600.0)?;
     let arm: Arm = serde_json::from_str(json).map_err(|e| e.to_string())?;
     let m = parse(Path::new(path))?;
-    // SCIP branches on indicator rows itself, without a big M.
-    let m = if arm.engine == "scip" { m.fits().map(|()| m)? } else { m.flat()? };
+    // SCIP can branch on indicator rows itself. It proved 2 of 18 development models that way in 60 s and 6 in
+    // the flat form, so it does only where a row has no finite big M.
+    let m = if arm.engine != "scip" || m.when.is_empty() {
+        m.flat()?
+    } else {
+        m.clone().flat().or_else(|_| m.fits().map(|()| m))?
+    };
     if std::env::var_os("MIP_TRACE").is_some() {
         let record = format!("{} read {}", std::process::id(), t0.elapsed().as_secs_f64());
         eprintln!("{record}");

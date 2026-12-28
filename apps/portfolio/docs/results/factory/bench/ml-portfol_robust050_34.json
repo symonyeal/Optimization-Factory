@@ -4,9 +4,9 @@
   "better_primal": false,
   "bundle": {
     "code": {
-      "commit": "ecdddad677c3156a6a93d78c37544d1d222c5ac0",
+      "commit": "3b06300e7b1cef9cc55b08d0e0af27bb153cff10",
       "dirty": false,
-      "source": "08f3b7ad4eb4928f9aeb0201fef405e22b4571b56c4e6bb02b03ffdffa6b6471"
+      "source": "d43137edf52a9fb7aa93ce511efe550455e2012b7f3b25ade96b40242af5f2f5"
     },
     "command": [
       "pf",
@@ -34,7 +34,7 @@
       "name": "portfol_robust050_34",
       "tl": 60.0
     },
-    "payload": "cec1fffd2826a580334e847c554eb9faffe60c6562f1afb480cc748a554aa47d",
+    "payload": "d19fd3989c32c7da5e536b8d2171c8237a035324b0a1676ff286e0a52a09b301",
     "schema": 3
   },
   "c": {
@@ -51,9 +51,9 @@
     "sg": 1.0,
     "sn": "min",
     "st": "opt",
-    "t": 2.3625237
+    "t": 2.4108133
   },
   "db": -0.07207552936,
   "pb": -0.07207552601,
-  "wall": 2.3877057
+  "wall": 2.4403898
 }

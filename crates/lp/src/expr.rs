@@ -36,7 +36,7 @@ impl Op {
     }
 
     /// The value at the point x, given the values v of the steps before.
-    fn at(&self, x: &[f64], v: impl Fn(usize) -> f64) -> f64 {
+    pub(crate) fn at(&self, x: &[f64], v: impl Fn(usize) -> f64) -> f64 {
         match *self {
             Op::Num(c) => c,
             Op::Var(j) => x[j],

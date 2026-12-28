@@ -133,7 +133,7 @@ Two of the 98 are Max-Cut models from sets the factory already runs:
 
 `mip` now reads `.nl` files, so the next step is a run on the library itself: every instance that is a Max-Cut or a QUBO, then a
 sample of the general ones. On 27 December 2026 the whole library ran for 20 s a model: 715 of 1,609 proved, five results that contradict it
-([results](MIP.md#nonlinear-models)). A paired look at its Max-Cut and QUBO models is still to come.
+([results](MIP.md#nonlinear-models)), and its solutions are [checked in interval arithmetic](MIP.md#nonlinear-points). A paired look at its Max-Cut and QUBO models is still to come.
 
 **oximo.** [oximo-rs/oximo](https://github.com/oximo-rs/oximo) (MIT or Apache-2.0) is an algebraic
 modelling layer. Its SCIP backend uses russcip 0.11, the version used here, and its HiGHS backend the

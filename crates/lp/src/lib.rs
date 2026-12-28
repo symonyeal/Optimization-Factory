@@ -22,7 +22,9 @@ mod benders;
 mod dw;
 mod expr;
 mod highs;
+mod hold;
 pub mod ipm;
+mod iv;
 pub mod ldl;
 mod mps;
 mod nl;
@@ -33,6 +35,7 @@ mod scip;
 use std::collections::{HashMap, HashSet};
 
 pub use expr::Op;
+pub use hold::Held;
 pub use probe::Probe;
 
 pub use highs::{Feed, Lazy, Line, Options, Point, Run, version};

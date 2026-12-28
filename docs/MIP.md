@@ -467,10 +467,17 @@ below 0.1 s counts as 0.1 s. Without that floor the ratio is 0.82 (0.76 to 0.88)
   optimum. They agree with its bounds, but rest on one floating-point run.
 - **Five results contradict the library.** SCIP calls glider50, glider100 and glider200 infeasible, which have known points. ex1243 ended as a conflict because SCIP's point
   missed the replay although its value was right; with the rule above it closes at 83402.5064, the library's optimum.
-  On sepasequ_convent SHOT's point of 436.18 lies below the library's bound of 481.12. It misses no row by more than 1.3e-8 and SCIP's own program accepts it at a tolerance of 1e-7, but 357 of its 641
-  columns lie between 1e-9 and 1e-4 in size, and with those within 1e-6 of a bound put on it a row is off by 53. With its binaries fixed SCIP calls 489.08 optimal at a tolerance of 1e-9, and 487.83 at 1e-6,
-  where this point is better, so its own optimum is no proof either. The point probably exists only within the tolerance, but that is not settled. Nothing checks a nonlinear point more sharply than the replay: the [strict value](#grading) is for linear models.
+  On sepasequ_convent SHOT's point of 436.18 lies below the library's bound of 481.12. It misses no row by more than 1.3e-8, yet it is not a solution: with its
+  binaries no feasible point has every column within 3e-5 max(1, abs(x)) of it. `mip strict` proves that in under a second, and a separate program in exact rational
+  arithmetic confirms it. So the point is a product of the tolerances, and the library stands.
 - **Special ordered sets.** The run counted the six models with sets as errors, since the reader refused them. Read now, with scip and shot, they all end at the time limit with a point, 1.4% to 50% above the best known value over two runs.
+- **The points held exactly.** The [check of nonlinear points](#nonlinear-points) ran on 27 December 2026 on 710 of the models proved above, solved again with scip and shot at 20 s, two cores a model and four models at a time.
+  698 ended optimal: 607 (87%) have a proof of an exact point, 75 a point that holds to 1e-9, 12 are undecided, and for 4 no feasible point lies near.
+  - The 4 are maxmineig2, ex7_3_5 and kall_congruentcircles_c52 and c72. Their optima hold only by the tolerance of 1e-6. A program in rational arithmetic confirms each, at the point of a separate SCIP run.
+  - The interval of a proved objective is at most 1.4e-10 wide, relative to max(1, abs(z)). For 5 models it lies more than 1e-4 from the reported optimum: emfl050_3_3 by 1.1e-3, prolog, hybriddynamic_varcc, parallel and hybriddynamic_fixedcc by less.
+  - For 571 of the 607 the library lists a proven optimum, for 34 a proven bound. No proved point is better than either by more than 3.1e-7, relative to max(1, abs(z)).
+- **A false optimum the check cannot see.** In that run SCIP called 42.34 optimal on waterno2_02, whose optimum is 39.571; the run above had it right. The point is feasible, so the check passes it. SCIP alone, without a point from SHOT,
+  ends at a false optimum with 13 of 24 random seeds. The cause is not known. A single proof by SCIP on a nonconvex model is therefore weaker evidence than two runs with different seeds that agree.
 
 ## Rules on the constraint hypergraph
 
@@ -600,8 +607,8 @@ checked for this.
 point once more after the clock stops. `mip strict` rounds the integer columns, drops the rows whose
 indicator is off and solves the continuous columns again with HiGHS at tolerance 1e-9, for at most 10 s in
 a process of its own. The verdict records the result as `strict`: `{"at": z}` or `"infeasible"`, and
-nothing for a nonlinear model or an unfinished LP. `mip summary` prints a `TOLERANCE` line where it is
-infeasible or differs from the optimum by more than 1e-4. It does not change the grade. This is the repair
+nothing for an unfinished LP. Nonlinear models have [their own check](#nonlinear-points). `mip summary` prints a `TOLERANCE` line where it is
+infeasible, proved away or differs from the optimum by more than 1e-4. It does not change the grade. This is the repair
 step of exact SCIP ([Eifler and Gleixner 2021](https://arxiv.org/abs/2101.09141), section 3) with a
 floating-point LP, so it tests the point more sharply and proves nothing about the bound.
 
@@ -611,6 +618,29 @@ parsing in each arm. The summary also counts proofs by winning arm, which feeds 
 
 Report the CPU, cores, k, time limit, memory, the `.solu` version, the factory commit and `sha256.txt`
 with every result.
+
+### Nonlinear points
+
+On a nonlinear model `mip strict` fixes the integer columns the same way and asks
+`lp::Model::hold` what lies next to the point. The answer is one of:
+
+| `strict` | Meaning |
+| --- | --- |
+| `{"proved": [a, b]}` | A point meets every row and bound exactly, each column within 0.02 max(1, abs(x)) of the point, and its objective lies between a and b |
+| `{"at": z}` | A point misses nothing by more than 1e-9 max(1, abs(b)) in floating point, b being the side or bound. No proof |
+| `{"away": d}` | No feasible point has these integer values and every column within d max(1, abs(x)) of the point. Not given for a model with special ordered sets |
+| nothing | Undecided in the 10 s |
+
+- **Repair.** Linear programs on the linearized rows, in shrinking neighbourhoods, move the point until it holds to 1e-9.
+- **Proof of a point.** The equations and the tight inequalities are solved for as many columns as there are rows, the other columns stay. Krawczyk's
+  test in interval arithmetic proves that a solution exists in a small box, and every other row is checked over the whole box
+  ([Kearfott 1998](https://www.reliable-computing.org/archive/preprints/constrai.pdf); [Domes and Neumaier 2015](https://link.springer.com/doi/10.1007/s10898-014-0158-2)).
+- **Proof that there is none.** Over a box around the point each row lies between linear functions. A linear program finds multipliers that show them to
+  contradict each other, and interval arithmetic checks the multipliers, so the linear program is not trusted
+  ([Neumaier and Shcherbina 2004](https://link.springer.com/doi/10.1007/s10107-003-0433-3)).
+- **What the proofs cover.** The model as stored, with its coefficients rounded to f64. The columns that a special ordered set leaves out at the point stay 0. The proofs assume that the
+  platform's exp, log, sin, cos and power are wrong by at most 4 units in the last place and that its fused multiply-add is rounded correctly; sums, products and roots are rounded outward. A proved point is feasible, not optimal: the bound still rests on the engine.
+  Neither answer changes the grade.
 
 ## Smoke runs on this laptop, 2026-12-15
 

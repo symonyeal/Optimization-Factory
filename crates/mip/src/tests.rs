@@ -599,8 +599,29 @@ fn strict_point() {
     (two.c[0], two.sos) = (1., vec![(1, vec![0, 1])]);
     assert_eq!(strict(&two, &[3., 9e-7], 10.), Some(Strict::At(3.)));
     assert_eq!(replay(&two, &[3., 0.5]), None);
-    // An integer value outside its bounds, and a model that is not linear.
+    // An integer value outside its bounds.
     assert_eq!(strict(&model(0.), &[6., 1.], 10.), Some(Strict::Infeasible));
-    m.qobj(1, 1, 1.);
-    assert_eq!(strict(&m, &x, 10.), None);
+}
+
+/// On a nonlinear model the point next to x is proved, and one that lives on the tolerance is refuted: k y = 1 with k = 3, and
+/// (y - k)² <= -1e-7 with an indicator that is on or off.
+#[test]
+fn strict_curve() {
+    let mut m = Model::new(false);
+    let (k, y, on) = (m.int(0., 5., 0.), m.var(0., 9., 3.), m.bin(0.));
+    m.qrow(1.0, [], [(k, y, 1.0)], 1.0);
+    let x = [3.0 + 2e-7, 1.0 / 3.0 + 1e-8, 1.0];
+    let Some(Strict::Proved(a, b)) = strict(&m, &x, 10.) else { panic!() };
+    assert!(a <= 1.0 && b >= 1.0 && b - a < 1e-14);
+    let i = m.qrow(f64::NEG_INFINITY, [], [(y, y, 9.0), (k, y, -6.0), (k, k, 1.0)], 4.0 - 1e-7);
+    m.when.push((i, on, true));
+    assert!(replay(&m, &x).is_some());
+    assert!(matches!(strict(&m, &x, 10.), Some(Strict::Away(d)) if d >= 1e-6), "{:?}", strict(&m, &x, 10.));
+    assert!(matches!(strict(&m, &[x[0], x[1], 0.0], 10.), Some(Strict::Proved(..))));
+    // Of a set only the larger column is kept, so nothing is said of the feasible point (0, 1).
+    let mut m = Model::new(false);
+    let (a, b) = (m.var(0., 3., 1.), m.var(0., 3., 1.));
+    m.qrow(1.0, [], [(b, b, 1.0)], f64::INFINITY);
+    m.sos.push((1, vec![a, b]));
+    assert!(strict(&m, &[2.0, 0.9999999], 10.).is_none());
 }

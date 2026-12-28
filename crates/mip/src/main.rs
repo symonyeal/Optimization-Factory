@@ -340,7 +340,7 @@ fn race(path: &Path, name: &str, m: &Model, arms: &[Arm], how: Terms, t0: Instan
     }
     let (mut v, x) = join(name, m, outs.into_iter().map(Option::unwrap).collect(), secs);
     v.secs = t0.elapsed().as_secs_f64();
-    v.strict = x.as_ref().filter(|_| v.st == St::Optimal && m.linear()).and_then(|x| repair(path, x));
+    v.strict = x.as_ref().filter(|_| v.st == St::Optimal).and_then(|x| repair(path, x));
     (v, x)
 }
 
@@ -350,7 +350,13 @@ const REPAIR: f64 = 10.0;
 /// `mip::strict` of x in a process of its own, so an engine fault costs the answer and not the run.
 fn repair(path: &Path, x: &[f64]) -> Option<mip::Strict> {
     let mut c = Command::new(std::env::current_exe().ok()?);
-    c.arg("strict").arg(path).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null());
+    // One thread, as other instances of a benchmark run beside it.
+    c.arg("strict")
+        .arg(path)
+        .env("RAYON_NUM_THREADS", "1")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null());
     let mut ch = c.spawn().ok()?;
     let sent = writeln!(ch.stdin.take()?, "{}", serde_json::to_string(x).ok()?);
     let out = ch.wait_with_output().ok()?;
@@ -589,9 +595,21 @@ fn report(rows: &[Verdict], r: &HashMap<String, Ref>, tau: f64) {
     println!("{}", serde_json::to_string(&tally(&g, tau)).unwrap());
     println!("proofs by arm: {wins:?}");
     let held: Vec<(&Verdict, mip::Strict)> = rows.iter().filter_map(|v| v.strict.map(|s| (v, s))).collect();
-    println!("optima held to 1e-9: {}", held.len());
+    let proved = held.iter().filter(|(_, s)| matches!(s, mip::Strict::Proved(..))).count();
+    let at = held.iter().filter(|(_, s)| matches!(s, mip::Strict::At(_))).count();
+    println!(
+        "optima held to 1e-9: {}, {proved} of them with a proof that an exact point is there; without a point: {}",
+        at + proved,
+        held.len() - at - proved
+    );
     for (v, s) in &held {
-        if !matches!((v.z, s), (Some(z), mip::Strict::At(e)) if mip::gap(z, *e) <= mip::GAP) {
+        let at = match *s {
+            mip::Strict::At(e) => Some((e, e)),
+            mip::Strict::Proved(a, b) => Some((a, b)),
+            _ => None,
+        };
+        let near = |z: f64| at.is_some_and(|(a, b)| mip::gap(z, a).max(mip::gap(z, b)) <= mip::GAP);
+        if !v.z.is_some_and(near) {
             println!("TOLERANCE {} z={:?} strict={s:?}", v.name, v.z);
         }
     }

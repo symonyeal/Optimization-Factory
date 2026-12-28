@@ -15,7 +15,7 @@
 
 use std::collections::HashMap;
 
-use lp::{Backend, Model, Options, Status};
+use lp::{Backend, Held, Model, Options, Status};
 use serde::{Deserialize, Serialize};
 
 mod cpsat;
@@ -65,12 +65,18 @@ pub fn replay(m: &Model, x: &[f64]) -> Option<f64> {
     valid.then(|| m.obj(x)).filter(|z| z.is_finite() && viol(m, x) <= FEAS)
 }
 
-/// What is left of a point once it is held to STRICT: its objective, or nothing.
+/// What is left of a point once it is held to STRICT. The last two answers are for nonlinear models, by `lp::Held`.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Strict {
+    /// The objective of a point that holds to STRICT.
     At(f64),
     Infeasible,
+    /// Proved: a point near this one meets every row exactly, its objective between the two values.
+    Proved(f64, f64),
+    /// Proved: no feasible point has these integer values and every column within d max(1, |x_j|) of x_j. Not said of a
+    /// model with special ordered sets, where a feasible point may use other columns of a set.
+    Away(f64),
 }
 
 /// Row and bound tolerance of `strict`.
@@ -79,10 +85,11 @@ const STRICT: f64 = 1e-9;
 /// The best objective at x's integer columns, rounded: the continuous columns are solved again by
 /// HiGHS at tolerance STRICT in `time` seconds. This is the repair step of exact SCIP (Eifler and
 /// Gleixner, arXiv:2101.09141, section 3) with a floating-point LP in place of the exact one. A point
-/// that only FEAS allows, such as a big-M column at 1e-7, moves or becomes infeasible. None when m is
-/// not linear or the LP did not finish.
+/// that only FEAS allows, such as a big-M column at 1e-7, moves or becomes infeasible. On a nonlinear
+/// model `lp::Model::hold` looks for a point next to x instead, and proves what it can. None when that or the LP
+/// did not decide.
 pub fn strict(m: &Model, x: &[f64], time: f64) -> Option<Strict> {
-    if !m.linear() || x.len() != m.n() {
+    if x.len() != m.n() {
         return None;
     }
     let mut f = Model { feastol: Some(STRICT), when: vec![], sos: vec![], ..m.clone() };
@@ -101,6 +108,14 @@ pub fn strict(m: &Model, x: &[f64], time: f64) -> Option<Strict> {
             return Some(Strict::Infeasible);
         }
         (f.l[j], f.u[j]) = (0.0, 0.0);
+    }
+    if !m.linear() {
+        return match f.hold(x, time).0 {
+            Held::Proved(a, b) => Some(Strict::Proved(a, b)),
+            Held::Near(z) => Some(Strict::At(z)),
+            Held::Away(d) if m.sos.is_empty() => Some(Strict::Away(d)),
+            _ => None,
+        };
     }
     let r = f.run(Backend::Highs, &Options { time, ..Options::default() });
     match r.sol.st {

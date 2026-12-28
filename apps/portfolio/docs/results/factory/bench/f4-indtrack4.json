@@ -6,9 +6,9 @@
   "b_out": 0.7735350908788478,
   "bundle": {
     "code": {
-      "commit": "3b06300e7b1cef9cc55b08d0e0af27bb153cff10",
+      "commit": "9ce02f0471a742c7fd9536f8a3878fceff415c64",
       "dirty": false,
-      "source": "d43137edf52a9fb7aa93ce511efe550455e2012b7f3b25ade96b40242af5f2f5"
+      "source": "74ad349b22ff55ce65db8c20643871371c03efa1cac62c884ca47eb787ac7d6d"
     },
     "command": [
       "pf",
@@ -37,7 +37,7 @@
       "k": 4,
       "tl": 60.0
     },
-    "payload": "fafd5c8f1e31c53f124670fcd80d2dfd2ed42a35026da0f49bf658a20354437c",
+    "payload": "4397af2d4a0af72449f26568a0b3a5cb6203a2d151571ec5de6efce970b2fdcb",
     "schema": 3
   },
   "c1": {
@@ -54,7 +54,7 @@
     "sg": 1.0,
     "sn": "min",
     "st": "opt",
-    "t": 0.0148277
+    "t": 0.0136791
   },
   "c2": {
     "bd": 0.0,
@@ -70,11 +70,11 @@
     "sg": 1.0,
     "sn": "min",
     "st": "opt",
-    "t": 0.0122757
+    "t": 0.0112086
   },
   "drop": 0,
   "names": 10,
   "te_in": 0.017480781734571474,
   "te_out": 0.016864107604518893,
-  "wall": 0.0408186
+  "wall": 0.0286269
 }

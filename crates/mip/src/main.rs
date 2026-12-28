@@ -165,8 +165,8 @@ fn race(path: &Path, name: &str, m: &Model, arms: &[Arm], how: Terms, t0: Instan
         if tau <= 0.0 {
             return Err("deadline before worker launch".into());
         }
-        // Only a model with indicators needs a flat copy.
-        let flat = || if m.when.is_empty() { Ok(None) } else { m.clone().flat().map(Some) };
+        // Only a model with indicators or special ordered sets needs a flat copy.
+        let flat = || if m.plain() { Ok(None) } else { m.clone().flat().map(Some) };
         let (mut c, d, shot) = if a.engine == "cpsat" {
             let (c, d) = mip::cpsat(flat()?.as_ref().unwrap_or(m), a, tau)?;
             (c, Some(d), None)
@@ -211,13 +211,15 @@ fn race(path: &Path, name: &str, m: &Model, arms: &[Arm], how: Terms, t0: Instan
                 // would otherwise fill the pipe and block the arm. Keep the last complete line:
                 // the final report, or the latest streamed point of an arm that did not finish.
                 let mut so = std::io::BufReader::new(ch.stdout.take().unwrap());
-                let (tag, tx) = (a.name.clone(), tx.clone());
+                let (tag, tx, n) = (a.name.clone(), tx.clone(), m.n());
                 let out = std::thread::spawn(move || {
                     let (mut last, mut line) = (None, String::new());
                     while so.read_line(&mut line).is_ok_and(|k| k > 0) {
                         if line.ends_with('\n') {
                             // Engines may print lines of their own, as GCG's detectors do.
-                            if let Some(o) = reported(&line, &tag) {
+                            if let Some(mut o) = reported(&line, &tag) {
+                                // Past m's own columns come those of its flat form.
+                                o.x.truncate(n);
                                 if swap && !o.x.is_empty() {
                                     let _ = tx.send((i, o.x.clone()));
                                 }
@@ -423,13 +425,17 @@ fn arm(rest: &[String]) -> Result<(), String> {
     let Terms { tau, mem, swap, .. } = Terms::parse(&f, 3600.0)?;
     let arm: Arm = serde_json::from_str(json).map_err(|e| e.to_string())?;
     let m = parse(Path::new(path))?;
-    // SCIP can branch on indicator rows itself. It proved 2 of 18 development models that way in 60 s and 6 in
-    // the flat form, so it does only where a row has no finite big M.
-    let m = if arm.engine != "scip" || m.when.is_empty() {
+    let own = (!m.sos.is_empty()).then(|| m.clone());
+    // SCIP can branch on indicator rows and special ordered sets itself. Of 18 development models with indicators it proved 2 that
+    // way in 60 s and 6 in the flat form, and on 6 models with sets, three orders each, the flat form left the smaller gap in 12 of 18
+    // runs of 30 s. So it does only where the flat form lacks a finite bound.
+    let m = if arm.engine != "scip" || m.plain() {
         m.flat()?
     } else {
         m.clone().flat().or_else(|_| m.fits().map(|()| m))?
     };
+    // The flat form of sets has columns of its own, which a point from outside needs too.
+    let own = own.filter(|o| o.n() < m.n());
     if std::env::var_os("MIP_TRACE").is_some() {
         let record = format!("{} read {}", std::process::id(), t0.elapsed().as_secs_f64());
         eprintln!("{record}");
@@ -456,7 +462,7 @@ fn arm(rest: &[String]) -> Result<(), String> {
         Arc::new(move || {
             let x = get.lock().unwrap_or_else(std::sync::PoisonError::into_inner).take();
             fed.fetch_add(usize::from(x.is_some()), Ordering::Relaxed);
-            x
+            x.map(|x| if let Some(m) = &own { m.lift(x) } else { x })
         }) as lp::Feed
     });
     let taken = || fed.load(Ordering::Relaxed);

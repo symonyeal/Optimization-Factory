@@ -41,7 +41,8 @@ const NEAR: f64 = 1e-6;
 pub const FEAS: f64 = 1e-6;
 
 /// The largest violation by x of m: a bound or row side b missed by v counts v / max(1, |b|), and
-/// integrality counts absolutely; a row whose indicator fails at x counts nothing. An absolute test
+/// integrality counts absolutely, as do the columns that special ordered sets hold at 0; a row whose
+/// indicator fails at x counts nothing. An absolute test
 /// rejected a point SCIP reported on mas76: a side of 157344.61 missed by 1.0e-6.
 pub fn viol(m: &Model, x: &[f64]) -> f64 {
     let d = |b: f64, e: f64| if b.is_finite() { e / b.abs().max(1.0) } else { 0.0 };
@@ -54,7 +55,8 @@ pub fn viol(m: &Model, x: &[f64]) -> f64 {
     let row = (0..m.m())
         .filter(|i| !off.contains(i))
         .map(|i| if ax[i].is_finite() { miss(m.lo[i], ax[i], m.hi[i]) } else { f64::INFINITY });
-    col.chain(row).fold(0.0, |a, b| if b > a { b } else { a })
+    let set = m.nil(x).into_iter().map(|j| x[j].abs());
+    col.chain(row).chain(set).fold(0.0, |a, b| if b > a { b } else { a })
 }
 
 /// The objective of x on m when x replays: one finite value per column, violating m by at most FEAS.
@@ -83,7 +85,7 @@ pub fn strict(m: &Model, x: &[f64], time: f64) -> Option<Strict> {
     if !m.linear() || x.len() != m.n() {
         return None;
     }
-    let mut f = Model { feastol: Some(STRICT), when: vec![], ..m.clone() };
+    let mut f = Model { feastol: Some(STRICT), when: vec![], sos: vec![], ..m.clone() };
     for i in m.off(x) {
         (f.lo[i], f.hi[i]) = (f64::NEG_INFINITY, f64::INFINITY);
     }
@@ -93,6 +95,12 @@ pub fn strict(m: &Model, x: &[f64], time: f64) -> Option<Strict> {
             return Some(Strict::Infeasible);
         }
         (f.l[j], f.u[j], f.int[j]) = (v, v, false);
+    }
+    for j in m.nil(x) {
+        if m.l[j] > 0.0 || m.u[j] < 0.0 {
+            return Some(Strict::Infeasible);
+        }
+        (f.l[j], f.u[j]) = (0.0, 0.0);
     }
     let r = f.run(Backend::Highs, &Options { time, ..Options::default() });
     match r.sol.st {
@@ -368,7 +376,7 @@ fn no_optimum(
     if let Some(x) = x {
         o.z = Some(m.obj(&x));
         o.x = x;
-        let linear = m.linear() && m.when.is_empty();
+        let linear = m.linear() && m.plain();
         o.ray = if linear { cone(m, left()).unwrap_or_default() } else { vec![] };
         o.st = if o.ray.is_empty() { St::Limit } else { St::Unbounded };
     }
@@ -406,10 +414,10 @@ const RAY: f64 = 1e-9;
 /// Scaled to max|d| = 1: a component may cross a finite bound by RAY; a row activity a_i'd may
 /// cross 0 on a finite side by RAY · sum_j |a_ij d_j|, so a row of tiny coefficients gets no
 /// absolute slack; and s c'd < -FEAS · max(1, max|c|). This is a floating-point check, not an
-/// exact rational one. Nonlinear models and models with indicators are refused.
+/// exact rational one. Nonlinear models and models with indicators or special ordered sets are refused.
 pub fn recedes(m: &Model, d: &[f64]) -> bool {
     let top = d.iter().fold(0.0, |a: f64, v| a.max(v.abs()));
-    if d.len() != m.n() || !top.is_finite() || top == 0.0 || !m.linear() || !m.when.is_empty() {
+    if d.len() != m.n() || !top.is_finite() || top == 0.0 || !m.linear() || !m.plain() {
         return false;
     }
     let d: Vec<f64> = d.iter().map(|v| v / top).collect();
@@ -458,7 +466,8 @@ pub fn gap(z: f64, zb: f64) -> f64 {
 
 /// Combine the arms' reports on m, taken `secs` of wall time. An incumbent counts only if x
 /// replays on m within FEAS and to its reported value; an arm whose incumbent fails becomes a
-/// Conflict. An unbounded claim also needs a ray that passes `recedes`, else it counts as a limit.
+/// Conflict. On a nonlinear model a finite point that misses FEAS, by however much, is dropped and the arm's bound stays: it
+/// holds without the point, and engines measure a nonlinear row's violation in ways of their own. An unbounded claim also needs a ray that passes `recedes`, else it counts as a limit.
 /// Bounds that cross by more than FEAS conflict; a crossing between CLOSE and FEAS stays a limit. For a
 /// nonlinear model the two are NEARLY and GAP. OUTPUT the verdict and the best point.
 pub fn join(name: &str, m: &Model, mut outs: Vec<Out>, secs: f64) -> (Verdict, Option<Vec<f64>>) {
@@ -514,6 +523,14 @@ pub fn join(name: &str, m: &Model, mut outs: Vec<Out>, secs: f64) -> (Verdict, O
                         break;
                     }
                 }
+            }
+            if at.is_none() && !m.linear() && o.x.len() == m.n() && o.x.iter().all(|v| v.is_finite()) {
+                if o.st == St::Optimal {
+                    o.st = St::Limit;
+                }
+                o.z = None;
+                o.x.clear();
+                continue;
             }
             // A feasible vector can refute a competing proof even when its reported cost is wrong.
             conflict |= proof || at.is_some();

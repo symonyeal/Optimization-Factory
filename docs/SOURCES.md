@@ -36,7 +36,7 @@ Its source tree at tag v2.0.0 (commit `dede5e5bfebf2627ac1c12efb28e9d32e808a3e1`
 | `minlplib.solu` | 158,980 | `1e56fab3cd3715d3608aa412019f0109bd7a79a66d55ecb58cb0f8994a8284b4` |
 | `instancedata.csv` | 704,625 | `d5d14fda6236564025f56b3b90e65b0165bfcaa34a409b29baceac249a72e2e3` |
 
-The reader takes 1,603 of the files, 52 of them binary, and refuses 6 that have special ordered sets. On all it takes, the columns, rows, integer columns and sense agree with `instancedata.csv`, which names no sense for the three models without an objective.
+The reader takes all 1,609 files, 52 of them binary and 6 with special ordered sets, whose number agrees with `instancedata.csv`. On all, the columns, rows, integer columns and sense agree with `instancedata.csv`, which names no sense for the three models without an objective.
 
 ## Max-Cut competitors
 

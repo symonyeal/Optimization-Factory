@@ -419,6 +419,31 @@ fn proof_conflict() {
     }
 }
 
+/// On a nonlinear model a point that misses a row goes and the arm's bound stays, which another arm's point can
+/// then close. On a linear one the claim is a conflict, and so is a wrong value of a point that replays.
+#[test]
+fn missed_row() {
+    let mut line = Model::new(false);
+    line.var(0.0, 9.0, 1.0);
+    line.ge([(0, 1.0)], 1.0);
+    let mut curve = line.clone();
+    curve.qrow(1.0, [], [(0, 0, 1.0)], 81.0);
+    let miss = out("a", St::Optimal, Some(1.0 - 2e-6), Some(1.0 - 2e-6), &[1.0 - 2e-6]);
+    let hit = out("b", St::Limit, Some(1.0), Some(0.5), &[1.0]);
+    let (v, x) = join("x", &curve, vec![miss.clone()], 1.0);
+    assert_eq!((v.st, v.z, v.zb, x), (St::Limit, None, Some(1.0 - 2e-6), None));
+    let (v, x) = join("x", &curve, vec![miss.clone(), hit.clone()], 1.0);
+    assert_eq!((v.st, v.z, v.zb, x), (St::Optimal, Some(1.0), Some(1.0 - 2e-6), Some(vec![1.0])));
+    assert_eq!(join("x", &line, vec![miss, hit], 1.0).0.st, St::Conflict);
+    // The size of the miss does not matter, but a point that is not finite is a conflict.
+    let far = out("a", St::Optimal, Some(1.0), Some(1.0), &[-50.0]);
+    let (v, x) = join("x", &curve, vec![far.clone()], 1.0);
+    assert_eq!((v.st, v.z, v.zb, x), (St::Limit, None, Some(1.0), None));
+    assert_eq!(join("x", &curve, vec![Out { x: vec![f64::NAN], ..far }], 1.0).0.st, St::Conflict);
+    let wrong = out("a", St::Optimal, Some(1.0), Some(1.0), &[2.0]);
+    assert_eq!(join("x", &curve, vec![wrong], 1.0).0.st, St::Conflict);
+}
+
 /// An unbounded claim with a finite dual bound is a conflict.
 #[test]
 fn finite_bound() {
@@ -569,6 +594,11 @@ fn strict_point() {
     let mut m = model(0.);
     m.when.push((0, 0, true));
     assert_eq!(strict(&m, &x, 10.), Some(Strict::At(1.)));
+    // A column that a special ordered set holds at 0 stays there: max y + b with one of the two, b in [0, 5].
+    let mut two = model(0.);
+    (two.c[0], two.sos) = (1., vec![(1, vec![0, 1])]);
+    assert_eq!(strict(&two, &[3., 9e-7], 10.), Some(Strict::At(3.)));
+    assert_eq!(replay(&two, &[3., 0.5]), None);
     // An integer value outside its bounds, and a model that is not linear.
     assert_eq!(strict(&model(0.), &[6., 1.], 10.), Some(Strict::Infeasible));
     m.qobj(1, 1, 1.);

@@ -75,7 +75,8 @@ fn report(m: &Model, arm: &str, col: &[usize], trace: &str, osrl: &str) -> Out {
     for v in part("<variables", "</variables>").split("<var idx=\"").skip(1) {
         let k = v.split_once('"').and_then(|t| t.0.parse::<usize>().ok()).and_then(|k| col.get(k));
         let v = v.split_once('>').and_then(|t| t.1.split_once('<')).and_then(|t| t.0.parse::<f64>().ok());
-        if let (Some(&j), Some(v)) = (k, v) {
+        // Past m's own columns come those of its flat form.
+        if let (Some(&j), Some(v)) = (k.filter(|&&j| j < m.n()), v) {
             x[j] = if m.int[j] { v.round() } else { v };
         }
     }

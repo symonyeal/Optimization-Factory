@@ -407,7 +407,7 @@ fn split(m: &Model, link: &[usize]) -> (Vec<usize>, Model, Vec<Block>) {
 /// column outside the master the run ends at once with stop "blocks". `Options::set` takes `threads`,
 /// the block LPs solved at a time, and SCIP's parameters for the master.
 pub fn solve(m: &Model, o: &Options<'_>, link: &[usize]) -> Run {
-    assert!(m.linear() && m.when.is_empty(), "Benders takes linear models in flat form");
+    assert!(m.linear() && m.plain(), "Benders takes linear models in flat form");
     let clock = Instant::now();
     let found = if link.is_empty() { knots(m) } else { vec![] };
     let r = search(m, o, if link.is_empty() { &found } else { link });

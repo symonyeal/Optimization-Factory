@@ -112,7 +112,7 @@ fn ok(r: SCIP_RETCODE, what: &str) {
 /// "continuous". GCG 4.0.2 ends beasleyC1 "optimal" at 102, optimum 85, and puts a bound above the
 /// optimum of arki001, with `relaxing/gcg/mipdiscretization` on and off.
 pub fn solve(m: &Model, o: &Options<'_>, master: &[usize]) -> Run {
-    assert!(m.linear() && m.when.is_empty(), "Dantzig–Wolfe takes linear models in flat form");
+    assert!(m.linear() && m.plain(), "Dantzig–Wolfe takes linear models in flat form");
     let mut d = Dw { g: null_mut(), x: Vec::with_capacity(m.n()), r: Vec::with_capacity(m.m()), tap: None };
     // SAFETY: every call passes live handles of this instance, NUL-terminated names and arrays of the
     // stated length; SCIP copies the arrays. The problem is built in stage PROBLEM and read after the solve.

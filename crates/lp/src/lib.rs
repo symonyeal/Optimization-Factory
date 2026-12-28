@@ -15,6 +15,7 @@
 //!   ops ..... steps of the nonlinear terms (expr.rs)
 //!   ec ...... e₀ as steps, summed                ea ...... e_i as pairs (i, step), summed
 //!   when .... indicators (i, j, v): row i holds only where the binary x_j = v
+//!   sos ..... special ordered sets (k, columns): at most k columns are nonzero, and those are neighbours
 //!   y ....... row duals of an LP solved by HiGHS, HiGHS sign: c - A'y is the reduced cost
 
 mod benders;
@@ -95,10 +96,29 @@ pub struct Model {
     pub ea: Vec<(usize, usize)>,
     /// At most one indicator per row. SCIP takes them as they are, the other engines in `flat` form.
     pub when: Vec<(usize, usize, bool)>,
+    /// Special ordered sets of type k = 1 or 2 over distinct columns in their order (Beale and Tomlin 1970).
+    /// SCIP takes them as they are, the other engines in `flat` form.
+    pub sos: Vec<(usize, Vec<usize>)>,
     /// The solvers' row (and HiGHS's integrality) tolerance when set; both default to 1e-6. A
     /// nonlinear row's slack, or a big-M row's integrality slack, can carry into the objective; a
     /// tighter tolerance removes that, at a cost in time.
     pub feastol: Option<f64>,
+}
+
+/// Where the first k neighbours of a set start that leave the least max |x_j| to the others.
+fn window((k, js): &(usize, Vec<usize>), x: &[f64]) -> usize {
+    // after[w] is the largest |x_j| from place w on, before the largest ahead of the window.
+    let mut after = vec![0.0; js.len() + 1];
+    (0..js.len()).rev().for_each(|w| after[w] = x[js[w]].abs().max(after[w + 1]));
+    let (mut before, mut best) = (0.0f64, (f64::INFINITY, 0));
+    for w in 0..(js.len() + 1).saturating_sub(*k) {
+        let rest = before.max(after[w + k]);
+        if rest < best.0 {
+            best = (rest, w);
+        }
+        before = before.max(x[js[w]].abs());
+    }
+    best.1
 }
 
 impl Model {
@@ -262,6 +282,72 @@ impl Model {
         self.when.iter().filter(|&&(_, j, v)| (x[j].round() == 1.0) != v).map(|w| w.0).collect()
     }
 
+    /// True without indicator rows and special ordered sets, which only SCIP takes.
+    pub fn plain(&self) -> bool {
+        self.when.is_empty() && self.sos.is_empty()
+    }
+
+    /// The special ordered sets that say something: those with more than k columns.
+    fn sets(&self) -> impl Iterator<Item = &(usize, Vec<usize>)> {
+        self.sos.iter().filter(|(k, js)| js.len() > *k)
+    }
+
+    /// Whether set s is the row Σ x_j <= 1, as over binaries.
+    fn packs(&self, (k, js): &(usize, Vec<usize>)) -> bool {
+        *k == 1 && js.iter().all(|&j| self.int[j] && self.l[j] >= 0.0 && self.u[j] <= 1.0)
+    }
+
+    /// The columns that the special ordered sets hold at 0 at x: in each set all but the k neighbours that
+    /// leave the least to the others, so the largest |x_j| here is x's violation of the sets.
+    pub fn nil(&self, x: &[f64]) -> Vec<usize> {
+        let rest = |s: &(usize, Vec<usize>)| {
+            let w = window(s, x);
+            [&s.1[..w], &s.1[w + s.0..]].concat()
+        };
+        self.sets().flat_map(rest).collect()
+    }
+
+    /// The point x with values for the columns that `flat` adds.
+    pub fn lift(&self, mut x: Vec<f64>) -> Vec<f64> {
+        for s in self.sets().filter(|s| !self.packs(s)) {
+            let at = window(s, &x);
+            x.extend((0..=s.1.len() - s.0).map(|w| f64::from(w == at)));
+        }
+        x
+    }
+
+    /// The column bounds, the infinite ones of a set's columns replaced by what a linear row implies from the
+    /// bounds of its other columns, where one does; a margin covers the rounding of that sum.
+    fn reach(&self) -> (Vec<f64>, Vec<f64>) {
+        let (mut l, mut u, mut skip) = (self.l.clone(), self.u.clone(), self.bent());
+        let mut want = vec![false; self.n()];
+        self.sets().flat_map(|s| &s.1).for_each(|&j| want[j] = true);
+        self.when.iter().for_each(|w| skip[w.0] = true);
+        for i in (0..self.m()).filter(|&i| !skip[i] && self.cols(i).any(|j| want[j])) {
+            // Each finite side as Σ s a_j x_j <= b, where every term has a least value.
+            for (s, b) in [(1.0, self.hi[i]), (-1.0, -self.lo[i])].into_iter().filter(|t| t.1 < INF) {
+                let least = |(j, a): (usize, f64)| (s * a * self.l[j]).min(s * a * self.u[j]);
+                let (known, open): (Vec<f64>, Vec<f64>) = self.terms(i).map(least).partition(|v| v.is_finite());
+                let (sum, size) = known.iter().fold((0.0, b.abs()), |(v, w), t| (v + t, w + t.abs()));
+                for (j, a) in self.terms(i).filter(|t| want[t.0]) {
+                    let own = least((j, a));
+                    let rest = match (open.len(), own.is_finite()) {
+                        (0, _) => sum - own,
+                        (1, false) => sum,
+                        _ => continue,
+                    };
+                    let (v, e) = ((b - rest) / (s * a), 1e-9 * (1.0 + size / a.abs()));
+                    if s * a > 0.0 && self.u[j] == INF {
+                        u[j] = u[j].min(v + e);
+                    } else if s * a < 0.0 && self.l[j] == -INF {
+                        l[j] = l[j].max(v - e);
+                    }
+                }
+            }
+        }
+        (l, u)
+    }
+
     /// Whether the engines keep every row: they drop coefficients of 1e-9 and less, an error where those
     /// can move a row by more than 1e-7.
     pub fn fits(&self) -> Result<(), String> {
@@ -278,20 +364,23 @@ impl Model {
         Ok(())
     }
 
-    /// The model without indicators, over the same columns. An indicator row lo <= a'x <= hi if x_j = v
+    /// The model without indicators and special ordered sets, over the same columns and, after them, those of
+    /// the sets (`lift`). An indicator row lo <= a'x <= hi if x_j = v
     /// becomes the rows a'x <= hi + M (x_j ≠ v) and a'x >= lo - M' (x_j ≠ v), M and M' the least
     /// integers that free the row over the column bounds: the same integer points, a weaker
     /// relaxation. A column at distance e from an integer frees M e of the row, so the solver
-    /// tolerance shrinks with M, to 1e-9 at the least. Errors where M is infinite, where an indicator row is
-    /// nonlinear and where `fits` does.
+    /// tolerance shrinks with M, to 1e-9 at the least. A set of type 1 over binaries is the row Σ x_j <= 1. Any other
+    /// takes a binary y_w for each k neighbours w, of which one is 1, and l_j Σ y_w <= x_j <= u_j Σ y_w over the w with x_j.
+    /// Errors where M or such a bound is infinite, where an indicator row is nonlinear and where `fits` does.
     pub fn flat(self) -> Result<Model, String> {
         let m = self;
         m.fits()?;
-        if m.when.is_empty() {
+        if m.plain() {
             return Ok(m);
         }
         let when: HashMap<usize, (usize, bool)> = m.when.iter().map(|&(i, j, v)| (i, (j, v))).collect();
         let mut f = Model { lo: vec![], hi: vec![], p: vec![0], j: vec![], a: vec![], when: vec![], ..m.clone() };
+        f.sos.clear();
         let mut top: f64 = 1.0;
         // The new place of each row without an indicator.
         let mut at = vec![0; m.m()];
@@ -330,11 +419,35 @@ impl Model {
         }
         f.qa.iter_mut().for_each(|t| t.0 = at[t.0]);
         f.ea.iter_mut().for_each(|t| t.0 = at[t.0]);
+        let (l, u) = m.reach();
+        for s in m.sets() {
+            let (k, js) = s;
+            if m.packs(s) {
+                f.le(js.iter().map(|&j| (j, 1.0)), 1.0);
+                continue;
+            }
+            let y: Vec<usize> = (0..=js.len() - k).map(|_| f.bin(0.0)).collect();
+            f.eq(y.iter().map(|&y| (y, 1.0)), 1.0);
+            for (i, &j) in js.iter().enumerate() {
+                if l[j].is_infinite() || u[j].is_infinite() {
+                    return Err(format!("column {j} of a special ordered set has no finite bound"));
+                }
+                top = top.max(l[j].abs()).max(u[j].abs());
+                let on = &y[(i + 1).saturating_sub(*k)..=i.min(js.len() - k)];
+                let row = |b: f64| std::iter::once((j, 1.0)).chain(on.iter().map(move |&y| (y, -b)));
+                if u[j] > 0.0 {
+                    f.le(row(u[j]), 0.0);
+                }
+                if l[j] < 0.0 {
+                    f.ge(row(l[j]), 0.0);
+                }
+            }
+        }
         f.feastol = Some(m.feastol.unwrap_or(1e-6).min((1e-6 / top).max(1e-9)));
         Ok(f)
     }
 
-    /// The largest violation by x of a bound, a row or integrality: the replay every solution passes. A row
+    /// The largest violation by x of a bound, a row, a set or integrality: the replay every solution passes. A row
     /// without a value at x, such as a logarithm of a negative number, is violated infinitely.
     pub fn viol(&self, x: &[f64]) -> f64 {
         let col = (0..self.n()).map(|j| {
@@ -344,12 +457,13 @@ impl Model {
         let (ax, off) = (self.ax(x), self.off(x));
         let miss = |i: usize| if ax[i].is_nan() { INF } else { (self.lo[i] - ax[i]).max(ax[i] - self.hi[i]) };
         let row = (0..self.m()).filter(|i| !off.contains(i)).map(miss);
-        col.chain(row).fold(0.0, |a, b| if b > a { b } else { a })
+        let set = self.nil(x).into_iter().map(|j| x[j].abs());
+        col.chain(row).chain(set).fold(0.0, |a, b| if b > a { b } else { a })
     }
 
-    /// Solve on HiGHS when the model is linear, else on SCIP.
+    /// Solve on HiGHS when the model is linear and `plain`, else on SCIP.
     pub fn solve(&self) -> Sol {
-        self.solve_on(if self.linear() { Backend::Highs } else { Backend::Scip })
+        self.solve_on(if self.linear() && self.plain() { Backend::Highs } else { Backend::Scip })
     }
 
     /// Solve on the named backend. HiGHS takes linear models and continuous QPs with a convex

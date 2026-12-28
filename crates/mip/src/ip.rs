@@ -128,7 +128,7 @@ pub fn ip(m: &Model) -> Result<Ip, String> {
     if !m.linear() {
         return Err("nonlinear terms".into());
     }
-    assert!(m.when.is_empty(), "the integer form takes the flat form of indicator rows");
+    assert!(m.plain(), "the integer form takes the flat form of indicator rows and special ordered sets");
     let n = m.n();
     let (mut tl, mut tu) = (m.l.clone(), m.u.clone());
     tighten(m, &mut tl, &mut tu);

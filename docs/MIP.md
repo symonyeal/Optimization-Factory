@@ -44,7 +44,7 @@ mechanism:
 
 `lp::Model::mps` ([mps.rs](../crates/lp/src/mps.rs)) reads uncompressed linear MPS, fixed or free, with
 `OBJSENSE`, `RANGES`, integer markers, `LAZYCONS` rows and `INDICATORS`. It takes the whole model or
-refuses the file: an unknown section, a duplicate entry, a semi-continuous column, a negative upper bound
+refuses the file: an unknown section (`SOS` is one), a duplicate entry, a semi-continuous column, a negative upper bound
 without a lower one, a coefficient of 1e20 and more, or a name with spaces is an error. The set names of
 `RHS`, `RANGES` and `BOUNDS` are ignored. It replaced the HiGHS reader on 26 December 2026. On the 690
 collection models of up to 12 MB, 652 read identically in every field, 34 more now read, and 4 are refused
@@ -77,7 +77,8 @@ An arm's dual bound is a bound on the original model's optimum, whatever that ar
 - the instance closes when |z − zb| / max(1, |z|) ≤ 1e-9, even when no single arm
   closed it. The verdict then names no winner, and the summary counts it as `(joint)`.
 
-An infeasible limit point marks that arm as `conflict` and excludes its point and bound.
+On a linear model an infeasible limit point marks that arm as `conflict` and excludes its point and bound; on a
+[nonlinear one](#nonlinear-models) only the point goes.
 A feasible vector with a missing or inconsistent value, a failed proof replay, incompatible proof claims or a dual bound crossing a replayed point by more
 than the feasibility tolerance makes the verdict a conflict. A verdict conflict grades as wrong.
 An open numerical gap remains unsolved. Numerical closure does not certify an exact optimum.
@@ -375,7 +376,17 @@ with expressions stays linear. Nothing is multiplied out: (x − 1)² stays a no
 **Files.** `mip` reads `.nl` files in text and binary form, the format AMPL, Pyomo and JuMP write ([nl.rs](../crates/lp/src/nl.rs)). Division, square
 root, minimum, maximum, tangent, the hyperbolic functions and their inverses are built from the steps above, and a^b with a variable
 exponent becomes exp(b log a), which asks for a > 0. A file with anything else (arcsine, arctangent, floor, if-then-else, logical
-or complementarity rows, special ordered sets, imported functions) is refused with the place and the reason.
+or complementarity rows, imported functions, AMPL's own sets for piecewise-linear terms) is refused with the place and the reason.
+
+**Special ordered sets.** Of a set's columns, in their order, at most k = 1 or 2 neighbours may be nonzero
+(Beale and Tomlin 1970). `lp::Model::sos` holds them. In an `.nl` file the columns with the same value of the suffix `sosno` form a set,
+of type 1 where it is positive and type 2 where it is negative, ordered by the suffix `ref`. The replay counts the largest |x_j| outside
+the best k neighbours as the violation, with no scaling. `lp` gives SCIP the sets as constraints of its own. `Model::flat`, which the other engines need, writes them with binaries: a binary y_w for each window w of k
+neighbours, Σ y_w = 1, and l_j Y_j ≤ x_j ≤ u_j Y_j, where Y_j sums the y_w of the windows that hold column j. A set of type 1 over binaries is
+the row Σ x_j ≤ 1. A column without a finite bound gets the one that a linear row implies from the bounds of its other columns, and
+is an error where none does. SCIP's arm in `mip` takes the flat form too and the sets themselves only where such a bound is missing. This was decided on the six
+MINLPLib models that have sets (all of type 1), in three orders of rows and columns, 30 s, one core. Neither form proved one, the flat form left the smaller
+gap in 12 of the 18 pairs, the least that the rule fixed before asked for, and it found a point in 15 against 16. The models come from one family, so this says little about others.
 
 **Engines.** Two take these models:
 
@@ -396,7 +407,11 @@ and the local search refuse it, except that HiGHS takes a convex quadratic objec
 **What is accepted from SHOT.** It gives columns without bounds a bound of its own (2·10⁹ for integers, 10¹² for the variable that
 stands for a nonlinear objective), and its bound and its infeasibility proof hold only inside those. So its bound counts only when every integer column
 is bounded within 2·10⁹, by its own bounds or by the linear rows, and the bound is below 10¹² in size, and infeasibility only when the objective is not nonlinear as well. Infeasibility
-that SHOT marks as local is a limit here. A point that fails the replay is dropped and the bound stays, since it does not rest on the point; the race goes on.
+that SHOT marks as local is a limit here.
+
+**Points that miss the replay.** On a nonlinear model such a point is dropped, whichever engine gave it, and the arm's bound stays, since it does not rest on the point; the
+race goes on. The size of the miss does not matter: on MINLPLib SCIP's points missed by 2.8e-6 to 4.3, the last on a model with values of 3·10⁹. So the bound is
+trusted as far as that of an arm without a point, and a point with a value that is not finite is still a conflict. On a linear one the arm loses its bound as well, and a claimed optimum makes the verdict a conflict ([above](#combining-arms)).
 
 **Tolerances.** Rows hold to 1e-6, so a point can pass the true optimum by 1e-6 times a row's price, and two correct engines can
 disagree by that much. The engines stop at a gap of 1e-6, a nonlinear model closes at 1e-5 instead of 1e-9, and bounds that cross
@@ -432,6 +447,30 @@ SHOT's own folders 59 convex, 23 nonconvex and 3 without a label), and the 82 of
   the fewest false proofs with at most 1% fewer correct ones, so SCIP's settings stay. Where a nonconvex optimum matters, solve it again
   with `separating` set to `off` (1.32 times the time here). Another seed that ends elsewhere exposes a false optimum, but two that agree do not rule one
   out: on ex1252a two permutations gave the same false value.
+
+**Measured on MINLPLib, 27 December 2026.** The [library](SOURCES.md#minlplib)'s 1,609 `.nl` files with scip and shot, and 800 of them, drawn at random, also with scip-heur in
+SHOT's place: 20 s a model, two cores each, four models at a time, one run per line-up, engine of commit ecdddad. A proof counts as correct when it agrees with the
+library's values within 1e-4. Time is the shifted mean as in [Grading](#grading), and the time ratio, with shot over without, is over the models that both prove, where a time
+below 0.1 s counts as 0.1 s. Without that floor the ratio is 0.82 (0.76 to 0.88) on the sample and 0.95 (0.88 to 1.004) on the models that are not convex, so the gain in time on those is not established.
+
+| Models | Number | Proved with shot | Time (s) | Proved with scip-heur | Time (s) | Time ratio (95% interval) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Sample | 800 | 346 | 10.49 | 313 | 11.27 | 0.81 (0.75 to 0.86) |
+| convex by the library | 195 | 130 | 7.32 | 107 | 9.47 | 0.65 (0.55 to 0.74) |
+| not convex | 585 | 206 | 11.77 | 196 | 12.01 | 0.93 (0.87 to 0.98) |
+| no convexity given | 20 | 10 | 7.77 | 10 | 8.51 | 0.52 (0.26 to 0.91) |
+| All | 1,609 | 715 | 10.39 | | | |
+
+- **SHOT keeps the second place**, by the rule fixed before the run: at least as many correct proofs on the sample and no more wrong claims. 36 models are proved only with it and
+  3 only without it, all three from the gastrans582 family. Neither line-up made a wrong claim on the sample.
+- **All models.** 942 of the 1,562 models with a known value end within 1e-4 of it or better, not counting two of the results below. 44 of the 715 proofs are on models that the library lists without a proven
+  optimum. They agree with its bounds, but rest on one floating-point run.
+- **Five results contradict the library.** SCIP calls glider50, glider100 and glider200 infeasible, which have known points. ex1243 ended as a conflict because SCIP's point
+  missed the replay although its value was right; with the rule above it closes at 83402.5064, the library's optimum.
+  On sepasequ_convent SHOT's point of 436.18 lies below the library's bound of 481.12. It misses no row by more than 1.3e-8 and SCIP's own program accepts it at a tolerance of 1e-7, but 357 of its 641
+  columns lie between 1e-9 and 1e-4 in size, and with those within 1e-6 of a bound put on it a row is off by 53. With its binaries fixed SCIP calls 489.08 optimal at a tolerance of 1e-9, and 487.83 at 1e-6,
+  where this point is better, so its own optimum is no proof either. The point probably exists only within the tolerance, but that is not settled. Nothing checks a nonlinear point more sharply than the replay: the [strict value](#grading) is for linear models.
+- **Special ordered sets.** The run counted the six models with sets as errors, since the reader refused them. Read now, with scip and shot, they all end at the time limit with a point, 1.4% to 50% above the best known value over two runs.
 
 ## Rules on the constraint hypergraph
 

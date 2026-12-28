@@ -239,6 +239,87 @@ fn scip_when() {
     }
 }
 
+/// Special ordered sets of both types on SCIP and, in flat form, on HiGHS: 40 seeded models against the best LP over
+/// all choices of neighbours that may be nonzero. Half the columns are bounded by the first row alone.
+#[test]
+fn sets() {
+    let mut s = 5u64;
+    let mut rnd = |k: u64| {
+        s = s.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+        (s >> 33) % k
+    };
+    let mut none = 0;
+    for t in 0..40 {
+        let mut m = Model::new(t % 2 == 0);
+        let x: Vec<usize> = (0..9)
+            .map(|j| match j % 4 {
+                0 => m.var(-(rnd(4) as f64), 1.0 + rnd(5) as f64, rnd(19) as f64 - 9.0),
+                1 if t % 5 == 0 => m.bin(rnd(19) as f64 - 9.0),
+                _ => m.var(0.0, crate::INF, rnd(19) as f64 - 9.0),
+            })
+            .collect();
+        m.le(x.iter().map(|&j| (j, 1.0)), 7.0);
+        for _ in 0..2 {
+            let a: Vec<(usize, f64)> = x.iter().map(|&j| (j, rnd(7) as f64 - 2.0)).collect();
+            m.ge(a, rnd(12) as f64 - 1.0);
+        }
+        // A set over binaries alone where t is a multiple of 5, one too short to say anything, and an overlap.
+        m.sos = vec![(1, vec![1, 5]), (1 + t % 2, vec![3, 0, 6, 2, 4]), (2 - t % 2, vec![8, 7, 4]), (2, vec![0, 8])];
+        let mut best: Option<f64> = None;
+        for c in 0..2 * 5 * 3 {
+            let mut f = Model { sos: vec![], ..m.clone() };
+            for ((k, js), w) in m.sos.iter().zip([c % 2, c / 2 % 5, c / 10]) {
+                let out = js.iter().enumerate().filter(|(i, _)| !(w..w + k).contains(i));
+                out.for_each(|(_, &j)| (f.l[j], f.u[j]) = (0.0, 0.0));
+            }
+            let r = f.solve();
+            if r.st == Status::Optimal && best.is_none_or(|b| if m.max { r.obj > b } else { r.obj < b }) {
+                best = Some(r.obj);
+            }
+        }
+        let flat = m.clone().flat().unwrap();
+        assert!(flat.plain() && flat.n() > m.n());
+        for (r, m) in [(m.solve(), &m), (flat.highs(&Options::default()).sol, &flat)] {
+            let Some(z) = best else {
+                assert_eq!(r.st, Status::Infeasible, "{t}");
+                continue;
+            };
+            assert!(r.st == Status::Optimal && (r.obj - z).abs() < 1e-5 && m.viol(&r.x) < 1e-6, "{t}: {} {z}", r.obj);
+        }
+        none += usize::from(best.is_none());
+    }
+    assert!(none < 20, "{none}");
+}
+
+/// The replay counts the least that a set's k neighbours leave to its other columns, `lift` carries a point
+/// into the flat form, and a set without a bound has none.
+#[test]
+fn set_points() {
+    let mut m = Model::new(false);
+    let x: Vec<usize> = (0..5).map(|_| m.var(-2.0, 3.0, 1.0)).collect();
+    m.sos = vec![(2, x.clone())];
+    let f = m.clone().flat().unwrap();
+    for (x, v) in [
+        ([0.0; 5], 0.0),
+        ([0.0, 0.0, 0.0, -2.0, 3.0], 0.0),
+        ([0.0, 0.0, 3.0, 0.0, 0.0], 0.0),
+        ([3.0, 0.0, 2.0, 2.0, 0.0], 2.0),
+        ([1.0, 0.5, 0.0, 0.0, -0.25], 0.25),
+        ([0.5, 3.0, 0.75, 0.0, 0.0], 0.5),
+    ] {
+        let y = m.lift(x.to_vec());
+        assert_eq!((m.viol(&x), y.len(), f.viol(&y) == 0.0), (v, f.n(), v == 0.0), "{x:?}");
+    }
+    // 5e-5 + 1e12 is 1e12 in floating point, yet the set holds here.
+    assert_eq!(m.nil(&[5e-5, 1e12, 0.0, 0.0, 0.0]), [2, 3, 4]);
+    m.u[2] = crate::INF;
+    assert!(m.clone().flat().unwrap_err().contains("no finite bound"));
+    // 2 x_2 - x_1 <= 3 with x_1 <= 3 gives x_2 <= 3.
+    m.le([(2, 2.0), (1, -1.0)], 3.0);
+    let f = m.flat().unwrap();
+    assert!(f.a.iter().any(|a| (a + 3.0).abs() < 1e-7 && *a < -3.0), "{:?}", f.a);
+}
+
 /// A point given to SCIP keeps the rows its binaries switch off: at y = 0 the row x <= 1 is off, and
 /// max x - y has its optimum there, x = 9. SCIP without its own searches stops with the point it got.
 #[test]

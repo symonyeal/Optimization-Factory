@@ -497,6 +497,15 @@ pub fn solve(m: &Model, o: &Options<'_>) -> Run {
             s.add_cons_quadratic(lin, &mut a, q1, q2, &mut v, m.lo[i], m.hi[i], &format!("q{i}"));
         }
     }
+    for (k, js) in m.sets() {
+        let v = js.iter().map(|&j| &x[j]).collect();
+        let place: Vec<f64> = (0..js.len()).map(|i| i as f64).collect();
+        if *k == 1 {
+            s.add_cons_sos1(v, Some(&place), "set")
+        } else {
+            s.add_cons_sos2(v, Some(&place), "set")
+        };
+    }
     if !(m.qc.is_empty() && m.ec.is_empty()) {
         let z = s.add(var().obj(1.0).cont(..));
         let (lo, hi) = if m.max { (0.0, f64::INFINITY) } else { (f64::NEG_INFINITY, 0.0) };
@@ -522,7 +531,7 @@ pub fn solve(m: &Model, o: &Options<'_>) -> Run {
         let _ = s.add_sol(z);
     }
     // An LP has one optimum and no points on the way to it.
-    let search = m.int.iter().any(|&b| b) || !m.linear();
+    let search = m.int.iter().any(|&b| b) || !m.linear() || !m.sos.is_empty();
     if let Some(f) = o.point.clone().filter(|_| search) {
         let x = x.iter().map(Variable::inner).collect();
         s.add(eventhdlr(Points { x, f }).name("points"));

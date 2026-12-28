@@ -1,7 +1,9 @@
 //! AMPL `.nl` files, read in text and binary form and written as text (D. M. Gay, "Writing .nl Files", 2005). A file is read whole or
 //! refused: logical rows, complementarity, imported functions, a second objective and an operator without
 //! a form in `Op` (arcsine, arctangent, floor, if-then-else) are errors, never a silent change of the model.
-//! Starting points, dual values and suffixes are skipped.
+//! Starting points and dual values are skipped, and so are suffixes other than those of special ordered sets:
+//! the columns with the same `sosno` form one, of type 1 where it is positive and type 2 where it is negative, in
+//! the order of their `ref`.
 //!
 //!   a/b = a b⁻¹            a^b = exp(b log a), so a > 0      min, max = (a + b ∓ |a − b|)/2
 //!   tan a = sin a / cos a  tanh a = 1 − 2/(exp 2a + 1)       sinh, cosh = (exp a ∓ exp −a)/2
@@ -210,6 +212,8 @@ impl Reader {
         let (mut cost, mut bounds) = (None, false);
         // Coefficients announced and not yet read; without them a file cut between two segments would pass.
         let mut left = [h[6][0], h[6][1]];
+        // `sosno` and `ref` of each column.
+        let mut mark = [vec![0.0; n], vec![0.0; n]];
         while let Some(tag) = self.x.tag() {
             match tag {
                 'C' => {
@@ -226,7 +230,7 @@ impl Reader {
                     let k = self.x.count()?;
                     self.x.count()?;
                     let mut a = Vec::new();
-                    for (j, v) in self.terms(k)? {
+                    for (j, v) in self.terms(k, true)? {
                         a.push((self.col(j), v));
                     }
                     a.push((self.expr()?, 1.0));
@@ -236,13 +240,13 @@ impl Reader {
                     let i = self.x.int(m)?;
                     let k = self.x.count()?;
                     left[0] = left[0].checked_sub(k).ok_or("more coefficients than the header says")?;
-                    lin[i] = self.terms(k)?;
+                    lin[i] = self.terms(k, true)?;
                 }
                 'G' => {
                     self.x.int(1)?;
                     let k = self.x.count()?;
                     left[1] = left[1].checked_sub(k).ok_or("more coefficients than the header says")?;
-                    for (j, v) in self.terms(k)? {
+                    for (j, v) in self.terms(k, true)? {
                         self.m.c[j] += v;
                     }
                 }
@@ -261,14 +265,19 @@ impl Reader {
                     let k = self.x.count()?;
                     self.x.skip(k, 4)?;
                 }
-                // Suffixes are hints, except those that hold special ordered sets (sosno, sosref). Bit 4 of the
-                // kind marks real values.
+                // Bit 4 of the kind marks real values, and the kind without it is 0 for columns. AMPL's own sets for
+                // piecewise-linear terms (sos, sosref) come with columns that they may replace, and are refused.
                 'S' => {
-                    let (kind, k) = (self.x.count()?, self.x.count()?);
-                    if self.x.name()?.starts_with("sos") {
-                        return Err("special ordered sets".into());
+                    let (kind, k, name) = (self.x.count()?, self.x.count()?, self.x.name()?);
+                    let real = kind & 4 > 0;
+                    match (kind & 3, name.as_str()) {
+                        (0, "sosno" | "ref") => {
+                            let at = usize::from(name == "ref");
+                            self.terms(k, real)?.into_iter().for_each(|(j, v)| mark[at][j] = v);
+                        }
+                        (_, "sos" | "sosref") => return Err("special ordered sets of piecewise-linear terms".into()),
+                        _ => self.x.skip(k, if real { 12 } else { 8 })?,
                     }
-                    self.x.skip(k, if kind & 4 > 0 { 12 } else { 8 })?;
                 }
                 'F' => return Err("imported functions".into()),
                 'L' => return Err("logical rows".into()),
@@ -290,16 +299,26 @@ impl Reader {
         if let Some(e) = cost {
             self.m.nobj(e);
         }
+        let [no, at] = mark;
+        let mut js: Vec<usize> = (0..n).filter(|&j| no[j] != 0.0).collect();
+        js.sort_by(|&i, &j| no[i].total_cmp(&no[j]).then(at[i].total_cmp(&at[j])));
+        for s in js.chunk_by(|&i, &j| no[i] == no[j]) {
+            let k = if no[s[0]] > 0.0 { 1 } else { 2 };
+            if k == 2 && s.windows(2).any(|w| at[w[0]] == at[w[1]]) {
+                return Err(format!("two columns of the special ordered set {} have the same place", no[s[0]]));
+            }
+            self.m.sos.push((k, s.to_vec()));
+        }
         Ok(())
     }
 
-    /// k pairs of a column and its value.
-    fn terms(&mut self, k: usize) -> Result<Vec<(usize, f64)>, String> {
+    /// k pairs of a column and its value, a whole number unless `real`.
+    fn terms(&mut self, k: usize, real: bool) -> Result<Vec<(usize, f64)>, String> {
         let n = self.m.n();
         (0..k)
             .map(|_| {
                 self.x.line();
-                Ok((self.x.int(n)?, self.x.num()?))
+                Ok((self.x.int(n)?, if real { self.x.num()? } else { self.x.whole(4)? }))
             })
             .collect()
     }
@@ -512,13 +531,13 @@ fn chain(k: &[usize]) -> Vec<Part> {
 }
 
 impl Model {
-    /// The model as a text `.nl` file without indicator rows, and the model's column behind each column of
+    /// The model as a text `.nl` file, and the model's column behind each column of
     /// the file, which lists nonlinear columns first and integer ones last in each group. Every nonlinear
     /// column counts as one of the rows and of the objective. Shared steps are written at each use, since
     /// SHOT's reader takes no defined variables; an error when that makes more than `WIDE` steps.
     pub fn to_nl(&self) -> Result<(String, Vec<usize>), String> {
-        if !self.when.is_empty() {
-            return Err("an .nl file takes the flat form of indicator rows".into());
+        if !self.plain() {
+            return Err("an .nl file takes the flat form of indicator rows and special ordered sets".into());
         }
         let (n, live) = (self.n(), self.live());
         let mut curved = vec![false; n];
@@ -776,7 +795,10 @@ mod tests {
             ("O0 0\no5\nn-2\nv0", "variable power"),
             ("F0 1 1 f", "imported functions"),
             ("L0\nn1", "logical rows"),
-            ("S0 1 sosno\n0 1", "special ordered sets"),
+            ("S0 1 sos\n0 1", "piecewise-linear"),
+            ("S4 2 sosref\n0 .5\n1 1", "piecewise-linear"),
+            ("S0 2 sosno\n0 -1\n1 -1", "the same place"),
+            ("S0 1 sosno\n2 1", "not an index"),
             ("Q0", "unknown segment Q"),
         ] {
             let e = read("bad", cost(0, body)).unwrap_err();
@@ -828,7 +850,18 @@ mod tests {
         assert!(
             read("order", text.replace("0 0 1 1", "0 0 2 1").replacen('g', "b", 1)).unwrap_err().contains("high byte")
         );
-        assert!(read("sos", binary(&text.replace("note", "sosno"))).unwrap_err().contains("special ordered sets"));
+    }
+
+    /// Sets take their type from the sign of `sosno` and their order from `ref`, in both forms; suffixes of the
+    /// same names on rows are none.
+    #[test]
+    fn sets() {
+        let text = "g3 1 1 0\n 6 0 1 0 0\n 0 0\n 0 0\n 0 0 0\n 0 0 0 1\n 0 0 0 0 0\n 0 1\n 0 0\n 0 0 0 0 0\n\
+            S0 5 sosno\n0 -3\n1 7\n2 -3\n4 -3\n5 7\nS4 4 ref\n0 2.5\n1 9.0\n2 .5\n4 1.5\nS1 0 sosno\nS5 0 ref\n\
+            O0 0\nn0.0\nb\n0 .0 1.0\n0 .0 1.0\n0 .0 1.0\n0 .0 1.0\n0 .0 1.0\n0 .0 1.0\nk5\n0\n0\n0\n0\n0\nG0 1\n0 1.0\n";
+        for m in [read("sets", text).unwrap(), read("sets", binary(text)).unwrap()] {
+            assert_eq!(m.sos, [(2, vec![2, 4, 0]), (1, vec![5, 1])]);
+        }
     }
 
     /// A model with every kind of column, row and step returns from its file with the same values.

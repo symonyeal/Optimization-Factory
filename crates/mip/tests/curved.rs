@@ -19,6 +19,12 @@ const EMPTY: &str = "g3 1 1 0\n 2 2 1 0 0\n 1 0\n 0 0\n 2 0 0\n 0 0 0 1\n 0 0 0 
 C0\no0\no5\nv0\nn2\no5\nv1\nn2\nC1\nn0\nO0 0\nn0\nr\n1 1\n2 2\nb\n0 -9 9\n0 -9 9\nk1\n2
 J0 2\n0 0\n1 0\nJ1 2\n0 1\n1 1\nG0 1\n0 1\n";
 
+/// max 3a + 2b + 2c + 4d, a + b + c + d <= 5, integers in [0, 3] of which two neighbours may be nonzero: 16 at
+/// c = 2 and d = 3. Without the set it is 18 at a = 2 and d = 3, with one of type 1 it is 12.
+const SET: &str = "g3 1 1 0\n 4 1 1 0 0\n 0 0\n 0 0\n 0 0 0\n 0 0 0 1\n 0 4 0 0 0\n 4 4\n 0 0\n 0 0 0 0 0
+S0 4 sosno\n0 -1\n1 -1\n2 -1\n3 -1\nS0 4 ref\n0 1\n1 2\n2 3\n3 4\nC0\nn0\nO0 1\nn0\nr\n1 5
+b\n0 0 3\n0 0 3\n0 0 3\n0 0 3\nk3\n1\n2\n3\nJ0 4\n0 1\n1 1\n2 1\n3 1\nG0 4\n0 3\n1 2\n2 2\n3 4\n";
+
 fn solve(tag: &str, text: &str, arms: &str, k: &str) -> Verdict {
     let p = std::env::temp_dir().join(format!("mip-curved-{tag}-{}.nl", std::process::id()));
     let file = p.with_extension("json");
@@ -50,6 +56,19 @@ fn engines() {
         assert!(v.zb.is_none_or(|b| b <= low + 1e-6), "{v:?}");
         assert_eq!(solve(&format!("{e}-empty"), EMPTY, &arms, "1").st, St::Infeasible);
     }
+}
+
+/// Engines keep a special ordered set, alone and in the default race, which passes points between them.
+#[test]
+fn sets() {
+    let named = [("MIP_SHOT", "shot"), ("MIP_PYTHON", "cpsat")];
+    let named = named.into_iter().filter(|t| std::env::var_os(t.0).is_some()).map(|t| t.1);
+    for e in ["scip", "highs"].into_iter().chain(named) {
+        let v = solve(&format!("{e}-set"), SET, &format!(r#"[{{"name":"{e}","engine":"{e}"}}]"#), "1");
+        assert!(v.st == St::Optimal && (v.z.unwrap() - 16.0).abs() < 1e-6, "{v:?}");
+    }
+    let v = solve("race-set", SET, "", "4");
+    assert!(v.st == St::Optimal && v.z == Some(16.0) && v.arms.iter().all(|a| a.st != St::Error), "{v:?}");
 }
 
 /// The default arms race on a nonlinear model, and engines that take only linear ones say so.

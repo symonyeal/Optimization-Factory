@@ -132,7 +132,8 @@ Two of the 98 are Max-Cut models from sets the factory already runs:
 | sporttournament38 | POLIP sched-38-4711 | Gurobi (682) | 682 to 686 after 60 s on 8 threads ([Biq Mac](BIQMAC.md#separation-stall-rule-and-annealing-2026-12-26-post-hoc)), so open here |
 
 `mip` now reads `.nl` files, so the next step is a run on the library itself: every instance that is a Max-Cut or a QUBO, then a
-sample of the general ones. The library was [retrieved](SOURCES.md#minlplib) on 27 December 2026; its results are still to come.
+sample of the general ones. On 27 December 2026 the whole library ran for 20 s a model: 715 of 1,609 proved, five results that contradict it
+([results](MIP.md#nonlinear-models)). A paired look at its Max-Cut and QUBO models is still to come.
 
 **oximo.** [oximo-rs/oximo](https://github.com/oximo-rs/oximo) (MIT or Apache-2.0) is an algebraic
 modelling layer. Its SCIP backend uses russcip 0.11, the version used here, and its HiGHS backend the

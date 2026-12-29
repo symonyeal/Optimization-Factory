@@ -10,6 +10,8 @@ publish.workspace = true
 [dependencies]
 hyper.workspace = true
 lp.workspace = true
+net.workspace = true
+rayon.workspace = true
 rustsat.workspace = true
 rustsat-glucose.workspace = true
 serde.workspace = true

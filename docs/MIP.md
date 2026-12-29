@@ -479,6 +479,79 @@ below 0.1 s counts as 0.1 s. Without that floor the ratio is 0.82 (0.76 to 0.88)
 - **A false optimum the check cannot see.** In that run SCIP called 42.34 optimal on waterno2_02, whose optimum is 39.571; the run above had it right. The point is feasible, so the check passes it. SCIP alone, without a point from SHOT,
   ends at a false optimum with 13 of 24 random seeds. The cause is not known. A single proof by SCIP on a nonconvex model is therefore weaker evidence than two runs with different seeds that agree.
 
+## Structure and allocation
+
+Before the race, `mip` tests the model as read for properties that a specialised method can use, and starts that
+method first. The idea comes from MIT Lu Lab's [Agentic Solver](https://mit-lu-lab.github.io/agentic-solver/), whose
+solvers each rest on one property that a general solver does not use. Here every property is proved on the stored
+data by an exact test with a witness, in about linear time, and no test branches on an instance's name, size or
+family ([structure.rs](../crates/mip/src/structure.rs), [allot.rs](../crates/mip/src/allot.rs)).
+
+| Property | Exact test | Arm started first |
+| --- | --- | --- |
+| Integral relaxation, network | entries ±1, at most two per column, row signs found by union–find with parity (Heller and Tompkins 1956); integral bounds and sides | `relax-flow`: network simplex in integers (`net::flow`), node potentials certify the optimum |
+| Integral relaxation, unit rows or columns | rows of equal unit coefficients over consecutive columns, or columns over consecutive rows (shift covering), or a laminar family of either: totally unimodular | `relax`: HiGHS simplex on the relaxation |
+| Integral relaxation, balanced | binary columns, set rows with side 1 forming a β-acyclic hypergraph (Anstee and Farber 1984; Fulkerson, Hoffman and Oppenheim 1974) | `relax` |
+| Blocks and twins | connected components of the constraint hypergraph, joined also by quadratic, nonlinear, indicator and SOS terms; twins equal coefficient by coefficient | `blocks`: the blocks solved in parallel, each class of twins once |
+| Linking rows | the fewest long rows whose removal leaves two or more blocks, no block above 90% of the rows; all columns integer | `dw` (GCG still detects its own blocks; the rows only decide that the arm runs) |
+| Benders parts | two or more components of two or more continuous columns once the integer columns are fixed | `benders` |
+| Feasibility | binary columns only, zero objective | `sat` |
+| Convexity | Gershgorin dominance or interval symmetric elimination with positive pivots on every quadratic form; refuted by a negative 1×1 or 2×2 minor (`lp::Model::convex`) | `highs-qp` on a continuous convex QP; `shot` on a convex nonlinear model when `MIP_SHOT` is set |
+
+A property only decides which arm starts first; it never changes a reported answer. Each kernel's point is replayed
+on the original rows like any arm's, its bound comes from its own certificate, and its result joins the race through
+`join`. The integral shortcut certifies itself: an LP optimum that is integral is a MIP optimum whatever made it
+integral. With k ≥ 2 cores the kernels take at most k − 1 of them and the default schedule fills the rest; `blocks`
+takes up to half of the remaining cores for its threads. With k = 1 a kernel that leaves the model open hands over to
+the default schedule for the remaining time, seeded with its point and bound; the plan is then named `auto:X>default`.
+A rule file (`-p`) that matches the model's shape takes precedence. `-a 0` turns the allocator off, `-n relax,benders`
+leaves out the named kernels. The plan's name (`auto:flow+blocks`, or `default`) is the verdict's `rule`.
+
+`mip structure FILE|DIR -k K` prints one JSON line per model: the properties, the detection time beside the read
+time, and the plan and arms for K cores; the last line counts each property. `mip features` gains the shape fields
+`twins`, `integral`, `network`, `linking`, `parts`, `hinges` and `convex`, so rule files can route on them.
+`mmi mps FILE` writes a linear modelling example as MPS and `mmi convex FILE...` prints each example's convexity.
+
+### Measurements, 2026-12-29
+
+On this laptop (12 logical cores), on 53 linear modelling examples (the 8 nonlinear ones are not written as MPS) and
+the 13 MIPLIB 2017 benchmark instances kept locally:
+
+| Set | Models | Integral | Blocks | Twins | Linking | Benders parts | Kernel plan | Detection / read time |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Modelling examples | 53 | 1 (network) | 3 | 2 | 11 | 6 | 14 | median 0.11, max 1.11 (5 ms) |
+| MIPLIB 2017 benchmark, local | 13 | 0 | 0 | 0 | 4 | 1 | 2 | median 0.33, max 0.76 (0.09 s) |
+
+Of the 8 nonlinear examples, `mmi convex` proves 2 convex (portfolio, best subset) and refutes 6 by a negative
+minor. The tests found what general MIPs are expected to hold: integral relaxations and twins are rare on MIPLIB.
+
+Paired runs, allocator on (`-a 1`) and off (`-a 0`), 4 cores, 60 s, three repetitions, on the 14 examples whose plan
+names a kernel: every run proved optimality, and no two proofs disagree. The median time fell on 10 and rose on 4;
+the geometric mean of the ratio of median times, shifted by 1 s, is 1.087 in favour of the allocator. The largest
+gain is yield_management (Benders, 2.85 s to 0.76 s). These models solve in about half a second either way, so the
+process start dominates.
+
+Generated families with a property by construction (`crates/mip/tools/gen.py`, fixed seeds; same protocol):
+
+| Model | Property | Plan | Median off | Median on | Note |
+| --- | --- | --- | --- | --- | --- |
+| transport-100 (10,000 integer columns) | network | `auto:flow` | 0.99 s | 0.69 s | |
+| transport-300 (90,000 integer columns) | network | `auto:flow` | 10.50 s | 1.19 s | network simplex in integers |
+| shifts-500 (2,465 columns) | interval columns | `auto:relax` | 0.56 s | 0.64 s | slower: SCIP and HiGHS also stop at the root |
+| shifts-2000 (9,965 columns) | interval columns | `auto:relax` | 1.05 s | 0.86 s | |
+| twins-8 (8 equal 60-item knapsacks) | blocks, 7 twins | `auto:blocks` | no proof in 60 s, 3 of 3 | 39.66 s, 3 of 3 proved | one knapsack solved instead of eight |
+| mixed-8 (8 different knapsacks) | blocks | `auto:blocks` | no proof, no bound | no proof; bound in 2 of 3 runs | incumbent 14780, bound 14836; off: 14662 |
+
+On the two MIPLIB instances with a kernel plan (120 s, one run): binkar10_1 (`auto:benders`) proved optimal in
+61.9 s on and 70.0 s off, within run-to-run variation; academictimetablesmall (`auto:dw`) reached the limit with the
+same incumbent either way. Across all 22 models no two proofs disagree.
+
+**Where it is not faster.** customer_assignment took 0.32 s off and 0.50 s on: the `dw` arm took a core from HiGHS's
+four-thread arm, and GCG did not finish first. drone_network, electrical_power_1 and fantasy_basketball were slower by
+at most 8%, and shifts-500 by 15%. What a kernel costs is the default arm it displaces: on k − 1 cores the default
+schedule drops its last arm or gives HiGHS fewer threads. At the time limit the default schedule reported no bound in 5 of
+its 6 runs on mixed-8 and twins-8; that comes from the race's deadline handling, not from the allocator.
+
 ## Rules on the constraint hypergraph
 
 `mip features FILE` reads the instance as a hypergraph H: one vertex per column, one hyperedge per row,
@@ -713,3 +786,7 @@ arm, a root-LP arm, point repair) by the failures each addresses.
 - Measure CP-SAT with several workers against the same cores spent on SCIP arms.
 - Write `.sol` files with column names for the official MIPLIB solution checker. The `-o` file now
   uses column indices.
+- Find why the default schedule reports no bound at the time limit on mixed-8 and twins-8
+  ([Where it is not faster](#measurements-2026-12-29)).
+- Run the allocator ablation (`-a 1` against `-a 0`) on the full benchmark on the home station. The 13 local
+  instances show what the tests find, not what the kernel plans gain at scale.

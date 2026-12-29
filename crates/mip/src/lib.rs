@@ -1,7 +1,9 @@
 //! A portfolio MIP solver. Each of k arms, an engine with its settings, solves the same instance in
 //! its own process; the first proof ends the race. Engines: HiGHS on linear models, SCIP on any model, SHOT on
 //! nonlinear ones (shot.rs), CP-SAT on the integer form of a model (ip.rs), a SAT solver on pure binary models
-//! (sat.rs), and a local search for points on linear models (jump.rs). Every arm solves the same
+//! (sat.rs), a local search for points on linear models (jump.rs), and two kernels that the allocator (allot.rs)
+//! runs where structure.rs proves their property: the LP relaxation where its vertices are integral (relax.rs) and
+//! independent blocks (split.rs). Every arm solves the same
 //! original model, so the arms' results combine: the best replayed incumbent is a primal bound and
 //! the best dual bound of any arm is valid, and the instance closes when the two meet within CLOSE
 //! even if no single arm closed it. docs/MIP.md gives the design and the benchmark protocol.
@@ -18,15 +20,21 @@ use std::collections::HashMap;
 use lp::{Backend, Held, Model, Options, Status};
 use serde::{Deserialize, Serialize};
 
+mod allot;
 mod cpsat;
 mod ip;
 mod jump;
+mod relax;
 mod sat;
 mod shape;
 mod shot;
+mod split;
+pub mod structure;
+pub use allot::{KERNELS, allot};
 pub use cpsat::cpsat;
-pub use shape::{Rule, Shape, graph, pick, plan, shape};
+pub use shape::{Rule, Shape, graph, pick, plan, shape, shape_with};
 pub use shot::{Shot, shot};
+pub use structure::{Structure, Tu, detect};
 
 /// The relative gap used in scoring (MIPLIB's benchmark rule).
 pub const GAP: f64 = 1e-4;
@@ -127,7 +135,8 @@ pub fn strict(m: &Model, x: &[f64], time: f64) -> Option<Strict> {
 
 /// An engine with settings by the solver's own names: `highs` and `scip` (see `lp::Options::set`),
 /// `dw` (Dantzig–Wolfe decomposition by GCG, `lp::Model::dw`; ends at once on a model without blocks),
-/// `cpsat` (CP-SAT parameters, cpsat.rs), `shot` (SHOT options, shot.rs), `sat` (no settings, sat.rs) and `jump` (`seed`, jump.rs).
+/// `cpsat` (CP-SAT parameters, cpsat.rs), `shot` (SHOT options, shot.rs), `sat` (no settings, sat.rs), `jump` (`seed`, jump.rs),
+/// `relax` (`method` `flow` and HiGHS options, relax.rs) and `blocks` (`threads`, split.rs).
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Arm {
     pub name: String,
@@ -145,7 +154,7 @@ impl Arm {
     /// The threads the arm runs: `threads` of HiGHS and Benders, `num_workers` of CP-SAT, SHOT's MIP threads, else 1.
     pub fn cores(&self) -> usize {
         let key = match self.engine.as_str() {
-            "highs" | "benders" => "threads",
+            "highs" | "benders" | "blocks" => "threads",
             "shot" => "Dual.MIP.NumberOfThreads",
             _ => "num_workers",
         };
@@ -159,7 +168,9 @@ impl Arm {
 
     pub fn check(&self) -> Result<(), String> {
         match self.engine.as_str() {
-            "highs" | "scip" | "dw" | "benders" | "cpsat" | "shot" => Ok(()),
+            "highs" | "scip" | "dw" | "benders" | "cpsat" | "shot" | "relax" => Ok(()),
+            "blocks" if self.set.iter().all(|(k, _)| k == "threads") => Ok(()),
+            "blocks" => Err(format!("arm {}: the blocks engine takes only threads", self.name)),
             "sat" if self.set.is_empty() => Ok(()),
             "sat" => Err(format!("arm {}: the sat engine takes no settings", self.name)),
             "jump" if self.set.iter().all(|(k, _)| k == "seed") => Ok(()),
@@ -305,6 +316,8 @@ pub fn run(
         "benders" => Backend::Benders,
         "sat" => return sat::solve(m, &a.name, tau),
         "jump" => return jump::solve(m, &a.name, &a.set, tau, point, feed),
+        "relax" => return Ok(relax::solve(m, &a.name, &a.set, tau)),
+        "blocks" => return Ok(split::solve(m, &a.name, a.cores(), tau)),
         e => return Err(format!("arm {}: a {e} arm runs through mip::{e}", a.name)),
     };
     if b != Backend::Scip && !(m.linear() || b == Backend::Highs && m.quadratic() && m.qa.is_empty()) {

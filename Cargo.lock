@@ -1527,6 +1527,8 @@ version = "0.2.0"
 dependencies = [
  "hyper",
  "lp",
+ "net",
+ "rayon",
  "rustsat",
  "rustsat-glucose",
  "serde",

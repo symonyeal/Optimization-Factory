@@ -156,6 +156,13 @@ fn shape_hypergraph() {
         edge_mean: 8.0 / 3.0,
         degree_max: 2,
         degree_mean: 8.0 / 6.0,
+        twins: 0,
+        integral: 0,
+        network: 0,
+        linking: 0,
+        parts: 1,
+        hinges: 0,
+        convex: 1,
     };
     assert_eq!(s, want);
 }

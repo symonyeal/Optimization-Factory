@@ -19,6 +19,7 @@
 //!   y ....... row duals of an LP solved by HiGHS, HiGHS sign: c - A'y is the reduced cost
 
 mod benders;
+mod convex;
 mod dw;
 mod expr;
 mod highs;

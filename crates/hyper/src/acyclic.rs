@@ -22,6 +22,11 @@
 //!
 //! `cliques` lists the maximal cliques of the 2-section by Bron and Kerbosch (1973) with the pivot
 //! of Tomita, Tanaka and Takahashi (2006); the count can be exponential, so it stops at a limit.
+//!
+//! For use before a solve: `laminar` decides the laminar property in O(Σ|e| + |E| log |E|) by
+//! visiting hyperedges largest first and asking that each one's vertices share one smallest owner;
+//! `beta_within` runs the nest-point elimination under a work budget and returns None when the
+//! budget runs out, so a caller with a deadline learns "not decided" instead of waiting.
 
 use std::collections::BTreeSet;
 
@@ -164,25 +169,73 @@ pub fn cliques(e: &[Vec<usize>], limit: usize) -> Option<Vec<Vec<usize>>> {
     bk(&adj, &mut vec![], p, vec![], &mut out, limit).then_some(out)
 }
 
-/// E is β-acyclic: nest points can be removed until no vertex is left.
-pub fn beta(e: &[Vec<usize>]) -> bool {
-    let mut e = sorted(e);
-    let mut left: BTreeSet<usize> = e.iter().flatten().copied().collect();
-    while !left.is_empty() {
-        let nest = left.iter().copied().find(|&v| {
-            let mut c: Vec<&Vec<usize>> = e.iter().filter(|h| h.binary_search(&v).is_ok()).collect();
-            c.sort_by_key(|h| h.len());
-            c.windows(2).all(|p| subset(p[0], p[1]))
-        });
-        match nest {
-            Some(v) => {
-                left.remove(&v);
-                e.iter_mut().for_each(|h| h.retain(|&u| u != v));
-            }
-            None => return false,
+/// E is laminar, in O(Σ|e| + |E| log |E|): taken from the largest down, each hyperedge must lie inside the smallest
+/// earlier hyperedge that holds any of its vertices, or meet none. `owner[v]` is that smallest earlier hyperedge.
+pub fn laminar(e: &[Vec<usize>]) -> bool {
+    let e = sorted(e);
+    let mut by: Vec<usize> = (0..e.len()).collect();
+    by.sort_by_key(|&a| std::cmp::Reverse(e[a].len()));
+    let mut owner = std::collections::HashMap::new();
+    for a in by {
+        let p = e[a].first().map(|v| owner.get(v).copied());
+        if e[a].iter().any(|v| Some(owner.get(v).copied()) != p) {
+            return false;
         }
+        e[a].iter().for_each(|&v| _ = owner.insert(v, a));
     }
     true
+}
+
+/// E is β-acyclic: nest points can be removed until no vertex is left.
+pub fn beta(e: &[Vec<usize>]) -> bool {
+    beta_within(e, usize::MAX).expect("no budget")
+}
+
+/// `beta` in at most about `budget` steps, None past it. Removing a nest point keeps a β-acyclic family β-acyclic
+/// and every β-acyclic family has one, so the order of removal does not matter; a vertex is tested again only when a
+/// hyperedge through it loses a vertex. A step is one membership test or one vertex visited.
+pub fn beta_within(e: &[Vec<usize>], budget: usize) -> Option<bool> {
+    let e: Vec<Vec<usize>> = sorted(e).into_iter().filter(|h| !h.is_empty()).collect();
+    let n = e.iter().flatten().max().map_or(0, |&v| v + 1);
+    let mut inc = vec![vec![]; n];
+    e.iter().enumerate().for_each(|(a, h)| h.iter().for_each(|&v| inc[v].push(a)));
+    let (mut live, mut size) = (vec![true; n], e.iter().map(Vec::len).collect::<Vec<_>>());
+    let mut wait: Vec<usize> = (0..n).rev().collect();
+    let mut queued = vec![true; n];
+    let mut work = 0usize;
+    let mut left = n;
+    while let Some(v) = wait.pop() {
+        queued[v] = false;
+        if !live[v] {
+            continue;
+        }
+        // v is a nest point when its hyperedges, by live size, each lie inside the next.
+        let mut c = inc[v].clone();
+        c.sort_by_key(|&a| size[a]);
+        let nest = c.windows(2).all(|p| {
+            work += e[p[0]].len();
+            e[p[0]].iter().all(|u| !live[*u] || e[p[1]].binary_search(u).is_ok())
+        });
+        if work > budget {
+            return None;
+        }
+        if !nest {
+            continue;
+        }
+        live[v] = false;
+        left -= 1;
+        for &a in &inc[v] {
+            size[a] -= 1;
+            work += e[a].len();
+            for &u in &e[a] {
+                if live[u] && !queued[u] {
+                    queued[u] = true;
+                    wait.push(u);
+                }
+            }
+        }
+    }
+    Some(left == 0)
 }
 
 #[cfg(test)]
@@ -205,7 +258,11 @@ mod tests {
         // The triangle covered by 012: α-acyclic (GYO deletes the pairs) but not β (the triangle is a subfamily).
         let cov = vec![vec![0, 1], vec![1, 2], vec![0, 2], vec![0, 1, 2]];
         assert!(alpha(&cov) && !beta(&cov));
-        assert!(alpha(&[]) && beta(&[]) && crossings(&[]) == 0);
+        assert!(alpha(&[]) && beta(&[]) && crossings(&[]) == 0 && laminar(&[]));
+        // Nest-point removal on a long path of pairs, an interval family, past a small budget and within a large one.
+        let long: Vec<Vec<usize>> = (0..2000).map(|v| vec![v, v + 1]).collect();
+        assert_eq!((beta_within(&long, 100), beta_within(&long, 1_000_000)), (None, Some(true)));
+        assert!(!laminar(&path) && laminar(&lam));
         // Conformality: the bare triangle's clique 012 lies in no hyperedge; the covered one is conformal.
         assert!(!conformal(&tri) && conformal(&cov) && conformal(&[]));
         assert_eq!(cliques(&[], 0), Some(vec![]));
@@ -266,6 +323,9 @@ mod tests {
             if crossings(&e) == 0 {
                 assert!(beta(&e), "{e:?}");
             }
+            assert_eq!(laminar(&e), crossings(&e) == 0, "{e:?}");
+            // A budget either decides as `beta` does or decides nothing.
+            assert!(beta_within(&e, 3).is_none_or(|b| b == beta(&e)), "{e:?}");
         }
     }
 }

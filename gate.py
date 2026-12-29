@@ -53,6 +53,7 @@ subprocess.run(
     ["git", "diff", "--exit-code", "--", "README.md", "docs/results/README.md"], cwd="apps/fleet", check=True
 )
 subprocess.run([PY, "site.py"], check=True)
+subprocess.run([PY, "home.py"], check=True)
 subprocess.run(
     ["cargo", TC, "run", "--locked", "--release", "-p", "pf", "--", "bench"], cwd="apps/portfolio", check=True
 )

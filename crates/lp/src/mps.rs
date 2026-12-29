@@ -26,6 +26,76 @@ impl Model {
         let f = std::fs::File::open(path).map_err(|e| e.to_string())?;
         read(BufReader::with_capacity(1 << 20, f))
     }
+
+    /// The model as a free MPS file that `mps` reads back to the same model: rows r0.., columns x0.., every bound
+    /// written out, a free row as G -1e20, values in Rust's shortest round-trip form. MPS stores a ranged row as a
+    /// side and a width, so its lower side comes back as hi - (hi - lo), exact for integral sides. Linear models
+    /// without indicators or sets only.
+    pub fn to_mps(&self) -> Result<String, String> {
+        use std::fmt::Write;
+        if !self.linear() || !self.plain() {
+            return Err("only linear models without indicators or sets are written".into());
+        }
+        let mut s = String::from("NAME model\n");
+        if self.max {
+            s += "OBJSENSE\n    MAX\n";
+        }
+        s += "ROWS\n N obj\n";
+        let side = |i: usize| match (self.lo[i], self.hi[i]) {
+            (a, b) if a == b => ('E', a),
+            (a, b) if b == INF => ('G', if a == -INF { -1e20 } else { a }),
+            (_, b) => ('L', b),
+        };
+        for i in 0..self.m() {
+            writeln!(s, " {} r{i}", side(i).0).unwrap();
+        }
+        let mut by: Vec<Vec<(usize, f64)>> = vec![vec![]; self.n()];
+        for i in 0..self.m() {
+            self.terms(i).for_each(|(j, a)| by[j].push((i, a)));
+        }
+        s += "COLUMNS\n";
+        let mut int = false;
+        for j in 0..self.n() {
+            if self.int[j] != int {
+                int = self.int[j];
+                writeln!(s, " M 'MARKER' '{}'", if int { "INTORG" } else { "INTEND" }).unwrap();
+            }
+            writeln!(s, " x{j} obj {:?}", self.c[j]).unwrap();
+            by[j].iter().for_each(|(i, a)| writeln!(s, " x{j} r{i} {a:?}").unwrap());
+        }
+        if int {
+            s += " M 'MARKER' 'INTEND'\n";
+        }
+        s += "RHS\n";
+        if self.c0 != 0.0 {
+            writeln!(s, " rhs obj {:?}", -self.c0).unwrap();
+        }
+        (0..self.m()).for_each(|i| writeln!(s, " rhs r{i} {:?}", side(i).1).unwrap());
+        s += "RANGES\n";
+        for i in (0..self.m()).filter(|&i| self.lo[i] > -INF && self.hi[i] < INF && self.lo[i] != self.hi[i]) {
+            writeln!(s, " rng r{i} {:?}", self.hi[i] - self.lo[i]).unwrap();
+        }
+        s += "BOUNDS\n";
+        for j in 0..self.n() {
+            match (self.l[j], self.u[j]) {
+                (l, u) if l == u => writeln!(s, " FX bnd x{j} {l:?}").unwrap(),
+                (l, u) => {
+                    if l == -INF {
+                        writeln!(s, " MI bnd x{j}").unwrap();
+                    } else {
+                        writeln!(s, " LO bnd x{j} {l:?}").unwrap();
+                    }
+                    if u == INF {
+                        writeln!(s, " PL bnd x{j}").unwrap();
+                    } else {
+                        writeln!(s, " UP bnd x{j} {u:?}").unwrap();
+                    }
+                }
+            }
+        }
+        s += "ENDATA\n";
+        Ok(s)
+    }
 }
 
 #[derive(Clone, Copy, PartialEq)]

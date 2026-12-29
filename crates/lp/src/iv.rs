@@ -128,7 +128,7 @@ impl Iv {
         self.a >= l && self.b <= u
     }
 
-    fn has(self, v: f64) -> bool {
+    pub(crate) fn has(self, v: f64) -> bool {
         self.a <= v && v <= self.b
     }
 

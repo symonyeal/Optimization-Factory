@@ -162,7 +162,9 @@ python gate.py
 
 ## Application reports
 
-Run `python site.py` from the root and open `site/index.html`. The road and supplier dashboards work locally.
+Run `python site.py` and then `python home.py` from the root and open `site/index.html`: the factory's homepage, with
+a band per benchmark and application and the allocator's measurements. `home.py` stops when a quoted number is no
+longer in its source file. `site/spinglass.html` holds the spin-glass results. The road and supplier dashboards work locally.
 The other links lead to the application documentation. Run `python gate.py` from the root with Node, Python
 Playwright and a browser installed. The fleet check downloads the seven pinned E instances on first use and
 checks each SHA-256 digest. The original portfolio results retain their source revision.

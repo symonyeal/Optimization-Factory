@@ -18,10 +18,13 @@ use lp::Model;
 use serde::{Deserialize, Serialize};
 
 use crate::Arm;
+use crate::structure::{Structure, Tu, detect};
 
 /// Features of an instance. Counts are of columns or rows; `blocks` counts the components of H
 /// that contain a row, `largest` is the share of rows in the biggest one; `edge_*` are row
-/// lengths |e| and `degree_*` column degrees d(v), unweighted.
+/// lengths |e| and `degree_*` column degrees d(v), unweighted. The last seven summarise what structure.rs proved:
+/// blocks with an earlier twin, an integral relaxation (1) and a network form (1), linking rows, Benders parts,
+/// hinge columns, and convexity (1 proved, -1 refuted, 0 undecided).
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Shape {
     pub n: usize,
@@ -42,6 +45,13 @@ pub struct Shape {
     pub edge_mean: f64,
     pub degree_max: usize,
     pub degree_mean: f64,
+    pub twins: usize,
+    pub integral: usize,
+    pub network: usize,
+    pub linking: usize,
+    pub parts: usize,
+    pub hinges: usize,
+    pub convex: i64,
 }
 
 /// The columns each row reads, ascending.
@@ -59,6 +69,11 @@ pub fn graph(m: &Model) -> Vec<Vec<usize>> {
 }
 
 pub fn shape(m: &Model) -> Shape {
+    shape_with(m, &detect(m))
+}
+
+/// `shape` of m given what `detect` proved of it.
+pub fn shape_with(m: &Model, st: &Structure) -> Shape {
     let (n, nr) = (m.n(), m.m());
     let bin = |j: usize| m.int[j] && m.l[j] >= 0.0 && m.u[j] <= 1.0;
     let binary = (0..n).filter(|&j| bin(j)).count();
@@ -100,6 +115,17 @@ pub fn shape(m: &Model) -> Shape {
     s.edge_mean = k / nr.max(1) as f64;
     s.degree_max = d.iter().fold(0.0, |a: f64, &b| a.max(b)) as usize;
     s.degree_mean = k / n.max(1) as f64;
+    s.twins = st.twin.iter().enumerate().filter(|&(b, &t)| b != t).count();
+    s.integral = usize::from(st.integral.is_some());
+    s.network = usize::from(st.integral == Some(Tu::Network));
+    s.linking = st.link.len();
+    s.parts = st.parts;
+    s.hinges = st.hinge.len();
+    s.convex = match st.convex {
+        Some(true) => 1,
+        Some(false) => -1,
+        None => 0,
+    };
     s
 }
 

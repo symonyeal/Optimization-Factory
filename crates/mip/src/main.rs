@@ -15,17 +15,19 @@ use std::time::{Duration, Instant};
 
 use lp::Model;
 use mip::{
-    Arm, Grade, Out, Ref, Rule, Shot, St, Verdict, curved, grade, join, pick, plan, portfolio, replay, shape, solu,
-    tally,
+    Arm, Grade, KERNELS, Out, Ref, Rule, Shot, St, Verdict, allot, curved, detect, grade, join, pick, plan, portfolio,
+    replay, shape_with, solu, tally,
 };
 
 const USAGE: &str = "usage:
-  mip solve FILE [-t SECONDS] [-k CORES] [-p PORTFOLIO.json] [-m MB] [-r 0|1] [-x 0|1] [-o FILE.sol]
-  mip bench DIR -s FILE.solu [-l LIST] [-t SECONDS] [-k CORES] [-c CORES] [-p PORTFOLIO.json] [-m MB] [-r 0|1] [-x 0|1] -o RESULTS.jsonl
+  mip solve FILE [-t SECONDS] [-k CORES] [-p PORTFOLIO.json] [-a 0|1] [-n KERNELS] [-m MB] [-r 0|1] [-x 0|1] [-o FILE.sol]
+  mip bench DIR -s FILE.solu [-l LIST] [-t SECONDS] [-k CORES] [-c CORES] [-p PORTFOLIO.json] [-a 0|1] [-n KERNELS] [-m MB] [-r 0|1] [-x 0|1] -o RESULTS.jsonl
   mip summary RESULTS.jsonl -s FILE.solu [-t SECONDS]
-  mip features FILE [-p PORTFOLIO.json] [-g FILE.hgr]
+  mip features FILE [-p PORTFOLIO.json] [-g FILE.hgr] [-k CORES]
+  mip structure FILE|DIR [-l LIST] [-k CORES]
   mip portfolio [-k CORES]
-FILE is an MPS file or, with the ending .nl, an AMPL .nl file.";
+FILE is an MPS file or, with the ending .nl, an AMPL .nl file. -a 0 turns the allocator off; -n names kernels to
+leave out, comma-separated: relax, flow, blocks, dw, benders, sat, qp, shot.";
 
 /// Command-line flags `-x value` after the positional arguments.
 struct Flags(HashMap<String, String>);
@@ -97,10 +99,32 @@ fn rules(f: &Flags) -> Result<Vec<Rule>, String> {
     f.get("p").map_or(Ok(vec![]), |p| plan(&read(p)?).map_err(|e| format!("{p}: {e}")))
 }
 
-/// The rule for m and its leading arms that fit k cores, at least one; the default portfolio when
-/// no rule fits.
-fn choose(rules: &[Rule], m: &Model, k: usize) -> (String, Vec<Arm>) {
-    let Some(r) = pick(rules, &shape(m)) else {
+/// Whether the allocator runs (`-a`) and the kernels it leaves out (`-n`).
+#[derive(Clone)]
+struct Alloc {
+    on: bool,
+    off: Vec<String>,
+}
+
+impl Alloc {
+    fn parse(f: &Flags) -> Result<Alloc, String> {
+        let off: Vec<String> = f.get("n").map_or(vec![], |v| v.split(',').map(|p| p.trim().to_string()).collect());
+        if let Some(p) = off.iter().find(|p| !KERNELS.contains(&p.as_str())) {
+            return Err(format!("-n: unknown kernel {p}; the kernels are {}", KERNELS.join(", ")));
+        }
+        Ok(Alloc { on: switch(f, "a")?, off })
+    }
+}
+
+/// The plan for m on k cores and its name: the first rule that fits m's shape, its leading arms that fit k cores
+/// (at least one); else the allocator's plan from m's proved structure; else, with the allocator off, the default
+/// portfolio.
+fn choose(rules: &[Rule], m: &Model, k: usize, how: &Alloc) -> (String, Vec<Arm>) {
+    let s = detect(m);
+    let Some(r) = pick(rules, &shape_with(m, &s)) else {
+        if how.on {
+            return allot(m, &s, k, &how.off);
+        }
         return ("default".into(), if m.linear() { portfolio(k) } else { curved(k) });
     };
     let mut c = 0;
@@ -144,7 +168,18 @@ struct Kid {
 /// With `swap`, the race passes points between the arms: each point an arm reports is replayed
 /// here, and one that beats every earlier point goes to all other arms that take points. Bounds
 /// stay with their arms, and each engine checks a point again before it prunes with it.
-fn race(path: &Path, name: &str, m: &Model, arms: &[Arm], how: Terms, t0: Instant) -> (Verdict, Option<Vec<f64>>) {
+///
+/// `seed` holds reports of an earlier race on the same model: they join this race's reports, and the best of their
+/// points that replays goes to the arms at the start.
+fn race(
+    path: &Path,
+    name: &str,
+    m: &Model,
+    arms: &[Arm],
+    how: Terms,
+    t0: Instant,
+    seed: Vec<Out>,
+) -> (Verdict, Option<Vec<f64>>) {
     let Terms { tau, mem, rerun, swap } = how;
     let exe = std::env::current_exe().expect("own path");
     // Allow one interval for termination and one for the worker to stop and report. Engines
@@ -259,6 +294,14 @@ fn race(path: &Path, name: &str, m: &Model, arms: &[Arm], how: Terms, t0: Instan
     // s z and the text of the best point that replayed.
     let s = if m.max { -1.0 } else { 1.0 };
     let mut pool: Option<(f64, Arc<str>)> = None;
+    for o in &seed {
+        if let Some(z) = replay(m, &o.x).map(|z| s * z).filter(|z| pool.as_ref().is_none_or(|p| *z < p.0)) {
+            pool = Some((z, serde_json::to_string(&o.x).unwrap().into()));
+        }
+    }
+    if let (true, Some((_, text))) = (swap, &pool) {
+        kids.iter().flatten().filter_map(|k| k.send.as_ref()).for_each(|t| _ = t.send(text.clone()));
+    }
     let mut again = mem.filter(|_| rerun && share != mem);
     let mut over = false;
     while !over && outs.iter().any(Option::is_none) {
@@ -299,7 +342,7 @@ fn race(path: &Path, name: &str, m: &Model, arms: &[Arm], how: Terms, t0: Instan
             }
         }
         if proof {
-            over = join(name, m, outs.iter().flatten().cloned().collect(), secs).0.st.proof();
+            over = join(name, m, outs.iter().flatten().chain(&seed).cloned().collect(), secs).0.st.proof();
         }
         over |= secs >= tau - cleanup;
         let scip = || arms.iter().zip(&outs).filter(|(a, _)| a.engine == "scip");
@@ -338,10 +381,35 @@ fn race(path: &Path, name: &str, m: &Model, arms: &[Arm], how: Terms, t0: Instan
             *o = Some(kept(last, &a.name, St::Killed, secs));
         }
     }
-    let (mut v, x) = join(name, m, outs.into_iter().map(Option::unwrap).collect(), secs);
+    let (mut v, x) = join(name, m, outs.into_iter().map(Option::unwrap).chain(seed).collect(), secs);
     v.secs = t0.elapsed().as_secs_f64();
     v.strict = x.as_ref().filter(|_| v.st == St::Optimal).and_then(|x| repair(path, x));
     (v, x)
+}
+
+/// Race the plan's arms. When the allocator gave one core to one kernel and that left m open with a tenth of the time
+/// to spare, race the default schedule on what is left, seeded with the first race's best point and bounds.
+fn decide(
+    path: &Path,
+    name: &str,
+    m: &Model,
+    plan: (String, Vec<Arm>),
+    k: usize,
+    how: Terms,
+    t0: Instant,
+) -> (Verdict, Option<Vec<f64>>) {
+    let (rule, arms) = plan;
+    let (mut v, x) = race(path, name, m, &arms, how, t0, vec![]);
+    let left = how.tau - t0.elapsed().as_secs_f64();
+    if v.st.proof() || v.st == St::Conflict || !rule.starts_with("auto:") || k > 1 || left < 0.1 * how.tau {
+        v.rule = Some(rule);
+        return (v, x);
+    }
+    let seed = Out { z: v.z, zb: v.zb, x: x.unwrap_or_default(), ..Out::lost(&rule, St::Limit, v.secs) };
+    let rest = if m.linear() { portfolio(k) } else { curved(k) };
+    let (mut w, y) = race(path, name, m, &rest, how, t0, vec![seed]);
+    w.rule = Some(format!("{rule}>default"));
+    (w, y)
 }
 
 /// The LP time limit of `repair` in seconds.
@@ -413,6 +481,7 @@ fn cli(a: &[String]) -> Result<(), String> {
             Ok(())
         }
         "features" => features(rest),
+        "structure" => structure(rest),
         "portfolio" => {
             let (_, f) = Flags::parse(rest)?;
             println!("{}", serde_json::to_string_pretty(&portfolio(f.num("k", cores())?)).unwrap());
@@ -509,11 +578,10 @@ fn solve(rest: &[String]) -> Result<(), String> {
     let path = Path::new(pos.first().ok_or("missing FILE")?);
     let rules = rules(&f)?;
     let t0 = Instant::now();
+    let (how, alloc, k) = (Terms::parse(&f, 3600.0)?, Alloc::parse(&f)?, f.num("k", cores())?);
     let m = parse(path)?;
-    let (rule, arms) = choose(&rules, &m, f.num("k", cores())?);
     let name = stem(&path.to_string_lossy());
-    let (mut v, x) = race(path, &name, &m, &arms, Terms::parse(&f, 3600.0)?, t0);
-    v.rule = Some(rule);
+    let (v, x) = decide(path, &name, &m, choose(&rules, &m, k, &alloc), k, how, t0);
     println!("{}", serde_json::to_string_pretty(&v).unwrap());
     // An unbounded verdict's point is only a feasibility witness, not a solution.
     if let (Some(o), Some(x), false) = (f.get("o"), x, v.st == St::Unbounded) {
@@ -534,11 +602,16 @@ fn summary(rest: &[String]) -> Result<(), String> {
 fn features(rest: &[String]) -> Result<(), String> {
     let (pos, f) = Flags::parse(rest)?;
     let m = parse(Path::new(pos.first().ok_or("missing FILE")?))?;
-    let s = shape(&m);
+    let st = detect(&m);
+    let s = shape_with(&m, &st);
     let p = m.clone().probe(0);
     let mut j = serde_json::to_value(&s).unwrap();
     let o = j.as_object_mut().unwrap();
     o.insert("max".into(), m.max.into());
+    o.insert("tu".into(), serde_json::to_value(st.integral).unwrap());
+    let (plan, arms) = allot(&m, &st, f.num("k", cores())?, &[]);
+    o.insert("plan".into(), plan.into());
+    o.insert("arms".into(), arms.iter().map(|a| a.name.clone()).collect::<Vec<_>>().into());
     o.insert("cardinality_rows".into(), p.rows.into());
     o.insert("fixed_by_propagation".into(), p.fixed.into());
     o.insert("conflict".into(), p.conflict.into());
@@ -551,6 +624,75 @@ fn features(rest: &[String]) -> Result<(), String> {
         std::fs::write(g, h.hgr()).map_err(|e| format!("{g}: {e}"))?;
     }
     println!("{j}");
+    Ok(())
+}
+
+/// `mip structure FILE|DIR`: per instance one JSON line with what structure.rs proves, the size of each witness, the
+/// seconds reading and detection took, and the allocator's plan for k cores; then one line counting the instances
+/// that have each property.
+fn structure(rest: &[String]) -> Result<(), String> {
+    let (pos, f) = Flags::parse(rest)?;
+    let at = PathBuf::from(pos.first().ok_or("missing FILE or DIR")?);
+    let k = f.num("k", cores())?;
+    let files: Vec<PathBuf> = if at.is_dir() {
+        let names: Vec<String> = match f.get("l") {
+            Some(l) => read(l)?.lines().filter(|l| !l.trim().is_empty()).map(stem).collect(),
+            None => {
+                let mut v: Vec<String> = std::fs::read_dir(&at)
+                    .map_err(|e| format!("{}: {e}", at.display()))?
+                    .filter_map(|e| e.ok().map(|e| e.file_name().to_string_lossy().into_owned()))
+                    .filter(|n| ENDS.iter().any(|e| n.ends_with(e)))
+                    .map(|n| stem(&n))
+                    .collect();
+                v.sort();
+                v.dedup();
+                v
+            }
+        };
+        names.iter().filter_map(|n| instance(&at, n)).collect()
+    } else {
+        vec![at]
+    };
+    let mut count: std::collections::BTreeMap<String, usize> = std::collections::BTreeMap::new();
+    let mut add = |key: String, yes: bool| *count.entry(key).or_default() += usize::from(yes);
+    for p in &files {
+        let t0 = Instant::now();
+        let m = match parse(p) {
+            Ok(m) => m,
+            Err(e) => {
+                eprintln!("{e}");
+                continue;
+            }
+        };
+        let read = t0.elapsed().as_secs_f64();
+        let t1 = Instant::now();
+        let s = detect(&m);
+        let secs = t1.elapsed().as_secs_f64();
+        let (plan, arms) = allot(&m, &s, k, &[]);
+        let twins = s.twin.iter().enumerate().filter(|&(b, &t)| b != t).count();
+        let row = serde_json::json!({
+            "name": stem(&p.to_string_lossy()), "n": m.n(), "m": m.m(), "nz": m.a.len(), "read": read, "secs": secs,
+            "blocks": s.k, "twins": twins, "integral": s.integral, "whole": s.whole, "linking": s.link.len(),
+            "parts": s.parts, "hinges": s.hinge.len(), "convex": s.convex, "plan": plan,
+            "arms": arms.iter().map(|a| a.name.clone()).collect::<Vec<_>>(),
+        });
+        println!("{row}");
+        add("instances".into(), true);
+        add("blocks".into(), s.k >= 2);
+        add("twins".into(), twins > 0);
+        add(format!("integral:{}", s.integral.map_or("none".into(), |t| format!("{t:?}").to_lowercase())), true);
+        add("linking".into(), !s.link.is_empty());
+        add("parts>=2".into(), s.parts >= 2);
+        add("hinges".into(), !s.hinge.is_empty());
+        let curve = match s.convex {
+            Some(true) => "proved",
+            Some(false) => "refuted",
+            None => "undecided",
+        };
+        add(format!("convex:{curve}"), !m.linear());
+        add(format!("plan:{plan}"), true);
+    }
+    println!("{}", serde_json::to_string(&count).unwrap());
     Ok(())
 }
 
@@ -637,6 +779,7 @@ fn bench(rest: &[String]) -> Result<(), String> {
     let (c, how) = (f.num("c", cores())?, Terms::parse(&f, 7200.0)?);
     let tau = how.tau;
     let rules = rules(&f)?;
+    let alloc = Alloc::parse(&f)?;
     let k = f.num("k", c.min(4))?;
     let names: Vec<String> = match f.get("l") {
         Some(l) => read(l)?.lines().filter(|l| !l.trim().is_empty()).map(stem).collect(),
@@ -670,12 +813,7 @@ fn bench(rest: &[String]) -> Result<(), String> {
                     };
                     let t0 = Instant::now();
                     let (v, _) = match parse(&path) {
-                        Ok(m) => {
-                            let (rule, arms) = choose(&rules, &m, k);
-                            let (mut v, x) = race(&path, name, &m, &arms, how, t0);
-                            v.rule = Some(rule);
-                            (v, x)
-                        }
+                        Ok(m) => decide(&path, name, &m, choose(&rules, &m, k, &alloc), k, how, t0),
                         Err(e) => {
                             eprintln!("{e}");
                             (

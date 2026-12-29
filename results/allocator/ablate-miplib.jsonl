@@ -1,0 +1,4 @@
+{"name": "academictimetablesmall", "cfg": "on", "rep": 0, "t": 120.0, "k": 4, "st": "limit", "z": 5132.0, "zb": 0.0, "gap": 1.0, "secs": 119.9939755, "winner": null, "rule": "auto:dw"}
+{"name": "academictimetablesmall", "cfg": "off", "rep": 0, "t": 120.0, "k": 4, "st": "limit", "z": 5132.0, "zb": 8.881784197001252e-16, "gap": 1.0, "secs": 119.7514541, "winner": null, "rule": "default"}
+{"name": "binkar10_1", "cfg": "on", "rep": 0, "t": 120.0, "k": 4, "st": "optimal", "z": 6742.200024000003, "zb": 6742.200023999998, "gap": 8.093750098206173e-16, "secs": 61.9457573, "winner": "highs", "rule": "auto:benders"}
+{"name": "binkar10_1", "cfg": "off", "rep": 0, "t": 120.0, "k": 4, "st": "optimal", "z": 6742.200024000005, "zb": 6742.200024, "gap": 8.093750098206171e-16, "secs": 69.9936324, "winner": "highs", "rule": "default"}

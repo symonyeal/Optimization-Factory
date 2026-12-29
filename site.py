@@ -1,11 +1,11 @@
-"""Build site/index.html, one self-contained page, from saved results.
+"""Build site/spinglass.html, one self-contained page, from saved results.
 
 Inputs: results/heldout.jsonl and results/dev.jsonl (spinglass.py run, after spinglass.py
 check), results/slot.jsonl (archive/quantum/slot.py) and benchmarks/ea3d_sources.json. The page draws and
 filters; every number on it is read from these files. Before writing it asserts the
 certificates it reports: lower ≤ upper on every run, and no witness above any proven bound.
 
-Usage: python site.py [--results results] [--out site/index.html]
+Usage: python site.py [--results results] [--out site/spinglass.html]
 """
 
 import argparse
@@ -481,7 +481,7 @@ if (t) {{
 def main():
     a = argparse.ArgumentParser(description=__doc__)
     a.add_argument("--results", type=pathlib.Path, default=pathlib.Path("results"))
-    a.add_argument("--out", type=pathlib.Path, default=pathlib.Path("site/index.html"))
+    a.add_argument("--out", type=pathlib.Path, default=pathlib.Path("site/spinglass.html"))
     a = a.parse_args()
     build(a.results, a.out)
 

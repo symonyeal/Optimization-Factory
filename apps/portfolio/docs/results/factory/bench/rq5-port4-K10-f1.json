@@ -2,9 +2,9 @@
   "N": 98,
   "bundle": {
     "code": {
-      "commit": "9ce02f0471a742c7fd9536f8a3878fceff415c64",
+      "commit": "d93ad085834ee898cf3196b3c937969b79c65a5d",
       "dirty": false,
-      "source": "74ad349b22ff55ce65db8c20643871371c03efa1cac62c884ca47eb787ac7d6d"
+      "source": "12ec1e1d1035665cdf842386bb329d049dd2ef8d099909e17bb738448ce6541e"
     },
     "command": [
       "pf",
@@ -18,7 +18,7 @@
     ],
     "host": {
       "arch": "x86_64",
-      "cpu": "AMD64 Family 25 Model 68 Stepping 1, AuthenticAMD",
+      "cpu": "Intel64 Family 6 Model 186 Stepping 3, GenuineIntel",
       "node": "windows-i5-1335u",
       "os": "windows",
       "pf": "0.2.0",
@@ -36,13 +36,13 @@
       "p": false,
       "tl": 60.0
     },
-    "payload": "3d8ccef560cd4449305e2eb145873e55a6a0e60472b5afe06031f85b1e8a694a",
+    "payload": "8635cef3606f6116f7e0dd073d9b4cadef432ea8d24aeb94de9b1b096505b191",
     "schema": 3
   },
   "c": {
-    "bd": -0.003594498927515625,
+    "bd": -0.0035944989275156244,
     "bs": "SCIP getDualbound",
-    "f": -0.003594498927515625,
+    "f": -0.0035944989275156244,
     "first": "Optimal",
     "g": 0.0,
     "msg": "Optimal",
@@ -53,8 +53,8 @@
     "sg": 740.9569097890393,
     "sn": "min",
     "st": "opt",
-    "t": 2.8066611
+    "t": 3.7654139
   },
-  "f": -0.00359449892692179,
-  "wall": 2.8346400000000003
+  "f": -0.0035944989269217895,
+  "wall": 3.8252905999999998
 }

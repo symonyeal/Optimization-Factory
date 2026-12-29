@@ -1149,6 +1149,7 @@ checksum = "2c9df567bbaf83df8ac597a7431445a4e1a8fc80b37d90bf36041087a492f23e"
 dependencies = [
  "bindgen",
  "cmake",
+ "pkg-config",
 ]
 
 [[package]]

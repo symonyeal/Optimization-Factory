@@ -24,7 +24,9 @@ transversal = { path = "crates/transversal" }
 rayon = "1.11.0"
 faer = { version = "0.24.4", default-features = false, features = ["std", "rayon", "linalg"] }
 highs = "2.4.0"
-highs-sys = "1.16.1"
+# discover: link the HiGHS that pkg-config finds (PKG_CONFIG, PKG_CONFIG_PATH) rather than compile it once per
+# feature set; without one, highs-sys builds it as before. lp's tests/highs.rs checks the linked version.
+highs-sys = { version = "1.16.1", features = ["discover"] }
 russcip = { version = "0.11", default-features = false, features = ["bundled"] }
 # Named directly so that lp's build script receives DEP_SCIP_LIBDIR.
 scip-sys = { version = "0.1.28", default-features = false, features = ["bundled"] }

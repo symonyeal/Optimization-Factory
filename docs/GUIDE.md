@@ -87,7 +87,7 @@ python -m pip install -r requirements.txt
 cargo build --workspace --release --locked
 ```
 
-The default build compiles HiGHS with CMake and a C++ compiler (`.cargo/config.toml` sets `CL=/O2` for MSVC); `lp` downloads the prebuilt SCIP 10.0.2 on its first build. Set `LIBCLANG_PATH` to the directory containing libclang if bindgen cannot find it.
+The default build compiles HiGHS with CMake and a C++ compiler (`.cargo/config.toml` sets `CL=/O2` for MSVC); `lp` downloads the prebuilt SCIP 10.0.2 on its first build. Cargo compiles HiGHS again for each distinct feature set (`-p` against `--workspace`, `--no-default-features`), about 1.1 GB each. To compile it once, install HiGHS 1.16.1 and put its `highs.pc` on `PKG_CONFIG_PATH` (with `PKG_CONFIG` naming pkg-config or pkgconf); `highs-sys` then links it, and `cargo test -p lp --test highs` checks the version. Set `LIBCLANG_PATH` to the directory containing libclang if bindgen cannot find it.
 
 On Linux and macOS, omit the executable's `.exe` suffix.
 

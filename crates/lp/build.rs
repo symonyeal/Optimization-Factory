@@ -1,5 +1,6 @@
-//! HiGHS comes from highs-sys (built once for the whole workspace, optimized through the root
-//! `.cargo/config.toml`). This script only passes on the location of scip-sys's prebuilt SCIP.
+//! HiGHS comes from highs-sys: the library pkg-config finds, else built from source (optimized
+//! through the root `.cargo/config.toml`). This script only passes on the location of scip-sys's
+//! prebuilt SCIP.
 
 use std::{env, path::Path};
 

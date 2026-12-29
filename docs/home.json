@@ -110,7 +110,7 @@
   "number": "38",
   "unit": "cases from Gurobi's modeling-examples, all run in gate.py",
   "headline_src": "README.md",
-  "headline_quote": "| 38 cases from Gurobi's modeling-examples, solved on the factory's model layer | `lp`, `hyper` | All 38 cases run in `gate.py` |",
+  "headline_quote": "All 38 cases from Gurobi's modeling-examples run on the factory's model layer in `gate.py`",
   "facts": [
    {
     "text": "Each case's objective is compared with the one Gurobi recorded in the notebook.",
@@ -244,7 +244,7 @@
   "number": "30 of 40",
   "unit": "baskets have no panel that survives any one supplier failure",
   "headline_src": "README.md",
-  "headline_quote": "30 of 40 baskets have no such panel, because one product has a single approved supplier",
+  "headline_quote": "30 of 40 baskets have no panel that survives any one supplier failure, because one product has a single approved supplier",
   "facts": [
    {
     "text": "The verify step certifies 1,284 panels for the basket used in the README reproduction commands, with exhaustion complete.",

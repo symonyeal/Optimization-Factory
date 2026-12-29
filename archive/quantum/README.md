@@ -11,7 +11,7 @@ The [saved rows](../../results/slot.jsonl) cover 517 shrunk 15-bit QUBOs from ni
 
 Even the highest QAOA probability at 1,024 shots was below 96%. The exact search returns an optimum. The simulator already enumerates all 32,768 energies to evaluate its grid. This fails the quality criterion for replacing the exact step. Neither equal-time hardware performance nor an end-to-end speedup was measured.
 
-Run from the repository root after [setup](../../README.md). The last command needs prepared EA3D instances and a separate output path to preserve the historical results.
+Run from the repository root after [setup](../../docs/GUIDE.md#setup). The last command needs prepared EA3D instances and a separate output path to preserve the historical results.
 
 ```text
 python -m unittest archive.quantum.test_qaoa archive.quantum.test_slot

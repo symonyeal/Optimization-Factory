@@ -1,0 +1,15 @@
+[package]
+name = "publication"
+description = "Write-once analytical runs and recoverable site projections"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license = "MIT"
+publish.workspace = true
+
+[dependencies]
+serde_json.workspace = true
+sha2 = "0.10"
+
+[lints]
+workspace = true

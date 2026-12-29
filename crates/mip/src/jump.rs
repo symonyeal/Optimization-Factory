@@ -22,28 +22,10 @@
 
 use std::time::Instant;
 
+use base::rng::Rng;
 use lp::Model;
 
 use crate::{GAP, Out, St, replay};
-
-/// xorshift64* (Vigna 2016), the stream of base::rng::Rng, so a seed gives the same sequence. Copied
-/// rather than depended on: a new dependency changes Cargo.lock, which the panels, portfolio and
-/// fleet certificates hash.
-struct Rng(u64);
-
-impl Rng {
-    fn new(seed: u64) -> Self {
-        Self(seed.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1)
-    }
-
-    /// Uniform in `0..k` up to modulo bias (`k = 0` is treated as 1).
-    fn below(&mut self, k: u64) -> u64 {
-        self.0 ^= self.0 >> 12;
-        self.0 ^= self.0 << 25;
-        self.0 ^= self.0 >> 27;
-        self.0.wrapping_mul(0x2545_F491_4F6C_DD1D) % k.max(1)
-    }
-}
 
 /// Moves between exact recomputations of r.
 const FRESH: u64 = 1 << 16;

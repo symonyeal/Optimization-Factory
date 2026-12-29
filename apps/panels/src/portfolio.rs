@@ -418,7 +418,12 @@ pub fn code_sha256(root: &Path) -> Result<String, String> {
         ["Cargo.toml", "../../Cargo.lock", "../../Cargo.toml", "../../crates/transversal/Cargo.toml", "build.rs"]
             .map(PathBuf::from)
             .to_vec();
-    let mut stack = vec![PathBuf::from("src"), PathBuf::from("../../crates/transversal/src")];
+    files.push(PathBuf::from("../../crates/publication/Cargo.toml"));
+    let mut stack = vec![
+        PathBuf::from("src"),
+        PathBuf::from("../../crates/transversal/src"),
+        PathBuf::from("../../crates/publication/src"),
+    ];
     while let Some(d) = stack.pop() {
         for e in std::fs::read_dir(root.join(&d)).map_err(|e| e.to_string())? {
             let p = d.join(e.map_err(|e| e.to_string())?.file_name());

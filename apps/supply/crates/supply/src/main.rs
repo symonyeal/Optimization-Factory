@@ -1,6 +1,5 @@
 // Native entry point. R: source root; N: physical network; c: scenario configuration.
 mod cuts;
-mod publication;
 mod risk;
 mod server;
 use serde_json::{Value, json};

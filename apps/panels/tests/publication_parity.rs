@@ -1,13 +1,17 @@
-//! `src/publication.rs` is shared byte for byte with Supply-Chain-Cuts (`crates/supply/src/publication.rs`).
-//! Both repositories pin the same hash; a change to either copy fails here until the pin and the
-//! other copy are updated together.
-use srl::data::sha256;
+//! Exercise the shared publisher using this application's output contract.
+use publication::Generation;
+use std::fs;
+use std::path::Path;
+use std::time::{SystemTime, UNIX_EPOCH};
 
-const PIN: &str = "71686d9d53e92015bc5e7bb5fd01fe9b792017784e8aa3ab33bbc9fa17bc8255";
-
-// Publication matches the shared copy.
 #[test]
-fn published_copy() {
-    let text = include_str!("../src/publication.rs").replace("\r\n", "\n");
-    assert_eq!(sha256(text.as_bytes()), PIN);
+fn publish_site() {
+    let stamp = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos();
+    let out = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("target/publication-tests")
+        .join(format!("site-{}-{stamp}", std::process::id()));
+    let generation = Generation::new(&out, "site").unwrap();
+    fs::write(generation.root().join("data.js"), b"complete").unwrap();
+    generation.project().unwrap();
+    assert_eq!(fs::read(out.join("data.js")).unwrap(), b"complete");
 }

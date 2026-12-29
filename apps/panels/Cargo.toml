@@ -11,6 +11,7 @@ repository = "https://github.com/symonyeal/Optimization-Factory"
 readme = "README.md"
 
 [dependencies]
+publication = { path = "../../crates/publication" }
 miniz_oxide = "0.8"
 roxmltree = "0.20"
 serde_json = { version = "1", features = ["preserve_order", "float_roundtrip"] }

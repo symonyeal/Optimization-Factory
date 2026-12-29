@@ -1526,6 +1526,7 @@ dependencies = [
 name = "mip"
 version = "0.2.0"
 dependencies = [
+ "base",
  "hyper",
  "lp",
  "net",
@@ -1879,6 +1880,14 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "985e7ec9bb745e6ce6535b544d84d6cd6f7ad8bd711c398938ae983b91a766d9"
 dependencies = [
  "unicode-ident",
+]
+
+[[package]]
+name = "publication"
+version = "0.2.0"
+dependencies = [
+ "serde_json",
+ "sha2 0.10.9",
 ]
 
 [[package]]
@@ -2379,6 +2388,7 @@ name = "srl"
 version = "0.4.0"
 dependencies = [
  "miniz_oxide 0.8.9",
+ "publication",
  "roxmltree",
  "serde_json",
  "sha2 0.10.9",

@@ -1,121 +1,143 @@
 [
  {
   "id": "biqmac",
-  "title": "Biq Mac exact Max-Cut and QUBO",
-  "question": "How does the factory's branch-and-cut compare with the open-source exact solvers a practitioner would use, on the standard library of medium-size Max-Cut and 0-1 QUBO instances?",
-  "property": "Native Max-Cut branch-and-cut with a cycle relaxation and safe bounds from exact integer LP duals.",
+  "title": "Max-Cut on the Biq Mac library",
+  "use": "Max-Cut splits a network's nodes into two groups so that the links between the groups weigh as much as possible. Any problem of yes/no choices with costs on pairs of choices can be rewritten as one.",
+  "how": "A search that splits the problem into cases and cuts off impossible ones, written for Max-Cut: its cuts follow cycles in sparse networks, and its bounds are proved in exact whole-number arithmetic.",
   "number": "42",
-  "unit": "sparse held-out instances certified by the factory in 60 s (SCIP: 34)",
+  "unit": "of 64 sparse test problems solved to a proven optimum in 60 s, against 34 for SCIP and 33 for HiGHS",
+  "tile": "of 64 sparse problems proved (SCIP 34)",
   "headline_src": "docs/BIQMAC.md",
-  "headline_quote": "qof certified 42 against SCIP's 34, the better general-purpose solver, in a shifted geometric mean of 5.81 s, below half of SCIP's 12.70 s.",
+  "headline_quote": "258 held-out instances, frozen configuration, 60 s, one thread per solver, six instances at once, run once. `biqmac.py check` passed on all 1,029 runs (development and held-out): every witness recomputes on the original file and every certified value agrees with the table. Two Sparse-Portfolio-Optimization builds and test runs, at idle priority, overlapped part of the qof and SCIP held-out runs. | Solver | Sparse certified | Sparse sgm (s) | Dense certified | Dense sgm (s) | | --- | --- | --- | --- | --- | | qof | 42/64 | 5.81 | 36/194 | 29.81 | | SCIP 10 | 34/64 | 12.70 | 13/194 | 51.91 | | HiGHS 1.15.1 | 33/64 | 15.83 | 12/194 | 54.41 |",
   "facts": [
    {
-    "text": "The held-out run covers 258 instances with a frozen configuration, 60 s, one thread per solver, run once.",
+    "text": "Same rules for every solver: 60 s, one processor thread, 258 problems not used for tuning, run once.",
     "src": "docs/BIQMAC.md",
     "quote": "258 held-out instances, frozen configuration, 60 s, one thread per solver, six instances at once, run once."
    },
    {
-    "text": "On dense held-out instances the factory certified 36, against 13 and 12 for the other solvers.",
+    "text": "On sparse problems its time to a proof was less than half SCIP's: 5.81 s against 12.70 s (shifted geometric mean, with unproved runs counted at the full budget).",
     "src": "docs/BIQMAC.md",
-    "quote": "qof certified 36 dense instances against 13 and 12."
+    "quote": "qof certified 42 against SCIP's 34, the better general-purpose solver, in a shifted geometric mean of 5.81 s, below half of SCIP's 12.70 s."
    },
    {
-    "text": "The checker passed on all 1,029 runs, development and held-out.",
+    "text": "On dense problems: 36 proved, against 13 for SCIP and 12 for HiGHS. Most of the difference is the 23 Ising chains, which only the factory proved.",
+    "src": "docs/BIQMAC.md",
+    "quote": "qof certified 36 dense instances against 13 and 12. All 23 held-out Ising chains account for most of the difference"
+   },
+   {
+    "text": "Separate code re-checked all 1,029 answers against the original files.",
     "src": "docs/BIQMAC.md",
     "quote": "`biqmac.py check` passed on all 1,029 runs (development and held-out)"
    }
   ],
-  "limits": {
-   "text": "No solver certified any of the open instances in the held-out set.",
-   "src": "docs/BIQMAC.md",
-   "quote": "No solver certified any of the open instances in the held-out set."
-  },
+  "limits": [
+   {
+    "text": "Published specialist Max-Cut codes were at least as fast on the four problems that allow a comparison: of 51 test problems with a published time, the factory proved four, and on each a published time was shorter or equal, on other hardware.",
+    "src": "docs/BIQMAC.md",
+    "quote": "51 held-out instances have a time in Rehfeldt, Koch & Shinano (2023, with the McSparse times they quote), Gusmeroli et al. (BiqBin, 2022) or Hrga & Povh (MADAM, 2021). The factory certified four of them: gka2c, gka5c and gka7a on one core, and pw01_100.0 on all cores. On each of the four a specialist's published time is shorter or equal."
+   },
+   {
+    "text": "No solver proved any of the open problems, those whose optimum is unknown.",
+    "src": "docs/BIQMAC.md",
+    "quote": "No solver certified any of the open instances in the held-out set."
+   }
+  ],
   "link": "docs/BIQMAC.md",
   "group": "bench",
-  "hue": "#ff8c69",
-  "tile": "certified, sparse held-out"
+  "hue": "#ff8c69"
  },
  {
   "id": "ising",
-  "title": "Large sparse spin glasses",
-  "question": "How far does the factory's exact branch-and-cut get on spin glasses 3 to 25 times larger than the Biq Mac tori, against SCIP and HiGHS on the same integer instances and the same budget?",
-  "property": "Max-Cut branch-and-cut with sparse reductions and a cycle LP, with bounds from exact integer dual arithmetic.",
+  "title": "Large spin-glass models",
+  "use": "Spin glasses are magnet models from physics. Finding their lowest-energy state is a Max-Cut problem, here on networks much larger than Biq Mac's.",
+  "how": "The same Max-Cut search, with simplifications for sparse networks.",
   "number": "20",
-  "unit": "of 20 2D spin-glass instances certified; SCIP and HiGHS certified none",
+  "unit": "of 20 two-dimensional models solved to a proven lowest energy; SCIP and HiGHS proved none",
+  "tile": "two-dimensional models proved; SCIP and HiGHS none",
   "headline_src": "docs/ISING.md",
   "headline_quote": "The factory certified all 20 2D instances; SCIP and HiGHS certified none.",
   "facts": [
    {
-    "text": "The factory's state was the best found on all 86 instances, with no ties.",
-    "src": "docs/ISING.md",
-    "quote": "The factory's state was the best found on all 86 instances, with no ties."
-   },
-   {
-    "text": "The run covers 86 instances, three solvers, 300 s each, one thread each, run once.",
+    "text": "Same rules for each solver: 86 models, 300 s, one processor thread, run once.",
     "src": "docs/ISING.md",
     "quote": "86 instances, three solvers, 300 s, one thread each, six at once, run once."
    },
    {
-    "text": "The checker passed on all 258 runs.",
+    "text": "On all 86, the factory found the lowest-energy state of any solver, with no ties.",
+    "src": "docs/ISING.md",
+    "quote": "The factory's state was the best found on all 86 instances, with no ties."
+   },
+   {
+    "text": "Separate code re-checked all 258 answers.",
     "src": "docs/ISING.md",
     "quote": "`ising.py check` passed on all 258 runs"
    }
   ],
-  "limits": {
-   "text": "Outside 2D and two 3d-drl10 instances, no solver certified, so these results compare solvers with each other, not with ground energies.",
-   "src": "docs/ISING.md",
-   "quote": "Outside 2D and two 3d-drl10 instances, no solver certified, so these results compare solvers with each other, not with ground energies."
-  },
+  "limits": [
+   {
+    "text": "Outside the 2D models and two 3D ones, no solver proved an optimum, so there the results rank the solvers against each other, not against the true lowest energy.",
+    "src": "docs/ISING.md",
+    "quote": "Outside 2D and two 3d-drl10 instances, no solver certified, so these results compare solvers with each other, not with ground energies."
+   }
+  ],
   "link": "docs/ISING.md",
   "group": "bench",
-  "hue": "#ffb3d9",
-  "tile": "2D spin glasses certified"
+  "hue": "#ffb3d9"
  },
  {
   "id": "frontierco",
-  "title": "Independent set on FrontierCO graphs",
-  "question": "Does a specialized deterministic bit-parallel branch-and-bound solver certify more optima within five seconds than HiGHS and SCIP on four fixed FrontierCO MIS instances?",
-  "property": "Bit-parallel branch-and-bound for maximum clique in the complement graph, with a greedy coloring bound.",
+  "title": "Choosing items that do not conflict",
+  "use": "Pick the largest set of items in which no two conflict, as when choosing jobs that cannot share a resource. Tested on four synthetic graphs from the easy test split of the FrontierCO collection.",
+  "how": "A search for the largest clique in the opposite graph, which handles many candidates at once with bit operations and skips branches using a colouring bound.",
   "number": "3",
-  "unit": "of 4 conflict graphs certified optimal within five seconds (SciPy/HiGHS 1, SCIP 2), before the post hoc fallback",
+  "unit": "of four graphs solved to a proven optimum within five seconds, against 1 for HiGHS and 2 for SCIP",
+  "tile": "of four proved within five seconds",
   "headline_src": "docs/FRONTIERCO.md",
-  "headline_quote": "| Optima certified within five wall seconds | 3 | 1 | 2 |",
+  "headline_quote": "| Instance | Rust | SciPy/HiGHS | SCIP | | --- | ---: | ---: | ---: | | C125.9 | 34–34 | 34–41 | 34–38 | | brock200_2 | 12–12 | 9–22 | 8–23.16 | | hamming8-4 | 16–16 | 16–16 | 16–16 | | gen200_p0.9_44 | 39–65 | 37–44 | 44–44 | | Optima certified within five wall seconds | 3 | 1 | 2 |",
   "facts": [
    {
-    "text": "A post hoc fallback (Rust, then SCIP) certified all four graphs in two runs.",
-    "src": "docs/FRONTIERCO.md",
-    "quote": "It certified all four in two runs."
-   },
-   {
-    "text": "Each MIP solver receives a five-second internal solve budget with one thread.",
+    "text": "Each general solver had five seconds and one processor thread.",
     "src": "docs/FRONTIERCO.md",
     "quote": "Each MIP solver receives a five-second internal solve budget with one thread."
+   },
+   {
+    "text": "A combined run, this search followed by SCIP, designed after seeing these results, proved all four in two runs.",
+    "src": "docs/FRONTIERCO.md",
+    "quote": "Post hoc, the Rust-to-SCIP warm-start and upper-cut probe left the planted case open at 39–44. The independent fallback then ran SCIP against the remaining budget and retained the strongest bounds from both stages. It certified all four in two runs."
    }
   ],
-  "limits": {
-   "text": "Specialist and quantum performance are unmeasured.",
-   "src": "docs/FRONTIERCO.md",
-   "quote": "Specialist and quantum performance are unmeasured."
-  },
+  "limits": [
+   {
+    "text": "Four synthetic test graphs only; specialist and quantum solvers were not measured.",
+    "src": "docs/FRONTIERCO.md",
+    "quote": "The pilot covers four synthetic graphs and generic MIP comparators. Specialist and quantum performance are unmeasured."
+   }
+  ],
   "link": "docs/FRONTIERCO.md",
   "group": "bench",
-  "hue": "#c9e86b",
-  "tile": "graphs certified in 5 s"
+  "hue": "#c9e86b"
  },
  {
   "id": "examples",
-  "title": "Gurobi modeling examples",
-  "question": "Does each case's solution satisfy its model and match the objective Gurobi recorded in its notebook?",
-  "property": "HiGHS and SCIP solve the Gurobi modeling-example formulations, with hypergraph partitioning of constraint matrices via Mt-KaHyPar.",
+  "title": "Gurobi's modelling examples",
+  "use": "A correctness check on everyday business models from the public examples of Gurobi, a leading commercial solver: facility location, cutting stock, mining, yield management and others.",
+  "how": "Each model is rewritten in Rust on the factory's model layer and solved with the open-source solvers HiGHS and SCIP.",
   "number": "38",
-  "unit": "cases from Gurobi's modeling-examples, all run in gate.py",
+  "unit": "cases from Gurobi's examples solved with open-source solvers on every gate run",
+  "tile": "Gurobi cases, checked on every gate run",
   "headline_src": "README.md",
   "headline_quote": "All 38 cases from Gurobi's modeling-examples run on the factory's model layer in `gate.py`",
   "facts": [
    {
-    "text": "Each case's objective is compared with the one Gurobi recorded in the notebook.",
+    "text": "Each answer is checked against every constraint of its model, and its objective against the one Gurobi recorded in the notebook.",
     "src": "apps/examples/README.md",
-    "quote": "compares each objective with the one Gurobi recorded in the"
+    "quote": "checks its solution against every row, bound and integrality condition of its model, and compares each objective with the one Gurobi recorded in the"
+   },
+   {
+    "text": "Exceptions, where a notebook records no objective or a case uses different inputs, are listed in the README.",
+    "src": "apps/examples/README.md",
+    "quote": "- `tsp` and `cutting_stock` have no recorded objective. - `playlist` takes its scores from hypergraph ranking rather than the notebook's LightFM model, so its objectives cannot be compared with Gurobi's."
    },
    {
     "text": "A test checks that HiGHS and SCIP agree on every linear case.",
@@ -123,344 +145,419 @@
     "quote": "includes a check that HiGHS and SCIP agree on every linear case"
    }
   ],
-  "limits": {
-   "text": "HiGHS has no lazy-constraint callback, so the TSP re-solves the whole MIP after each round of subtour rows.",
-   "src": "apps/examples/README.md",
-   "quote": "HiGHS has no lazy-constraint callback, so the TSP re-solves the whole MIP after each round of subtour rows."
-  },
+  "limits": [
+   {
+    "text": "HiGHS cannot add constraints during its search, so the travelling-salesman case re-solves the whole model after each round of new constraints.",
+    "src": "apps/examples/README.md",
+    "quote": "HiGHS has no lazy-constraint callback, so the TSP re-solves the whole MIP after each round of subtour rows."
+   }
+  ],
   "link": "apps/examples/README.md",
   "group": "bench",
-  "hue": "#5fd9b4",
-  "tile": "Gurobi cases in the gate"
+  "hue": "#5fd9b4"
  },
  {
   "id": "fleet",
-  "title": "Electric fleets",
-  "question": "When and where should electric vans and buses recharge, and how far is each plan from optimal?",
-  "property": "Column generation with rounded capacity cuts and Lagrangian bounds on a station-path multigraph, with HiGHS for the integer decisions.",
+  "title": "Electric delivery vans",
+  "use": "Plan routes for electric delivery vans that must stop to recharge, and prove how far a plan is from the best possible.",
+  "how": "A whole-number program in HiGHS for the smaller cases; for the larger ones, a lower bound built from candidate routes generated one at a time.",
   "number": "840.15",
-  "unit": "proved optimum on E-n33-k4, below the published 869.89",
+  "unit": "proved shortest total distance on the E-n33-k4 test case, {0}% shorter than the competition's published 869.89",
+  "tile": "proved optimum, {0}% below published",
+  "calc": [{"f": "pct_less", "args": ["869.89", "840.15"], "dp": 1}],
   "headline_src": "README.md",
   "headline_quote": "on E-n33-k4 the optimum, 840.15, is shorter than the published 869.89",
   "facts": [
    {
-    "text": "The replayed E-n33-k4 solution has U 840.145836 and gap 0.000%, certified optimal, against a report value of 869.892175.",
-    "src": "apps/fleet/README.md",
-    "quote": "| E-n33-k4 | 869.892175 | 840.145836 | 840.145836 | 0.000% | certified optimal; report value not optimal | 8f07c5c |"
-   },
-   {
-    "text": "E-n22-k4, E-n23-k3, E-n30-k3 and E-n33-k4 are proved optimal.",
+    "text": "Four of the seven competition cases are proved optimal: E-n22-k4, E-n23-k3, E-n30-k3 and E-n33-k4.",
     "src": "README.md",
     "quote": "E-n22-k4, E-n23-k3, E-n30-k3 and E-n33-k4 proved optimal"
    },
    {
-    "text": "E-n51-k5 is bracketed, not certified, with a 24.614% gap.",
+    "text": "Later heuristic methods also report shorter routes than the competition on six of the seven cases, without a proof.",
     "src": "apps/fleet/README.md",
-    "quote": "| E-n51-k5 | 570.170703 | 699.790742 | 527.546249 | 24.614% | bracketed |"
+    "quote": "Later heuristics, including [evrp-python](https://github.com/NeiH4207/evrp-python), report shorter routes on six of the seven small instances without lower bounds."
    }
   ],
-  "limits": {
-   "text": "Not done: reproducing TransLink dispatch, authorizing infrastructure, matching the speed of VROOM, PyVRP or HiGHS's own MIP heuristics.",
-   "src": "apps/fleet/README.md",
-   "quote": "Not done: reproducing TransLink dispatch, authorizing infrastructure, matching the speed of VROOM, PyVRP or HiGHS's own MIP heuristics."
-  },
+  "limits": [
+   {
+    "text": "On the three larger cases the factory's routes are longer than the published ones, and the gap to the proven lower bound is {0}–{1}%.",
+    "calc": [{"f": "same", "args": ["24.614"]}, {"f": "same", "args": ["32.969"]}],
+    "src": "apps/fleet/README.md",
+    "quote": "| E-n51-k5 | 570.170703 | 699.790742 | 527.546249 | 24.614% | bracketed | 8f07c5c | | E-n76-k7 | 723.367517 | 949.652987 | 681.374346 | 28.250% | bracketed | 8f07c5c | | E-n101-k8 | 899.885589 | 1,227.484078 | 822.793692 | 32.969% | bracketed | 8f07c5c |"
+   },
+   {
+    "text": "Not done: reproducing TransLink's bus dispatch, approving infrastructure, or matching the speed of fast route planners (VROOM, PyVRP) or HiGHS's own heuristics.",
+    "src": "apps/fleet/README.md",
+    "quote": "Not done: reproducing TransLink dispatch, authorizing infrastructure, matching the speed of VROOM, PyVRP or HiGHS's own MIP heuristics."
+   }
+  ],
   "link": "apps/fleet/README.md",
   "group": "app",
-  "hue": "#ffd23f",
-  "tile": "proved optimum, E-n33-k4"
+  "hue": "#ffd23f"
  },
  {
   "id": "power",
-  "title": "Electricity clearing and pricing",
-  "question": "How much side payment (uplift) does each electricity pricing rule leave, with the same dispatch?",
-  "property": "Unit commitment MILP with marginal, convex-hull and average-incremental-cost prices.",
+  "title": "Electricity prices and side payments",
+  "use": "Compare rules for setting electricity prices by how much plants must be paid outside the price, in side payments called uplift, to cover their start-up and minimum-output costs.",
+  "how": "Chooses which plants run each hour as a whole-number program in HiGHS, then settles the market under three price rules: marginal, convex-hull and average-incremental-cost.",
   "number": "$365",
-  "unit": "uplift under convex-hull pricing on the FERC staff case, down from $1,690 under marginal pricing",
+  "unit": "of side payments under convex-hull prices on the FERC staff test case, against $1,690 under marginal prices: {0}% less",
+  "tile": "side payments, down from $1,690",
+  "calc": [{"f": "pct_less", "args": ["$1,690", "$365"], "dp": 0}],
   "headline_src": "README.md",
   "headline_quote": "FERC staff case: uplift falls from $1,690 under marginal pricing to $365 under convex-hull pricing",
   "facts": [
    {
-    "text": "The demand study takes 17 adaptively placed samples over 80–100% of the supplied demand.",
+    "text": "Each plant's own best schedule is found by dynamic programming. It gives the same answers as a whole-number program on 1,600 random plants, and was 75 to 945 times faster on 200 random plants with 8 to 48 time periods.",
+    "src": "apps/power/README.md",
+    "quote": "It matches the unit's mixed-integer program on 1,600 random units and is 75 to 945 times faster on 200 random units of 48 to 8 periods."
+   },
+   {
+    "text": "A demand study re-runs the market at 17 demand levels between 80% and 100% of the given demand.",
     "src": "apps/power/README.md",
     "quote": "`study` explores demand sensitivity with 17 adaptively placed samples over 80–100% of the supplied demand"
    },
    {
-    "text": "Convex-hull price time grows quickly with the horizon and unit count.",
+    "text": "Convex-hull prices take much longer to compute as the horizon and the number of plants grow.",
     "src": "apps/power/README.md",
     "quote": "CHP hull columns are O(T³) per unit, so CHP time grows quickly with the horizon and the unit count."
    }
   ],
-  "limits": {
-   "text": "Not modelled: contingencies, losses, reserves, market mitigation.",
-   "src": "apps/power/README.md",
-   "quote": "Not modelled: contingencies, losses, reserves, market mitigation."
-  },
+  "limits": [
+   {
+    "text": "Not modelled: line and plant outages, losses, reserves, market mitigation. Speed at the scale of a real market is not measured.",
+    "src": "apps/power/README.md",
+    "quote": "Not modelled: contingencies, losses, reserves, market mitigation. ISO-scale performance is unmeasured."
+   }
+  ],
   "link": "apps/power/README.md",
   "group": "app",
-  "hue": "#7fd1ff",
-  "tile": "uplift under hull prices"
+  "hue": "#7fd1ff"
+ },
+ {
+  "id": "roads",
+  "title": "Road routing with live traffic",
+  "use": "Choose the route-finding engine that serves a city's route requests and traffic updates with the least computing.",
+  "how": "Compares plain Dijkstra search with engines that precompute shortcuts (contraction hierarchies, and a form that is cheaper to update) on ten Korean road networks.",
+  "number": "{0}×",
+  "unit": "less computing per route request than plain Dijkstra on the largest network tested, five Korean regions together, with RoutingKit's contraction hierarchies",
+  "tile": "less computing per request than Dijkstra",
+  "calc": [
+   {
+    "f": "times",
+    "args": [
+     {"v": "2.79e+04", "src": "apps/roads/results/scale.md", "quote": "| Seoul, Incheon, Gyeonggi, Gangwon, Chungbuk | 3,329,942 | dijkstra | 2.79e+04"},
+     {"v": "12.5", "src": "apps/roads/results/scale.md", "quote": "| Seoul, Incheon, Gyeonggi, Gangwon, Chungbuk | 3,329,942 | routingkit-ch | 12.5"}
+    ],
+    "sig": 2
+   }
+  ],
+  "headline_src": "apps/roads/README.md",
+  "headline_quote": "RoutingKit CH answers path requests most cheaply on all ten measured Korean networks",
+  "facts": [
+   {
+    "text": "On the smallest network, Sejong, the saving is {0} times.",
+    "calc": [
+     {
+      "f": "times",
+      "args": [
+       {"v": "325", "src": "apps/roads/results/scale.md", "quote": "| Sejong | 85,647 | dijkstra | 325"},
+       {"v": "1.57", "src": "apps/roads/results/scale.md", "quote": "| Sejong | 85,647 | routingkit-ch | 1.57"}
+      ],
+      "sig": 2
+     }
+    ],
+    "src": "apps/roads/results/scale.md",
+    "quote": "| Sejong | 85,647 | dijkstra | 325"
+   },
+   {
+    "text": "Shortcuts must be redone when traffic changes: at one million requests a day this engine stays cheapest up to 1.6–21 traffic updates a day, depending on the network; beyond that, engines with cheaper updates win.",
+    "src": "apps/roads/README.md",
+    "quote": "At one million requests a day it stays cheapest up to a mean of 1.6–21 traffic updates a day; beyond that, engines with cheaper updates take over"
+   },
+   {
+    "text": "Routes chosen from fixed road-class speeds instead of current traffic take 3.6–7.5% longer on average, across eight cities.",
+    "src": "apps/roads/README.md",
+    "quote": "re-prices the route chosen on stale weights on the current metric. Across eight cities, mean extra travel time is 3.6–7.5% with the dataset's static road-class speed table"
+   }
+  ],
+  "limits": [
+   {
+    "text": "Preparation time and memory are counted separately.",
+    "src": "apps/roads/README.md",
+    "quote": "Preparation and memory are separate."
+   },
+   {
+    "text": "Nationwide costs were not measured.",
+    "src": "apps/roads/README.md",
+    "quote": "Nationwide engine costs were not measured."
+   }
+  ],
+  "link": "apps/roads/README.md",
+  "group": "app",
+  "hue": "#f7c8a0"
  },
  {
   "id": "supply",
-  "title": "Supply chain cuts",
-  "question": "Which losses of one country's output would cut world battery or solar production by 25%?",
-  "property": "Recourse LP, interdiction MILP, and minimal cut sets enumerated three independent ways.",
+  "title": "Battery and solar supply chains",
+  "use": "Find which losses of one country's output of one product would cut world battery or solar-panel production by a quarter or more.",
+  "how": "A linear model of how production reroutes after a loss, a search for the worst combinations of losses, and three independent ways of listing them that must agree.",
   "number": "Five",
-  "unit": "single points of failure in lithium-ion supply, all in China, if plants can switch chemistry",
+  "unit": "single points of failure in lithium-ion battery supply, all in China, assuming plants can switch battery chemistry",
+  "tile": "single points of failure, all in China",
   "headline_src": "README.md",
   "headline_quote": "Five single points of failure in lithium-ion supply, all in China, if plants can switch chemistry",
   "facts": [
    {
-    "text": "The network is built from 2024 production statistics where they exist and export mass where they do not.",
+    "text": "Built from 2024 production statistics where they exist, and export tonnage where they do not.",
     "src": "apps/supply/README.md",
     "quote": "built from 2024 production statistics where they exist and export mass where they do not"
    },
    {
-    "text": "Cut sets of up to three losses are enumerated exactly, three ways that share no code.",
+    "text": "Every combination of up to three losses is checked exhaustively, three ways that share no code.",
     "src": "apps/supply/README.md",
     "quote": "Cut sets of up to three losses are enumerated exactly, three ways that share no code"
    },
    {
-    "text": "Probabilities use recorded export-restriction onsets and are conditional scenarios, not forecasts.",
+    "text": "Probabilities come from past export restrictions; they are what-if scenarios, not forecasts.",
     "src": "apps/supply/README.md",
     "quote": "Probabilities use recorded export-restriction onsets and are conditional scenarios, not forecasts."
    }
   ],
-  "limits": {
-   "text": "No measured production loss or calibrated forecast is claimed.",
-   "src": "apps/supply/README.md",
-   "quote": "No measured production loss or calibrated forecast is claimed."
-  },
+  "limits": [
+   {
+    "text": "No measured production loss or calibrated forecast is claimed.",
+    "src": "apps/supply/README.md",
+    "quote": "No measured production loss or calibrated forecast is claimed."
+   }
+  ],
   "link": "apps/supply/README.md",
   "group": "app",
-  "hue": "#c3b1ff",
-  "tile": "single points of failure"
+  "hue": "#c3b1ff"
  },
  {
   "id": "panels",
-  "title": "Resilient supplier panels",
-  "question": "Which USDA food suppliers keep every product covered if any one supplier fails?",
-  "property": "Branch and bound for minimum-cardinality panels; Berge, FK-A, FK-B and MMCS enumerate minimal panels.",
+  "title": "Food suppliers that survive a failure",
+  "use": "For the USDA's food purchases, find groups of approved suppliers that still cover every product if any one supplier fails.",
+  "how": "A search for the smallest such group, four methods that list every minimal group, and an exhaustive check that none is missing.",
   "number": "30 of 40",
-  "unit": "baskets have no panel that survives any one supplier failure",
+  "unit": "food baskets have no supplier group that survives any one failure, because one product has a single approved supplier",
+  "tile": "baskets with no safe supplier group",
   "headline_src": "README.md",
   "headline_quote": "30 of 40 baskets have no panel that survives any one supplier failure, because one product has a single approved supplier",
   "facts": [
    {
-    "text": "The verify step certifies 1,284 panels for the basket used in the README reproduction commands, with exhaustion complete.",
+    "text": "For the example basket in the README, 1,284 minimal groups are listed, and the exhaustive check confirms the list is complete.",
     "src": "apps/panels/README.md",
     "quote": "# 1,284 certified panels; exhaustion: complete"
    },
    {
-    "text": "Every panel is checked against the USDA list by separate code.",
+    "text": "Separate code checks every group against the USDA list.",
     "src": "apps/panels/README.md",
     "quote": "Separate code checks every panel against the USDA list."
    },
    {
-    "text": "Benchmark timings come from one run on one laptop.",
+    "text": "Timings come from one run on one laptop.",
     "src": "apps/panels/README.md",
     "quote": "Benchmark timings are from one run on one laptop (release 0.3, October 2026)."
    }
   ],
-  "limits": {
-   "text": "The model uses qualification records and does not include capacity, price, delivery record, or whether a supplier will bid.",
-   "src": "apps/panels/README.md",
-   "quote": "It does not include capacity, price, delivery record, or whether a supplier will bid."
-  },
+  "limits": [
+   {
+    "text": "The model uses USDA approval records only: not capacity, price, delivery record, or whether a supplier will bid.",
+    "src": "apps/panels/README.md",
+    "quote": "It does not include capacity, price, delivery record, or whether a supplier will bid."
+   }
+  ],
   "link": "apps/panels/README.md",
   "group": "app",
-  "hue": "#ffa94d",
-  "tile": "baskets without a safe panel"
+  "hue": "#ffa94d"
  },
  {
   "id": "metabolic",
-  "title": "Minimal metabolic interventions",
-  "question": "Which reaction knockouts block a target function in E. coli, and where does the search spend its time?",
-  "property": "MMCS minimal hitting-set enumeration over elementary modes, with exact double description.",
+  "title": "Reaction knockouts in E. coli",
+  "use": "Strain design: find the smallest sets of reactions to switch off in E. coli so that it can no longer perform a target task, such as growing or exporting ethanol.",
+  "how": "Lists every route the cell's metabolism can take, in exact arithmetic, then every minimal set of reactions that blocks them all, with the standard MMCS search.",
   "number": "79.3%",
-  "unit": "of search nodes on the combined-growth search sit in dead subtrees, not repeated states",
+  "unit": "of search nodes on the combined-growth case lie in branches that find no knockout set; a count of nodes under the study's search settings, not a share of run time",
+  "tile": "of search steps find nothing",
   "headline_src": "README.md",
   "headline_quote": "79.3% of search nodes on the combined-growth search sit in dead subtrees, not repeated states",
   "facts": [
    {
-    "text": "The BiGG e_coli_core model has 100,274 elementary modes, which mcs modes reproduces.",
+    "text": "The count of routes in the standard E. coli core model, 100,274, is reproduced exactly.",
     "src": "apps/metabolic/README.md",
     "quote": "BiGG `e_coli_core`, whose 100,274 elementary modes `mcs modes` reproduces."
    },
    {
-    "text": "Solutions are checked independently for coverage of every edge and a private witness row per vertex.",
+    "text": "On the ethanol case, 31% of steps repeat a dead end already seen. A cache could skip up to that share; it is an upper bound, not a measured speed-up.",
+    "src": "apps/metabolic/REPORT.md",
+    "quote": "On B ethanol, 13,171 of 41,948 nodes (31%) lie in exact repeats of dead states, the share an exact cache of infeasible states could skip at zero cost. 4. Computing restricted keys at every node costs about 100 times a plain search node in this implementation, so the census shares are upper bounds on savings, not measured speedups."
+   },
+   {
+    "text": "Separate code checks each knockout set: it must block every route and contain no smaller blocking set.",
     "src": "apps/metabolic/README.md",
     "quote": "Solutions are checked independently: coverage of every edge and a private witness row per vertex"
    }
   ],
-  "limits": {
-   "text": "Completeness of the lineage B growth and all-modes families is not independently checked.",
-   "src": "apps/metabolic/README.md",
-   "quote": "Completeness of the lineage B growth and all-modes families is not independently checked"
-  },
-  "link": "apps/metabolic/README.md",
-  "group": "app",
-  "hue": "#9ee09e",
-  "tile": "of nodes in dead subtrees"
- },
- {
-  "id": "roads",
-  "title": "Exact routing",
-  "question": "How fast are shortest paths on city road networks under traffic updates?",
-  "property": "Dijkstra, contraction hierarchies and customizable contraction hierarchies, compared by core-hours for requests and traffic updates per day.",
-  "number": "1.5–12.5",
-  "unit": "core-hours per billion requests for the cheapest engine (RoutingKit CH) across ten measured Korean network sizes",
-  "headline_src": "apps/roads/README.md",
-  "headline_quote": "size means of 1.5–12.5 core-hours per billion requests, against 2.1–20.8 for the runner-up",
-  "facts": [
+  "limits": [
    {
-    "text": "RoutingKit CH answers path requests most cheaply on all ten measured Korean networks.",
-    "src": "apps/roads/README.md",
-    "quote": "RoutingKit CH answers path requests most cheaply on all ten measured Korean networks"
+    "text": "One organism, two models of it.",
+    "src": "apps/metabolic/README.md",
+    "quote": "Two reconstructions of one organism; no claim across organisms."
    },
    {
-    "text": "Partial CCH customization breaks even with full customization at 0.25–1.4% changed arcs.",
-    "src": "apps/roads/README.md",
-    "quote": "Partial CCH customization breaks even with full customization at 0.25–1.4% changed arcs"
-   },
-   {
-    "text": "Across eight cities, mean extra travel time on stale weights is 3.6–7.5% with the static speed table.",
-    "src": "apps/roads/README.md",
-    "quote": "mean extra travel time is 3.6–7.5% with the dataset's static road-class speed table"
+    "text": "For the E. coli core model's growth and all-routes cases, completeness of the list is not independently checked.",
+    "src": "apps/metabolic/README.md",
+    "quote": "Completeness of the lineage B growth and all-modes families is not independently checked"
    }
   ],
-  "limits": {
-   "text": "Nationwide engine costs were not measured.",
-   "src": "apps/roads/README.md",
-   "quote": "Nationwide engine costs were not measured."
-  },
-  "link": "apps/roads/README.md",
+  "link": "apps/metabolic/README.md",
   "group": "app",
-  "hue": "#f7c8a0",
-  "tile": "core-hours per 10⁹ requests"
+  "hue": "#9ee09e"
  },
  {
   "id": "hyperport",
-  "title": "Return hypergraphs",
-  "question": "Do co-movement hypergraphs of US stocks improve cardinality-constrained CVaR portfolios?",
-  "property": "Zhou spectral clusters of stock hypergraphs added as rows to CVaR MILPs.",
-  "number": "0.71%",
-  "unit": "higher mean a year for minimum CVaR with hypergraph rows (0.57% net); t = 1.33, not distinguishable from zero",
+  "title": "Stock groups in portfolios",
+  "use": "Test whether grouping stocks that move together, and capping how much a portfolio holds in each group, improves a low-risk portfolio of a few stocks.",
+  "how": "Groups come from spectral clustering of a hypergraph, a network whose links join several stocks at once, built from daily returns. The caps are added to a portfolio that minimises its average loss on its worst days (CVaR).",
+  "number": "+0.71%",
+  "unit": "a year higher average return than the same portfolio without the groups (0.57% after trading costs); not statistically significant (t = 1.33)",
+  "tile": "a year, not significant",
   "headline_src": "apps/hyperport/README.md",
   "headline_quote": "raised the mean by 0.71% a year (0.57% net). The t statistic of 1.33 does not reject equal means.",
   "facts": [
    {
-    "text": "The full run covers 288 holding months, January 2001 to December 2024, with HiGHS 1.16.0.",
-    "src": "apps/hyperport/README.md",
-    "quote": "Run `3c72977`, 288 holding months, January 2001 to December 2024, HiGHS 1.16.0."
-   },
-   {
-    "text": "Adding the hypergraph rows lowered drawdown from 28.8% to 25.2% in this run.",
+    "text": "In this run the groups lowered every risk measure: the worst fall from a peak went from 28.8% to 25.2%, and volatility and the average loss in the worst months also fell.",
     "src": "apps/hyperport/README.md",
     "quote": "lowered every risk measure (volatility, monthly CVaR, drawdown 28.8% to 25.2%)"
+   },
+   {
+    "text": "Against holding the same stocks by market value, both optimised portfolios earned less after costs but had about half the worst fall (28.8% and 25.2% against 48.5%). Neither one's return difference from market-value weights is distinguishable from zero.",
+    "src": "apps/hyperport/README.md",
+    "quote": "As point estimates, every optimised rule earned less than capitalisation weights after costs. `cvar` and `hcvar` did so with higher Sharpe ratios (0.56 and 0.63 against 0.51) and about half the drawdown (28.8% and 25.2% against 48.5%). Neither difference from `vw` is distinguishable from zero"
+   },
+   {
+    "text": "The test covers 288 holding months, January 2001 to December 2024.",
+    "src": "apps/hyperport/README.md",
+    "quote": "Run `3c72977`, 288 holding months, January 2001 to December 2024, HiGHS 1.16.0."
    }
   ],
-  "limits": {
-   "text": "This is one universe (the largest 100 stocks) over one 24-year period.",
-   "src": "apps/hyperport/README.md",
-   "quote": "This is one universe (the largest 100 stocks) over one 24-year period."
-  },
+  "limits": [
+   {
+    "text": "One universe, the largest 100 US stocks, over one 24-year period.",
+    "src": "apps/hyperport/README.md",
+    "quote": "This is one universe (the largest 100 stocks) over one 24-year period."
+   }
+  ],
   "link": "apps/hyperport/README.md",
   "group": "app",
-  "hue": "#a0e7e5",
-  "tile": "higher mean, CVaR"
+  "hue": "#a0e7e5"
+ },
+ {
+  "id": "portfolio",
+  "title": "Small stock portfolios",
+  "use": "Test whether choosing a limited number of stocks by optimization changes the chance of trailing the market or Treasury bills, and how the answer depends on the risk measure.",
+  "how": "Mean-variance, worst-day-loss (CVaR), absolute-deviation and index-tracking models with a cap on the number of holdings, solved by HiGHS and SCIP.",
+  "number": "37.56%",
+  "unit": "largest fall from a peak for the best of three optimised mixes of 12 US industry portfolios, against 49.55% for equal weights; equal weights still ended with {0} times the optimised mix's final wealth, before costs",
+  "tile": "largest fall, against 49.55% for equal weights",
+  "calc": [{"f": "times", "args": ["14,561.83", "4,325.81"], "dp": 1}],
+  "headline_src": "apps/portfolio/docs/results/INDUSTRY.md",
+  "headline_quote": "| Adaptive | 12.11% | 37.56% | 7.84% | 4,325.81 | | Equal 12 industries | 15.23% | 49.55% | 1.08% | 14,561.83 |",
+  "facts": [
+   {
+    "text": "The industry test covers 1,071 months, July 1937 to September 2026.",
+    "src": "apps/portfolio/docs/results/INDUSTRY.md",
+    "quote": "All four methods have the same 1,071 test months, July 1937–September 2026."
+   },
+   {
+    "text": "Risk values from the solvers match an independent recalculation to within 4 × 10⁻¹⁷, a rounding-level difference.",
+    "src": "README.md",
+    "quote": "Solver values agree with independent recomputation (CVaR to 4 × 10⁻¹⁷)"
+   }
+  ],
+  "limits": [
+   {
+    "text": "The main test, on individual US stocks, needs a licensed CRSP extract that includes delisted firms, and has not run.",
+    "src": "apps/portfolio/README.md",
+    "quote": "The individual-stock evaluation requires a licensed CRSP extract that includes delisted firms."
+   },
+   {
+    "text": "The industry test uses research portfolios, with no trading costs, fees or taxes, and does not show statistical superiority.",
+    "src": "apps/portfolio/docs/results/INDUSTRY.md",
+    "quote": "This comparison does not establish statistical superiority or investment suitability."
+   }
+  ],
+  "link": "apps/portfolio/README.md",
+  "group": "app",
+  "hue": "#d0d4ff"
  },
  {
   "id": "vqcc",
-  "title": "Verifiable quantum circuit compilation",
-  "question": "How many Toffoli gates does a GF(2^12) product need in the dqi decoder? (paraphrased from the README's framing that Toffolis equal tensor rank)",
-  "property": "Tensor rank of the GF(2^12) multiplication map, realized with one Toffoli per rank-one term, using subfield interpolation and flip-graph search.",
+  "title": "Quantum circuit compilation",
+  "use": "Lower the cost of a quantum circuit, a decoder in Google's circuit-compilation competition, by using fewer of its most expensive gates, Toffoli gates.",
+  "how": "Each Toffoli gate carries out one term of a multiplication formula, so a shorter formula means fewer gates. The formula used multiplies in the finite field GF(2¹²) by working through a smaller field.",
   "number": "42",
-  "unit": "Toffolis per GF(2^12) product in the subfield-interpolation scheme, down from 63 for kickmix's recursive Karatsuba",
+  "unit": "Toffoli gates per multiplication, against 63 with Karatsuba's method; a published decoder uses 51 parity-controlled Toffolis, a different gate",
+  "tile": "Toffolis per product (Karatsuba: 63)",
   "headline_src": "apps/vqcc/README.md",
-  "headline_quote": "| Subfield interpolation, `gf2.tower(0x1053, 3)` | **42** | certified against T; CI simulates it in kickmix |",
+  "headline_quote": "| kickmix `gen_gf_mul`, recursive Karatsuba | 63 | Qualtran f559b12; CI test | | Flip graph from Karatsuba, 120 s | 52 | Evidence, 2026-11-26; scheme in git at 9acba41 | | Decoder of arXiv:2510.10967 | 51 | Section VI.2: \"51 PCTOF gates\" (parity-controlled Toffolis) | | Subfield interpolation, `gf2.tower(0x1053, 3)` | **42** | certified against T; CI simulates it in kickmix |",
   "facts": [
    {
-    "text": "Kickmix's recursive Karatsuba multiplier uses 63 Toffolis (rank).",
+    "text": "Used on every multiplication of the reference decoder, it would cut the Toffoli count from 5,725,461 to 4,503,030. This is a count, not a measurement: the decoder's controlled products and built-in inversion chains do not use the formula yet.",
     "src": "apps/vqcc/README.md",
-    "quote": "| kickmix `gen_gf_mul`, recursive Karatsuba | 63 | Qualtran f559b12; CI test |"
-   },
-   {
-    "text": "With the lower count on every product of the reference decoder, the static count is 5,725,461 − 58,211 × 21 = 4,503,030 Toffolis.",
-    "src": "apps/vqcc/README.md",
-    "quote": "T = 5,725,461 − 58,211 × 21 = 4,503,030 Toffolis (static count)."
+    "quote": "T = 5,725,461 − 58,211 × 21 = 4,503,030 Toffolis (static count). This figure is not measured: the decoder's controlled products and kickmix's built-in inversion chains do not yet use the scheme."
    }
   ],
-  "limits": {
-   "text": "Only the two baselines have been scored by the official verifiers.",
-   "src": "apps/vqcc/README.md",
-   "quote": "Only the two baselines have been scored by the official verifiers."
-  },
+  "limits": [
+   {
+    "text": "Only the two baseline circuits have been scored by the official verifiers. The 42-gate multiplier is checked and simulated, but no decoder uses it yet.",
+    "src": "apps/vqcc/README.md",
+    "quote": "Only the two baselines have been scored by the official verifiers. The rank-42 multiplier is certified and simulated, but no decoder uses it yet."
+   },
+   {
+    "text": "The 42-term formula is the classical tower bound. It is not claimed to be new or optimal, and it has been compared only with the multipliers in the README, not with the research literature on this field.",
+    "src": "apps/vqcc/README.md",
+    "quote": "The product 42 is the classical tower bound and is not claimed to be new or optimal; it has been compared only with the multipliers below, not with the literature on the bilinear complexity of GF(2¹²)."
+   }
+  ],
   "link": "apps/vqcc/README.md",
   "group": "app",
-  "hue": "#e0b0ff",
-  "tile": "Toffolis per GF(2¹²) product"
+  "hue": "#e0b0ff"
  },
  {
   "id": "dualization",
   "title": "Hypergraph dualization",
-  "question": "MSc thesis: how does symmetry affect the Fredman–Khachiyan dualization algorithms?",
-  "property": "FK-A and FK-B quasi-polynomial dualization algorithms, with Lean 4 proofs of the bounds.",
+  "use": "Listing every minimal set that meets all the sets of a collection is the core step of the supplier-group and knockout problems above. The MSc thesis studies how symmetry affects the fastest known algorithms for it.",
+  "how": "The Fredman–Khachiyan algorithms FK-A and FK-B in Python and Rust, with the main bounds proved in Lean, a proof checker.",
   "number": "3/7",
-  "unit": "frequency bound ε(7) proved, attained by the Fano plane",
+  "unit": "proved for every non-trivial case on seven elements: some element lies in at least 3/7 of the sets of the collection or of its minimal-set list; the Fano plane attains 3/7",
+  "tile": "MSc thesis; bound proved in Lean",
   "headline_src": "README.md",
   "headline_quote": "Frequency bound ε(7) = 3/7 proved, attained by the Fano plane",
   "facts": [
    {
-    "text": "The bound ε(7) = 3/7 is attained by the Fano plane (Corollary 3.2, Lean).",
-    "src": "apps/dualization/README.md",
-    "quote": "`ε(7) = 3/7`, attained by the Fano plane (Corollary 3.2, Lean)."
-   },
-   {
-    "text": "Every non-trivial transversal pair on n points satisfies n·ε² ≥ 1 (Theorem 3.1, Lean).",
+    "text": "FK-A splits the problem on a frequent element, which is why this share matters. In general, with n elements, the share ε satisfies n·ε² ≥ 1 (Theorem 3.1, Lean).",
     "src": "apps/dualization/README.md",
     "quote": "Every non-trivial transversal pair on `n` points has `n·ε² ≥ 1` (Theorem 3.1,"
    },
    {
-    "text": "The general theorems use only the axioms propext, Classical.choice and Quot.sound.",
+    "text": "The general theorems rely only on Lean's three standard axioms.",
     "src": "apps/dualization/README.md",
     "quote": "general theorems use only the axioms `propext`, `Classical.choice` and `Quot.sound`,"
    }
   ],
-  "limits": {
-   "text": "Engine outputs are leads until they are formalised.",
-   "src": "apps/dualization/README.md",
-   "quote": "it produces is a lead until it is formalised."
-  },
-  "link": "apps/dualization/README.md",
-  "group": "app",
-  "hue": "#ffe08a",
-  "tile": "frequency bound, Lean"
- },
- {
-  "id": "portfolio",
-  "title": "Sparse portfolio optimization",
-  "question": "Does picking at most K stocks by optimization beat picking them at random?",
-  "property": "Cardinality-constrained mean-variance, CVaR, absolute-deviation and index-tracking models solved by HiGHS and SCIP.",
-  "number": "4 × 10⁻¹⁷",
-  "unit": "solver CVaR values agree with an independent recomputation to this precision; the investment test waits on CRSP data",
-  "headline_src": "README.md",
-  "headline_quote": "Solver values agree with independent recomputation (CVaR to 4 × 10⁻¹⁷)",
-  "facts": [
+  "limits": [
    {
-    "text": "Public benchmark results test the implementation; individual-stock comparisons await the extract.",
-    "src": "apps/portfolio/README.md",
-    "quote": "Public benchmark results test the implementation; individual-stock comparisons await the extract."
+    "text": "Numbers from the search engine are leads until they are proved in Lean.",
+    "src": "apps/dualization/README.md",
+    "quote": "it produces is a lead until it is formalised."
    }
   ],
-  "limits": {
-   "text": "The individual-stock evaluation requires a licensed CRSP extract that includes delisted firms.",
-   "src": "apps/portfolio/README.md",
-   "quote": "The individual-stock evaluation requires a licensed CRSP extract that includes delisted firms."
-  },
-  "link": "apps/portfolio/README.md",
+  "link": "apps/dualization/README.md",
   "group": "app",
-  "hue": "#d0d4ff",
-  "tile": "CVaR agreement, solver vs recomputation"
+  "hue": "#ffe08a"
  }
 ]

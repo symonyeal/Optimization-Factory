@@ -2,8 +2,9 @@
 
 Every number on the page is either computed here from the raw rows in results/allocator/ or quoted: each quoted
 claim names a tracked file and an exact passage of it, and the build stops when the file no longer holds the
-passage or the passage no longer holds the claim's numbers. The computed allocator figures must also appear in
-docs/MIP.md, so the page and the documentation cannot drift apart. The page format follows MIT Lu Lab's Agentic
+passage or the passage no longer holds the claim's numbers. A derived figure (a percentage or a ratio) is computed
+here by a named formula in FORMULAS from inputs that are themselves quoted. The computed allocator figures must also
+appear in docs/MIP.md, so the page and the documentation cannot drift apart. The page format follows MIT Lu Lab's Agentic
 Solver site (https://mit-lu-lab.github.io/agentic-solver/, Apache-2.0): a band per problem, one number each.
 
 Usage: python home.py [--out site/index.html]
@@ -40,6 +41,50 @@ def check(src, quote, *claims):
         for n in NUM.findall(c):
             if n not in quote:
                 raise SystemExit(f"'{c}' has {n}, which its quote from {src} does not")
+
+
+SLOT = re.compile(r"\{\d+\}")
+# Derived figures: b is the base value, n the new one.
+FORMULAS = {
+    "pct_less": lambda b, n: 100 * (b - n) / b,
+    "times": lambda b, n: b / n,
+    "same": lambda x: x,
+}
+
+
+def value(s):
+    """A quoted number as written ("$1,690", "2.79e+04") as a float."""
+    return float(s.replace(",", "").replace("$", ""))
+
+
+def fmt(v, c):
+    """v rounded to c["sig"] significant figures, if given, then printed with c["dp"] decimals and thousands commas."""
+    if "sig" in c:
+        v = round(v, c["sig"] - 1 - math.floor(math.log10(abs(v))))
+    return f"{v:,.{c.get('dp', 0)}f}"
+
+
+def derive(calc, src, quote):
+    """The figures of calc, each FORMULAS[f](*args). An argument is a number that quote, from src, holds, or
+    {"v", "src", "quote"} for a number quoted from elsewhere."""
+    out = []
+    for c in calc:
+        xs = []
+        for a in c["args"]:
+            if isinstance(a, dict):
+                check(a["src"], a["quote"], a["v"])
+                xs.append(value(a["v"]))
+            else:
+                check(src, quote, a)
+                xs.append(value(a))
+        out.append(fmt(FORMULAS[c["f"]](*xs), c))
+    return out
+
+
+def claim(text, calc, src, quote):
+    """text with its derived figures filled in, after checking its own numbers against quote."""
+    check(src, quote, SLOT.sub("", text))
+    return text.format(*derive(calc, src, quote)) if calc else text
 
 
 def rows(name):
@@ -195,128 +240,137 @@ footer { padding:40px 0 70px; color:var(--dim); font-size:.86rem; }
 """
 
 STEPS = [
-    ("Read", "The MPS or <code>.nl</code> model as written: no presolve, no reformulation."),
+    ("Read", "The model file exactly as written (MPS or <code>.nl</code>), with no simplification first."),
     (
-        "Prove",
+        "Recognise",
         (
-            "Exact tests on the stored data, each with a witness: row signs of a network, the order of an interval "
-            "matrix, the blocks and their twins, the Benders parts, a positive-pivot elimination."
+            "Exact tests on the data look for the shapes in the table below. Each test that succeeds keeps the "
+            "evidence, so the finding can be checked."
         ),
     ),
     (
-        "Allot",
+        "Assign",
         (
-            "Each proved property puts its kernel first. The default schedule fills the other cores, so at least one "
-            "general arm runs on two cores or more."
+            "The method built for each shape found gets a processor core first. The standard solvers take the other "
+            "cores."
         ),
     ),
     (
-        "Race and replay",
+        "Check",
         (
-            "Every point is replayed on the original rows and every bound comes from a certificate. A property "
-            "changes the solve time, never the answer."
+            "Every answer is re-checked against the original model, and a bound counts only with its proof. A shape "
+            "changes how fast the answer comes, never the answer."
         ),
     ),
 ]
 
 PROPS = [
     (
-        "Integral relaxation: network",
-        "±1 entries, two per column, row signs by union–find with parity",
-        "network simplex in integers",
+        "Flow network",
+        "every variable is an arc: one +1 and one −1, after flipping rows",
+        "network simplex",
         "Heller and Tompkins 1956",
     ),
     (
-        "Integral relaxation: unit rows or columns",
-        "consecutive or laminar unit rows, or columns (shift cover)",
-        "one LP (HiGHS simplex)",
+        "Shifts and intervals",
+        "each variable covers a run of consecutive rows, or nested groups",
+        "one linear solve (HiGHS)",
         "Hoffman and Kruskal 1956",
     ),
     (
-        "Integral relaxation: balanced",
-        "set rows with side 1 forming a β-acyclic hypergraph",
-        "one LP",
-        "Anstee and Farber 1984; Fulkerson, Hoffman and Oppenheim 1974",
+        "Cycle-free set rows",
+        "covering or packing rows with no cycle (β-acyclic)",
+        "one linear solve",
+        "Anstee and Farber 1984; Fulkerson et al. 1974",
     ),
     (
-        "Blocks and twins",
-        "components of the constraint hypergraph; blocks equal coefficient by coefficient",
-        "blocks in parallel, each twin class once",
+        "Independent parts",
+        "parts share no constraint; identical parts match exactly",
+        "parts in parallel, identical ones once",
         "Ostrowski et al. 2011",
     ),
-    ("Linking rows", "fewest long rows whose removal splits the model", "Dantzig–Wolfe (GCG)", "Geoffrion 1974"),
+    ("Few linking rows", "removing a few long constraints splits the model", "Dantzig–Wolfe (GCG)", "Geoffrion 1974"),
     (
-        "Benders parts",
-        "two or more components of continuous columns once integers are fixed",
-        "Benders",
+        "Two-stage split",
+        "fixing the whole-number decisions leaves independent parts",
+        "Benders decomposition",
         "Benders 1962",
     ),
-    ("Feasibility", "binary columns, no objective", "Glucose SAT", ""),
+    ("Feasibility only", "yes/no variables, no objective", "Glucose SAT solver", ""),
     (
-        "Convexity",
-        "Gershgorin or interval elimination with positive pivots; a negative minor refutes",
+        "Convex curves",
+        "curved terms proved bowl-shaped by a matrix test; a negative pivot disproves it",
         "HiGHS QP or SHOT",
         "Kronqvist et al. 2016",
     ),
 ]
 
 CHECKS = [
-    ("Replay", "Every incumbent, from any arm or kernel, is evaluated on the original model before it counts."),
+    ("Re-checked answers", "Every plan, from any method, is checked against the original model before it counts."),
     (
-        "Certificates",
+        "Proved bounds",
         (
-            "Bounds come from exact integer duals, node potentials or a solver's proof. When two arms contradict "
-            "each other, the race reports a conflict instead of an answer."
+            "A bound, the proven limit on how good any plan can be, comes from exact whole-number arithmetic or "
+            "from a solver's own proof. If two methods contradict each other, the result is a reported conflict, "
+            "not an answer."
         ),
     ),
     (
-        "Held-out sets",
+        "Unseen test cases",
         (
-            "On Biq Mac and the spin glasses, a configuration is frozen on development instances, then run once on "
-            "held-out ones."
+            "On Biq Mac and the spin glasses, settings were fixed on one part of each library, then run once on the "
+            "rest."
         ),
     ),
     (
         "Gate",
         (
-            "<code>python gate.py</code> runs formatting, lints, every Rust and Python test, the example cases and "
-            "the Lean proofs before each push."
+            "<code>python gate.py</code> runs the formatting and lint checks, every Rust and Python test, the example cases "
+            "and the Lean proofs."
         ),
     ),
     (
         "Lean",
         (
-            "Selected steps are proved in Lean 4: odd-cycle validity, the safe bound, QUBO pruning, the "
-            "independent-set penalty and a colour bound."
+            "Some steps are proved in Lean 4, a proof checker: the odd-cycle cuts, the safe bound, a pruning rule "
+            "for yes/no quadratic problems, the independent-set penalty and a colouring bound. Every number on this "
+            "page is computed from raw results or quoted from a file in the repository, and the page build stops "
+            "when a file no longer says it."
         ),
     ),
 ]
 
 
+TEXT = ("title", "use", "how", "number", "unit", "tile")
+
+
+def texts(e):
+    """The band's own lines, each checked against its headline quote, with derived figures filled in."""
+    return {k: claim(e[k], e.get("calc"), e["headline_src"], e["headline_quote"]) for k in TEXT}
+
+
 def band(e, site):
-    check(e["headline_src"], e["headline_quote"], e["number"] if e["number"] != "pending" else "")
-    for f in e["facts"]:
-        check(f["src"], f["quote"], f["text"])
-    lim = e.get("limits")
-    if lim:
-        check(lim["src"], lim["quote"], lim["text"])
+    t = texts(e)
+    facts = [claim(f["text"], f.get("calc"), f["src"], f["quote"]) for f in e["facts"]]
+    lims = [claim(m["text"], m.get("calc"), m["src"], m["quote"]) for m in e["limits"]]
     if not (ROOT / e["link"]).exists():
         raise SystemExit(f"{e['id']}: no file {e['link']}")
-    facts = "".join(f"<li>{esc(f['text'])}</li>" for f in e["facts"])
+    items = "".join(f"<li>{esc(f)}</li>" for f in facts)
     d = DASH.get(e["id"])
     dash = f' · <a class="more" href="{d}">Dashboard</a>' if d and (site / d).exists() else ""
-    limit = f'<p class="limit"><b>Where it stops.</b> {esc(lim["text"])}</p>' if lim else ""
+    limit = f'<p class="limit"><b>Where it stops.</b> {esc(" ".join(lims))}</p>' if lims else ""
     return f"""<section class="band" id="{e["id"]}" style="background:{e["hue"]}"><div class="wrap">
-<div><h2>{esc(e["title"])}</h2><p class="q">{esc(e["question"])}</p><p>{esc(e["property"])}</p>
+<div><h2>{esc(t["title"])}</h2><p class="q">{esc(t["use"])}</p><p><b>How.</b> {esc(t["how"])}</p>
 <a class="more" href="{REPO}/blob/main/{e["link"]}">How it works and all results</a>{dash}</div>
-<div><div class="big">{esc(e["number"])}</div><p class="unit">{esc(e["unit"])}</p></div>
-<div><ul class="facts">{facts}</ul>{limit}</div></div></section>"""
+<div><div class="big">{esc(t["number"])}</div><p class="unit">{esc(t["unit"])}</p></div>
+<div><ul class="facts">{items}</ul>{limit}</div></div></section>"""
 
 
 def tile(e):
+    t = texts(e)
     return f"""<a class="tile" href="#{e["id"]}" style="background:{e["hue"]}">
 <svg class="ico" viewBox="0 0 64 64" aria-hidden="true">{ICON[e["id"]]}</svg>
-<h3>{esc(e["title"])}</h3><span class="n">{esc(e["number"])}</span><small>{esc(e["tile"])}</small></a>"""
+<h3>{esc(t["title"])}</h3><span class="n">{esc(t["number"])}</span><small>{esc(t["tile"])}</small></a>"""
 
 
 def prevalence():
@@ -361,6 +415,12 @@ def build(out):
     rev = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=ROOT, capture_output=True, text=True, check=False)
     rev = rev.stdout.strip()
     best = max(every, key=lambda r: r["off"] / r["on"])
+    worst = min(apps, key=lambda r: r["off"] / r["on"])
+    quick = sum(max(r["off"], r["on"]) < 1 for r in apps)
+
+    def kind(r):
+        return "a generated model" if r in gen else "a modelling example" if r in apps else "a MIPLIB model"
+
     prev = prevalence()
     ptab = "".join(
         "<tr>" + "".join(f"<td>{esc(v if not isinstance(v, float) else f'{v:.3f} s')}</td>" for v in r) + "</tr>"
@@ -379,43 +439,52 @@ def build(out):
 <header class="wrap"><nav class="top"><b>Optimization Factory</b><a href="#allocator">Allocator</a>
 <a href="#benchmarks">Benchmarks</a><a href="#applications">Applications</a><a href="#checks">How results are checked</a>
 <a href="#limits">Limits</a><a href="{REPO}">GitHub</a></nav>
-<div class="hero"><h1>Which structure does this model have?</h1><div>
-<p>Optimization Factory is a Rust library of exact optimization algorithms (Max-Cut branch-and-cut, network flows,
-contraction hierarchies, hitting-set enumeration), a model layer over HiGHS and SCIP, and a MIP portfolio that races
-solvers in separate processes.</p>
-<p>Before a race, the portfolio proves which structure the model has: an integral relaxation, independent or
-identical blocks, a Benders split, convexity. A method built for that structure starts first, beside the general
-solvers.</p>
-<p>Every answer is replayed on the original model, so a structure can change how long a solve takes but not what it
-reports. Every number on this page is computed from raw results or quoted from a file in the repository, and the
-page build stops when a file no longer says it.</p></div></div>
-<p class="label">Benchmarks with certificates</p><p class="sub">Exact solvers against SCIP, HiGHS and others on public
-libraries, graded by an independent checker.</p>
+<div class="hero"><h1>Exact optimization, measured</h1><div>
+<p>Optimization Factory is an open-source Rust library for planning problems with hard rules: delivery routes,
+power-plant schedules, supplier lists, portfolios. It returns a plan and, where it can, a proof that no better plan
+exists. Each result below is set against the tool an engineer would normally use.</p>
+<p>Before solving, it tests the model for shapes that a special method handles better, such as a flow network or
+independent pieces, and starts that method beside the standard solvers. The largest gain was on
+{kind(best)}, {esc(best["name"])}: {best["on"]:.2f} s instead of {best["off"]:.2f} s. On {len(apps)} modelling examples the
+typical solve was {g:.2f} times as fast (geometric mean, times shifted by 1 s). These are the examples with a
+shape that has a special method; {quick} of them solve in under a second either way, so for those the start of
+the process dominates.
+The slowest, {esc(worst["name"])}, took {worst["on"]:.2f} s instead of {worst["off"]:.2f} s.</p>
+<p>Every answer is re-checked against the original model, so a shape changes how fast the answer comes, never the
+answer.</p></div></div>
+<p class="label">Benchmarks</p><p class="sub">The factory's exact solvers against SCIP and HiGHS, the leading
+open-source solvers, on public problem libraries.</p>
 <div class="tiles">{"".join(tile(e) for e in benches)}</div>
-<p class="label">Applications</p><p class="sub">Each answers one question with the shared crates.</p>
+<p class="label">Applications</p><p class="sub">Each answers one practical question with the shared code.</p>
 <div class="tiles">{"".join(tile(e) for e in appl)}</div></header>
 
 <section class="dark" id="allocator"><div class="wrap">
-<h2>How the allocator chooses a method</h2>
-<p class="sub">The idea comes from <a href="{AGENTIC}">Agentic Solver</a>, whose solvers each rest on one property a
-general solver does not use. Here each property is proved on the data, in about linear time, before it is used.</p>
+<h2>How the factory picks a method</h2>
+<p class="sub">The idea comes from MIT's <a href="{AGENTIC}">Agentic Solver</a>: a standard solver treats every
+model alike, while a method built for one shape of problem can be much faster on it. Here the shape is proved from
+the data before the method is used.</p>
 <div class="steps">{"".join(f'<div class="step"><b>{a}</b>{b}</div>' for a, b in STEPS)}</div>
-<div class="scroll"><table><thead><tr><th>Property</th><th>Exact test</th><th>Method started first</th><th>Source</th>
-</tr></thead><tbody>{props}</tbody></table></div>
-<div class="kpi"><div><span class="n">{wrong}</span><small>disagreeing proofs in {runs} paired runs</small></div>
-<div><span class="n">{g:.2f}×</span><small>shifted geometric mean, {len(apps)} examples</small></div>
-<div><span class="n">{best["off"] / best["on"]:.1f}×</span><small>largest, {esc(best["name"])}</small></div>
-<div><span class="n">{max(r[7] for r in prev):.2f} s</span><small>slowest detection</small></div></div>
-<div class="cols"><div><h3>Allocator on against off</h3>
+<div class="scroll"><table><thead><tr><th>Shape</th><th>How it is recognised</th><th>Method started first</th>
+<th>Source</th></tr></thead><tbody>{props}</tbody></table></div>
+<div class="kpi"><div><span class="n">{wrong}</span><small>proved answers that disagreed, in {runs} runs
+</small></div>
+<div><span class="n">{g:.2f}×</span><small>typical speed-up (geometric mean shifted by 1 s), {len(apps)} modelling examples</small>
+</div>
+<div><span class="n">{best["off"] / best["on"]:.1f}×</span><small>largest speed-up, {esc(best["name"])}</small></div>
+<div><span class="n">{max(r[7] for r in prev):.2f} s</span><small>longest time spent testing for shapes</small></div>
+</div>
+<div class="cols"><div><h3>Shape detection on against off</h3>
 <p class="sub">Median of three runs each, 4 cores, 60 s ({len(apps) + len(gen)} models; MIPLIB one run, 120 s).
-Right of 1× the allocator was faster.</p>{bars(every)}</div>
-<div><h3>How often each property holds</h3>
-<div class="scroll"><table><thead><tr><th>Set</th><th>Models</th><th>Integral</th><th>Blocks</th><th>Twins</th>
-<th>Benders</th><th>Kernel plan</th><th>Slowest test</th></tr></thead><tbody>{ptab}</tbody></table></div>
-<p class="sub">Integral relaxations and twins are rare on MIPLIB, as expected of a library chosen to be hard for
-general solvers. The generated models hold a property by construction.</p>
-<h3 style="margin-top:22px">Where is it not faster?</h3><p>{slowtxt}. A kernel takes a core from the default
-schedule, so a model that the general solvers finish in a second gains nothing and can lose a little.</p>
+Bars right of 1× were faster with detection on.</p>{bars(every)}</div>
+<div><h3>How often each shape occurs</h3>
+<div class="scroll"><table><thead><tr><th>Set</th><th>Models</th><th>Whole-number relaxation</th>
+<th>Independent parts</th><th>Identical parts</th><th>Two-stage split</th><th>Special method used</th>
+<th>Longest test</th></tr></thead><tbody>{ptab}</tbody></table></div>
+<p class="sub">A whole-number relaxation means the simple linear version of the model already has whole-number
+answers, so no search is needed. Such shapes and identical parts are rare in MIPLIB, a library chosen to be hard
+for standard solvers. The generated models have a shape by construction.</p>
+<h3 style="margin-top:22px">Where it is slower</h3><p>{slowtxt}. The special method takes a core from the standard
+solvers, so a model they finish in about a second gains nothing and can lose a little.</p>
 <p><a href="{REPO}/blob/main/docs/MIP.md#structure-and-allocation">Tests, safety rule and all measurements</a></p>
 </div></div></div></section>
 
@@ -427,9 +496,9 @@ schedule, so a model that the general solvers finish in a second gains nothing a
 <p>{CHECKS[4][1]}</p></div></section>
 
 <section class="dark" id="limits"><div class="wrap"><h2>Limits</h2>
-<p>The benchmarks ran on one laptop, one run per configuration unless stated. The allocator's measurements cover 53
-linear modelling examples, 13 MIPLIB 2017 instances and generated families, not the full MIPLIB benchmark. Each band
-above ends with what its source states it does not cover.</p></div></section>
+<p>The benchmarks ran on one laptop, one run per configuration unless stated. The shape tests were measured on
+{prev[0][1]} modelling examples, {prev[1][1]} MIPLIB 2017 models and generated families, not on the full MIPLIB
+benchmark. Each band above ends with what its source states it does not cover.</p></div></section>
 <footer class="wrap">Built by <code>home.py</code>{f" at {esc(rev)}" if rev else ""} from <code>docs/home.json</code> and
 <code>results/allocator/</code>. The page format follows MIT Lu Lab's <a href="{AGENTIC}">Agentic Solver</a> site.
 <a href="{REPO}">Source on GitHub</a>, MIT licence for the shared crates.</footer>

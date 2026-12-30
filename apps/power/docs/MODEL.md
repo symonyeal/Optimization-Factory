@@ -36,7 +36,7 @@ zero. The 1e-6 MW relaxation lowers case 3's peak AIC price by about 1.2e-4.
 ## Uplift and certificates
 
 At price π a unit's realised profit is energy revenue less operating cost. Total uplift
-is its best self-scheduled profit at π, from the certified MIP bound, less realised
+is its best self-scheduled profit at π, computed exactly by dynamic programming, less realised
 profit. Make-whole is the sum of the losses of its cleared on-blocks, capped at total
 uplift; lost opportunity is the remainder. The cap binds only when a unit's initial state
 forces a loss on it: a unit that starts offline can always drop a losing block.

@@ -3,9 +3,10 @@ use crate::error::Error;
 use crate::lp::TOL;
 use crate::{
     clearing::{lmp, rx, uc},
+    dp,
     hull::hc,
     market::{Clearing, Market, Sol},
-    unit::{self, Unit},
+    unit::Unit,
 };
 use serde::Serialize;
 
@@ -71,7 +72,7 @@ pub fn pay(m: &Market, s: &Clearing, pi: &[Vec<f64>]) -> Result<Pay, Error> {
     for (i, x) in m.g.iter().enumerate() {
         let pi = &pi[m.net.bus[i]];
         let z: Vec<f64> = blocks(x, &s.u[i]).into_iter().map(|b| profit(x, pi, &s.p[i], b)).collect();
-        let best = -unit::oracle(x, t, pi, None).solve(true)?.lb;
+        let best = -dp::schedule(x, t, pi, None).ok_or(Error::Infeasible)?.z;
         r.push(z.iter().sum::<f64>());
         up.push(best - r[i]);
         mw.push(z.iter().map(|z| (-z).max(0.)).sum::<f64>().min(up[i].max(0.)));

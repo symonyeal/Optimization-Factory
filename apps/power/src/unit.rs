@@ -63,7 +63,7 @@ impl Unit {
         }
     }
 
-    fn ramps(&self) -> [f64; 4] {
+    pub(crate) fn ramps(&self) -> [f64; 4] {
         [self.ru, self.rd, self.sr, self.dr].map(|r| r.unwrap_or(self.hi))
     }
 
@@ -184,6 +184,7 @@ pub(crate) fn rows(x: &Unit, t: usize, cap: Option<&[f64]>) -> Block {
 }
 
 /// The unit's self-schedule at prices pi: its feasible set with revenue pi·p subtracted.
+#[cfg(test)]
 pub(crate) fn oracle(x: &Unit, t: usize, pi: &[f64], cap: Option<&[f64]>) -> Problem {
     let mut p = rows(x, t, cap);
     for (&j, &v) in p.dispatch.iter().zip(pi) {

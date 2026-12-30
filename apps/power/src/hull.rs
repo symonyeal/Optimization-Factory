@@ -6,6 +6,7 @@
 //! A unit's hull is the flow polytope of its graph: O(T²) arcs and O(T³) dispatch columns.
 use crate::error::Error;
 use crate::{
+    dp,
     lp::{Problem, TOL},
     market::{Market, Sol, cap},
     unit::{self, Unit},
@@ -132,15 +133,15 @@ pub fn hc(m: &Market, ceil: Option<&[Vec<f64>]>) -> Result<Sol, Error> {
     })
 }
 
-/// Lagrangian value q(π) = π·d + Σ_i min self-schedule cost_i(π) + W(π) from certified
-/// unit bounds; q(π) ≤ clearing cost for every π (weak duality).
+/// Lagrangian value q(π) = π·d + Σ_i min self-schedule cost_i(π) + W(π), each unit's
+/// minimum exact by `dp`; q(π) ≤ clearing cost for every π (weak duality).
 pub fn qd(m: &Market, pi: &[Vec<f64>], ceil: Option<&[Vec<f64>]>) -> Result<f64, Error> {
     m.prices(pi)?;
     m.caps(ceil)?;
     let t = m.t();
     let mut z: f64 = pi.iter().flatten().zip(m.d.iter().flatten()).map(|(a, b)| a * b).sum();
     for (i, x) in m.g.iter().enumerate() {
-        z += unit::oracle(x, t, &pi[m.net.bus[i]], cap(ceil, i)).solve(true)?.lb;
+        z += dp::schedule(x, t, &pi[m.net.bus[i]], cap(ceil, i)).ok_or(Error::Infeasible)?.z;
     }
     Ok(z + m.net.value(t, pi)?)
 }

@@ -36,6 +36,12 @@ so coordinates are not compared. The tolerance is 1e-6 plus 1e-7 times the large
 magnitude, with scale at least one; the comparator is shown to reject a wrong pair. This
 is a numerical comparison over the fixture, not identity for every input.
 
+`dp::tests::milp_agrees` compares the self-schedule dynamic program with the unit's
+mixed-integer program (HiGHS, gap 0) on 1,600 random units: 1,500 of 1 to 8 periods and
+100 of 9 to 48, with random ramps, minimum run and down times, initial states and output
+caps. The optima agree within 1e-6 relative or both are infeasible, and each schedule
+satisfies the program's rows at its reported cost.
+
 `tests/cli.rs` reproduces the case 3 results above from the command line and checks
 standard-input routing and rejection of malformed input. Unit tests cover free-column
 dual stationarity, integer bound read-back, infeasibility, negative energy cost, hull

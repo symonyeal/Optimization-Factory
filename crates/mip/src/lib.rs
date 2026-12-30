@@ -173,8 +173,8 @@ impl Arm {
             "blocks" => Err(format!("arm {}: the blocks engine takes only threads", self.name)),
             "sat" if self.set.is_empty() => Ok(()),
             "sat" => Err(format!("arm {}: the sat engine takes no settings", self.name)),
-            "jump" if self.set.iter().all(|(k, _)| k == "seed") => Ok(()),
-            "jump" => Err(format!("arm {}: the jump engine takes only a seed", self.name)),
+            "jump" if self.set.iter().all(|(k, _)| k == "seed" || k == "moves") => Ok(()),
+            "jump" => Err(format!("arm {}: the jump engine takes only seed and moves", self.name)),
             e => Err(format!("arm {}: unknown engine {e}", self.name)),
         }
     }

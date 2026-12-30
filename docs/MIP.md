@@ -223,7 +223,7 @@ arm's: each arm reports the model objective of its point, not the scaled one.
 | --- | --- | --- | --- | --- |
 | `cpsat` | `{"name": "cpsat", "engine": "cpsat"}` | OR-Tools CP-SAT through its Python package | any model with an integer form | CP-SAT parameters by name, e.g. `[["num_workers", "8"]]`; one worker by default |
 | `sat` | `{"name": "sat", "engine": "sat"}` | Glucose 4.2 through RustSAT 0.7.5 | pure binary models with an integer form | none |
-| `jump` | `{"name": "jump", "engine": "jump"}` | weighted local search after Feasibility Jump, in this crate ([jump.rs](../crates/mip/src/jump.rs)) | linear models | `seed` (default 0) |
+| `jump` | `{"name": "jump", "engine": "jump"}` | weighted local search after Feasibility Jump, in this crate ([jump.rs](../crates/mip/src/jump.rs)) | linear models | `seed` (default 0); `moves`, a move cap that ends the search before the deadline, so a run does not depend on machine load |
 
 - **CP-SAT** prints a new best point as it finds it, at most one per 0.5 s. It runs as `python -c` with the embedded [cpsat.py](../crates/mip/src/cpsat.py); the race spawns
   Python directly, so a finished race kills it like any arm. The interpreter is `MIP_PYTHON`, else

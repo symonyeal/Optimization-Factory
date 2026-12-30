@@ -18,10 +18,12 @@ fn indicator_arms() {
     std::fs::write(&p, MODEL).unwrap();
     // CP-SAT runs where its interpreter is named.
     let cp = std::env::var_os("MIP_PYTHON").map(|_| "cpsat");
+    // Jump stops at a move cap, not a deadline, so the test does not depend on machine load.
     for e in ["highs", "scip", "sat", "jump"].into_iter().chain(cp) {
-        std::fs::write(&file, format!(r#"[{{"name":"{e}","engine":"{e}"}}]"#)).unwrap();
+        let set = if e == "jump" { r#","set":[["moves","10000"]]"# } else { "" };
+        std::fs::write(&file, format!(r#"[{{"name":"{e}","engine":"{e}"{set}}}]"#)).unwrap();
         let mut c = Command::new(env!("CARGO_BIN_EXE_mip"));
-        c.arg("solve").arg(&p).arg("-p").arg(&file).args(["-k", "1", "-t", if e == "jump" { "1" } else { "20" }]);
+        c.arg("solve").arg(&p).arg("-p").arg(&file).args(["-k", "1", "-t", "20"]);
         let v: Verdict = serde_json::from_slice(&c.output().unwrap().stdout).unwrap();
         let st = if e == "jump" { St::Limit } else { St::Optimal };
         assert_eq!((v.st, v.z), (st, Some(-5.0)), "{v:?}");

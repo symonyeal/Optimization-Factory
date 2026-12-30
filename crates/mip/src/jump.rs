@@ -238,7 +238,8 @@ impl Search {
     }
 }
 
-/// Search m for points for tau seconds from the arm's `seed` (default 0); Err on a quadratic model.
+/// Search m for points for tau seconds, or until `moves` moves when the arm sets it, from the arm's `seed`
+/// (default 0); Err on a quadratic model. A move cap makes a run independent of machine load.
 /// Each point found goes to `point`, and better points come in from `feed`.
 pub fn solve(
     m: &Model,
@@ -256,6 +257,10 @@ pub fn solve(
         Some((_, v)) => v.parse().map_err(|_| format!("arm {name}: seed {v} is not an integer"))?,
         None => 0,
     };
+    let cap = match set.iter().find(|(k, _)| k == "moves") {
+        Some((_, v)) => v.parse().map_err(|_| format!("arm {name}: moves {v} is not an integer"))?,
+        None => u64::MAX,
+    };
     let mut rng = Rng::new(seed);
     let mut g = Search::new(m);
     let s = if m.max { -1.0 } else { 1.0 };
@@ -271,7 +276,7 @@ pub fn solve(
     loop {
         // The clock is read before every move and every jump: on a long column one move takes
         // seconds, and the race kills an arm that overruns tau by more than a fraction of one.
-        if over() {
+        if over() || moves >= cap {
             break;
         }
         if let Some(x) = feed.as_ref().and_then(|f| f())

@@ -578,6 +578,11 @@ fn jump_points() {
     // Settings and model classes the engine refuses.
     assert!(arm(&[("heur", "1")]).check().is_err());
     assert!(run(&knap(), &arm(&[("seed", "x")]), 0.1, None, None, None).is_err());
+    assert!(run(&knap(), &arm(&[("moves", "-1")]), 0.1, None, None, None).is_err());
+    // A move cap ends the search before a generous deadline, with the same point every time.
+    let capped = || run(&knap(), &arm(&[("moves", "200")]), 60.0, None, None, None).unwrap();
+    let (a, b) = (capped(), capped());
+    assert!(a.secs < 10.0 && a.st == St::Limit && (a.z, &a.x) == (b.z, &b.x), "{a:?} {b:?}");
     let mut q = knap();
     q.qobj(0, 1, 1.0);
     assert!(run(&q, &arm(&[]), 0.1, None, None, None).is_err());

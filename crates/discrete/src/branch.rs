@@ -94,6 +94,7 @@ struct Pseudo {
 /// The open nodes and the counters guarded by the hub's lock.
 struct Tree {
     open: BinaryHeap<Node>,
+    first_split: Option<(i64, u64)>,
     /// Nodes being processed; the search ends when none are open and none are busy.
     busy: usize,
     next: u64,
@@ -180,6 +181,10 @@ impl Hub<'_> {
     /// Return a processed node's children, or its bound when it is integral but open.
     fn finish(&self, children: Vec<Child>, unresolved: Option<i64>) {
         let mut t = self.tree.lock().expect("tree lock");
+        // A single successor continues the same node after new fixings.
+        if t.first_split.is_none() && children.len() == 2 {
+            t.first_split = Some((children[0].0, t.nodes));
+        }
         for (bound, fix, warm, origin) in children {
             let id = t.next;
             if let Some(o) = origin {
@@ -244,6 +249,11 @@ pub fn solve(g: &Graph, set: &Settings) -> Outcome {
 /// Enable QUBO collection only for replay. Retaining every LP round costs memory
 /// proportional to the number of rounds times the size of a shrunk problem.
 pub fn solve_with_recording(g: &Graph, set: &Settings, record_shrunk: bool) -> Outcome {
+    solve_with_root(g, set, record_shrunk).0
+}
+
+/// Also return the first split bound if a worker actually processed a child.
+pub fn solve_with_root(g: &Graph, set: &Settings, record_shrunk: bool) -> (Outcome, Option<i64>) {
     let clock = Instant::now();
     let threads = match set.threads {
         0 => std::thread::available_parallelism().map_or(1, |n| n.get()),
@@ -263,6 +273,7 @@ pub fn solve_with_recording(g: &Graph, set: &Settings, record_shrunk: bool) -> O
             busy: 0,
             next: 1,
             nodes: 0,
+            first_split: None,
             unresolved: i64::MIN,
             stop: false,
         }),
@@ -296,7 +307,7 @@ pub fn solve_with_recording(g: &Graph, set: &Settings, record_shrunk: bool) -> O
     for lp in &lps {
         (0..3).for_each(|i| split[i] += lp.split[i]);
     }
-    Outcome {
+    let out = Outcome {
         upper,
         s,
         lower,
@@ -309,7 +320,8 @@ pub fn solve_with_recording(g: &Graph, set: &Settings, record_shrunk: bool) -> O
         retries: lps.iter().map(|lp| lp.retries).sum(),
         shrunk: lps.into_iter().flat_map(|lp| lp.shrunk).collect(),
         threads,
-    }
+    };
+    (out, tree.first_split.and_then(|(bound, n)| (tree.nodes > n).then_some(bound)))
 }
 
 /// Worker loop: take a node, bound and cut it, then branch or close it. While the root is

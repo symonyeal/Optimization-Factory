@@ -329,21 +329,45 @@ fn node_limit() {
     }
 }
 
+/// Stop after the root and after the first child, independent of host speed.
+#[cfg(feature = "lp")]
+#[test]
+fn tree_bound() {
+    use discrete::branch::{Settings, solve};
+    let g = graph(&mut Rng::new(53), 100, 12);
+    let run = |nodes| solve(&g, &Settings { seconds: 600.0, nodes, shrink: 0, anneal: 0, threads: 1 });
+    let root = run(1);
+    let child = run(2);
+    assert_eq!((root.nodes, child.nodes), (1, 2));
+    assert!(child.lower <= child.upper && child.upper <= root.upper);
+}
+
 /// A node the deadline cuts short keeps its parent's bound: on budgets that end while nodes are
 /// in flight, the reported bound never exceeds the root's.
 #[cfg(feature = "lp")]
 #[test]
-fn tree_bound() {
+fn tree_bound_stress() {
     use discrete::branch::{Settings, solve};
     let g = graph(&mut Rng::new(53), 100, 12);
     let run = |seconds, nodes, threads| solve(&g, &Settings { seconds, nodes, shrink: 0, anneal: 0, threads });
     let t = Instant::now();
     let root = run(60.0, 1, 1).upper;
     let once = t.elapsed().as_secs_f64();
-    for k in 0..3 {
-        let out = run(once * (1.2 + 0.1 * f64::from(k)), u64::MAX, 8);
-        assert!(out.upper <= root, "{} above the root bound {root}", out.upper);
+    let mut exercised = false;
+    for factor in [1.2, 1.3, 1.4, 4.0, 8.0] {
+        if exercised && factor > 3.0 {
+            break;
+        }
+        let set = Settings { seconds: once * factor, nodes: u64::MAX, shrink: 0, anneal: 0, threads: 8 };
+        let (out, parent) = discrete::branch::solve_with_root(&g, &set, false);
+        // A deadline can interrupt the root before it reaches the calibration bound.
+        eprintln!("reference={root} timed={parent:?} nodes={} upper={}", out.nodes, out.upper);
+        if let Some(parent) = parent {
+            exercised = true;
+            assert!(out.upper <= parent, "{} above this run's root {parent}", out.upper);
+        }
     }
+    assert!(exercised, "no timed worker reached a child");
 }
 
 /// Short cycles are the lattice plaquettes.

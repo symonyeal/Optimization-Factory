@@ -50,7 +50,8 @@ Every algorithm below is written in this repository. The exact ones are tested a
 
 | Path | Contents |
 | --- | --- |
-| `crates/base` | The shared digraph, label-setting search (`graph`) and random stream (`rng`) |
+| `crates/base` | The shared digraph, label-setting search (`graph`) and random stream (`rng`, also MIP's jump sampling) |
+| `crates/publication` | Write-once runs and recoverable site projection (writer lock, staging, rollback), MIT; Panels and Supply (from its own workspace) use it |
 | `crates/net` | Network modules: `routing`, `cch`, `flow`, `mcf`, `rcsp`, `longest`, `vrp`; `examples/route_bench.rs` |
 | `crates/discrete` | Max-Cut, QUBO and independent set: `branch`, `maxcut`, `sdp`, `reduce`, `qubo`, `mis` |
 | `crates/finance` | Portfolio and Hyperport share CVaR. Wealth and delisting returns need no solver. Enable `estimation` for moments, shrinkage and regression or `evaluation` for performance and inference. |

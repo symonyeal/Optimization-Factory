@@ -600,6 +600,7 @@ pub struct Outcome {
 /// The open nodes and counters under the tree lock.
 struct Tree {
     open: BinaryHeap<Node>,
+    root_upper: Option<i64>,
     busy: usize,
     next: u64,
     nodes: u64,
@@ -616,6 +617,11 @@ struct Tree {
 /// tree; while the root is processed the others run the rank-two heuristic with their
 /// own seeds.
 pub fn solve(g: &Graph, set: &Settings) -> Outcome {
+    solve_with_root(g, set).0
+}
+
+/// Also return the first bound passed from the root to its children, if it branched.
+pub fn solve_with_root(g: &Graph, set: &Settings) -> (Outcome, Option<i64>) {
     let clock = Instant::now();
     let threads = match set.threads {
         0 => std::thread::available_parallelism().map_or(1, |n| n.get()),
@@ -645,6 +651,7 @@ pub fn solve(g: &Graph, set: &Settings) -> Outcome {
         busy: 0,
         next: 1,
         nodes: 0,
+        root_upper: None,
         rounds: 0,
         cuts: 0,
         stop: false,
@@ -731,6 +738,9 @@ pub fn solve(g: &Graph, set: &Settings) -> Outcome {
                 }
             }
             let mut t = tree.lock().expect("tree lock");
+            if t.nodes == 1 {
+                t.root_upper = children.first().map(|child| child.0);
+            }
             for (b, fix, inherit) in children {
                 let id = t.next;
                 t.open.push((b, Reverse(id), fix, inherit));
@@ -752,7 +762,7 @@ pub fn solve(g: &Graph, set: &Settings) -> Outcome {
     let lower = lower.into_inner();
     let (s, trace) = best.into_inner().expect("incumbent lock");
     let upper = t.open.iter().map(|n| n.0).max().unwrap_or(lower).max(lower);
-    Outcome {
+    let out = Outcome {
         s,
         lower,
         upper,
@@ -762,7 +772,8 @@ pub fn solve(g: &Graph, set: &Settings) -> Outcome {
         seconds: clock.elapsed().as_secs_f64(),
         trace,
         threads,
-    }
+    };
+    (out, t.root_upper)
 }
 
 /// A standard normal number by Box–Muller.

@@ -83,10 +83,22 @@ fn sdp_bound_tight() {
     assert_eq!(bound(&Graph::new(5, k5).unwrap(), Vec::new(), i64::MIN, far(), Options::default()).upper, 6);
 }
 
+/// Interrupt the queue after one child rather than guessing the root's wall time.
+#[test]
+fn tree_bound() {
+    let _cores = CORES.lock().unwrap_or_else(|e| e.into_inner());
+    let g = graph(&mut Rng::new(53), 90, 60);
+    let run = |nodes| solve(&g, &Settings { opt: Options::default(), seconds: 600.0, nodes, threads: 1 });
+    let root = run(1);
+    let child = run(2);
+    assert_eq!((root.nodes, child.nodes), (1, 2));
+    assert!(child.lower <= child.upper && child.upper <= root.upper);
+}
+
 /// A node the deadline cuts short keeps its parent's bound: on many threads and budgets that
 /// end while nodes are in flight, the reported bound never exceeds the root's.
 #[test]
-fn tree_bound() {
+fn tree_bound_stress() {
     let _cores = CORES.lock().unwrap_or_else(|e| e.into_inner());
     // solve runs each node's linear algebra sequentially; the reference root must
     // too, or the two round differently (847 against 848 on this graph).
@@ -96,12 +108,23 @@ fn tree_bound() {
     let t = std::time::Instant::now();
     let root = bound(&g, Vec::new(), i64::MIN, far(), Options::default()).upper;
     let once = t.elapsed().as_secs_f64();
-    for k in 0..3 {
-        let set =
-            Settings { opt: Options::default(), seconds: once * (2.0 + 0.5 * k as f64), nodes: u64::MAX, threads: 16 };
-        let out = solve(&g, &set);
-        assert!(out.upper <= root, "budget {:.3}s: {} above the root bound {root}", set.seconds, out.upper);
+    let mut exercised = false;
+    for factor in [2.0, 2.5, 3.0, 5.0, 8.0] {
+        if exercised && factor > 3.0 {
+            break;
+        }
+        let set = Settings { opt: Options::default(), seconds: once * factor, nodes: u64::MAX, threads: 16 };
+        let (out, parent) = discrete::sdp::solve_with_root(&g, &set);
+        // A deadline can interrupt the root before it reaches the calibration bound.
+        eprintln!("reference={root} timed={parent:?} nodes={} upper={}", out.nodes, out.upper);
+        if let Some(parent) = parent {
+            exercised |= out.nodes >= 2;
+            assert!(out.upper <= parent, "{} above this run's root {parent}", out.upper);
+        } else {
+            assert!(out.nodes <= 1);
+        }
     }
+    assert!(exercised, "no timed worker reached a child");
 }
 
 /// Sdp branch and bound certifies the brute force optimum.

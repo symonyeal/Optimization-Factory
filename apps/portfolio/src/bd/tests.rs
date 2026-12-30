@@ -6,6 +6,12 @@ fn dir(n: &str) -> PathBuf {
     d
 }
 
+/// Only an explicit public label can appear in shared result files.
+#[test]
+fn public_host() {
+    assert_eq!(host()["node"], json!(std::env::var("PF_BENCH_HOST").ok()));
+}
+
 /// Nonfinite fields are null and bad keys refused.
 #[test]
 fn nonfinite_fields() {

@@ -66,7 +66,7 @@ pub fn host() -> Value {
     // Safety: SCIPversion reads a compile-time constant.
     let scip = unsafe { russcip::ffi::SCIPversion() };
     json!({
-        "node": env("COMPUTERNAME").or(env("HOSTNAME")), "cpu": env("PROCESSOR_IDENTIFIER"),
+        "node": env("PF_BENCH_HOST"), "cpu": env("PROCESSOR_IDENTIFIER"),
         "os": std::env::consts::OS, "arch": std::env::consts::ARCH,
         "pf": env!("CARGO_PKG_VERSION"), "scip": scip,
     })

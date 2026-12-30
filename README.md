@@ -1,9 +1,10 @@
 # Optimization Factory
 
-**Which structure does this model have?** A general-purpose solver treats every model alike. A model whose matrix is a
-network, whose blocks repeat or whose objective is convex can be solved by a method built for that structure. The
-factory proves which of these properties a model has, starts the method built for it beside the general solvers, and
-replays every answer on the original model.
+Optimization Factory is an open-source Rust library for planning problems with hard rules: delivery routes,
+power-plant schedules, supplier lists, portfolios. It returns a plan and, where it can, a proof that no better plan
+exists. Before solving, it tests the model for shapes that a special method handles better, such as a flow network or
+independent pieces, starts that method beside the standard solvers, and re-checks every answer against the original
+model.
 
 Website: **https://symonyeal.github.io/factory/**
 
@@ -13,7 +14,8 @@ separate processes, and the applications built on them. Every application has it
 
 ## Results
 
-Each section of the web page gives the question, the method, the result and its limits. Its numbers are computed from
+Each section of the web page says what the tool is for, how it works, its result against the usual tool where a
+fair one exists, and its limits. Its numbers are computed from
 raw results or quoted from files in this repository, and the page build stops when a file no longer says them.
 
 | Benchmark | Result | Code | Web page |
@@ -37,7 +39,7 @@ Each application answers one question with the shared crates:
 | Return hypergraphs of US stocks | 0.71% higher mean a year for minimum CVaR with hypergraph rows (0.57% net); t = 1.33, not distinguishable from zero | [hyperport](apps/hyperport) | [results](https://symonyeal.github.io/factory/#hyperport) |
 | Verifiable quantum circuit compilation | 42 Toffolis per GF(2^12) product in the subfield-interpolation scheme, down from 63 for kickmix's recursive Karatsuba | [vqcc](apps/vqcc) | [results](https://symonyeal.github.io/factory/#vqcc) |
 | Hypergraph dualization (MSc thesis) | Frequency bound ε(7) = 3/7 proved, attained by the Fano plane | [dualization](apps/dualization) | [results](https://symonyeal.github.io/factory/#dualization) |
-| Sparse portfolio optimization | Solver values agree with independent recomputation (CVaR to 4 × 10⁻¹⁷); the investment test waits on CRSP data | [portfolio](apps/portfolio) | [results](https://symonyeal.github.io/factory/#portfolio) |
+| Sparse portfolio optimization | 37.56% largest fall from a peak for the best of three optimised mixes of 12 US industry portfolios, against 49.55% for equal weights, though equal weights ended with more wealth. Solver values agree with independent recomputation (CVaR to 4 × 10⁻¹⁷); the individual-stock test waits on CRSP data | [portfolio](apps/portfolio) | [results](https://symonyeal.github.io/factory/#portfolio) |
 
 ## How a method is chosen
 
@@ -63,7 +65,9 @@ python gate.py
 ```
 
 `gate.py` is the full check (format, lint, tests, the example cases, the Lean proofs and the applications' gates); it
-needs Node, Python Playwright and a browser. `python site.py` and then `python home.py` build the web pages in `site/`.
+needs Node, Python Playwright and a browser and fetches the fleet instances. Run `git config core.hooksPath hooks`
+once per clone so that `hooks/pre-push` runs it before every push; settings for one machine go in the untracked
+`hooks/env.sh`. `python site.py` and then `python home.py` build the web pages in `site/`.
 The [guide](docs/GUIDE.md) lists every algorithm and folder, the `factory` commands and how to rerun each benchmark.
 Write-ups of the projects are on [symonyeal.github.io](https://symonyeal.github.io/).
 

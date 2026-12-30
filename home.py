@@ -120,7 +120,7 @@ def esc(s):
 
 
 def bars(a, w=560):
-    """Horizontal bars of off / on per instance on a log axis from 1/2 to 16."""
+    """Horizontal bars of off / on per instance on a log axis from 1/2 to 16; a slowdown's value sits right of 1×."""
     h, lab, lo2, hi2 = 22 * len(a) + 30, 170, math.log(0.5), math.log(16)
     span = (w - lab - 50) / (hi2 - lo2)
     mid = lab - span * lo2
@@ -138,8 +138,7 @@ def bars(a, w=560):
             f'<rect x="{lo:.1f}" y="{y}" width="{max(wid, 1):.1f}" height="15" class="{"up" if s >= 1 else "down"}"/>'
         )
         out.append(
-            f'<text x="{(x + 6 if s >= 1 else x - 6):.1f}" y="{y + 12}" class="val" '
-            f'text-anchor="{"start" if s >= 1 else "end"}">{s:.2f}×</text>'
+            f'<text x="{(x if s >= 1 else mid) + 6:.1f}" y="{y + 12}" class="val" text-anchor="start">{s:.2f}×</text>'
         )
     out.append("</svg>")
     return "".join(out)
@@ -197,7 +196,8 @@ h2 { font-size:clamp(1.8rem,1.4rem + 1.5vw,2.6rem); margin-bottom:10px; }
 h3 { font-size:1.45rem; }
 .hero { display:grid; grid-template-columns:1fr 1.05fr; gap:48px; padding:56px 0 40px; align-items:center; }
 .hero p { margin:0 0 14px; color:#e9e5dc; font-size:1.02rem; }
-.tiles { display:grid; grid-template-columns:repeat(auto-fill,minmax(160px,1fr)); gap:10px; margin:14px 0 28px; }
+.tiles { display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:10px; margin:14px 0 28px; }
+.tiles.apps { grid-template-columns:repeat(5,1fr); }
 .tile { color:var(--ink); text-decoration:none; padding:12px; min-height:178px; display:flex; flex-direction:column; }
 .tile svg { width:58px; height:58px; margin-bottom:auto; }
 .tile h3 { font-size:1.12rem; margin:10px 0 4px; }
@@ -227,6 +227,7 @@ th, td { text-align:left; vertical-align:top; padding:7px 10px 7px 0; border-bot
 th { color:var(--dim); font-weight:600; }
 .scroll { overflow-x:auto; }
 .cols { display:grid; grid-template-columns:1fr 1fr; gap:40px; margin-top:28px; }
+.hero > *, .band .wrap > *, .cols > * { min-width:0; }
 .kpi { display:flex; gap:30px; flex-wrap:wrap; margin:18px 0; }
 .kpi div { min-width:130px; } .kpi .n { font-family:var(--display); font-stretch:condensed; font-weight:700;
   font-size:2.6rem; line-height:1; color:#ffd23f; } .kpi small { display:block; color:var(--dim); }
@@ -236,7 +237,7 @@ th { color:var(--dim); font-weight:600; }
 code { font-family:var(--mono); font-size:.85em; }
 footer { padding:40px 0 70px; color:var(--dim); font-size:.86rem; }
 @media (max-width:860px) { .hero, .band .wrap, .cols { grid-template-columns:1fr; gap:18px; }
-  .steps { grid-template-columns:1fr 1fr; } }
+  .steps { grid-template-columns:1fr 1fr; } .tiles.apps { grid-template-columns:repeat(auto-fill,minmax(160px,1fr)); } }
 """
 
 STEPS = [
@@ -456,7 +457,7 @@ answer.</p></div></div>
 open-source solvers, on public problem libraries.</p>
 <div class="tiles">{"".join(tile(e) for e in benches)}</div>
 <p class="label">Applications</p><p class="sub">Each answers one practical question with the shared code.</p>
-<div class="tiles">{"".join(tile(e) for e in appl)}</div></header>
+<div class="tiles apps">{"".join(tile(e) for e in appl)}</div></header>
 
 <section class="dark" id="allocator"><div class="wrap">
 <h2>How the factory picks a method</h2>

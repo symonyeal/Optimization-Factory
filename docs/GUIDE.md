@@ -57,6 +57,7 @@ Every algorithm below is written in this repository. The exact ones are tested a
 | `crates/finance` | Portfolio and Hyperport share CVaR. Wealth and delisting returns need no solver. Enable `estimation` for moments, shrinkage and regression or `evaluation` for performance and inference. |
 | `crates/lp` | The model type `Model`, `solve` (HiGHS or SCIP), lexicographic objectives and the solution check `viol` |
 | `crates/hyper` | Weighted hypergraphs: Zhou's ranking operator, hMETIS export |
+| `crates/mip` | The MIP portfolio `mip`: HiGHS, SCIP, CP-SAT, SAT and local-search arms raced in separate processes; structure tests (`structure.rs`), the allocator (`allot.rs`) and its two kernels (`relax.rs`, `split.rs`); MIPLIB runner ([MIP](MIP.md)) |
 | `crates/transversal` | Minimal transversals (hitting sets): MMCS (Murakami and Uno 2014) with twin reduction, a checker and a search census; Berge, the FK-A and FK-B duality tests (Fredman and Khachiyan 1996) and dualization on fixed-width bitsets |
 | `apps/metabolic` | Minimal cut sets of metabolic networks: elementary modes by exact double description, MMCS on `transversal`, the `mcs` program, census report and frozen results ([README](../apps/metabolic/README.md)) |
 | `apps/power` | Unit commitment, locational marginal, convex-hull and approximate prices, uplift and settlement on small electricity systems (`ecp`, [README](../apps/power/README.md)) |

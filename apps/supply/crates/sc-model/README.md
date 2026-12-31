@@ -23,8 +23,7 @@ Disruption durations must be zero or one of the model's block ends.
 
 `evaluate(network, config, states)` wraps a batch, returning each state and its
 certificate plus block ends, matrix dimensions, total demand and the linked
-solver version. The `sc-model-check` executable reads and writes JSON lines for
-the comparison harness. The production command uses the library directly.
+solver version.
 
 ## Solver source
 
@@ -50,10 +49,9 @@ the manifest.
 
 ## Comparison
 
-`python -m analysis.check_native_model --out <evidence-folder>` captures fresh
-Python certificates. `--compare --binary <sc-model-check>` compares native
-outputs with that baseline and times both implementations on the same inputs.
-It retains every numeric discrepancy by configuration, complete node-duration
+`analysis/check_native_model.py` and the `sc-model-check` executable (at tag `python-oracle-final`) captured
+Python certificates, compared native outputs with that baseline and timed both implementations
+on the same inputs. It retained every numeric discrepancy by configuration, complete node-duration
 vector and field; it reports exact-bit counts separately from the declared
 `1e-7` absolute solver tolerance. Status, dimensions, block ends, state keys and
 failure classifications are checked separately. Planted wrong values and a

@@ -2,7 +2,6 @@
 pythonpath = ["."]
 testpaths = ["tests"]
 addopts = "-p no:cacheprovider"
-markers = ["slow: full-network cut-set enumeration or importance sampling over the sweep"]
 
 [tool.ruff]
 line-length = 100

@@ -1,4 +1,4 @@
-//! Native lattice enumeration from chokepoint/brute.py, MODEL Lemma B.
+//! Lattice enumeration, MODEL Lemma B.
 //! D: node outage months; p: layer; r: node capacity rank; k: max support.
 use sc_model::{Model, certified_failure, survives};
 use serde_json::{Value, json};

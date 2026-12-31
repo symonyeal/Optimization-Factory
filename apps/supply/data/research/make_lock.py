@@ -3,10 +3,15 @@
 Raw files are committed only under a verified open licence or as transcribed numerical
 facts; the rest stay local (gitignored), locked by hash and re-fetchable by URL.
 """
+import hashlib
 import json
 from pathlib import Path
 
-from chokepoint.fetch import sha256
+
+def sha256(path):
+    with Path(path).open("rb") as f:
+        return hashlib.file_digest(f, "sha256").hexdigest()
+
 
 ROOT = Path(__file__).resolve().parents[2]
 LOCAL = ("data/raw/hs/", "data/raw/cochilco/production_1996_2025.xlsx", "data/events/raw/oecd-",

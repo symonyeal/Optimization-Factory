@@ -16,8 +16,7 @@ optional-kernel scope below.
 | Decision | Reason |
 | --- | --- |
 | Make `supply` the normal source-to-explorer and scenario-computation entry point. | Source verification, context, networks, recourse, cut search, exact probability, residual sampling, payload generation and serving run natively without launching Python. |
-| Keep Python as the independent oracle and historical calibration toolkit. | Separate implementations can detect port errors; existing severity studies, fitted rates and immutable result bundles retain their provenance. |
-| Keep `chokepoint.risk.exact_union` on its Python backend by default. | The native path is `supply`; an oracle that silently called the native kernel would no longer be independent, and Python checks would need a Rust build. |
+| Retire the Python pipeline and comparison oracle (2026-12-31, owner). | It agreed exactly with the native pipeline (VALIDATION, 2026-12-31); a second implementation kept after that proof is redundant. Tag `python-oracle-final` keeps it and the provenance of the published bundles. |
 | Require an explicit frozen onset law for new native risk runs. | Reusing a declared law must not imply that the port refitted or validated policy predictions. |
 | Link the pinned HiGHS 1.12.0 source through its C API. | The recourse comparison matches all 23,848 numerical fields across 192 cases and 5,962 states; the source revision, tree hash and MIT licence are recorded with the vendored code. |
 | Treat incomplete searches as incomplete. | A time limit does not establish an exhaustive cut list or a certified probability upper bound. |

@@ -285,7 +285,7 @@ impl Chain {
     }
 
     /// Replace the cathode and cell layers by the LFP and NCM endpoint recipes
-    /// (chokepoint/chemistry.py); returns the share bounds (lo, hi).
+    /// returns the share bounds (lo, hi).
     fn chemistry(
         &mut self,
         network: &Value,

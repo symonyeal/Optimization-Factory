@@ -25,8 +25,6 @@ search results and verification logs. It is not a second source of project code.
 | Country ordering, probability validation, common-shock rates and conditional node rates | Private `cut-risk::law::Law` | Exact union, count bracket and seeded sampling |
 | Manifest snapshot, source hash verification, CSV decoding | Private `sc-data::Sources` | Network/BOM construction, context construction and source verification |
 | Historical cut-to-certificate coordinate join | Private `sc-site::CutBundle` | Reference and chemistry payload builders; each task is read/joined once |
-| Sweep grid, sparse state representation and primal/dual/predecessor certification | `chokepoint.sweep` | Cut, chemistry, capacity and risk runners; comparison tools |
-| Seeded latent-state draw order | Private `chokepoint.risk._sample_states` | Residual, partial-loss and importance sampling |
 | Theme preference and storage fallback | `site/theme.js` | Overview and explorer, through their script declarations |
 | Display names and capacity-scenario labels | `site/names.js` | Overview, explorer and research tables |
 
@@ -44,17 +42,14 @@ did not justify splitting them into additional modules. No dependency was added.
 
 ## Repetition retained for a reason
 
-- Python and Rust remain independent transcriptions. MILP, lattice and exhaustive
-  algorithms retain their independent acceptance roles. Sharing their mathematical
-  implementation would weaken the certificates described in [MODEL](MODEL.md).
+- Python and Rust were independent transcriptions until 2026-12-31. After their last
+  exact agreement the Python side, with the MILP and exhaustive enumerators, was retired
+  (tag `python-oracle-final`).
 - Historical run bundles contain copies of their inputs and predecessor results.
   They are immutable evidence, not competing live implementations. Removing their
   repeated bytes would break the published reproduction paths and provenance.
 - The solver is a pinned upstream source tree. Its implementation is not rewritten
   as part of application cleanup; its recorded tree hash remains unchanged.
-- Comparison tools retain different contracts: exact source values, typed JSON
-  structure and float bits, keyed probabilities, or LP tolerance and status checks.
-  A shared configurable comparator would conceal those differences.
 - Small command boundaries retain their local protocol/error handling; they do
   not warrant a new shared I/O crate. Page-specific percentage formats retain
   their different missing-value and precision meanings.
@@ -62,7 +57,7 @@ did not justify splitting them into additional modules. No dependency was added.
 ## Verification
 
 The verification commands are defined once in [the work contract](../CLAUDE.md).
-The review additionally runs the complete native data, model, site, probability
+The 2026-10-30 review additionally ran the complete native data, model, site, probability
 and pipeline comparisons, seeded Python before/after checks, full sweep-grid
-comparison, and browser checks. Numerical equivalence remains scoped to the
+comparison, and browser checks (tools at tag `python-oracle-final`). Numerical equivalence remains scoped to the
 inputs actually compared, as described in [VALIDATION](VALIDATION.md).

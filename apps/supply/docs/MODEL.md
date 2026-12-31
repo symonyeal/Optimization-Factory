@@ -102,7 +102,8 @@ reported cut. Time limits and numerical failures are incomplete results, not pro
 
 ## Enumeration by lattice search
 
-`chokepoint/brute.py` gives two enumerators that call phi only. `enumerate_brute` visits
+Two enumerators call phi only: `enumerate_brute` (Python, retired, at tag `python-oracle-final`) and
+`enumerate_lattice`, which `crates/supply/src/cuts.rs` implements. `enumerate_brute` visits
 every state of support <= k (skipping supersets of found cuts, and supports whose top state
 survives). `enumerate_lattice` fixes a pattern of layers with multiplicities, takes the
 nodes of each layer in decreasing capacity, and completes a partial state by filling open

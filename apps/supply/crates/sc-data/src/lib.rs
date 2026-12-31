@@ -290,7 +290,7 @@ pub fn context(root: &Path) -> Result<Value, String> {
         })
         .collect();
     Ok(
-        json!({"meta":{"years":[2024,2025],"generated_from":"analysis/build_context.py","countries":countries,"sources":sources,
+        json!({"meta":{"years":[2024,2025],"generated_from":"supply context","countries":countries,"sources":sources,
         "production_note":"Output, not installed capacity. Shares divide by published rounded world totals and are not renormalized; rounded country values may not add to totals. 2025 figures include estimates.",
         "refining_note":"IEA 2025 cross-section, published 2026. Top refining country identity is not supplied by this chart. Market size is billion USD; shares are fractions. Source label Geranium is preserved verbatim.",
         "model_note":"Observational context only; does not update the frozen 2024 reference network, cut sets or probabilities."},"production":production,"refining":refining,"summaries":summaries}),

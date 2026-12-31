@@ -1,5 +1,8 @@
 # Data
 
+The Python modules and runners named below (`chokepoint/`, `run_*.py`) were retired on 2026-12-31 and
+remain at tag `python-oracle-final`; `supply network` builds the same networks.
+
 The 2024 network as built by `chokepoint/net.py` at revision `60eb399`; numbers are read
 from `results/liion-60eb399/network.json` and `data_checks.json` (lock digest
 `7908f1c27af4…`). Sources, URLs and licences are in `SOURCES.lock` and

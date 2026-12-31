@@ -2,9 +2,9 @@
 
 `supply` runs source verification, contextual data processing, network construction,
 recourse LPs, cut enumeration, exact probability, residual Monte Carlo, explorer
-payload generation and serving without launching Python. Python remains the
-independent numerical oracle and retains the historical onset-rate calibration,
-severity and importance-sampling tools. A native risk run takes an explicitly
+payload generation and serving without Python. The Python oracle and the historical
+onset-rate calibration, severity and importance-sampling tools were retired on
+2026-12-31 and remain at tag `python-oracle-final`. A native risk run takes an explicitly
 supplied frozen onset law; it does not refit rates.
 
 ## Build and use
@@ -35,9 +35,6 @@ the immutable published result bundles and preserves their scientific scope.
 | `cuts` | Enumerates minimal cuts through the capacity-dominance lattice; returns completeness and primal/dual/predecessor certificates |
 | `risk --law FILE --cuts FILE` | Computes the cut-union bracket and residual estimator using the supplied frozen law and matching native cut certificate |
 | `run --law FILE --out DIRECTORY` | Verifies inputs, builds a network, searches cuts and evaluates risk; writes results and a manifest with binary, network, law and source-lock hashes |
-| `probability` | Reads JSON-lines exact-union requests on stdin and writes probabilities and binary64 encodings |
-| `sample-law --law FILE` | Generates seeded duration states from the frozen law |
-| `interval` | Reads binomial `[events, draws]` pairs on stdin and writes intervals |
 
 Configuration JSON controls source options (`sector`, `ncm`, `cutoff`, `basis`,
 `exclude`, `japan_voltage`, `eu_sold`), recourse (`choice`, `shares`, `T`, `h`,
@@ -81,56 +78,13 @@ Full cut-search validation is separate from state-by-state LP parity. Whole-pipe
 performance is unmeasured; timings collected during concurrent workstation work
 are not an isolated benchmark.
 
-Tests that need a native executable find it in `$CARGO_TARGET_DIR/release`
-(default `target/release`) and skip until `cargo build --workspace --release --locked`
-has produced it. The comparison commands are `analysis/check_native_data.py`,
-`analysis/check_native_model.py`, `analysis/check_native_site.py` and
-`analysis/check_native_pipeline.py`; their `--help` output describes artifact paths
-and executable arguments. Python comparison paths explicitly select the Python
-oracle. Keep the captured baseline and both directions of every diff.
-
-## Probability compatibility interface
-
-The `cut-risk` executable retains its JSON-lines interface. Build it with
-`cargo build --release --locked -p cut-risk`, then set `CUT_RISK_BIN` to its path.
-It uses the memoised decision recursion in `chokepoint.risk.exact_union`, preserving
-country grouping, the common-shock law, duration accumulation, cut ordering and
-floating-point operation order.
-The Python wrapper accepts the original six arguments. Its default backend is the
-Python oracle, so Python reference scripts never depend on the native build; select
-the native kernel explicitly for a comparison:
-
-```python
-from chokepoint.risk import exact_union
-
-L = exact_union(V, p, rho, durations, weights, cuts, backend="rust")
-# Oracle (default): exact_union(V, p, rho, durations, weights, cuts)
-```
-
-`cuts` contains dense node-duration vectors. Set `CUT_RISK_BIN`, or use the
-lower-level `chokepoint.rust.exact_union(..., binary=...)` wrapper.
-A missing executable raises an error. Installation and
-compilation never happen during imports. For many scenarios, use
-`chokepoint.rust.batch(inputs)`, where each input is a dictionary with the keys
-`V`, `p`, `rho`, `durations`, `weights`, and `cuts`.
-
-The executable reads one JSON object per line and writes one result per line.
-Each result contains `L` and `bits`, the hexadecimal IEEE-754 binary64 encoding
-of `L`. Invalid requests return an `error` field, which the wrapper raises as a
-`ValueError`. The batch wrapper preserves row order and checks response counts.
-`serde` and `serde_json` handle the protocol; `float_roundtrip` preserves the
-incoming probability values. The committed Cargo lock fixes their versions.
+The comparison commands (`analysis/check_native_*.py`, `check_rust.py`) and the `probability`,
+`sample-law` and `interval` subcommands they called were retired with the Python oracle and remain
+at tag `python-oracle-final`.
 
 ## Exact comparison on 2026-10-27
 
-Run the complete saved-configuration comparison from the repository root:
-
-```powershell
-python -m analysis.check_rust --binary $env:CUT_RISK_BIN --out '<working evidence folder>'
-python -m pytest -q tests/test_rust.py --basetemp '<working evidence folder>/pytest-rust'
-```
-
-The comparison rebuilds inputs from the full-precision committed result bundles,
+The comparison (at tag `python-oracle-final`) rebuilt inputs from the full-precision committed result bundles,
 without reading the rounded explorer data. It calculates both outputs afresh,
 compares their binary64 encodings by configuration key in both directions, and
 compares fresh Python results with the saved values. A deliberately wrong value

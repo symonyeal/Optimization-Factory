@@ -1,12 +1,12 @@
 # Observational context
 
-`python analysis/build_context.py` verifies the frozen USGS CSV, its metadata XML,
+`supply context` verifies the frozen USGS CSV, its metadata XML,
 and the IEA chart-options JSON against `SOURCES.lock`, then writes
 `site/context.js` and `site/context.csv`. It makes no network requests. The CSV
 contains both datasets with explicit dataset labels. Blank numeric cells remain
 missing; zero is written as zero. Regeneration is deterministic.
 
-`python analysis/build_context.py --fetch-iea` also reacquires the source chart
+Refetching the IEA chart options (`build_context.py --fetch-iea`, at tag `python-oracle-final`) reacquired the source chart
 options from the IEA page. It selects the named chart, decodes its embedded options,
 and writes them only if the numerical JSON still matches the frozen SHA-256.
 Changed upstream data require a separate, explicit source-vintage update.

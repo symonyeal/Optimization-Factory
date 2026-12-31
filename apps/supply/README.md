@@ -38,7 +38,7 @@ Let z be a disruption state: each node out for 0, 3, 6 or 12 months. With shipme
 
 and production fails when φ(z) > α Σ_t d_t. A cut set is a minimal failing state.
 
-- Cut sets of up to three losses are enumerated exactly, three ways that share no code: an interdiction MILP built from the LP dual, a lattice search pruned by capacity dominance, and exhaustive search. Their lists agree wherever all three ran ([MODEL](docs/MODEL.md), [VALIDATION](docs/VALIDATION.md)).
+- Cut sets of up to three losses are enumerated exactly by a lattice search pruned by capacity dominance. An interdiction MILP built from the LP dual and an exhaustive search, written separately in Python, gave the same lists wherever they ran; they were retired on 2026-12-31 and remain at tag `python-oracle-final` ([MODEL](docs/MODEL.md), [VALIDATION](docs/VALIDATION.md)).
 - The annual probability is bracketed, L ≤ P(fail) ≤ min(1, L + P(more than three losses)), with L exact.
 - The estimate adds to L a Monte Carlo estimate of failures containing no enumerated cut. It cannot fall below L; its binomial interval stays informative with zero observed residuals. Legacy importance sampling and crude MC remain comparisons.
 - The law uses export-policy onsets 2012–2024 ([HYPOTHESES](docs/HYPOTHESES.md), [FINDINGS](docs/FINDINGS.md)).
@@ -46,12 +46,10 @@ and production fails when φ(z) > α Σ_t d_t. A cut set is a minimal failing st
 
 | Model | Module | Source |
 | --- | --- | --- |
-| Native recourse LP φ(z), exact blocks | `crates/sc-model`; Python oracle: `chokepoint/recourse.py` | Brown et al. 2006; Snyder et al. 2016 |
-| Native lattice cut enumeration | `crates/supply/src/cuts.rs`; independent Python enumeration: `chokepoint/brute.py` | Lemma B, docs/MODEL.md |
-| Historical interdiction MILP | `chokepoint/cuts.py` | Wood 1993; Israeli & Wood 2002 |
-| Native network and bill of materials | `crates/sc-data`; Python oracle: `chokepoint/net.py`, `chokepoint/bom.py` | USGS, MIIT, Cochilco, CEPII BACI; Xu et al. 2020 |
-| Historical policy-onset calibration | `chokepoint/events.py`, `chokepoint/rates.py`; native runs take an explicit frozen law | OECD Inventory of Export Restrictions |
-| Native bracket and residual MC | `crates/cut-risk`, `crates/supply/src/risk.rs`; Python oracle and historical importance sampling: `chokepoint/risk.py` | MODEL §Annual probability; Clopper & Pearson 1934 |
+| Native recourse LP φ(z), exact blocks | `crates/sc-model` | Brown et al. 2006; Snyder et al. 2016 |
+| Native lattice cut enumeration | `crates/supply/src/cuts.rs` | Lemma B, docs/MODEL.md |
+| Native network and bill of materials | `crates/sc-data` | USGS, MIIT, Cochilco, CEPII BACI; Xu et al. 2020 |
+| Native bracket and residual MC | `crates/cut-risk`, `crates/supply/src/risk.rs` | MODEL §Annual probability; Clopper & Pearson 1934 |
 
 ## Limits
 
@@ -85,22 +83,9 @@ target/release/supply serve
 - [Rust commands and measured scope](docs/RUST.md) document configuration, certificates and the remaining limits.
 - [Module ownership](docs/STRUCTURE.md) records the whole-repository redundancy review and the boundaries between production code, independent checks and frozen evidence.
 
-Python is the independent comparison oracle (Python 3.14 with numpy and scipy, HiGHS) and retains the historical calibration, severity and importance-sampling tools. The original reproduction commands remain:
+The Python pipeline (calibration of onset rates, severity, importance sampling and the comparison oracle) was retired on 2026-12-31 after its last exact agreement with the native pipeline ([VALIDATION](docs/VALIDATION.md)). It and its reproduction commands remain at tag `python-oracle-final`; the published bundles in `results/` came from it.
 
-```text
-python -m pytest -q                               # fast gate; -m slow for the long tests
-python run_data.py RUN                            # networks and reconciliations
-python run_cuts.py RUN 7 [liion|pv|joint]         # cut sweep with certificates
-python run_risk.py RUN                            # rates, bracket, estimates, tests
-python run_chemistry.py RUN 7                     # recipe-choice cut sweep
-python run_chemistry_risk.py CUT_RUN OUT_RUN       # frozen-law recipe-choice risk
-python run_severity.py RUN                        # registered trade responses and loss scenarios
-python analysis/build_site.py LIION_RUN PV_RUN JOINT_RUN SEVERITY_RUN  # generated site/data.js
-python analysis/check_residual.py BEFORE AFTER    # unchanged legacy results and W1 checks
-python analysis/build_context.py                  # hash-check and rebuild context JS/CSV offline
-```
-
-- Install the pinned numerical dependencies with `python -m pip install -r requirements.txt`.
+- Install the Python test and data-tool dependencies with `python -m pip install -r requirements.txt`.
 - Browser verification additionally needs `python -m pip install -r requirements-browser.txt` and `python -m playwright install chromium`; run `python analysis/check_explorer.py --out evidence/browser`.
 - `python gate.py` runs numerical and browser checks.
 

@@ -1,5 +1,20 @@
 # Validation
 
+## Python oracle retired, 2026-12-31
+
+The last gate run with the Python comparison steps passed at `d4bc5a5` (tagged
+`python-oracle-final`), 2026-12-31 08:39-08:40, local evidence `evidence/rust` and
+`evidence/native-pipeline`:
+
+| Check | Result |
+| --- | --- |
+| Exact cut union, `analysis/check_rust.py` | 432 Python and 432 Rust rows, all binary64-identical (`rust-parity.json`: `identical: true`) |
+| PV cut search, `analysis/check_native_pipeline.py` | 22 cuts each side, equal as sets |
+
+The owner retired the Python pipeline after this agreement. The comparison tools, the
+Python-only historical methods and the third recomputation in `independent/pv_joint`
+remain at the tag; the published bundles and their hashes are unchanged.
+
 ## Certificates and solver reuse, 2026-11-09
 
 Failure is certified only when the dual value exceeds θ + ε with gap and residual

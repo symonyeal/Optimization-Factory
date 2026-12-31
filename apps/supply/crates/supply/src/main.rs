@@ -6,7 +6,6 @@ use serde_json::{Value, json};
 use std::{
     collections::BTreeMap,
     fs,
-    io::{self, Read},
     path::{Path, PathBuf},
 };
 
@@ -21,9 +20,6 @@ const HELP: &str = "Supply Chain Cuts — native Rust pipeline
   supply cuts [--network FILE] [--config FILE] [--out FILE]
   supply risk [--network FILE] [--config FILE] --law FILE --cuts FILE [--out FILE]
   supply run [--config FILE] --law FILE --out DIRECTORY
-  supply probability                         Exact union: JSON-lines on stdin/stdout
-  supply sample-law --law FILE [--config FILE] [--out FILE]
-  supply interval                            Binomial [m,n] pairs on stdin/stdout
 
 Config JSON controls source options (sector,ncm,cutoff,basis,exclusions), recourse
 (choice,shares,T,h,sigma,L,durations), search (alpha,k,time_limit) and sampling
@@ -217,57 +213,6 @@ fn run(root: &Path, opts: &Options, config: &Value) -> Result<(), String> {
     emit(&stamp, None)
 }
 
-/// Exact union or bracket for each JSON-lines input on stdin.
-fn probability() -> Result<(), String> {
-    let mut text = String::new();
-    io::stdin()
-        .read_to_string(&mut text)
-        .map_err(|e| e.to_string())?;
-    for line in text.lines().filter(|s| !s.trim().is_empty()) {
-        let value: Value = serde_json::from_str(line).map_err(|e| e.to_string())?;
-        let operation = value
-            .get("operation")
-            .and_then(Value::as_str)
-            .unwrap_or("union");
-        let k = value
-            .get("k")
-            .map_or(Some(3), Value::as_u64)
-            .ok_or("Invalid k")?;
-        let mut row = value.clone();
-        let fields = row.as_object_mut().ok_or("Input object required")?;
-        fields.remove("operation");
-        fields.remove("k");
-        let input: cut_risk::Input = serde_json::from_value(row).map_err(|e| e.to_string())?;
-        if operation == "bracket" {
-            // The caller asserts its cut list is complete through support k.
-            println!(
-                "{}",
-                cut_risk::stats::bracket(&input, k as usize, true).map_err(str::to_string)?
-            );
-        } else if operation == "union" {
-            let x = cut_risk::exact_union(input).map_err(str::to_string)?;
-            println!("{}", json!({"L":x,"bits":format!("{:016x}",x.to_bits())}));
-        } else {
-            return Err("Unknown probability operation".into());
-        }
-    }
-    Ok(())
-}
-
-/// Clopper-Pearson intervals for the [m, n] pairs on stdin.
-fn interval(opts: &Options) -> Result<(), String> {
-    let mut text = String::new();
-    io::stdin()
-        .read_to_string(&mut text)
-        .map_err(|e| e.to_string())?;
-    let pairs: Vec<[usize; 2]> = serde_json::from_str(&text).map_err(|e| e.to_string())?;
-    let intervals: Result<Vec<_>, _> = pairs
-        .iter()
-        .map(|&[m, n]| cut_risk::stats::binomial_interval(m, n))
-        .collect();
-    emit(&json!(intervals.map_err(str::to_string)?), opts.get("out"))
-}
-
 /// `context`: rebuild the observational context as one published generation.
 fn context(root: &Path, opts: &Options) -> Result<(), String> {
     let generation = publication::Generation::new(&site(root, opts), "context")?;
@@ -295,18 +240,6 @@ fn assess(root: &Path, opts: &Options, config: &Value) -> Result<(), String> {
     emit(&risk::run(&n, config, &law, &accepted)?, opts.get("out"))
 }
 
-/// `sample-law`: dense outage states drawn from the frozen onset law.
-fn sample_law(root: &Path, opts: &Options, config: &Value) -> Result<(), String> {
-    let law = read(Path::new(opts.get("law").ok_or("--law FILE required")?))?;
-    let input = risk::input(&network(root, opts, config)?, &law, &json!({"cuts":[]}))?;
-    let n = config["n"].as_u64().unwrap_or(4000) as usize;
-    let seed = config["seed"].as_u64().unwrap_or(0);
-    emit(
-        &json!(cut_risk::sampling::states(&input, n, seed).map_err(str::to_string)?),
-        opts.get("out"),
-    )
-}
-
 fn dispatch(command: &str, root: &Path, opts: &Options, config: &Value) -> Result<(), String> {
     let out = opts.get("out");
     match command {
@@ -327,9 +260,6 @@ fn dispatch(command: &str, root: &Path, opts: &Options, config: &Value) -> Resul
         ),
         "risk" => assess(root, opts, config),
         "run" => run(root, opts, config),
-        "sample-law" => sample_law(root, opts, config),
-        "probability" => probability(),
-        "interval" => interval(opts),
         _ => Err(format!("Unknown command: {command}\n{HELP}")),
     }
 }

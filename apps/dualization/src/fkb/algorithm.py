@@ -46,7 +46,7 @@ from __future__ import annotations
 import math
 from typing import Iterable, Optional
 
-from fka.algorithm import eps, eps_v
+from fka.algorithm import check_inputs, check_size, eps, eps_v
 from fka.hypergraph import (
     A_c_x,
     A_m_x,
@@ -432,12 +432,7 @@ def fk_b(
     against ``C(S) != D(S)`` at the node that produced it. ``max_nodes`` aborts
     once the tree passes that size.
     """
-    if variant not in VARIANTS:
-        raise ValueError(f"unknown variant {variant!r}; expected one of {VARIANTS}")
-    if split_rule not in SPLIT_RULES:
-        raise ValueError(f"unknown split rule {split_rule!r}; expected one of {SPLIT_RULES}")
-    if cnf.n != dnf.n:
-        raise ValueError(f"C is on {cnf.n} variables but D is on {dnf.n}; both sides must share a ground set")
+    check_inputs(cnf, dnf, variant, split_rule, VARIANTS, SPLIT_RULES)
 
     tree = Tree(instance=instance, algorithm="FK-B", variant=variant, split_rule=split_rule)
     counter = {"next_id": 1}
@@ -448,11 +443,7 @@ def fk_b(
         parent_id: Optional[int],
         path: tuple[str, ...],
     ) -> Verdict:
-        if max_nodes is not None and len(tree) >= max_nodes:
-            raise RuntimeError(
-                f"recursion tree exceeded max_nodes={max_nodes} on instance "
-                f"{instance!r}; raise the limit or use a smaller instance"
-            )
+        check_size(tree, max_nodes, instance)
 
         node_id = counter["next_id"]
         counter["next_id"] += 1

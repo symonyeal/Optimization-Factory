@@ -21,11 +21,11 @@ from typing import Optional, Sequence
 
 from fka.algorithm import fk_a
 from fka.analysis import AnalysisOptions, annotate
+from fka.cli import add_artifact_options, run_all
+from fka.cli import targets as select
 from fka.dot import write_dot
 from fka.instances import (
     Instance,
-    list_ids,
-    load,
     load_all,
     matching,
     self_dual_fano,
@@ -37,21 +37,6 @@ from fka.transversal import is_dual_oracle, transversal
 from . import __version__
 from .algorithm import SPLIT_RULES, VARIANTS, fk_b
 from .dualize import dualise
-
-
-def _results_dir(arg: Optional[str]) -> Path:
-    if arg:
-        return Path(arg)
-    return Path(__file__).resolve().parents[2] / "results"
-
-
-def _targets(args: argparse.Namespace) -> Optional[list[Instance]]:
-    if args.all:
-        return load_all()
-    if args.instance:
-        return [load(i) for i in args.instance]
-    print("give an instance id, or --all. Available: " + ", ".join(list_ids()))
-    return None
 
 
 # ----------------------------------------------------------------------
@@ -103,18 +88,7 @@ def _run_one(inst: Instance, args: argparse.Namespace, outdir: Path) -> bool:
 
 
 def cmd_run(args: argparse.Namespace) -> int:
-    targets = _targets(args)
-    if targets is None:
-        return 2
-    outdir = _results_dir(args.out)
-    outdir.mkdir(parents=True, exist_ok=True)
-    variants = VARIANTS if args.all_variants else (args.variant,)
-    ok = True
-    for inst in targets:
-        for variant in variants:
-            args.variant = variant
-            ok &= _run_one(inst, args, outdir)
-    return 0 if ok else 1
+    return run_all(args, VARIANTS, _run_one)
 
 
 def cmd_verify(args: argparse.Namespace) -> int:
@@ -149,7 +123,7 @@ def cmd_compare(args: argparse.Namespace) -> int:
     different subproblems, and FK-B's per-clause branches are cheaper per node.
     They are reported because a change in either column is worth noticing.
     """
-    targets = _targets(args)
+    targets = select(args)
     if targets is None:
         return 2
 
@@ -294,7 +268,7 @@ def cmd_benchmark(args: argparse.Namespace) -> int:
 
 def cmd_dualize(args: argparse.Namespace) -> int:
     """Generate ``Tr(D)`` by repeated FK-B equivalence tests, and check it."""
-    targets = _targets(args)
+    targets = select(args)
     if targets is None:
         return 2
     failures = 0
@@ -337,18 +311,7 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help=f"write one set of artifacts per variant ({', '.join(VARIANTS)})",
     )
-    s.add_argument("--backend", choices=("python", "sage"), default=None)
-    s.add_argument("--out", default=None, help="output directory (default: results/)")
-    s.add_argument("--no-annotate", action="store_true", help="skip automorphism analysis")
-    s.add_argument("--no-graph-classes", action="store_true", help="skip primal graph classification")
-    s.add_argument("--dot", action="store_true", help="also write Graphviz DOT")
-    s.add_argument(
-        "--dot-view",
-        choices=("structure", "automorphism", "properties"),
-        default="structure",
-    )
-    s.add_argument("--validate", action="store_true", help="verify assignments as they are built")
-    s.add_argument("--max-nodes", type=int, default=None, help="abort above this many nodes")
+    add_artifact_options(s, "verify assignments as they are built")
     s.set_defaults(func=cmd_run)
 
     sub.add_parser("verify", help="cross-check FK-B against the brute-force oracle").set_defaults(func=cmd_verify)

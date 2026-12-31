@@ -58,6 +58,32 @@ VARIANTS = ("faithful", "modified")
 SPLIT_RULES = ("degree_sum", "frequency", "leftmost", "guarded")
 
 
+def check_inputs(
+    cnf: Hypergraph,
+    dnf: Hypergraph,
+    variant: str,
+    split_rule: str,
+    variants: tuple[str, ...] = VARIANTS,
+    rules: tuple[str, ...] = SPLIT_RULES,
+) -> None:
+    """Refuse an unknown variant or split rule, and sides on different ground sets."""
+    if variant not in variants:
+        raise ValueError(f"unknown variant {variant!r}; expected one of {variants}")
+    if split_rule not in rules:
+        raise ValueError(f"unknown split rule {split_rule!r}; expected one of {rules}")
+    if cnf.n != dnf.n:
+        raise ValueError(f"C is on {cnf.n} variables but D is on {dnf.n}; both sides must share a ground set")
+
+
+def check_size(tree: Tree, max_nodes: Optional[int], instance: str) -> None:
+    """Abort once the tree has max_nodes nodes."""
+    if max_nodes is not None and len(tree) >= max_nodes:
+        raise RuntimeError(
+            f"recursion tree exceeded max_nodes={max_nodes} on instance "
+            f"{instance!r}; raise the limit or use a smaller instance"
+        )
+
+
 # ----------------------------------------------------------------------
 # frequency and split-variable selection
 # ----------------------------------------------------------------------
@@ -328,12 +354,7 @@ def fk_a(
     2.1 at the node that built it; the tests turn it on. ``max_nodes`` aborts
     once the tree passes that size -- the tree is the thing that can blow up.
     """
-    if variant not in VARIANTS:
-        raise ValueError(f"unknown variant {variant!r}; expected one of {VARIANTS}")
-    if split_rule not in SPLIT_RULES:
-        raise ValueError(f"unknown split rule {split_rule!r}; expected one of {SPLIT_RULES}")
-    if cnf.n != dnf.n:
-        raise ValueError(f"C is on {cnf.n} variables but D is on {dnf.n}; both sides must share a ground set")
+    check_inputs(cnf, dnf, variant, split_rule)
 
     tree = Tree(instance=instance, algorithm="FK-A", variant=variant, split_rule=split_rule)
     counter = {"next_id": 1}
@@ -344,11 +365,7 @@ def fk_a(
         parent_id: Optional[int],
         path: tuple[str, ...],
     ) -> Verdict:
-        if max_nodes is not None and len(tree) >= max_nodes:
-            raise RuntimeError(
-                f"recursion tree exceeded max_nodes={max_nodes} on instance "
-                f"{instance!r}; raise the limit or use a smaller instance"
-            )
+        check_size(tree, max_nodes, instance)
 
         node_id = counter["next_id"]
         counter["next_id"] += 1

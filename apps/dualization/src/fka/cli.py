@@ -21,7 +21,7 @@ from __future__ import annotations
 import argparse
 import json
 from pathlib import Path
-from typing import Optional, Sequence
+from typing import Callable, Optional, Sequence
 
 from . import __version__
 from .analysis import AnalysisOptions, annotate
@@ -33,10 +33,55 @@ from .report import write_report
 from .transversal import is_dual_oracle
 
 
-def _results_dir(arg: Optional[str]) -> Path:
+def results_dir(arg: Optional[str]) -> Path:
     if arg:
         return Path(arg)
     return Path(__file__).resolve().parents[2] / "results"
+
+
+def targets(args: argparse.Namespace) -> Optional[list[Instance]]:
+    """The instances named by args, or every instance with --all; None after printing the choices."""
+    if args.all:
+        return load_all()
+    if args.instance:
+        return [load(i) for i in args.instance]
+    print("give an instance id, or --all. Available: " + ", ".join(list_ids()))
+    return None
+
+
+def run_all(
+    args: argparse.Namespace,
+    variants: Sequence[str],
+    run_one: Callable[[Instance, argparse.Namespace, Path], bool],
+) -> int:
+    """run_one on every target and variant (only args.variant without --all-variants); 1 if any disagreed."""
+    chosen = targets(args)
+    if chosen is None:
+        return 2
+    outdir = results_dir(args.out)
+    outdir.mkdir(parents=True, exist_ok=True)
+    ok = True
+    for inst in chosen:
+        for variant in variants if args.all_variants else (args.variant,):
+            args.variant = variant
+            ok &= run_one(inst, args, outdir)
+    return 0 if ok else 1
+
+
+def add_artifact_options(s: argparse.ArgumentParser, validate_help: str) -> None:
+    """Options of a run subcommand after the algorithm choice: analysis, outputs and limits."""
+    s.add_argument("--backend", choices=("python", "sage"), default=None)
+    s.add_argument("--out", default=None, help="output directory (default: results/)")
+    s.add_argument("--no-annotate", action="store_true", help="skip automorphism analysis")
+    s.add_argument("--no-graph-classes", action="store_true", help="skip primal graph classification")
+    s.add_argument("--dot", action="store_true", help="also write Graphviz DOT")
+    s.add_argument(
+        "--dot-view",
+        choices=("structure", "automorphism", "properties"),
+        default="structure",
+    )
+    s.add_argument("--validate", action="store_true", help=validate_help)
+    s.add_argument("--max-nodes", type=int, default=None, help="abort above this many nodes")
 
 
 # ----------------------------------------------------------------------
@@ -143,22 +188,7 @@ def _run_one(inst: Instance, args: argparse.Namespace, outdir: Path) -> bool:
 
 
 def cmd_run(args: argparse.Namespace) -> int:
-    outdir = _results_dir(args.out)
-    outdir.mkdir(parents=True, exist_ok=True)
-    if args.all:
-        targets = load_all()
-    elif args.instance:
-        targets = [load(i) for i in args.instance]
-    else:
-        print("give an instance id, or --all. Available: " + ", ".join(list_ids()))
-        return 2
-    variants = VARIANTS if args.all_variants else (args.variant,)
-    ok = True
-    for inst in targets:
-        for variant in variants:
-            args.variant = variant
-            ok &= _run_one(inst, args, outdir)
-    return 0 if ok else 1
+    return run_all(args, VARIANTS, _run_one)
 
 
 def cmd_verify(args: argparse.Namespace) -> int:
@@ -231,18 +261,7 @@ def build_parser() -> argparse.ArgumentParser:
         help=f"write one set of artifacts per variant ({', '.join(VARIANTS)})",
     )
     s.add_argument("--split-rule", choices=SPLIT_RULES, default="degree_sum")
-    s.add_argument("--backend", choices=("python", "sage"), default=None)
-    s.add_argument("--out", default=None, help="output directory (default: results/)")
-    s.add_argument("--no-annotate", action="store_true", help="skip automorphism analysis")
-    s.add_argument("--no-graph-classes", action="store_true", help="skip primal graph classification")
-    s.add_argument("--dot", action="store_true", help="also write Graphviz DOT")
-    s.add_argument(
-        "--dot-view",
-        choices=("structure", "automorphism", "properties"),
-        default="structure",
-    )
-    s.add_argument("--validate", action="store_true", help="verify certificates as they are built")
-    s.add_argument("--max-nodes", type=int, default=None, help="abort above this many nodes")
+    add_artifact_options(s, "verify certificates as they are built")
     s.set_defaults(func=cmd_run)
 
     sub.add_parser("verify", help="cross-check FK-A against the brute-force oracle").set_defaults(func=cmd_verify)

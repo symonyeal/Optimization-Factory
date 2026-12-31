@@ -249,7 +249,6 @@ def test_cli_mismatch(tmp_path, monkeypatch):
     inst = load("f2g2")
     wrong = dataclasses.replace(inst, expected={**inst.expected, "dual": not inst.expected["dual"]})
     monkeypatch.setattr(cli, "load", lambda _id: wrong)
-    monkeypatch.setattr(cli_b, "load", lambda _id: wrong)
     assert cli.main(["run", "f2g2", "--out", str(tmp_path), "--no-annotate"]) == 1
     assert cli_b.main(["run", "f2g2", "--out", str(tmp_path), "--no-annotate"]) == 1
     monkeypatch.setattr(cli, "load", lambda _id: inst)

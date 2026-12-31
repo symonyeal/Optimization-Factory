@@ -13,6 +13,8 @@
 
 use std::collections::{BTreeMap, HashMap};
 
+use base::sets::root;
+
 use crate::Model;
 use crate::iv::Iv;
 
@@ -51,13 +53,6 @@ fn psd(t: &[(usize, usize, f64)]) -> Option<bool> {
     // Connected parts of the graph of Q.
     let ix: HashMap<usize, usize> = cols.iter().enumerate().map(|(i, &j)| (j, i)).collect();
     let mut p: Vec<usize> = (0..cols.len()).collect();
-    fn root(p: &mut [usize], mut v: usize) -> usize {
-        while p[v] != v {
-            p[v] = p[p[v]];
-            v = p[v];
-        }
-        v
-    }
     for &(r, c) in q.keys() {
         let (a, b) = (root(&mut p, ix[&r]), root(&mut p, ix[&c]));
         p[a] = b;

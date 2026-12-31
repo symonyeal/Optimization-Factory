@@ -61,13 +61,7 @@ impl Hg {
     /// component when a chain of hyperedges joins them; an isolated vertex is a component alone.
     /// Labels follow the first vertex of each component. Union–find, O(Σ_e δ(e) log n).
     pub fn components(&self) -> (Vec<usize>, usize) {
-        fn root(p: &mut [usize], mut v: usize) -> usize {
-            while p[v] != v {
-                p[v] = p[p[v]];
-                v = p[v];
-            }
-            v
-        }
+        use base::sets::root;
         let mut p: Vec<usize> = (0..self.n).collect();
         for e in &self.e {
             for w in e.windows(2) {

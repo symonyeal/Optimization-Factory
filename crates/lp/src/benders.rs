@@ -33,6 +33,7 @@ use rayon::prelude::*;
 
 use crate::{INF, Lazy, Line, Model, Options, Point, Run, Sol, Status};
 use ::highs::H;
+use base::sets::root;
 
 /// κ θ_k + Σ a_j y_j >= b.
 #[derive(Clone, Debug)]
@@ -288,13 +289,6 @@ impl State {
 /// holds: union-find. A column of `top` or in no row is its own part. OUTPUT the parts, and which
 /// columns lie outside `top` in some row.
 fn parts(m: &Model, top: &[bool]) -> (Vec<usize>, Vec<bool>) {
-    fn root(up: &mut [usize], mut j: usize) -> usize {
-        while up[j] != j {
-            up[j] = up[up[j]];
-            j = up[j];
-        }
-        j
-    }
     let (mut up, mut used): (Vec<usize>, _) = ((0..m.n()).collect(), vec![false; m.n()]);
     for i in 0..m.m() {
         let mut first = None;

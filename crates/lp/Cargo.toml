@@ -10,6 +10,7 @@ license.workspace = true
 links = "factory_lp"
 
 [dependencies]
+base.workspace = true
 faer = { workspace = true, features = ["sparse-linalg"] }
 highs.workspace = true
 highs-sys.workspace = true
@@ -18,7 +19,6 @@ russcip.workspace = true
 scip-sys.workspace = true
 
 [dev-dependencies]
-base.workspace = true
 
 [lints]
 workspace = true

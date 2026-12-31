@@ -315,9 +315,9 @@
     "quote": "built from 2024 production statistics where they exist and export mass where they do not"
    },
    {
-    "text": "Every combination of up to three losses is checked exhaustively, three ways that share no code.",
+    "text": "Every combination of up to three losses is checked exhaustively; two methods written separately agreed before they were retired.",
     "src": "apps/supply/README.md",
-    "quote": "Cut sets of up to three losses are enumerated exactly, three ways that share no code"
+    "quote": "Cut sets of up to three losses are enumerated exactly by a lattice search pruned by capacity dominance. An interdiction MILP built from the LP dual and an exhaustive search, written separately in Python, gave the same lists wherever they ran"
    },
    {
     "text": "Probabilities come from past export restrictions; they are what-if scenarios, not forecasts.",

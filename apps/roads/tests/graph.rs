@@ -1,54 +1,34 @@
 //! Breadth-first search and Dijkstra against oracles that share no code with them: Bellman–Ford
 //! relaxation to a fixed point, and the parent rule applied to those distances.
 
+mod common;
+
+use base::rng::Rng;
+use common::bellman;
 use route::graph::{Graph, Tree, check, dijkstra};
 
-/// splitmix64 (Steele, Lea and Flood 2014).
-fn mix(z: &mut u64) -> u64 {
-    *z = z.wrapping_add(0x9e3779b97f4a7c15);
-    let mut x = *z;
-    x = (x ^ x >> 30).wrapping_mul(0xbf58476d1ce4e5b9);
-    x = (x ^ x >> 27).wrapping_mul(0x94d049bb133111eb);
-    x ^ x >> 31
-}
-
 /// A random directed graph: each ordered pair is an arc with probability p, weight in [1, 2).
-fn random(n: usize, p: f64, z: &mut u64) -> Vec<(u32, u32, f64)> {
+fn random(n: usize, p: f64, z: &mut Rng) -> Vec<(u32, u32, f64)> {
     let mut arcs = Vec::new();
     for i in 0..n * n {
-        if ((mix(z) % 1_000_000) as f64) < p * 1e6 {
-            arcs.push(((i / n) as u32, (i % n) as u32, 1.0 + (mix(z) % 1000) as f64 / 1000.0));
+        if (z.below(1_000_000) as f64) < p * 1e6 {
+            arcs.push(((i / n) as u32, (i % n) as u32, 1.0 + z.below(1000) as f64 / 1000.0));
         }
     }
     arcs
 }
 
-/// Distances from s by Bellman–Ford relaxation to a fixed point.
-fn bellman(n: usize, arcs: &[(u32, u32, f64)], s: usize, unit: bool) -> Vec<f64> {
-    let mut d = vec![f64::INFINITY; n];
-    d[s] = 0.0;
-    for _ in 0..n {
-        for &(u, v, w) in arcs.iter().filter(|a| a.0 != a.1) {
-            let c = d[u as usize] + if unit { 1.0 } else { w };
-            if c < d[v as usize] {
-                d[v as usize] = c;
-            }
-        }
-    }
-    d
-}
-
 // Dijkstra matches relaxation.
 #[test]
 fn dijkstra_relaxation() {
-    let mut z = 5;
+    let mut z = Rng::new(5);
     for (n, p) in [(1, 0.0), (8, 0.4), (50, 0.08), (200, 0.02)] {
         for _ in 0..20 {
             let arcs = random(n, p, &mut z);
             let g = Graph::new(n, arcs.iter().copied());
-            let s = mix(&mut z) as usize % n;
+            let s = z.below(n as u64) as usize;
             let t = dijkstra(&g, s);
-            let d = bellman(n, &arcs, s, false);
+            let d = bellman(n, &arcs, s);
             assert!(t.d.iter().zip(&d).all(|(a, b)| a == b || (a - b).abs() <= 1e-12 * b), "n {n}");
             assert!(check(&g, s, &t));
         }

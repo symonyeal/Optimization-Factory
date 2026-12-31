@@ -13,6 +13,7 @@ use std::sync::mpsc::{Sender, channel};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
+use base::args::Args;
 use lp::Model;
 use mip::{
     Arm, Grade, KERNELS, Out, Ref, Rule, Shot, St, Verdict, allot, curved, detect, grade, join, pick, plan, portfolio,
@@ -29,38 +30,19 @@ const USAGE: &str = "usage:
 FILE is an MPS file or, with the ending .nl, an AMPL .nl file. -a 0 turns the allocator off; -n names kernels to
 leave out, comma-separated: relax, flow, blocks, dw, benders, sat, qp, shot.";
 
-/// Command-line flags `-x value` after the positional arguments.
-struct Flags(HashMap<String, String>);
+/// The flags `-x value` of every command.
+const FLAGS: [&str; 13] = ["-a", "-c", "-g", "-k", "-l", "-m", "-n", "-o", "-p", "-r", "-s", "-t", "-x"];
 
-impl Flags {
-    fn parse(a: &[String]) -> Result<(Vec<String>, Flags), String> {
-        let (mut pos, mut f) = (Vec::new(), HashMap::new());
-        let mut i = 0;
-        while i < a.len() {
-            if a[i].starts_with('-') && a[i].len() == 2 {
-                let v = a.get(i + 1).ok_or(format!("{} needs a value", a[i]))?;
-                f.insert(a[i][1..].to_string(), v.clone());
-                i += 2;
-            } else {
-                pos.push(a[i].clone());
-                i += 1;
-            }
-        }
-        Ok((pos, Flags(f)))
-    }
+/// The positionals and flags of a command line.
+fn flags(a: &[String]) -> Result<(Vec<String>, Args), String> {
+    let mut f = Args::parse(a, &FLAGS, &[], &[])?;
+    Ok((std::mem::take(&mut f.pos), f))
+}
 
-    fn num<T: std::str::FromStr>(&self, k: &str, d: T) -> Result<T, String> {
-        self.0.get(k).map_or(Ok(d), |v| v.parse().map_err(|_| format!("-{k}: invalid value {v}")))
-    }
-
-    fn cap(&self, default: f64) -> Result<f64, String> {
-        let t = self.num("t", default)?;
-        if t.is_finite() && t > 0.0 { Ok(t) } else { Err("expected positive finite time limit".into()) }
-    }
-
-    fn get(&self, k: &str) -> Option<&str> {
-        self.0.get(k).map(String::as_str)
-    }
+/// The time limit `-t`, positive and finite.
+fn cap(f: &Args, default: f64) -> Result<f64, String> {
+    let t = f.num("-t", default)?;
+    if t.is_finite() && t > 0.0 { Ok(t) } else { Err("expected positive finite time limit".into()) }
 }
 
 fn cores() -> usize {
@@ -68,11 +50,11 @@ fn cores() -> usize {
 }
 
 /// The switch k, on unless it is 0.
-fn switch(f: &Flags, k: &str) -> Result<bool, String> {
+fn switch(f: &Args, k: &str) -> Result<bool, String> {
     match f.get(k) {
         None | Some("1") => Ok(true),
         Some("0") => Ok(false),
-        Some(v) => Err(format!("-{k}: expected 0 or 1, not {v}")),
+        Some(v) => Err(format!("{k}: expected 0 or 1, not {v}")),
     }
 }
 
@@ -88,15 +70,15 @@ struct Terms {
 }
 
 impl Terms {
-    fn parse(f: &Flags, tau: f64) -> Result<Terms, String> {
-        let mem = Some(f.num::<f64>("m", 0.0)?).filter(|&v| v > 0.0);
-        Ok(Terms { tau: f.cap(tau)?, mem, rerun: switch(f, "r")?, swap: switch(f, "x")? })
+    fn parse(f: &Args, tau: f64) -> Result<Terms, String> {
+        let mem = Some(f.num::<f64>("-m", 0.0)?).filter(|&v| v > 0.0);
+        Ok(Terms { tau: cap(f, tau)?, mem, rerun: switch(f, "-r")?, swap: switch(f, "-x")? })
     }
 }
 
 /// The rules of `-p`, or none: then every instance gets the default portfolio.
-fn rules(f: &Flags) -> Result<Vec<Rule>, String> {
-    f.get("p").map_or(Ok(vec![]), |p| plan(&read(p)?).map_err(|e| format!("{p}: {e}")))
+fn rules(f: &Args) -> Result<Vec<Rule>, String> {
+    f.get("-p").map_or(Ok(vec![]), |p| plan(&read(p)?).map_err(|e| format!("{p}: {e}")))
 }
 
 /// Whether the allocator runs (`-a`) and the kernels it leaves out (`-n`).
@@ -107,12 +89,12 @@ struct Alloc {
 }
 
 impl Alloc {
-    fn parse(f: &Flags) -> Result<Alloc, String> {
-        let off: Vec<String> = f.get("n").map_or(vec![], |v| v.split(',').map(|p| p.trim().to_string()).collect());
+    fn parse(f: &Args) -> Result<Alloc, String> {
+        let off: Vec<String> = f.get("-n").map_or(vec![], |v| v.split(',').map(|p| p.trim().to_string()).collect());
         if let Some(p) = off.iter().find(|p| !KERNELS.contains(&p.as_str())) {
             return Err(format!("-n: unknown kernel {p}; the kernels are {}", KERNELS.join(", ")));
         }
-        Ok(Alloc { on: switch(f, "a")?, off })
+        Ok(Alloc { on: switch(f, "-a")?, off })
     }
 }
 
@@ -474,17 +456,17 @@ fn cli(a: &[String]) -> Result<(), String> {
         "summary" => summary(rest),
         // Child side of `repair`: FILE [-t SECONDS], the point on standard input as a JSON array.
         "strict" => {
-            let (pos, f) = Flags::parse(rest)?;
+            let (pos, f) = flags(rest)?;
             let m = parse(Path::new(pos.first().ok_or("missing FILE")?))?;
             let x: Vec<f64> = serde_json::from_reader(std::io::stdin()).map_err(|e| e.to_string())?;
-            println!("{}", serde_json::to_string(&mip::strict(&m, &x, f.num("t", REPAIR)?)).unwrap());
+            println!("{}", serde_json::to_string(&mip::strict(&m, &x, f.num("-t", REPAIR)?)).unwrap());
             Ok(())
         }
         "features" => features(rest),
         "structure" => structure(rest),
         "portfolio" => {
-            let (_, f) = Flags::parse(rest)?;
-            println!("{}", serde_json::to_string_pretty(&portfolio(f.num("k", cores())?)).unwrap());
+            let (_, f) = flags(rest)?;
+            println!("{}", serde_json::to_string_pretty(&portfolio(f.num("-k", cores())?)).unwrap());
             Ok(())
         }
         _ => Err(format!("unknown command {cmd}")),
@@ -493,7 +475,7 @@ fn cli(a: &[String]) -> Result<(), String> {
 
 fn arm(rest: &[String]) -> Result<(), String> {
     let t0 = Instant::now();
-    let (pos, f) = Flags::parse(rest)?;
+    let (pos, f) = flags(rest)?;
     let [path, json] = &pos[..] else {
         return Err("expected FILE ARM_JSON [-t SECONDS] [-m MB] [-x 0|1]".into());
     };
@@ -574,17 +556,17 @@ fn arm(rest: &[String]) -> Result<(), String> {
 const STREAM: f64 = 0.5;
 
 fn solve(rest: &[String]) -> Result<(), String> {
-    let (pos, f) = Flags::parse(rest)?;
+    let (pos, f) = flags(rest)?;
     let path = Path::new(pos.first().ok_or("missing FILE")?);
     let rules = rules(&f)?;
     let t0 = Instant::now();
-    let (how, alloc, k) = (Terms::parse(&f, 3600.0)?, Alloc::parse(&f)?, f.num("k", cores())?);
+    let (how, alloc, k) = (Terms::parse(&f, 3600.0)?, Alloc::parse(&f)?, f.num("-k", cores())?);
     let m = parse(path)?;
     let name = stem(&path.to_string_lossy());
     let (v, x) = decide(path, &name, &m, choose(&rules, &m, k, &alloc), k, how, t0);
     println!("{}", serde_json::to_string_pretty(&v).unwrap());
     // An unbounded verdict's point is only a feasibility witness, not a solution.
-    if let (Some(o), Some(x), false) = (f.get("o"), x, v.st == St::Unbounded) {
+    if let (Some(o), Some(x), false) = (f.get("-o"), x, v.st == St::Unbounded) {
         let s: String = x.iter().enumerate().map(|(j, v)| format!("x{j} {v}\n")).collect();
         std::fs::write(o, format!("=obj= {}\n{s}", v.z.unwrap())).map_err(|e| e.to_string())?;
     }
@@ -592,15 +574,15 @@ fn solve(rest: &[String]) -> Result<(), String> {
 }
 
 fn summary(rest: &[String]) -> Result<(), String> {
-    let (pos, f) = Flags::parse(rest)?;
-    let r = solu(&read(f.get("s").ok_or("missing -s")?)?);
+    let (pos, f) = flags(rest)?;
+    let r = solu(&read(f.get("-s").ok_or("missing -s")?)?);
     let rows = load(Path::new(pos.first().ok_or("missing RESULTS")?))?;
-    report(&rows, &r, f.num("t", rows.iter().map(|v| v.secs).fold(0.0, f64::max))?);
+    report(&rows, &r, f.num("-t", rows.iter().map(|v| v.secs).fold(0.0, f64::max))?);
     Ok(())
 }
 
 fn features(rest: &[String]) -> Result<(), String> {
-    let (pos, f) = Flags::parse(rest)?;
+    let (pos, f) = flags(rest)?;
     let m = parse(Path::new(pos.first().ok_or("missing FILE")?))?;
     let st = detect(&m);
     let s = shape_with(&m, &st);
@@ -609,16 +591,16 @@ fn features(rest: &[String]) -> Result<(), String> {
     let o = j.as_object_mut().unwrap();
     o.insert("max".into(), m.max.into());
     o.insert("tu".into(), serde_json::to_value(st.integral).unwrap());
-    let (plan, arms) = allot(&m, &st, f.num("k", cores())?, &[]);
+    let (plan, arms) = allot(&m, &st, f.num("-k", cores())?, &[]);
     o.insert("plan".into(), plan.into());
     o.insert("arms".into(), arms.iter().map(|a| a.name.clone()).collect::<Vec<_>>().into());
     o.insert("cardinality_rows".into(), p.rows.into());
     o.insert("fixed_by_propagation".into(), p.fixed.into());
     o.insert("conflict".into(), p.conflict.into());
-    if f.get("p").is_some() {
+    if f.get("-p").is_some() {
         o.insert("rule".into(), pick(&rules(&f)?, &s).map_or("default", |r| &r.name).into());
     }
-    if let Some(g) = f.get("g") {
+    if let Some(g) = f.get("-g") {
         // hMETIS has no empty hyperedge, so empty rows are left out.
         let h = hyper::Hg::new(m.n(), mip::graph(&m).into_iter().filter(|e| !e.is_empty()));
         std::fs::write(g, h.hgr()).map_err(|e| format!("{g}: {e}"))?;
@@ -631,11 +613,11 @@ fn features(rest: &[String]) -> Result<(), String> {
 /// seconds reading and detection took, and the allocator's plan for k cores; then one line counting the instances
 /// that have each property.
 fn structure(rest: &[String]) -> Result<(), String> {
-    let (pos, f) = Flags::parse(rest)?;
+    let (pos, f) = flags(rest)?;
     let at = PathBuf::from(pos.first().ok_or("missing FILE or DIR")?);
-    let k = f.num("k", cores())?;
+    let k = f.num("-k", cores())?;
     let files: Vec<PathBuf> = if at.is_dir() {
-        let names: Vec<String> = match f.get("l") {
+        let names: Vec<String> = match f.get("-l") {
             Some(l) => read(l)?.lines().filter(|l| !l.trim().is_empty()).map(stem).collect(),
             None => {
                 let mut v: Vec<String> = std::fs::read_dir(&at)
@@ -772,16 +754,16 @@ fn report(rows: &[Verdict], r: &HashMap<String, Ref>, tau: f64) {
 /// Run every instance of DIR (or of LIST) not yet in RESULTS, ⌊cores / k⌋ at a time, appending
 /// one Verdict line each; rerunning resumes.
 fn bench(rest: &[String]) -> Result<(), String> {
-    let (pos, f) = Flags::parse(rest)?;
+    let (pos, f) = flags(rest)?;
     let dir = PathBuf::from(pos.first().ok_or("missing DIR")?);
-    let r = solu(&read(f.get("s").ok_or("missing -s")?)?);
-    let out = PathBuf::from(f.get("o").ok_or("missing -o")?);
-    let (c, how) = (f.num("c", cores())?, Terms::parse(&f, 7200.0)?);
+    let r = solu(&read(f.get("-s").ok_or("missing -s")?)?);
+    let out = PathBuf::from(f.get("-o").ok_or("missing -o")?);
+    let (c, how) = (f.num("-c", cores())?, Terms::parse(&f, 7200.0)?);
     let tau = how.tau;
     let rules = rules(&f)?;
     let alloc = Alloc::parse(&f)?;
-    let k = f.num("k", c.min(4))?;
-    let names: Vec<String> = match f.get("l") {
+    let k = f.num("-k", c.min(4))?;
+    let names: Vec<String> = match f.get("-l") {
         Some(l) => read(l)?.lines().filter(|l| !l.trim().is_empty()).map(stem).collect(),
         None => {
             let mut v: Vec<String> = std::fs::read_dir(&dir)
@@ -869,10 +851,10 @@ fn unreadable() {
 /// A switch takes only zero or one.
 #[test]
 fn switches() {
-    let f = |v: &str| Flags::parse(&["-r".into(), v.into()]).map(|(_, f)| switch(&f, "r")).unwrap();
+    let f = |v: &str| flags(&["-r".into(), v.into()]).map(|(_, f)| switch(&f, "-r")).unwrap();
     assert_eq!((f("0"), f("1")), (Ok(false), Ok(true)));
     assert!(f("yes").is_err());
-    assert_eq!(switch(&Flags::parse(&[]).unwrap().1, "x"), Ok(true));
+    assert_eq!(switch(&flags(&[]).unwrap().1, "-x"), Ok(true));
 }
 
 /// An unfinished arm keeps its streamed point only.

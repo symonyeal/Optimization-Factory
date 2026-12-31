@@ -8,6 +8,7 @@ publish.workspace = true
 description = "Electric vehicle routing and bus charging schedules with replayed bounds"
 
 [dependencies]
+base.workspace = true
 lp.workspace = true
 net.workspace = true
 serde.workspace = true
@@ -15,9 +16,6 @@ serde_json.workspace = true
 sha2 = "0.10"
 toml = "0.9"
 publication = { path = "../../crates/publication" }
-
-[dev-dependencies]
-base.workspace = true
 
 [lints]
 workspace = true

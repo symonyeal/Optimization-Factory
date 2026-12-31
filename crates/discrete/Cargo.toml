@@ -10,14 +10,13 @@ publish.workspace = true
 [features]
 default = ["lp"]
 # The LP-based branch-and-cut; off for targets without a C++ HiGHS build (RV64 job).
-lp = ["dep:highs", "dep:highs-sys"]
+lp = ["dep:highs"]
 
 [dependencies]
 base.workspace = true
 rayon.workspace = true
 faer.workspace = true
 highs = { workspace = true, optional = true }
-highs-sys = { workspace = true, optional = true }
 
 [lints]
 workspace = true

@@ -14,7 +14,7 @@
 
 use crate::maxcut::{Cut, Graph, Parity, fixings, granule, safe_bound};
 use crate::qubo::Qubo;
-use highs::{HighsModelStatus, Model, RowProblem, Sense};
+use highs::{H, Hi};
 use rayon::ThreadPool;
 use std::cmp::Reverse;
 use std::collections::{BinaryHeap, HashMap, HashSet};
@@ -213,8 +213,7 @@ struct Tally {
 
 /// One worker's LP: its rows in order, with the rounds each has been slack.
 struct Lp {
-    model: Option<Model>,
-    cols: Vec<highs::Col>,
+    h: H,
     cuts: Vec<Cut>,
     age: Vec<u32>,
     pool: HashSet<Cut>,
@@ -223,21 +222,12 @@ struct Lp {
 
 impl Lp {
     fn new(w: &[i64]) -> Self {
-        let mut lp = RowProblem::default();
-        let cols = w.iter().map(|&wk| lp.add_column(wk as f64, 0.0..=1.0)).collect();
-        let mut model = Model::new(lp);
-        model.make_quiet();
-        model.set_sense(Sense::Maximise);
-        model.set_option("threads", 1);
-        model.set_option("presolve", "off");
-        Self {
-            model: Some(model),
-            cols,
-            cuts: Vec::new(),
-            age: Vec::new(),
-            pool: HashSet::new(),
-            tally: Tally::default(),
-        }
+        let h = H::new();
+        let c: Vec<f64> = w.iter().map(|&wk| wk as f64).collect();
+        let (l, u) = (vec![0.0; w.len()], vec![1.0; w.len()]);
+        assert!(h.rows(highs::MAX, 0.0, &c, &l, &u, &[], &[], &[], &[]), "HiGHS rejects the edge LP");
+        h.text("presolve", "off");
+        Self { h, cuts: Vec::new(), age: Vec::new(), pool: HashSet::new(), tally: Tally::default() }
     }
 }
 
@@ -348,8 +338,7 @@ fn work(hub: &Hub, id: usize) -> Tally {
                 let c = i64::from(pa != pb);
                 (l[k], u[k]) = (c, c);
             }
-            let model = lp.model.as_mut().expect("model is restored after each solve");
-            model.change_column_bounds(lp.cols[k], l[k] as f64..=u[k] as f64);
+            lp.h.bounds(k, l[k] as f64, u[k] as f64);
         }
         purge(&mut lp);
         add_rows(&mut lp, warm.iter().cloned());
@@ -450,28 +439,22 @@ fn cut_loop(hub: &Hub, lp: &mut Lp, fix: &[(usize, bool)], l: &[i64], u: &[i64])
         // second failure costs bound quality, never correctness: the node stops cutting.
         // The same holds for a solve stopped at the budget, which is not retried.
         // HiGHS's time limit counts the instance's run time over all its solves.
-        let mut model = lp.model.take().expect("model present");
         let left = hub.set.seconds - hub.clock.elapsed().as_secs_f64();
-        let limit = run_time(&mut model) + left.max(1e-3);
-        model.set_option("time_limit", limit);
-        let mut solved = model.solve();
-        let mut optimal = settled(&solved);
+        lp.h.real("time_limit", lp.h.run_time() + left.max(1e-3));
+        let mut optimal = settled(lp.h.run());
         if !optimal && !hub.out_of_time() {
-            let mut model: Model = solved.into();
-            clear_basis(&mut model);
-            solved = model.solve();
-            optimal = settled(&solved);
+            lp.h.clear();
+            optimal = settled(lp.h.run());
             lp.tally.retries += 1;
         }
-        let sol = solved.get_solution();
-        let x = sol.columns().to_vec();
-        let y: Vec<f64> = sol.dual_rows().iter().map(|&d| if d.is_finite() { d.abs() } else { 0.0 }).collect();
-        lp.model = Some(solved.into());
+        let sol = lp.h.values();
+        let x = sol.x;
+        let y: Vec<f64> = sol.y.iter().map(|&d| if d.is_finite() { d.abs() } else { 0.0 }).collect();
         lp.tally.split[0] += t.elapsed().as_secs_f64();
         let bound = safe_bound(&hub.w, &lp.cuts, &y, l, u);
         let bound = hub.granule * bound.div_euclid(hub.granule);
         // Age rows that are slack with zero dual; `purge` removes old ones between nodes.
-        for (r, (cut, &act)) in lp.cuts.iter().zip(sol.rows()).enumerate() {
+        for (r, (cut, &act)) in lp.cuts.iter().zip(&sol.r).enumerate() {
             let slack = cut.rhs() as f64 - act > EPS && y[r] < 1e-9;
             lp.age[r] = if slack { lp.age[r] + 1 } else { 0 };
         }
@@ -523,13 +506,12 @@ fn cut_loop(hub: &Hub, lp: &mut Lp, fix: &[(usize, bool)], l: &[i64], u: &[i64])
 
 /// Add the cuts not already in the LP as rows.
 fn add_rows(lp: &mut Lp, cuts: impl IntoIterator<Item = Cut>) {
-    let model = lp.model.as_mut().expect("model present");
     for cut in cuts {
         if lp.pool.contains(&cut) {
             continue;
         }
-        let row: Vec<_> = cut.terms().map(|(k, a)| (lp.cols[k], a as f64)).collect();
-        model.add_row(..=cut.rhs() as f64, row);
+        let row: Vec<_> = cut.terms().map(|(k, a)| (k, a as f64)).collect();
+        lp.h.add(f64::NEG_INFINITY, &row, cut.rhs() as f64);
         lp.pool.insert(cut.clone());
         lp.cuts.push(cut);
         lp.age.push(0);
@@ -550,7 +532,7 @@ fn purge(lp: &mut Lp) {
     if !drop.contains(&true) {
         return;
     }
-    delete_rows(lp.model.as_mut().expect("model present"), &drop);
+    lp.h.delete(&drop);
     let mut kept = Vec::new();
     for ((cut, a), d) in lp.cuts.drain(..).zip(lp.age.drain(..)).zip(drop) {
         if d {
@@ -562,31 +544,6 @@ fn purge(lp: &mut Lp) {
     (lp.cuts, lp.age) = kept.into_iter().unzip();
 }
 
-fn settled(lp: &highs::SolvedModel) -> bool {
-    matches!(lp.status(), HighsModelStatus::Optimal | HighsModelStatus::ModelEmpty)
-}
-
-/// Discard HiGHS's basis and factorization; the next solve starts from scratch.
-#[allow(unsafe_code)]
-fn clear_basis(model: &mut Model) {
-    // SAFETY: the pointer is the live Highs instance owned by `model`.
-    let status = unsafe { highs_sys::Highs_clearSolver(model.as_mut_ptr()) };
-    assert_eq!(status, highs_sys::STATUS_OK, "HiGHS clear solver");
-}
-
-/// Seconds HiGHS has spent in solves on this instance.
-#[allow(unsafe_code)]
-fn run_time(model: &mut Model) -> f64 {
-    // SAFETY: the pointer is the live Highs instance owned by `model`.
-    unsafe { highs_sys::Highs_getRunTime(model.as_mut_ptr()) }
-}
-
-/// Delete the LP rows where `drop` holds; HiGHS keeps the remaining rows in order.
-#[allow(unsafe_code)]
-fn delete_rows(model: &mut Model, drop: &[bool]) {
-    let mut mask: Vec<highs_sys::HighsInt> = drop.iter().map(|&d| d.into()).collect();
-    // SAFETY: the pointer is the live Highs instance owned by `model`, and `mask` holds
-    // one entry per row, as Highs_deleteRowsByMask reads (and overwrites) it.
-    let status = unsafe { highs_sys::Highs_deleteRowsByMask(model.as_mut_ptr(), mask.as_mut_ptr()) };
-    assert_eq!(status, highs_sys::STATUS_OK, "HiGHS row deletion");
+fn settled(status: Hi) -> bool {
+    matches!(status, highs::OPTIMAL | highs::EMPTY)
 }

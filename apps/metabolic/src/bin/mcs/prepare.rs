@@ -9,7 +9,7 @@
 // mismatch stops the run. data/ is not tracked: third-party redistribution terms are unresolved.
 
 use crate::inp::{self, SCHEMA};
-use crate::{Args, die, hex};
+use crate::{args, die, hex};
 use mcs::net::{self, Net, Pol};
 use serde_json::{Value, json};
 use std::path::Path;
@@ -102,13 +102,13 @@ fn rids<'a>(net: &'a Net, js: &[usize]) -> Vec<&'a str> {
 }
 
 pub fn modes(a: &[String]) {
-    let x = Args::new(a, 2, &[], &[]);
+    let x = args(a, 2, &[], &[]);
     let (_, _, sm) = efm(Path::new(&x.pos[0]), Path::new(&x.pos[1]));
     println!("{}", serde_json::to_string_pretty(&sm).unwrap());
 }
 
 pub fn prepare(a: &[String]) {
-    let x = Args::new(a, 1, &[], &["--skip-b"]);
+    let x = args(a, 1, &[], &["--skip-b"]);
     let dat = Path::new(&x.pos[0]);
     let (da, db) = (dat.join("a"), dat.join("b"));
     std::fs::create_dir_all(&da).unwrap_or_else(|e| die(&format!("{}: {e}", da.display())));

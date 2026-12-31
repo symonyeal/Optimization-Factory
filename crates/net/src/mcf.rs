@@ -25,7 +25,7 @@
 
 use crate::flow::INF;
 use base::graph::{Digraph, Dir, dijkstra};
-use highs::{Col, ColProblem, HighsModelStatus, Model, Row, Sense};
+use highs::H;
 
 /// Reduced-cost tolerance for entering columns and the phase-1 exit, above HiGHS's
 /// default primal and dual feasibility tolerances (1e-7), so a column the LP already
@@ -53,13 +53,13 @@ pub enum Outcome {
     Infeasible,
 }
 
-/// Rows carry their index, since HiGHS handles are opaque.
+/// The master LP and the indices of its rows.
 struct Master {
-    model: Option<Model>,
-    cap_row: Vec<Option<(Row, usize)>>,
-    dem_row: Vec<(Row, usize)>,
-    /// Columns: pool index and HiGHS handle.
-    paths: Vec<(usize, Col)>,
+    h: H,
+    cap_row: Vec<Option<usize>>,
+    dem_row: Vec<usize>,
+    /// Columns: pool index and LP column.
+    paths: Vec<(usize, usize)>,
 }
 
 /// A column: commodity and arcs of its path.
@@ -126,24 +126,20 @@ impl Problem {
 
     fn add(&self, m: &mut Master, pool: &[Column], j: usize, phase1: bool) {
         let (k, arcs) = &pool[j];
-        let mut rows: Vec<(Row, f64)> = arcs.iter().filter_map(|&a| m.cap_row[a].map(|r| (r.0, 1.0))).collect();
-        rows.push((m.dem_row[*k].0, 1.0));
+        let mut rows: Vec<(usize, f64)> = arcs.iter().filter_map(|&a| m.cap_row[a].map(|r| (r, 1.0))).collect();
+        rows.push((m.dem_row[*k], 1.0));
         let cost = if phase1 { 0.0 } else { self.cost(&pool[j]) };
-        let col = m.model.as_mut().expect("model").add_col(cost, 0.0.., rows);
+        let col = m.h.col(cost, 0.0, f64::INFINITY, &rows);
         m.paths.push((j, col));
     }
 
     fn solve_master(&self, m: &mut Master) -> (f64, Vec<f64>, Vec<f64>, Vec<f64>) {
-        let solved = m.model.take().expect("model").solve();
-        assert_eq!(solved.status(), HighsModelStatus::Optimal, "master LP");
-        let sol = solved.get_solution();
-        let dual = sol.dual_rows();
-        let y = m.cap_row.iter().map(|r| r.map_or(0.0, |r| dual[r.1].min(0.0))).collect();
-        let sigma = m.dem_row.iter().map(|r| dual[r.1]).collect();
-        let f = sol.columns().to_vec();
-        let obj = solved.objective_value();
-        m.model = Some(solved.into());
-        (obj, f, y, sigma)
+        assert_eq!(m.h.run(), highs::OPTIMAL, "master LP");
+        let sol = m.h.values();
+        let dual = &sol.y;
+        let y = m.cap_row.iter().map(|r| r.map_or(0.0, |r| dual[r].min(0.0))).collect();
+        let sigma = m.dem_row.iter().map(|&r| dual[r]).collect();
+        (m.h.objective(), sol.x, y, sigma)
     }
 
     /// LP optimum with `forbid[k][a]` arcs removed for commodity k, by column
@@ -151,26 +147,19 @@ impl Problem {
     /// pool. `None` if infeasible.
     fn relax(&self, forbid: &[Vec<bool>], pool: &mut Vec<Column>) -> Option<Relaxed> {
         let nk = self.k.len();
-        let mut lp = ColProblem::default();
-        let mut rows = 0..;
-        let cap_row = self
-            .u
-            .iter()
-            .map(|&u| (u != INF).then(|| (lp.add_row(..=u as f64), rows.next().expect("unbounded range"))))
-            .collect();
-        let dem_row = self
-            .k
-            .iter()
-            .map(|q| (lp.add_row(q.2 as f64..=q.2 as f64), rows.next().expect("unbounded range")))
-            .collect();
-        let mut model = Model::new(lp);
-        model.make_quiet();
-        model.set_sense(Sense::Minimise);
-        model.set_option("threads", 1);
-        let mut m = Master { model: Some(model), cap_row, dem_row, paths: vec![] };
+        let (mut lo, mut hi) = (vec![], vec![]);
+        let mut row = |l: f64, u: f64| {
+            lo.push(l);
+            hi.push(u);
+            lo.len() - 1
+        };
+        let cap_row = self.u.iter().map(|&u| (u != INF).then(|| row(f64::NEG_INFINITY, u as f64))).collect();
+        let dem_row = self.k.iter().map(|q| row(q.2 as f64, q.2 as f64)).collect();
+        let h = H::new();
+        assert!(h.rows(highs::MIN, 0.0, &[], &[], &[], &lo, &hi, &vec![vec![]; lo.len()], &[]), "master rows");
+        let mut m = Master { h, cap_row, dem_row, paths: vec![] };
         // Artificial columns 0..nk: cost 1 in phase 1.
-        let artificial: Vec<_> =
-            (0..nk).map(|k| m.model.as_mut().expect("model").add_col(1.0, 0.0.., [(m.dem_row[k].0, 1.0)])).collect();
+        let artificial: Vec<_> = (0..nk).map(|k| m.h.col(1.0, 0.0, f64::INFINITY, &[(m.dem_row[k], 1.0)])).collect();
         for j in 0..pool.len() {
             if !pool[j].1.iter().any(|&a| forbid[pool[j].0][a]) {
                 self.add(&mut m, pool, j, true);
@@ -179,12 +168,11 @@ impl Problem {
         let demand: f64 = self.k.iter().map(|q| q.2 as f64).sum();
         for phase1 in [true, false] {
             if !phase1 {
-                let model = m.model.as_mut().expect("model");
                 for &a in &artificial {
-                    model.change_column_bounds(a, 0.0..=0.0);
+                    m.h.bounds(a, 0.0, 0.0);
                 }
                 for &(j, col) in &m.paths {
-                    model.change_column_cost(col, self.cost(&pool[j]));
+                    m.h.cost(col, self.cost(&pool[j]));
                 }
             }
             loop {

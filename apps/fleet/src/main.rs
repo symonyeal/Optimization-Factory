@@ -1,5 +1,6 @@
 //! Command line: one case, one result bundle; the replay of a route file; the report.
 
+use base::args::Args;
 use efo::bundle::{self, Bundle, Case};
 use efo::{evrp, report, run};
 use std::path::{Path, PathBuf};
@@ -15,20 +16,18 @@ Run from apps/fleet. A case writes docs/results/<track>/<stem>.json unless --out
 --replace moves an existing bundle of that name to archive/ beside it, once the new run has finished.
 --cover starts M1 from the least-cost cover of the trips with its charging plan (Models §4).";
 
-fn value<T: std::str::FromStr>(flag: &str, v: Option<&String>) -> Result<T, String> {
-    v.ok_or(format!("{flag} needs a value"))?.parse().map_err(|_| format!("{flag}: not a valid value"))
-}
+const VALUED: [&str; 7] = ["--time", "--alpha", "--out", "--far", "--until", "--scenario", "--battery"];
 
-fn option(c: &mut Case, out: &mut Option<PathBuf>, flag: &str, v: Option<&String>) -> Result<(), String> {
+fn option(c: &mut Case, out: &mut Option<PathBuf>, a: &Args, flag: &str) -> Result<(), String> {
     let track = c.track.as_str();
     match (flag, track) {
-        ("--time", _) => c.time = value(flag, v)?,
-        ("--alpha", _) => c.alpha = Some(value(flag, v)?),
-        ("--out", _) => *out = Some(PathBuf::from(value::<String>(flag, v)?)),
-        ("--far", "evrp") => c.far = Some(value(flag, v)?),
-        ("--until", "transit") => c.until = Some(value(flag, v)?),
-        ("--scenario", "transit") => c.scenario = Some(value(flag, v)?),
-        ("--battery", "transit") => c.battery = Some(value(flag, v)?),
+        ("--time", _) => c.time = a.num(flag, c.time)?,
+        ("--alpha", _) => c.alpha = a.opt(flag)?,
+        ("--out", _) => *out = a.get(flag).map(PathBuf::from),
+        ("--far", "evrp") => c.far = a.opt(flag)?,
+        ("--until", "transit") => c.until = a.opt(flag)?,
+        ("--scenario", "transit") => c.scenario = a.opt(flag)?,
+        ("--battery", "transit") => c.battery = a.opt(flag)?,
         _ => return Err(format!("{flag} does not apply to track {track}\n\n{USAGE}")),
     }
     Ok(())
@@ -51,12 +50,14 @@ fn case(args: &[String]) -> Result<(Case, Option<PathBuf>, bool), String> {
         cover: false,
     };
     let mut out = None;
-    let replace = rest.iter().any(|a| a == "--replace");
-    c.cover = rest.iter().any(|a| a == "--cover");
-    let mut it = rest.iter().filter(|a| *a != "--replace" && *a != "--cover");
-    while let Some(flag) = it.next() {
-        let v = it.next();
-        option(&mut c, &mut out, flag, v)?;
+    let a = Args::parse(rest, &VALUED, &[], &["--replace", "--cover"])?;
+    if let Some(p) = a.pos.first() {
+        return Err(format!("unexpected argument {p}\n\n{USAGE}"));
+    }
+    let replace = a.has("--replace");
+    c.cover = a.has("--cover");
+    for flag in VALUED.into_iter().filter(|f| a.has(f)) {
+        option(&mut c, &mut out, &a, flag)?;
     }
     if !(c.time > 0.0 && c.time.is_finite()) {
         return Err("--time must be positive".into());

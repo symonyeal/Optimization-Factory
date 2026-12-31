@@ -10,6 +10,7 @@ fixtures name the property tested and carry no empirical interpretation.
 | --- | --- |
 | Replace the Python package, its runners and the optional Rust holding library with one crate, `pf`, and its command `pf bench, oos, boot, fetch`. | One implementation to maintain. Every retained route matched the Python results before removal (VALIDATION.md). |
 | HiGHS 1.15.0 through the `highs` crate, built from source; SCIP 10.0.2 through `russcip`, from the prebuilt library that `scip-sys` downloads. | The same solvers as before, without a Python runtime. HiGHS is compiled with `/O2` (`.cargo/config.toml`), otherwise MSVC builds it unoptimised. |
+| Reach HiGHS through the workspace binding `crates/highs` (2026-12-31), not the `highs` crate. | One binding layer for the factory; status names are the ones published results record. |
 | Read HiGHS's node count through `Highs_getInt64InfoValue`. | The counter is 64-bit; the `highs` crate reads it as a 32-bit value and fails. |
 | Write SCIP's cubic and square terms as products ($y\cdot y\cdot y$, $w_i\cdot w_i$), as PySCIPOpt did. | With `pow(y, 3)` SCIP needed 1,228 nodes for the 35-node lattice case, and its 60 s bound on indtrack1 at $K = 3$ was eleven times weaker. |
 | Drop the extended cutting-plane route and the F5 lattice; keep their values as pinned tests. | Both were independent checks run once. Their values now gate SCIP in `tests/models.rs`, with the revision that produced them. |

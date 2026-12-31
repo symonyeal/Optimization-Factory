@@ -31,8 +31,8 @@ use std::time::Instant;
 
 use rayon::prelude::*;
 
-use crate::highs::H;
 use crate::{INF, Lazy, Line, Model, Options, Point, Run, Sol, Status};
+use ::highs::H;
 
 /// κ θ_k + Σ a_j y_j >= b.
 #[derive(Clone, Debug)]
@@ -124,7 +124,7 @@ impl Block {
             }
             match self.h.within(time) {
                 OPTIMAL => {
-                    let (x, pi) = self.h.solution(self.d.len(), self.lo.len());
+                    let ::highs::Values { x, y: pi, .. } = self.h.solution();
                     let q = self.d.iter().zip(&x).map(|(d, x)| d * x).sum();
                     if let Some(c) = self.cut(&pi, 1.0) {
                         return Some(Val { q, x, cut: Some(c) });
@@ -497,7 +497,7 @@ fn search(m: &Model, o: &Options<'_>, link: &[usize]) -> Run {
             INFEASIBLE => return out(Status::Infeasible, "", f64::NAN, None, None),
             _ => return out(Status::Limit, "unbounded", f64::NAN, None, None),
         }
-        let (v, _) = lp.solution(ny + nk, base + cuts.len());
+        let v = lp.solution().x;
         let (now, ub) = (master.obj(&v), inner.as_ref().map_or(INF, |t| t.0));
         slow = if now - lb > 1e-5 * now.abs().max(1.0) { 0 } else { slow + 1 };
         lb = now;
@@ -538,7 +538,7 @@ fn search(m: &Model, o: &Options<'_>, link: &[usize]) -> Run {
     }
 
     // The tree keeps the cuts near the relaxation's optimum; the rest come back if needed.
-    let (v, _) = lp.solution(ny + nk, base + cuts.len());
+    let v = lp.solution().x;
     for (k, c) in &cuts {
         if c.short(&v[..ny], v[ny + k]) > -1e-3 * c.b.abs().max(1.0) {
             let (lo, t, hi) = line(c, ny + k, &s.top);

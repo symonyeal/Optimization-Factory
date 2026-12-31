@@ -89,15 +89,16 @@ fn milp(_: &Digraph, _: &[i64], _: usize, _: usize, _: &[bool]) -> Option<Path> 
 
 #[cfg(feature = "lp")]
 fn milp(g: &Digraph, w: &[i64], s: usize, t: usize, keep: &[bool]) -> Option<Path> {
-    use highs::{HighsModelStatus, RowProblem, Sense};
     let arcs: Vec<usize> = (0..g.m()).filter(|&a| keep[a]).collect();
     let total: u128 = arcs.iter().map(|&a| u128::from(w[a].unsigned_abs())).sum();
     assert!(total < 1 << 53, "weights too large for an exact f64 MILP");
     let mut cuts: Vec<Vec<usize>> = vec![];
     for rounds in 0.. {
-        let mut lp = RowProblem::default();
-        let x: Vec<_> = arcs.iter().map(|&a| lp.add_integer_column(w[a] as f64, 0..=1)).collect();
-        let col = |a: usize| x[arcs.binary_search(&a).expect("kept arc")];
+        let mut lp = highs::Lp::default();
+        for &a in &arcs {
+            lp.col(w[a] as f64, 0.0, 1.0, true);
+        }
+        let col = |a: usize| arcs.binary_search(&a).expect("kept arc");
         for v in 0..g.n {
             let out = g.arcs(v, Dir::Forward).iter().filter(|&&a| keep[a]).map(|&a| (col(a), 1.0));
             let inn = g.arcs(v, Dir::Backward).iter().filter(|&&a| keep[a]).map(|&a| (col(a), -1.0));
@@ -108,9 +109,9 @@ fn milp(g: &Digraph, w: &[i64], s: usize, t: usize, keep: &[bool]) -> Option<Pat
             } else {
                 0.0
             };
-            lp.add_row(net..=net, out.clone().chain(inn.clone()).collect::<Vec<_>>());
-            lp.add_row(..=1.0, inn.map(|(c, _)| (c, 1.0)).collect::<Vec<_>>());
-            lp.add_row(..=1.0, out.map(|(c, _)| (c, 1.0)).collect::<Vec<_>>());
+            lp.row(net, out.clone().chain(inn.clone()).collect(), net);
+            lp.row(f64::NEG_INFINITY, inn.map(|(c, _)| (c, 1.0)).collect(), 1.0);
+            lp.row(f64::NEG_INFINITY, out.map(|(c, _)| (c, 1.0)).collect(), 1.0);
         }
         for cyc in &cuts {
             let inside: Vec<_> = arcs
@@ -118,20 +119,16 @@ fn milp(g: &Digraph, w: &[i64], s: usize, t: usize, keep: &[bool]) -> Option<Pat
                 .filter(|&&a| cyc.contains(&g.tail[a]) && cyc.contains(&g.head[a]))
                 .map(|&a| (col(a), 1.0))
                 .collect();
-            lp.add_row(..=(cyc.len() - 1) as f64, inside);
+            lp.row(f64::NEG_INFINITY, inside, (cyc.len() - 1) as f64);
         }
-        let mut model = lp.optimise(Sense::Maximise);
-        model.make_quiet();
-        model.set_option("threads", 1);
+        let h = lp.highs(highs::MAX).expect("HiGHS takes the path MILP");
         // Integer weights: an absolute gap below 1 proves optimality.
-        model.set_option("mip_rel_gap", 0.0);
-        model.set_option("mip_abs_gap", 0.5);
-        let solved = model.solve();
-        if solved.status() != HighsModelStatus::Optimal {
+        h.real("mip_rel_gap", 0.0);
+        h.real("mip_abs_gap", 0.5);
+        if h.run() != highs::OPTIMAL {
             return None;
         }
-        let chosen: Vec<usize> =
-            arcs.iter().zip(solved.get_solution().columns()).filter(|(_, v)| **v > 0.5).map(|(&a, _)| a).collect();
+        let chosen: Vec<usize> = arcs.iter().zip(h.values().x).filter(|(_, v)| *v > 0.5).map(|(&a, _)| a).collect();
         // Follow the s–t path; every other chosen arc lies on a cycle.
         let mut next = vec![NONE; g.n];
         for &a in &chosen {

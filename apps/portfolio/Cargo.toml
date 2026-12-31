@@ -8,6 +8,7 @@ license.workspace = true
 publish.workspace = true
 
 [dependencies]
+base.workspace = true
 lp.workspace = true
 highs.workspace = true
 russcip.workspace = true
@@ -23,9 +24,6 @@ publication = { path = "../../crates/publication" }
 [build-dependencies]
 publication = { path = "../../crates/publication" }
 sha2 = "0.10"
-
-[dev-dependencies]
-base.workspace = true
 
 [lints.clippy]
 many_single_char_names = "allow"

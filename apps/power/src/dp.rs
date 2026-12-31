@@ -196,17 +196,6 @@ mod tests {
     use crate::error::Error;
     use crate::unit::{oracle, rows};
 
-    /// xorshift64, for reproducible units.
-    fn rng(seed: u64) -> impl FnMut() -> f64 {
-        let mut s = seed;
-        move || {
-            s ^= s << 13;
-            s ^= s >> 7;
-            s ^= s << 17;
-            (s >> 11) as f64 / (1u64 << 53) as f64
-        }
-    }
-
     /// A random valid unit over t periods, with prices around its cost and caps some of the time.
     fn draw(r: &mut impl FnMut() -> f64, t: usize) -> (Unit, Vec<f64>, Option<Vec<f64>>) {
         let hi = 10. + (90. * r()).round();
@@ -274,7 +263,7 @@ mod tests {
     /// periods, then 100 of 9 to 48.
     #[test]
     fn milp_agrees() {
-        let mut r = rng(0x9e37_79b9_7f4a_7c15);
+        let mut r = base::rng::uniform(0x9e37_79b9_7f4a_7c15);
         let (mut agree, mut none) = (0, 0);
         for n in 0..1600 {
             let t = if n < 1500 { 1 + (8. * r()) as usize } else { 9 + (40. * r()) as usize };

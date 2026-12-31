@@ -4,7 +4,7 @@
 //! integer[j]. Solution.dual holds the equality duals. Only an optimal outcome produces
 //! a solution; infeasible, unbounded, limited and solver-fault outcomes are typed errors.
 use crate::error::Error;
-use highs::{HighsModelStatus, RowProblem, Sense};
+use highs::H;
 use serde::Serialize;
 
 /// Tolerance for feasibility and sign tests on model quantities.
@@ -100,86 +100,73 @@ impl Problem {
         Ok(())
     }
 
-    fn row_problem(&self) -> RowProblem {
-        let mut p = RowProblem::new();
-        let cols: Vec<_> = (0..self.c.len())
-            .map(|j| p.add_column_with_integrality(self.c[j], self.lb[j]..=self.ub[j], self.integer[j]))
-            .collect();
-        // Combine repeated indices: row assembly may add several line terms to one angle.
-        for (rows, rhs, equality) in [(&self.a, &self.b, false), (&self.ae, &self.be, true)] {
-            for (a, b) in rows.iter().zip(rhs) {
+    /// The rows as HiGHS takes them, repeated indices combined (row assembly may add several
+    /// line terms to one angle) and zeros dropped; inequalities first, then equalities.
+    fn rows(&self) -> (Vec<Row>, Vec<f64>, Vec<f64>) {
+        let (mut rows, mut lo, mut hi) = (Vec::new(), Vec::new(), Vec::new());
+        for (a, rhs, equality) in [(&self.a, &self.b, false), (&self.ae, &self.be, true)] {
+            for (a, &b) in a.iter().zip(rhs) {
                 let mut terms = std::collections::BTreeMap::<usize, f64>::new();
                 for &(j, v) in a {
                     *terms.entry(j).or_default() += v;
                 }
-                let terms: Vec<_> = terms.into_iter().filter(|(_, v)| *v != 0.0).map(|(j, v)| (cols[j], v)).collect();
-                if equality {
-                    p.add_row(*b..=*b, terms);
-                } else {
-                    p.add_row(..=*b, terms);
-                }
+                rows.push(terms.into_iter().filter(|(_, v)| *v != 0.0).collect());
+                lo.push(if equality { b } else { f64::NEG_INFINITY });
+                hi.push(b);
             }
         }
-        p
+        (rows, lo, hi)
     }
 
     pub(crate) fn solve_with(&self, bound: bool, no_presolve: bool, ipm: bool) -> Result<Solution, Error> {
         self.validate()?;
-        let p = self.row_problem();
-        let mut model = p.try_optimise(Sense::Minimise).map_err(|e| Error::Solver(format!("model: {e:?}")))?;
-        model.set_option("output_flag", false);
-        model.set_option("threads", 1_i32);
-        model.set_option("mip_rel_gap", 0.0);
+        let (rows, lo, hi) = self.rows();
+        let h = H::new();
+        if !h.rows(highs::MIN, 0.0, &self.c, &self.lb, &self.ub, &lo, &hi, &rows, &self.integer) {
+            return Err(Error::Solver("model rejected".into()));
+        }
+        h.real("mip_rel_gap", 0.0);
         if bound || no_presolve {
-            model.set_option("presolve", "off");
+            h.text("presolve", "off");
         }
         if bound {
             for key in ["primal_feasibility_tolerance", "dual_feasibility_tolerance", "mip_feasibility_tolerance"] {
-                model.set_option(key, 1e-9);
+                h.real(key, 1e-9);
             }
         }
         if ipm {
-            model.set_option("solver", "ipm");
-            model.set_option("run_crossover", "off");
+            h.text("solver", "ipm");
+            h.text("run_crossover", "off");
         }
-        let solved = model.try_solve().map_err(|e| Error::Solver(format!("solve: {e:?}")))?;
-        let status = solved.status();
+        let status = h.run();
         // Presolve can report infeasibility of a feasible program; confirm without it.
-        if status == HighsModelStatus::Infeasible && !bound && !no_presolve {
+        if status == highs::INFEASIBLE && !bound && !no_presolve {
             return self.solve_with(false, true, ipm);
         }
-        if status != HighsModelStatus::Optimal {
+        if status != highs::OPTIMAL {
             return Err(match status {
-                HighsModelStatus::Infeasible => Error::Infeasible,
-                HighsModelStatus::Unbounded => Error::Unbounded,
-                HighsModelStatus::UnboundedOrInfeasible => Error::UnboundedOrInfeasible,
-                HighsModelStatus::ReachedTimeLimit
-                | HighsModelStatus::ReachedIterationLimit
-                | HighsModelStatus::ReachedSolutionLimit
-                | HighsModelStatus::ReachedInterrupt
-                | HighsModelStatus::ReachedMemoryLimit
-                | HighsModelStatus::ObjectiveBound
-                | HighsModelStatus::ObjectiveTarget => Error::Limited,
-                _ => Error::Solver(format!("{status:?}")),
+                highs::INFEASIBLE => Error::Infeasible,
+                highs::UNBOUNDED => Error::Unbounded,
+                highs::UNBOUNDED_OR_INFEASIBLE => Error::UnboundedOrInfeasible,
+                highs::TIME
+                | highs::ITERATIONS
+                | highs::SOLUTIONS
+                | highs::INTERRUPT
+                | highs::MEMORY
+                | highs::BOUND
+                | highs::TARGET => Error::Limited,
+                _ => Error::Solver(highs::status(status).unwrap_or("invalid status").to_string()),
             });
         }
         let integer = self.integer.iter().any(|x| *x);
-        let z = solved.objective_value();
-        let gap = if integer { solved.mip_gap() } else { 0.0 };
-        let lb = if integer {
-            solved.double_info_value(c"mip_dual_bound").map_err(|e| Error::Solver(format!("bound: {e:?}")))?
-        } else {
-            z
-        };
-        let s = solved.get_solution();
-        Ok(Solution {
-            z,
-            x: s.columns().to_vec(),
-            dual: s.dual_rows()[self.a.len()..].to_vec(),
-            gap,
-            lb,
-            status: Status::Optimal,
-        })
+        let z = h.objective();
+        let gap = if integer { h.info("mip_gap") } else { 0.0 };
+        let lb = if integer { h.info("mip_dual_bound") } else { z };
+        if lb.is_nan() {
+            return Err(Error::Solver("HiGHS MIP dual bound unavailable".into()));
+        }
+        let s = h.values();
+        Ok(Solution { z, x: s.x, dual: s.y[self.a.len()..].to_vec(), gap, lb, status: Status::Optimal })
     }
 }
 

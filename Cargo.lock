@@ -550,7 +550,6 @@ dependencies = [
  "base",
  "faer",
  "highs",
- "highs-sys",
  "rayon",
 ]
 
@@ -587,7 +586,6 @@ version = "0.4.0"
 dependencies = [
  "base",
  "highs",
- "highs-sys",
  "serde",
  "serde_json",
 ]
@@ -1094,12 +1092,9 @@ checksum = "e17592d60ebacc7d5e169f4663c5f84f9161cc90328abcfe8456f41e4dfcb284"
 
 [[package]]
 name = "highs"
-version = "2.4.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7dfc791427e78fdc1a0a37983f79c20f86a0b7b7dfdb5d6a57a6f72d77cd9074"
+version = "0.2.0"
 dependencies = [
  "highs-sys",
- "log",
 ]
 
 [[package]]
@@ -1141,6 +1136,9 @@ dependencies = [
 [[package]]
 name = "hyper"
 version = "0.2.0"
+dependencies = [
+ "base",
+]
 
 [[package]]
 name = "iana-time-zone"
@@ -1410,6 +1408,7 @@ version = "0.2.0"
 dependencies = [
  "base",
  "faer",
+ "highs",
  "highs-sys",
  "rayon",
  "russcip",
@@ -1439,6 +1438,7 @@ dependencies = [
 name = "mcs"
 version = "0.2.0"
 dependencies = [
+ "base",
  "serde_json",
  "sha2",
  "transversal",
@@ -1585,7 +1585,6 @@ version = "0.2.0"
 dependencies = [
  "base",
  "highs",
- "highs-sys",
 ]
 
 [[package]]
@@ -2025,6 +2024,7 @@ dependencies = [
 name = "route"
 version = "0.1.0"
 dependencies = [
+ "base",
  "fast_paths",
  "serde_json",
 ]
@@ -2594,6 +2594,9 @@ dependencies = [
 [[package]]
 name = "transversal"
 version = "0.2.0"
+dependencies = [
+ "base",
+]
 
 [[package]]
 name = "twox-hash"

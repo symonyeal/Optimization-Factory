@@ -2,6 +2,7 @@
 //! The shell: parse arguments, read documents and data, call the library, write JSON.
 //! Exit status 2 is an argument or input error, 1 a failed verification or build check.
 
+use base::args::Args;
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode};
 
@@ -44,34 +45,8 @@ commands:
 /// Results the public site presents.
 const CAMPAIGN: &str = "results/suite-seed1-v0.3.json";
 
-struct Args {
-    cmd: String,
-    pos: Vec<String>,
-    opt: Vec<(String, String)>,
-    flags: Vec<String>,
-}
-
-impl Args {
-    fn get(&self, k: &str) -> Option<&str> {
-        self.opt.iter().rev().find(|(n, _)| n == k).map(|(_, v)| v.as_str())
-    }
-
-    fn all(&self, k: &str) -> Vec<&str> {
-        self.opt.iter().filter(|(n, _)| n == k).map(|(_, v)| v.as_str()).collect()
-    }
-
-    fn out(&self) -> Option<PathBuf> {
-        self.get("-o").map(PathBuf::from)
-    }
-
-    fn num<T: std::str::FromStr>(&self, k: &str, default: T) -> Result<T, String> {
-        self.get(k).map_or(Ok(default), |v| v.parse().map_err(|_| format!("argument {k}: invalid value {v:?}")))
-    }
-}
-
-const VALUED: [&str; 14] = [
+const VALUED: [&str; 16] = [
     "-o",
-    "--output",
     "--basket",
     "--class",
     "--min-suppliers",
@@ -84,36 +59,31 @@ const VALUED: [&str; 14] = [
     "--seed",
     "--seeds",
     "--results",
+    "--data-dir",
+    "--snapshot",
+    "--root",
 ];
 
-fn parse(argv: Vec<String>) -> Result<Option<Args>, String> {
-    let mut it = argv.into_iter();
-    let mut a = Args { cmd: String::new(), pos: Vec::new(), opt: Vec::new(), flags: Vec::new() };
-    while let Some(x) = it.next() {
-        let name = if x == "--output" { "-o".to_string() } else { x.clone() };
-        if x == "--version" {
+/// The command and its arguments (`--output` is `-o`); None after `--version` or `--help`.
+fn parse(argv: Vec<String>) -> Result<Option<(String, Args)>, String> {
+    match argv.iter().find(|x| ["--version", "-h", "--help"].contains(&x.as_str())).map(String::as_str) {
+        Some("--version") => {
             println!("srl {VERSION}");
             return Ok(None);
-        } else if x == "-h" || x == "--help" {
+        }
+        Some(_) => {
             println!("{USAGE}");
             return Ok(None);
-        } else if x == "--data-dir" || x == "--snapshot" || x == "--root" || VALUED.contains(&x.as_str()) {
-            let v = it.next().ok_or(format!("argument {x}: expected one argument"))?;
-            a.opt.push((name, v));
-        } else if x == "--no-variants" {
-            a.flags.push(x);
-        } else if x.starts_with("--") {
-            return Err(format!("unrecognized arguments: {x}"));
-        } else if a.cmd.is_empty() {
-            a.cmd = x;
-        } else {
-            a.pos.push(x);
         }
+        None => {}
     }
-    if a.cmd.is_empty() {
+    let argv: Vec<String> = argv.into_iter().map(|x| if x == "--output" { "-o".into() } else { x }).collect();
+    let mut a = Args::parse(&argv, &VALUED, &[], &["--no-variants"])?;
+    if a.pos.is_empty() {
         return Err("the following arguments are required: COMMAND".into());
     }
-    Ok(Some(a))
+    let cmd = a.pos.remove(0);
+    Ok(Some((cmd, a)))
 }
 
 enum Fail {
@@ -138,9 +108,9 @@ fn main() -> ExitCode {
     let argv: Vec<String> = std::env::args().skip(1).collect();
     let res = parse(argv).map_err(Fail::Usage).and_then(|a| match a {
         None => Ok(()),
-        Some(a) => {
+        Some((cmd, a)) => {
             let dataset = data::Dataset::select(a.get("--data-dir").map(PathBuf::from), a.get("--snapshot"))?;
-            command(&a, &dataset)
+            command(&cmd, &a, &dataset)
         }
     });
     match res {
@@ -178,10 +148,10 @@ fn width(I: &Instance) -> Result<(), Fail> {
     }
 }
 
-fn command(a: &Args, dataset: &data::Dataset) -> Result<(), Fail> {
-    let out = a.out();
+fn command(cmd: &str, a: &Args, dataset: &data::Dataset) -> Result<(), Fail> {
+    let out = a.get("-o").map(PathBuf::from);
     let out = out.as_deref();
-    match a.cmd.as_str() {
+    match cmd {
         "acquire" => println!("{}", json::dumps(&acquire(dataset)?, Style::Indent(1))),
         "audit" => return audit_command(out, dataset),
         "change" => return change_command(a, out, dataset),
@@ -397,14 +367,9 @@ fn bench_command(a: &Args, out: Option<&Path>, dataset: &data::Dataset) -> Resul
     let _writer = contracts::claim(path)?;
     let L = bench::Limits { timeout_s: a.num("--timeout", LIMITS.timeout_s)?, ..LIMITS };
     let (_, s) = snapshot(dataset)?;
-    let res = bench::suite(
-        seed,
-        &L,
-        &s,
-        provenance(&L, seed, dataset)?,
-        !a.flags.iter().any(|f| f == "--no-variants"),
-        &mut |line| println!("{line}"),
-    );
+    let res = bench::suite(seed, &L, &s, provenance(&L, seed, dataset)?, !a.has("--no-variants"), &mut |line| {
+        println!("{line}")
+    });
     if let Some(dir) = path.parent().filter(|d| !d.as_os_str().is_empty()) {
         std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
     }

@@ -10,13 +10,12 @@ publish.workspace = true
 [features]
 default = ["lp"]
 # Multicommodity flow and the cyclic longest path solve LPs with HiGHS.
-lp = ["dep:highs", "dep:highs-sys"]
+lp = ["dep:highs"]
 
 [dependencies]
 base.workspace = true
 highs = { workspace = true, optional = true }
 # Named only so that the workspace's `discover` feature links the prebuilt HiGHS under `-p net` as well.
-highs-sys = { workspace = true, optional = true }
 
 [lints]
 workspace = true

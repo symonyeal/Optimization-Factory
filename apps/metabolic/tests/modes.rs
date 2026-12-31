@@ -57,13 +57,8 @@ fn brute(a: &[Vec<i128>], q: usize) -> Vec<Vec<usize>> {
 // Rays match brute force.
 #[test]
 fn exhaustive_rays() {
-    let mut g: u64 = 0x2545f4914f6cdd1d;
-    let mut next = |b: u64| {
-        g ^= g << 13;
-        g ^= g >> 7;
-        g ^= g << 17;
-        g % b
-    };
+    let mut g = base::rng::Rng::new(0x2545f4914f6cdd1d);
+    let mut next = |b: u64| g.below(b);
     let mut cases: Vec<(Vec<Vec<i128>>, usize)> =
         vec![(vec![vec![1, -1, 0], vec![0, 1, -1]], 3), (vec![], 2), (vec![vec![1, 1]], 2)];
     for _ in 0..400 {

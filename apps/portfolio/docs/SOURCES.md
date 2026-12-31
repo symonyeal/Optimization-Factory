@@ -58,7 +58,7 @@ or not opened. Records were corrected against Crossref. Formulations cite opened
 | Hojny, C. et al. (2025), "The SCIP Optimization Suite 10.0", arXiv:2511.18580 | opened | SCIP 10.0.2, the build bundled by `scip-sys` 0.1.28 |
 | [russcip](https://github.com/scipopt/russcip) 0.11.0, Rust interface to SCIP (Apache-2.0) | opened: source of the release used | `src/scip.rs`, `mv::f1`, `sk::f5` |
 | Huangfu, Q. and Hall, J. A. J. (2018), "Parallelizing the dual revised simplex method", *Mathematical Programming Computation* 10(1), 119â€“142, doi:10.1007/s12532-017-0130-5 | abstract only | HiGHS 1.15.0 |
-| [highs](https://github.com/rust-or/highs) 2.4.0 and `highs-sys` 1.15.0, Rust interface to HiGHS (MIT) | opened: source of the release used | `src/lp.rs` |
+| `highs-sys` 1.16.1, Rust bindings to the HiGHS C API (MIT), through the workspace's `crates/highs` | opened: source of the release used | `src/lp.rs` |
 
 ## Prior work and existing software
 

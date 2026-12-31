@@ -4,30 +4,21 @@
 
 use std::process::Command;
 
+use base::rng::Rng;
 use lp::{Backend, Model};
 use mip::{St, Verdict};
 
-/// xorshift64, for reproducible data.
-fn rng(seed: u64) -> impl FnMut(u64) -> u64 {
-    let mut s = seed;
-    move |n| {
-        s ^= s << 13;
-        s ^= s >> 7;
-        s ^= s << 17;
-        s % n
-    }
-}
-
 /// Transportation: 6 sources of supply 15..24, 8 sinks of demand 3..10 (at most 80 of at least 90), costs 1..20.
 fn transport() -> Model {
-    let mut r = rng(7);
+    let mut r = Rng::new(7);
     let mut m = Model::new(false);
-    let x: Vec<Vec<usize>> = (0..6).map(|_| (0..8).map(|_| m.int(0.0, 30.0, (1 + r(20)) as f64)).collect()).collect();
+    let x: Vec<Vec<usize>> =
+        (0..6).map(|_| (0..8).map(|_| m.int(0.0, 30.0, (1 + r.below(20)) as f64)).collect()).collect();
     for row in &x {
-        m.le(row.iter().map(|&v| (v, 1.0)), (15 + r(10)) as f64);
+        m.le(row.iter().map(|&v| (v, 1.0)), (15 + r.below(10)) as f64);
     }
     for j in 0..8 {
-        m.ge((0..6).map(|i| (x[i][j], 1.0)), (3 + r(8)) as f64);
+        m.ge((0..6).map(|i| (x[i][j], 1.0)), (3 + r.below(8)) as f64);
     }
     m
 }
@@ -35,11 +26,11 @@ fn transport() -> Model {
 /// Shifts: cover demand d_t in 12 periods by 4-period shifts starting at s, x_s integer; costs vary by start. The rows
 /// cover consecutive columns: an interval matrix.
 fn shifts() -> Model {
-    let mut r = rng(11);
+    let mut r = Rng::new(11);
     let mut m = Model::new(false);
-    let x: Vec<usize> = (0..12).map(|_| m.int(0.0, 20.0, (5 + r(4)) as f64)).collect();
+    let x: Vec<usize> = (0..12).map(|_| m.int(0.0, 20.0, (5 + r.below(4)) as f64)).collect();
     for t in 0..12usize {
-        m.ge((t.saturating_sub(3)..=t).map(|s| (x[s], 1.0)), (1 + r(6)) as f64);
+        m.ge((t.saturating_sub(3)..=t).map(|s| (x[s], 1.0)), (1 + r.below(6)) as f64);
     }
     m
 }
@@ -48,8 +39,8 @@ fn shifts() -> Model {
 fn sacks() -> Model {
     let mut m = Model::new(true);
     for b in 0..5 {
-        let mut r = rng(if b < 3 { 3 } else { 3 + b as u64 });
-        let x: Vec<(usize, f64)> = (0..6).map(|_| (m.bin((2 + r(9)) as f64), (2 + r(7)) as f64)).collect();
+        let mut r = Rng::new(if b < 3 { 3 } else { 3 + b as u64 });
+        let x: Vec<(usize, f64)> = (0..6).map(|_| (m.bin((2 + r.below(9)) as f64), (2 + r.below(7)) as f64)).collect();
         m.le(x.iter().map(|&(j, w)| (j, w)), 15.0);
     }
     m

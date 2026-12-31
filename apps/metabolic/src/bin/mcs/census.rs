@@ -10,7 +10,7 @@
 
 use crate::enumerate::{deadline, size, status};
 use crate::output::Pending;
-use crate::{Args, die, inp};
+use crate::{args, die, inp};
 use mcs::hg;
 use mcs::srch::{self, Cfg, Ord};
 use serde_json::{Value, json};
@@ -36,7 +36,7 @@ fn sep(x: u64) -> String {
 }
 
 pub fn census(a: &[String]) {
-    let x = Args::new(a, 3, &[], &[]);
+    let x = args(a, 3, &[], &[]);
     let out = Path::new(&x.pos[0]);
     let secs: f64 = x.pos[1].parse().unwrap_or_else(|_| die("census: SECS must be a number"));
     deadline(Instant::now(), secs);

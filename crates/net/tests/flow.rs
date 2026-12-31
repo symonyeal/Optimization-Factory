@@ -75,15 +75,14 @@ fn simplex_successive() {
 #[cfg(feature = "lp")]
 #[test]
 fn simplex_highs() {
-    use highs::{HighsModelStatus, RowProblem, Sense};
     let mut r = Rng::new(5);
     for _ in 0..300 {
         let p = random(&mut r, 8, 20);
-        let mut lp = RowProblem::default();
+        let mut lp = highs::Lp::default();
         let cols: Vec<_> = (0..p.g.m())
             .map(|a| {
                 let hi = if p.u[a] == INF { f64::INFINITY } else { p.u[a] as f64 };
-                lp.add_column(p.c[a] as f64, p.l[a] as f64..=hi)
+                lp.col(p.c[a] as f64, p.l[a] as f64, hi, false)
             })
             .collect();
         for v in 0..p.g.n {
@@ -94,18 +93,14 @@ fn simplex_highs() {
                     _ => None,
                 })
                 .collect();
-            lp.add_row(p.b[v] as f64..=p.b[v] as f64, row);
+            lp.row(p.b[v] as f64, row, p.b[v] as f64);
         }
-        let mut model = lp.optimise(Sense::Minimise);
-        model.make_quiet();
-        let solved = model.solve();
-        match (p.simplex(), solved.status()) {
-            (Outcome::Optimal { cost, .. }, HighsModelStatus::Optimal) => {
-                assert!((cost as f64 - solved.objective_value()).abs() < 1e-6)
-            }
-            (Outcome::Infeasible, HighsModelStatus::Infeasible) => {}
-            (Outcome::Unbounded, HighsModelStatus::Unbounded | HighsModelStatus::UnboundedOrInfeasible) => {}
-            (o, s) => panic!("simplex {o:?}, HiGHS {s:?}"),
+        let h = lp.highs(highs::MIN).expect("HiGHS takes the flow LP");
+        match (p.simplex(), h.run()) {
+            (Outcome::Optimal { cost, .. }, highs::OPTIMAL) => assert!((cost as f64 - h.objective()).abs() < 1e-6),
+            (Outcome::Infeasible, highs::INFEASIBLE) => {}
+            (Outcome::Unbounded, highs::UNBOUNDED | highs::UNBOUNDED_OR_INFEASIBLE) => {}
+            (o, s) => panic!("simplex {o:?}, HiGHS {:?}", highs::status(s)),
         }
     }
 }

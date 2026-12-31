@@ -9,7 +9,7 @@
 
 use crate::inp::{self, Raw};
 use crate::output::Pending;
-use crate::{Args, die, hex};
+use crate::{args, die, hex};
 use mcs::chk;
 use mcs::hg::{self, H};
 use mcs::srch::{self, Cfg, Ord, St};
@@ -63,16 +63,12 @@ pub fn size(cls: &[Vec<usize>], rep: &[usize]) -> Option<u128> {
 
 pub fn enumerate(a: &[String]) {
     let t0 = Instant::now();
-    let x = Args::new(
-        a,
-        1,
-        &["--ord", "--k", "--time", "--out", "--summary"],
-        &["--twins", "--count", "--census", "--check"],
-    );
+    let x =
+        args(a, 1, &["--ord", "--k", "--time", "--out", "--summary"], &["--twins", "--count", "--census", "--check"]);
     let p = &x.pos[0];
     let ord = ord(x.get("--ord"));
-    let k: Option<usize> = x.num("--k");
-    let secs: Option<f64> = x.num("--time");
+    let k: Option<usize> = x.opt("--k").unwrap_or_else(|e| die(&e));
+    let secs: Option<f64> = x.opt("--time").unwrap_or_else(|e| die(&e));
     let (tws, cnt, cen, chk_on) = (x.has("--twins"), x.has("--count"), x.has("--census"), x.has("--check"));
     if cnt && x.get("--out").is_some() {
         die("--count and --out are exclusive");
@@ -181,7 +177,7 @@ pub fn enumerate(a: &[String]) {
 }
 
 pub fn check(a: &[String]) {
-    let x = Args::new(a, 2, &["--ref", "--summary"], &[]);
+    let x = args(a, 2, &["--ref", "--summary"], &[]);
     let (bytes, r) = inp::load(&x.pos[0]);
     let ix: HashMap<&str, usize> = r.ids.iter().enumerate().map(|(i, s)| (s.as_str(), i)).collect();
     let sols = inp::sols(&x.pos[1], &ix);

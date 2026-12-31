@@ -634,13 +634,8 @@ mod tests {
     /// Distances and paths match dijkstra under two metrics.
     #[test]
     fn cch_dijkstra() {
-        let mut z = 7u64;
-        let mut next = || {
-            z ^= z << 13;
-            z ^= z >> 7;
-            z ^= z << 17;
-            z
-        };
+        let mut z = base::rng::Rng::new(7);
+        let mut next = || z.bits();
         for n in [1usize, 2, 3, 5, 9, 17, 40] {
             let arcs: Vec<(u32, u32)> =
                 (0..3 * n).map(|_| ((next() % n as u64) as u32, (next() % n as u64) as u32)).collect();

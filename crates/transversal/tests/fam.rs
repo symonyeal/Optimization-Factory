@@ -42,18 +42,8 @@ fn go(n: usize, rows: &[Vec<usize>], ord: Ord, tw: bool, k: Option<usize>, censu
     o
 }
 
-struct Rng(u64);
-impl Rng {
-    fn next(&mut self) -> u64 {
-        self.0 ^= self.0 << 13;
-        self.0 ^= self.0 >> 7;
-        self.0 ^= self.0 << 17;
-        self.0
-    }
-}
-
 fn cases() -> Vec<(usize, Vec<Vec<usize>>)> {
-    let mut g = Rng(0x9e3779b97f4a7c15);
+    let mut g = base::rng::Rng::new(0x9e3779b97f4a7c15);
     let mut cs = vec![
         (3, vec![]),
         (3, vec![vec![]]),
@@ -75,12 +65,12 @@ fn cases() -> Vec<(usize, Vec<Vec<usize>>)> {
         (7, vec![vec![0, 1, 2], vec![0, 1, 3, 4, 5], vec![2, 3, 4, 5, 6], vec![6]]),
     ];
     for _ in 0..400 {
-        let n = 2 + (g.next() % 9) as usize;
-        let m = (g.next() % 12) as usize;
+        let n = 2 + (g.bits() % 9) as usize;
+        let m = (g.bits() % 12) as usize;
         let rows = (0..m)
             .map(|_| {
-                let p = 1 + g.next() % 3;
-                (0..n).filter(|_| g.next() % 4 < p).collect()
+                let p = 1 + g.bits() % 3;
+                (0..n).filter(|_| g.bits() % 4 < p).collect()
             })
             .collect();
         cs.push((n, rows));

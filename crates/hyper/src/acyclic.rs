@@ -276,13 +276,8 @@ mod tests {
     // Conformal agrees with cliques.
     #[test]
     fn conformal_cliques() {
-        let mut s = 777u64;
-        let mut next = || {
-            s ^= s << 13;
-            s ^= s >> 7;
-            s ^= s << 17;
-            s
-        };
+        let mut s = base::rng::Rng::new(777);
+        let mut next = || s.bits();
         for _ in 0..3000 {
             let m = (next() % 6 + 1) as usize;
             let e: Vec<Vec<usize>> = (0..m)
@@ -304,13 +299,8 @@ mod tests {
     /// β-acyclic implies α-acyclic, and laminar implies β-acyclic, on random families.
     #[test]
     fn implications() {
-        let mut s = 12345u64;
-        let mut next = || {
-            s ^= s << 13;
-            s ^= s >> 7;
-            s ^= s << 17;
-            s
-        };
+        let mut s = base::rng::Rng::new(12345);
+        let mut next = || s.bits();
         for _ in 0..2000 {
             let m = (next() % 5 + 1) as usize;
             let e: Vec<Vec<usize>> = (0..m)

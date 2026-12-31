@@ -1,201 +1,9 @@
-//! The HiGHS C API calls this crate makes (`highs/interfaces/highs_c_api.h`), through highs-sys.
+//! The HiGHS backend of a [`crate::Model`]: options, callbacks and the solve.
 
-use std::ffi::{CStr, CString, c_void};
+use ::highs::{H, Hi};
+use std::ffi::{CString, c_void};
 
-pub type Hi = i32;
-
-use highs_sys::{
-    Highs_create, Highs_destroy, Highs_getDoubleInfoValue, Highs_getModelStatus, Highs_getSolution, Highs_passModel,
-    Highs_run, Highs_setBoolOptionValue, Highs_setDoubleOptionValue, Highs_setIntOptionValue, Highs_version,
-};
-
-/// `kHighsMatrixFormatRowwise`.
-pub const ROWWISE: Hi = 2;
-
-/// The linked HiGHS version, e.g. "1.16.1".
-pub fn version() -> String {
-    // SAFETY: Highs_version returns a static NUL-terminated string.
-    unsafe { CStr::from_ptr(Highs_version()) }.to_string_lossy().into_owned()
-}
-
-/// An owned HiGHS instance, destroyed on drop.
-pub struct H(*mut c_void);
-
-// SAFETY: the instance has one owner and keeps no data of the thread that made it.
-unsafe impl Send for H {}
-
-impl Drop for H {
-    fn drop(&mut self) {
-        // SAFETY: created by Highs_create and destroyed once.
-        unsafe { Highs_destroy(self.0) }
-    }
-}
-
-impl H {
-    pub fn new() -> H {
-        // SAFETY: Highs_create returns an owned handle.
-        let h = H(unsafe { Highs_create() });
-        assert!(!h.0.is_null(), "HiGHS allocation failed");
-        // MILP_LOG set: show the solver log (diagnosis only).
-        h.flag("output_flag", std::env::var_os("MILP_LOG").is_some());
-        // HiGHS fixes its thread pool at the first solve in a process; every model in the
-        // factory uses one thread, so models of different crates can share a process.
-        let k = CString::new("threads").unwrap();
-        // SAFETY: live handle, NUL-terminated key.
-        unsafe { Highs_setIntOptionValue(h.0, k.as_ptr(), 1) };
-        h
-    }
-
-    pub fn real(&self, k: &str, v: f64) {
-        let k = CString::new(k).unwrap();
-        // SAFETY: live handle, NUL-terminated key.
-        assert_eq!(unsafe { Highs_setDoubleOptionValue(self.0, k.as_ptr(), v) }, 0, "invalid HiGHS option {k:?}");
-    }
-
-    pub fn flag(&self, k: &str, v: bool) {
-        let k = CString::new(k).unwrap();
-        // SAFETY: live handle, NUL-terminated key.
-        unsafe { Highs_setBoolOptionValue(self.0, k.as_ptr(), v as Hi) };
-    }
-
-    /// Highs_passModel; every slice must have the length its argument count states. The Hessian
-    /// q = (start, index, value) is lower triangular by column (`kHighsHessianFormatTriangular`),
-    /// the objective c'x + ½x'Qx; `integ` empty means all continuous.
-    /// OUTPUT false if HiGHS rejects the model.
-    pub fn pass(
-        &self,
-        sense: Hi,
-        c0: f64,
-        c: &[f64],
-        l: &[f64],
-        u: &[f64],
-        lo: &[f64],
-        hi: &[f64],
-        p: &[Hi],
-        j: &[Hi],
-        a: &[f64],
-        integ: &[Hi],
-        q: Option<(&[Hi], &[Hi], &[f64])>,
-    ) -> bool {
-        let (qp, qi, qv) = q.unwrap_or((&[], &[], &[]));
-        let ptr = |v: &[Hi]| if v.is_empty() { std::ptr::null() } else { v.as_ptr() };
-        // SAFETY: every array outlives the call and has the length HiGHS reads.
-        let st = unsafe {
-            Highs_passModel(
-                self.0,
-                c.len() as Hi,
-                lo.len() as Hi,
-                a.len() as Hi,
-                qv.len() as Hi,
-                ROWWISE,
-                if q.is_some() { 1 } else { 0 },
-                sense,
-                c0,
-                c.as_ptr(),
-                l.as_ptr(),
-                u.as_ptr(),
-                lo.as_ptr(),
-                hi.as_ptr(),
-                p.as_ptr(),
-                j.as_ptr(),
-                a.as_ptr(),
-                ptr(qp),
-                ptr(qi),
-                if qv.is_empty() { std::ptr::null() } else { qv.as_ptr() },
-                ptr(integ),
-            )
-        };
-        st != -1
-    }
-
-    pub fn text(&self, k: &str, v: &str) {
-        let (k, v) = (CString::new(k).unwrap(), CString::new(v).unwrap());
-        // SAFETY: live handle, NUL-terminated key and value.
-        let rc = unsafe { highs_sys::Highs_setStringOptionValue(self.0, k.as_ptr(), v.as_ptr()) };
-        assert_eq!(rc, 0, "invalid HiGHS option {k:?} = {v:?}");
-    }
-
-    /// The LP min c'x + c0, lo <= Ax <= hi, l <= x <= u, the rows of A as terms.
-    pub fn load(&self, c0: f64, c: &[f64], l: &[f64], u: &[f64], lo: &[f64], hi: &[f64], rows: &[Vec<(usize, f64)>]) {
-        let mut p = vec![0 as Hi];
-        p.extend(rows.iter().scan(0, |k, r| {
-            *k += r.len() as Hi;
-            Some(*k)
-        }));
-        let (j, a): (Vec<Hi>, Vec<f64>) = rows.iter().flatten().map(|&(j, a)| (j as Hi, a)).unzip();
-        assert!(self.pass(1, c0, c, l, u, lo, hi, &p, &j, &a, &[], None), "HiGHS rejects the LP");
-    }
-
-    /// New sides for the rows i; the basis stays.
-    pub fn sides(&self, i: &[usize], lo: &[f64], hi: &[f64]) {
-        let i: Vec<Hi> = i.iter().map(|&i| i as Hi).collect();
-        // SAFETY: live handle, three arrays of the stated length, the rows ascending.
-        let rc = unsafe {
-            highs_sys::Highs_changeRowsBoundsBySet(self.0, i.len() as Hi, i.as_ptr(), lo.as_ptr(), hi.as_ptr())
-        };
-        assert_ne!(rc, -1, "HiGHS rejects the sides");
-    }
-
-    /// One more row; the basis stays.
-    pub fn add(&self, lo: f64, t: &[(usize, f64)], hi: f64) {
-        let (j, a): (Vec<Hi>, Vec<f64>) = t.iter().map(|&(j, a)| (j as Hi, a)).unzip();
-        // SAFETY: live handle, two arrays of the stated length.
-        let rc = unsafe { highs_sys::Highs_addRow(self.0, lo, hi, j.len() as Hi, j.as_ptr(), a.as_ptr()) };
-        assert_ne!(rc, -1, "HiGHS rejects the row");
-    }
-
-    /// Forgets the basis and the solution.
-    pub fn clear(&self) {
-        // SAFETY: live handle.
-        unsafe { highs_sys::Highs_clearSolver(self.0) };
-    }
-
-    /// The multipliers of the m rows that prove the last LP infeasible.
-    pub fn ray(&self, m: usize) -> Option<Vec<f64>> {
-        let (mut has, mut r) = (0, vec![0.0; m]);
-        // SAFETY: live handle, one writable HighsInt and an array of one entry per row.
-        let rc = unsafe { highs_sys::Highs_getDualRay(self.0, &mut has, r.as_mut_ptr()) };
-        (rc != -1 && has == 1).then_some(r)
-    }
-
-    /// `run` stopped after `time` seconds. HiGHS measures its limit from the last reset of its clocks.
-    pub fn within(&self, time: f64) -> Hi {
-        if time.is_finite() {
-            // SAFETY: live handle.
-            unsafe { highs_sys::Highs_zeroAllClocks(self.0) };
-            self.real("time_limit", time);
-        }
-        self.run()
-    }
-
-    /// Highs_run, then the model status.
-    pub fn run(&self) -> Hi {
-        // SAFETY: live handle.
-        unsafe {
-            Highs_run(self.0);
-            Highs_getModelStatus(self.0)
-        }
-    }
-
-    /// (x, y): column values and row duals.
-    pub fn solution(&self, n: usize, m: usize) -> (Vec<f64>, Vec<f64>) {
-        let (mut x, mut z, mut r, mut y) = (vec![0.0; n], vec![0.0; n], vec![0.0; m], vec![0.0; m]);
-        // SAFETY: live handle, arrays sized to the model.
-        assert_eq!(
-            unsafe { Highs_getSolution(self.0, x.as_mut_ptr(), z.as_mut_ptr(), r.as_mut_ptr(), y.as_mut_ptr()) },
-            0,
-            "HiGHS solution unavailable"
-        );
-        (x, y)
-    }
-
-    pub fn info(&self, k: &str) -> f64 {
-        let k = CString::new(k).unwrap();
-        let mut v = 0.0;
-        // SAFETY: live handle, valid out pointer.
-        if unsafe { Highs_getDoubleInfoValue(self.0, k.as_ptr(), &mut v) } == 0 { v } else { f64::NAN }
-    }
-}
+pub use ::highs::version;
 
 /// Time in seconds, relative and absolute MIP gaps, integrality tolerance, a full primal start and
 /// backend settings `set` as (name, value) text, the solver's own names: HiGHS options
@@ -324,12 +132,12 @@ fn configure(h: &H, feastol: Option<f64>, opts: &Options<'_>) {
     if let Some(on) = opts.presolve {
         let value = if on { c"on" } else { c"off" };
         // SAFETY: live handle and NUL-terminated option name and value.
-        unsafe { highs_sys::Highs_setStringOptionValue(h.0, c"presolve".as_ptr(), value.as_ptr()) };
+        unsafe { highs_sys::Highs_setStringOptionValue(h.ptr(), c"presolve".as_ptr(), value.as_ptr()) };
     }
     for (k, v) in opts.set {
         let (k, v) = (CString::new(k.as_str()).unwrap(), CString::new(v.as_str()).unwrap());
         // SAFETY: live handle and NUL-terminated option name and value.
-        let rc = unsafe { highs_sys::Highs_setOptionValue(h.0, k.as_ptr(), v.as_ptr()) };
+        let rc = unsafe { highs_sys::Highs_setOptionValue(h.ptr(), k.as_ptr(), v.as_ptr()) };
         assert_eq!(rc, 0, "invalid HiGHS option {k:?} = {v:?}");
     }
 }
@@ -365,7 +173,7 @@ fn solve(m: &crate::Model, opts: &Options<'_>) -> Run {
         assert_eq!(x.len(), m.n(), "a start gives every column");
         let null = std::ptr::null();
         // SAFETY: the model is loaded and x has exactly n entries. All other vectors are optional.
-        if unsafe { highs_sys::Highs_setSolution(h.0, x.as_ptr(), null, null, null) } < 0 {
+        if unsafe { highs_sys::Highs_setSolution(h.ptr(), x.as_ptr(), null, null, null) } < 0 {
             return Run { sol: s, nodes: None, gap: f64::NAN, code: -1, feasible: false, stop: "" };
         }
     }
@@ -396,12 +204,12 @@ fn solve(m: &crate::Model, opts: &Options<'_>) -> Run {
         // SAFETY: live handle; opts outlives h.run() below, the only call that fires the callback.
         // A failed registration only leaves the run without exchanged points.
         unsafe {
-            highs_sys::Highs_setCallback(h.0, Some(exchange), opts as *const Options<'_> as *mut c_void);
+            highs_sys::Highs_setCallback(h.ptr(), Some(exchange), opts as *const Options<'_> as *mut c_void);
             if opts.point.is_some() {
-                highs_sys::Highs_startCallback(h.0, highs_sys::kHighsCallbackMipImprovingSolution);
+                highs_sys::Highs_startCallback(h.ptr(), highs_sys::kHighsCallbackMipImprovingSolution);
             }
             if opts.feed.is_some() {
-                highs_sys::Highs_startCallback(h.0, highs_sys::kHighsCallbackCallbackMipUserSolution);
+                highs_sys::Highs_startCallback(h.ptr(), highs_sys::kHighsCallbackCallbackMipUserSolution);
             }
         }
     }
@@ -416,15 +224,15 @@ fn solve(m: &crate::Model, opts: &Options<'_>) -> Run {
     };
     let mut primal = 0;
     // SAFETY: live handle, static NUL-terminated key and one writable HighsInt.
-    let feasible = unsafe { highs_sys::Highs_getIntInfoValue(h.0, c"primal_solution_status".as_ptr(), &mut primal) }
-        == 0
-        && primal == 2
-        && matches!(s.st, Status::Optimal | Status::Limit);
+    let feasible =
+        unsafe { highs_sys::Highs_getIntInfoValue(h.ptr(), c"primal_solution_status".as_ptr(), &mut primal) } == 0
+            && primal == 2
+            && matches!(s.st, Status::Optimal | Status::Limit);
     if mip && matches!(s.st, Status::Optimal | Status::Limit) {
         s.bound = h.info("mip_dual_bound") / w;
     }
     if feasible {
-        let (x, y) = h.solution(m.n(), m.m());
+        let ::highs::Values { x, y, .. } = h.solution();
         s.obj = h.info("objective_function_value") / w;
         s.x = x;
         if !mip && s.st == Status::Optimal {
@@ -437,7 +245,7 @@ fn solve(m: &crate::Model, opts: &Options<'_>) -> Run {
     let mut count = 0i64;
     // SAFETY: live handle, static NUL-terminated key and one writable int64_t.
     let nodes = (mip
-        && unsafe { highs_sys::Highs_getInt64InfoValue(h.0, c"mip_node_count".as_ptr(), &mut count) } == 0
+        && unsafe { highs_sys::Highs_getInt64InfoValue(h.ptr(), c"mip_node_count".as_ptr(), &mut count) } == 0
         && count >= 0)
         .then_some(count);
     let stop = match ms {
@@ -479,9 +287,4 @@ fn hessian(m: &crate::Model) -> Option<(Vec<Hi>, Vec<Hi>, Vec<f64>)> {
     p.pop();
     let (i, v) = e.iter().map(|&(_, r, x)| (r as Hi, x)).unzip();
     Some((p, i, v))
-}
-
-#[test]
-fn absent_info() {
-    assert!(H::new().info("nonexistent_information").is_nan());
 }

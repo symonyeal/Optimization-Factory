@@ -1,6 +1,5 @@
 #![cfg(feature = "lp")]
 
-use highs::{HighsModelStatus, RowProblem, Sense};
 use net::{flow, mcf};
 
 use base::rng::Rng;
@@ -31,18 +30,9 @@ fn arc_lp(p: &mcf::Problem) -> Option<f64> {
 
 fn arc_flow(p: &mcf::Problem, int: bool) -> Option<f64> {
     let (n, m) = (p.g.n, p.g.m());
-    let mut lp = RowProblem::default();
-    let x: Vec<Vec<_>> = p
-        .k
-        .iter()
-        .map(|_| {
-            (0..m)
-                .map(|a| {
-                    if int { lp.add_integer_column(p.c[a] as f64, 0.0..) } else { lp.add_column(p.c[a] as f64, 0.0..) }
-                })
-                .collect()
-        })
-        .collect();
+    let mut lp = highs::Lp::default();
+    let x: Vec<Vec<_>> =
+        p.k.iter().map(|_| (0..m).map(|a| lp.col(p.c[a] as f64, 0.0, f64::INFINITY, int)).collect()).collect();
     for (k, &(s, t, d)) in p.k.iter().enumerate() {
         for v in 0..n {
             let row: Vec<_> = (0..m)
@@ -59,24 +49,26 @@ fn arc_flow(p: &mcf::Problem, int: bool) -> Option<f64> {
             } else {
                 0
             } as f64;
-            lp.add_row(b..=b, row);
+            lp.row(b, row, b);
         }
     }
     for a in 0..m {
         if p.u[a] != flow::INF {
-            lp.add_row(..=p.u[a] as f64, x.iter().map(|xk| (xk[a], 1.0)));
+            lp.row(f64::NEG_INFINITY, x.iter().map(|xk| (xk[a], 1.0)).collect(), p.u[a] as f64);
         }
     }
-    let mut model = lp.optimise(Sense::Minimise);
-    model.make_quiet();
-    model.set_option("threads", 1);
-    model.set_option("mip_rel_gap", 0.0);
-    model.set_option("mip_abs_gap", 0.5);
-    let solved = model.solve();
-    match solved.status() {
-        HighsModelStatus::Optimal => Some(solved.objective_value()),
-        HighsModelStatus::Infeasible => None,
-        s => panic!("arc LP status {s:?}"),
+    solve(&lp, "arc LP")
+}
+
+/// The optimum of `lp` with integer gaps closed, or None if infeasible.
+fn solve(lp: &highs::Lp, what: &str) -> Option<f64> {
+    let h = lp.highs(highs::MIN).expect("HiGHS takes the test program");
+    h.real("mip_rel_gap", 0.0);
+    h.real("mip_abs_gap", 0.5);
+    match h.run() {
+        highs::OPTIMAL => Some(h.objective()),
+        highs::INFEASIBLE => None,
+        s => panic!("{what} status {:?}", highs::status(s)),
     }
 }
 
@@ -151,9 +143,9 @@ fn single_commodity_simplex() {
 /// capacity Σ_k d_k z[k][a] ≤ u_a. Optimal value, or `None` if infeasible.
 fn arc_milp(p: &mcf::Problem) -> Option<f64> {
     let (n, m) = (p.g.n, p.g.m());
-    let mut lp = RowProblem::default();
+    let mut lp = highs::Lp::default();
     let z: Vec<Vec<_>> =
-        p.k.iter().map(|q| (0..m).map(|a| lp.add_integer_column((q.2 * p.c[a]) as f64, 0..=1)).collect()).collect();
+        p.k.iter().map(|q| (0..m).map(|a| lp.col((q.2 * p.c[a]) as f64, 0.0, 1.0, true)).collect()).collect();
     for (k, &(s, t, _)) in p.k.iter().enumerate() {
         for v in 0..n {
             let row: Vec<_> = (0..m)
@@ -170,25 +162,15 @@ fn arc_milp(p: &mcf::Problem) -> Option<f64> {
             } else {
                 0.0
             };
-            lp.add_row(b..=b, row);
+            lp.row(b, row, b);
         }
     }
     for a in 0..m {
         if p.u[a] != flow::INF {
-            lp.add_row(..=p.u[a] as f64, p.k.iter().zip(&z).map(|(q, zk)| (zk[a], q.2 as f64)));
+            lp.row(f64::NEG_INFINITY, p.k.iter().zip(&z).map(|(q, zk)| (zk[a], q.2 as f64)).collect(), p.u[a] as f64);
         }
     }
-    let mut model = lp.optimise(Sense::Minimise);
-    model.make_quiet();
-    model.set_option("threads", 1);
-    model.set_option("mip_rel_gap", 0.0);
-    model.set_option("mip_abs_gap", 0.5);
-    let solved = model.solve();
-    match solved.status() {
-        HighsModelStatus::Optimal => Some(solved.objective_value()),
-        HighsModelStatus::Infeasible => None,
-        s => panic!("arc MILP status {s:?}"),
-    }
+    solve(&lp, "arc MILP")
 }
 
 /// Branch-and-price agrees with the arc MILP; every commodity uses one simple path

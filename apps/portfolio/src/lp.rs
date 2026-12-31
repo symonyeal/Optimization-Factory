@@ -4,7 +4,6 @@
 //! declared feasible programs infeasible in Electricity-Clearing-and-Pricing.
 
 use crate::crt::{C, Sense as Obj, St, TOL, gap, limits};
-use highs::HighsModelStatus;
 use std::time::Instant;
 
 // Legend
@@ -78,21 +77,18 @@ impl Lp {
         let t0 = Instant::now();
         let run = self.0.highs(&opts);
         let t = t0.elapsed().as_secs_f64();
-        let ms = HighsModelStatus::try_from(run.code).map_err(|e| format!("HiGHS model: {e:?}"))?;
+        let ms = run.code;
+        let name = highs::status(ms).ok_or_else(|| format!("HiGHS model: invalid status {ms}"))?;
         let x = run.feasible.then_some(run.sol.x);
         let f = run.feasible.then_some(run.sol.obj);
         let bd = (run.sol.bound.abs() < 1e20).then_some(run.sol.bound);
         let st = match ms {
             // `Optimal` is trusted only when the read-back gap is within the request.
-            HighsModelStatus::Optimal if f.zip(bd).is_some_and(|(f, b)| gap(f, b) > gp + TOL) => St::Limit,
-            HighsModelStatus::Optimal => St::Opt,
-            HighsModelStatus::ReachedTimeLimit
-            | HighsModelStatus::ReachedIterationLimit
-            | HighsModelStatus::ReachedSolutionLimit
-            | HighsModelStatus::ObjectiveBound
-            | HighsModelStatus::ObjectiveTarget => St::Limit,
-            HighsModelStatus::Infeasible => St::Infeasible,
-            HighsModelStatus::Unbounded => St::Unbounded,
+            highs::OPTIMAL if f.zip(bd).is_some_and(|(f, b)| gap(f, b) > gp + TOL) => St::Limit,
+            highs::OPTIMAL => St::Opt,
+            highs::TIME | highs::ITERATIONS | highs::SOLUTIONS | highs::BOUND | highs::TARGET => St::Limit,
+            highs::INFEASIBLE => St::Infeasible,
+            highs::UNBOUNDED => St::Unbounded,
             _ => St::Numerical,
         };
         let mut c = C::new(st, Obj::Min, f, bd, t, TOL)?;
@@ -100,7 +96,7 @@ impl Lp {
         c.rg = run.gap.is_finite().then_some(run.gap);
         c.ps = ps;
         c.bs = "mip_dual_bound";
-        c.msg = format!("{ms:?}");
+        c.msg = name.to_string();
         Ok((x, c))
     }
 }

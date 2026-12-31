@@ -10,7 +10,6 @@ publish.workspace = true
 [dependencies]
 highs.workspace = true
 # Named only so that the workspace's `discover` feature links the prebuilt HiGHS under `-p ecp` as well.
-highs-sys.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 

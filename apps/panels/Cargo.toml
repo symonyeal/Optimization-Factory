@@ -11,15 +11,13 @@ repository = "https://github.com/symonyeal/Optimization-Factory"
 readme = "README.md"
 
 [dependencies]
+base.workspace = true
 publication = { path = "../../crates/publication" }
 miniz_oxide = "0.8"
 roxmltree = "0.20"
 serde_json = { version = "1", features = ["preserve_order", "float_roundtrip"] }
 sha2 = "0.10"
 transversal.workspace = true
-
-[dev-dependencies]
-base.workspace = true
 
 [lints.rust]
 non_snake_case = "allow"

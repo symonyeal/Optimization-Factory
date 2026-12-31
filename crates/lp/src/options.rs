@@ -216,11 +216,8 @@ fn unknown_scip_param() {
 /// both senses and both values of their binary, HiGHS on the flat form as the reference.
 #[test]
 fn scip_when() {
-    let mut s = 11u64;
-    let mut rnd = |k: u64| {
-        s = s.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
-        (s >> 33) % k
-    };
+    let mut s = base::rng::Lcg(11);
+    let mut rnd = |k: u64| s.below(k);
     for t in 0..40 {
         let mut m = Model::new(t % 2 == 0);
         let z: Vec<usize> = (0..4).map(|_| m.bin(rnd(9) as f64 - 4.0)).collect();
@@ -243,11 +240,8 @@ fn scip_when() {
 /// all choices of neighbours that may be nonzero. Half the columns are bounded by the first row alone.
 #[test]
 fn sets() {
-    let mut s = 5u64;
-    let mut rnd = |k: u64| {
-        s = s.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
-        (s >> 33) % k
-    };
+    let mut s = base::rng::Lcg(5);
+    let mut rnd = |k: u64| s.below(k);
     let mut none = 0;
     for t in 0..40 {
         let mut m = Model::new(t % 2 == 0);

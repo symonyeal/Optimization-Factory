@@ -163,9 +163,41 @@ fn finance_digest() {
     assert_ne!(manifest, source(&app));
 }
 
+/// A lock edit outside pf's dependencies keeps the digest; one inside changes it.
+#[test]
+fn lock_digest() {
+    let d = dir("lock-source");
+    let app = d.join("apps/portfolio");
+    std::fs::create_dir_all(&app).unwrap();
+    let lock = |pf: &str, other: &str| {
+        format!(
+            "version = 4\n\n[[package]]\nname = \"pf\"\nversion = \"0.2.0\"\ndependencies = [\n \"lp\",\n]\n\n\
+             [[package]]\nname = \"lp\"\nversion = \"{pf}\"\n\n[[package]]\nname = \"other\"\nversion = \"{other}\"\n"
+        )
+    };
+    let at = |l: String| {
+        std::fs::write(d.join("Cargo.lock"), l).unwrap();
+        source(&app)
+    };
+    let base = at(lock("0.1.0", "1.0.0"));
+    assert_eq!(base, at(lock("0.1.0", "2.0.0")));
+    assert_ne!(base, at(lock("0.1.1", "1.0.0")));
+}
+
 /// Source digest tracks the tree.
 #[test]
 fn source_digest() {
     assert_eq!(source(&root()), env!("PF_SOURCE"));
     assert_ne!(source(&root()), source(&root().join("src")));
+}
+
+/// Hash and file bytes ignore key order, which `preserve_order` keeps in workspace builds.
+#[test]
+fn key_order() {
+    let a = json!({"y": 1, "x": {"q": [{"n": 2, "m": 3}], "p": 4}, "bundle": {}});
+    let b = json!({"bundle": {}, "x": {"p": 4, "q": [{"m": 3, "n": 2}]}, "y": 1});
+    assert_eq!(payload_hash(&a), payload_hash(&b));
+    let s = serde_json::to_string(&sorted(&a)).unwrap();
+    assert_eq!(s, serde_json::to_string(&sorted(&b)).unwrap());
+    assert_eq!(s, r#"{"bundle":{},"x":{"p":4,"q":[{"m":3,"n":2}]},"y":1}"#);
 }

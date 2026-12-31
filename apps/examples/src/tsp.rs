@@ -134,11 +134,8 @@ mod tests {
     #[test]
     fn tsp_held_karp() {
         // Two clusters of five points force subtours in the first round.
-        let mut z = 12345u64;
-        let mut r = || {
-            z = z.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
-            (z >> 11) as f64 / (1u64 << 53) as f64
-        };
+        let mut z = base::rng::Lcg(12345);
+        let mut r = || z.unit();
         let cities: Vec<City> =
             (0..10).map(|k| City { name: k.to_string(), at: (r() + if k < 5 { 0.0 } else { 10.0 }, r()) }).collect();
         let w: Vec<Vec<f64>> =

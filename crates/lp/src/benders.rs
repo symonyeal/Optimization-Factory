@@ -625,21 +625,19 @@ fn line(c: &Cut, theta: usize, top: &Model) -> Line {
 mod tests {
     use super::*;
 
-    /// The multiplicative stream of the crate's other seeded models.
-    struct Rnd(u64);
+    /// The crate's seeded-model stream, giving an integer of 0..k as a float.
+    struct Rnd(base::rng::Lcg);
 
     impl Rnd {
-        /// An integer of 0..k.
         fn of(&mut self, k: u64) -> f64 {
-            self.0 = self.0.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
-            ((self.0 >> 33) % k) as f64
+            self.0.below(k) as f64
         }
     }
 
     /// Capacitated location under s demand scenarios: site i opens at a cost, y_i up to `most` times, and
     /// carries its capacity in every scenario. Unmet demand costs `lost` a unit, or is not allowed.
     fn sites(seed: u64, (i, j, s): (usize, usize, usize), most: f64, lost: Option<f64>) -> Model {
-        let (mut r, mut m) = (Rnd(seed), Model::new(false));
+        let (mut r, mut m) = (Rnd(base::rng::Lcg(seed)), Model::new(false));
         let y: Vec<usize> = (0..i).map(|_| m.int(0.0, most, 200.0 + r.of(300))).collect();
         let cap: Vec<f64> = (0..i).map(|_| 40.0 + r.of(40)).collect();
         let cost: Vec<Vec<f64>> = (0..i).map(|_| (0..j).map(|_| 1.0 + r.of(30)).collect()).collect();
@@ -696,7 +694,7 @@ mod tests {
     fn mixed() {
         let mut proved = 0;
         for seed in 1..=60 {
-            let (mut r, mut m) = (Rnd(seed), Model::new(seed % 2 == 0));
+            let (mut r, mut m) = (Rnd(base::rng::Lcg(seed)), Model::new(seed % 2 == 0));
             let e = if m.max { -1.0 } else { 1.0 };
             let mut at = vec![];
             for _ in 0..4 {

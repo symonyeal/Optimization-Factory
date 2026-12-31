@@ -110,11 +110,8 @@ mod tests {
     // Agrees with berge on small hypergraphs.
     #[test]
     fn berge_agreement() {
-        let mut seed = 7u64;
-        let mut rnd = |m: u64| {
-            seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
-            (seed >> 33) % m
-        };
+        let mut seed = base::rng::Lcg(7);
+        let mut rnd = |m: u64| seed.below(m);
         for _ in 0..300 {
             let n = 1 + rnd(12) as usize;
             let edges = (0..rnd(8)).map(|_| Bits::<1>::of((0..n).filter(|_| rnd(3) == 0))).collect();

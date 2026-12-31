@@ -9,7 +9,7 @@ publish.workspace = true
 
 [dependencies]
 serde_json.workspace = true
-sha2 = "0.11.1"
+sha2 = "0.10"
 transversal.workspace = true
 
 [lints]

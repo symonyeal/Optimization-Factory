@@ -13,16 +13,109 @@ fn read(path: &Path) -> Result<Value> {
     serde_json::from_slice(&fs::read(path).map_err(|e| e.to_string())?).map_err(|e| e.to_string())
 }
 fn write(path: &Path, bytes: &[u8]) -> Result<()> {
-    let temporary = path.with_extension(format!(
-        "{}-{}.candidate",
+    atomic(path, bytes, false)
+}
+
+/// Write bytes to a flushed candidate beside path, then move it into place: by rename, which replaces
+/// an existing file, or when `once` by hard link, which refuses one. Readers never see a partial file;
+/// a failed write leaves the previous file and no candidate.
+pub fn atomic(path: &Path, bytes: &[u8], once: bool) -> Result<()> {
+    if let Some(parent) = path.parent().filter(|p| !p.as_os_str().is_empty()) {
+        fs::create_dir_all(parent).map_err(|e| format!("{}: {e}", parent.display()))?;
+    }
+    let name = path.file_name().ok_or_else(|| format!("{}: no file name", path.display()))?;
+    let temporary = path.with_file_name(format!(
+        ".{}.{}-{}.candidate",
+        name.to_string_lossy(),
         std::process::id(),
         SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos()
     ));
-    let mut file = OpenOptions::new().write(true).create_new(true).open(&temporary).map_err(|e| e.to_string())?;
-    file.write_all(bytes).and_then(|()| file.sync_all()).map_err(|e| e.to_string())?;
+    let mut file = OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(&temporary)
+        .map_err(|e| format!("{}: {e}", temporary.display()))?;
+    let written = file.write_all(bytes).and_then(|()| file.sync_all());
     drop(file);
-    fs::rename(temporary, path).map_err(|e| e.to_string())
+    // Windows refuses to replace a file that another process (a reader, a virus scanner) holds open
+    // for a moment; a few short retries cover that without hiding a lasting failure.
+    let replace = || {
+        let mut tries = 0;
+        loop {
+            match fs::rename(&temporary, path) {
+                Err(e) if e.kind() == std::io::ErrorKind::PermissionDenied && tries < 20 => {
+                    tries += 1;
+                    std::thread::sleep(std::time::Duration::from_millis(50));
+                }
+                r => return r,
+            }
+        }
+    };
+    let placed = written.and_then(|()| if once { fs::hard_link(&temporary, path) } else { replace() });
+    if once || placed.is_err() {
+        let _ = fs::remove_file(&temporary);
+    }
+    placed.map_err(|e| format!("{}: {e}", path.display()))
 }
+
+/// The `[[package]]` entries of a Cargo.lock that the packages named in roots reach through their
+/// dependency lists (dev and build dependencies included), sorted by name and version, one entry per
+/// paragraph. A certificate that hashes this instead of the whole lock stays valid when the lock changes
+/// only outside its closure. Fails when a root or a dependency is missing or ambiguous.
+pub fn lock_closure(lock: &str, roots: &[&str]) -> Result<String> {
+    struct Entry<'a> {
+        name: &'a str,
+        version: &'a str,
+        deps: Vec<&'a str>,
+        text: String,
+    }
+    let lock = lock.replace("\r\n", "\n");
+    let mut entries = Vec::new();
+    for block in lock.split("[[package]]\n").skip(1) {
+        let (mut name, mut version, mut deps, mut text, mut list) = ("", "", Vec::new(), String::new(), false);
+        for line in block.lines().map(str::trim_end).filter(|l| !l.is_empty()) {
+            text.push_str(line);
+            text.push('\n');
+            if list {
+                match line.trim().strip_prefix('"').and_then(|l| l.strip_suffix("\",")) {
+                    Some(d) => deps.push(d),
+                    None => list = line.trim() != "]",
+                }
+            } else if let Some(v) = line.strip_prefix("name = ") {
+                name = v.trim_matches('"');
+            } else if let Some(v) = line.strip_prefix("version = ") {
+                version = v.trim_matches('"');
+            } else {
+                list = line == "dependencies = [";
+            }
+        }
+        entries.push(Entry { name, version, deps, text });
+    }
+    let find = |spec: &str| -> Result<usize> {
+        let mut parts = spec.split(' ');
+        let (name, version) = (parts.next().unwrap_or(""), parts.next());
+        let hits: Vec<usize> = (0..entries.len())
+            .filter(|&i| entries[i].name == name && version.is_none_or(|v| entries[i].version == v))
+            .collect();
+        match hits[..] {
+            [i] => Ok(i),
+            _ => Err(format!("Cargo.lock: {} entries match {spec}", hits.len())),
+        }
+    };
+    let mut seen = vec![false; entries.len()];
+    let mut stack = roots.iter().map(|r| find(r)).collect::<Result<Vec<_>>>()?;
+    while let Some(i) = stack.pop() {
+        if !std::mem::replace(&mut seen[i], true) {
+            for d in &entries[i].deps {
+                stack.push(find(d)?);
+            }
+        }
+    }
+    let mut kept: Vec<&Entry> = (0..entries.len()).filter(|&i| seen[i]).map(|i| &entries[i]).collect();
+    kept.sort_by(|a, b| (a.name, a.version).cmp(&(b.name, b.version)));
+    Ok(kept.iter().map(|e| e.text.as_str()).collect::<Vec<_>>().join("\n"))
+}
+
 fn local(name: &str) -> Result<()> {
     if Path::new(name).components().count() != 1
         || !matches!(Path::new(name).components().next(), Some(std::path::Component::Normal(_)))
@@ -160,6 +253,41 @@ mod tests {
         ));
         fs::create_dir_all(&root).unwrap();
         root
+    }
+    // The closure keeps what a root reaches, picks the named version, and ignores the rest of the lock.
+    #[test]
+    fn closure() {
+        let lock = "version = 4\r\n\r\n[[package]]\r\nname = \"app\"\r\nversion = \"0.1.0\"\r\ndependencies = [\r\n \"lib\",\r\n \"dup 2.0.0\",\r\n]\r\n\r\n\
+            [[package]]\r\nname = \"dup\"\r\nversion = \"1.0.0\"\r\nchecksum = \"a\"\r\n\r\n\
+            [[package]]\r\nname = \"dup\"\r\nversion = \"2.0.0\"\r\nchecksum = \"b\"\r\n\r\n\
+            [[package]]\r\nname = \"lib\"\r\nversion = \"0.1.0\"\r\ndependencies = [\r\n \"dup 2.0.0 (registry+https://x)\",\r\n]\r\n\r\n\
+            [[package]]\r\nname = \"other\"\r\nversion = \"0.1.0\"\r\ndependencies = [\r\n \"dup 1.0.0\",\r\n]\r\n";
+        let c = lock_closure(lock, &["app"]).unwrap();
+        let names: Vec<_> = c.lines().filter_map(|l| l.strip_prefix("name = ")).collect();
+        assert_eq!(names, ["\"app\"", "\"dup\"", "\"lib\""]);
+        assert!(c.contains("checksum = \"b\"") && !c.contains("checksum = \"a\""));
+        let edited = lock.replace("checksum = \"a\"", "checksum = \"c\"");
+        assert_eq!(lock_closure(&edited, &["app"]).unwrap(), c);
+        assert_ne!(lock_closure(&lock.replace("checksum = \"b\"", "checksum = \"c\""), &["app"]).unwrap(), c);
+        assert!(lock_closure(lock, &["dup"]).is_err());
+        assert!(lock_closure(lock, &["none"]).is_err());
+    }
+    // A write-once file refuses a second write and a replaced one takes it; neither leaves a candidate.
+    #[test]
+    fn atomic_files() {
+        let root = fixture();
+        let (once, replaced) = (root.join("a/once.json"), root.join("replaced.json"));
+        atomic(&once, b"first", true).unwrap();
+        assert!(atomic(&once, b"second", true).is_err());
+        atomic(&replaced, b"first", false).unwrap();
+        atomic(&replaced, b"second", false).unwrap();
+        assert_eq!(fs::read(&once).unwrap(), b"first");
+        assert_eq!(fs::read(&replaced).unwrap(), b"second");
+        for dir in [root.join("a"), root.clone()] {
+            let names: Vec<_> = fs::read_dir(dir).unwrap().map(|e| e.unwrap().file_name()).collect();
+            assert!(names.iter().all(|n| !n.to_string_lossy().ends_with(".candidate")), "{names:?}");
+        }
+        fs::remove_dir_all(root).unwrap();
     }
     // One writer and write once runs.
     #[test]

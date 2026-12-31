@@ -1,6 +1,6 @@
 [package]
 name = "base"
-description = "Shared digraph, label-setting search and random stream"
+description = "Shared digraph, label-setting search and random streams"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

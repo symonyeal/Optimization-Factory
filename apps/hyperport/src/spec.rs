@@ -255,12 +255,12 @@ mod tests {
             assert!((0..3).all(|j| r.contains(&j)));
             assert_eq!(r[0], r[1]);
         }
-        let mut s = 99u64;
+        let mut s = base::rng::Lcg(99);
         for _ in 0..50 {
             let c: Vec<usize> = (0..18)
                 .map(|v| {
-                    s = s.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
-                    if v < 3 { v } else { (s >> 33) as usize % 3 }
+                    let r = s.below(3) as usize;
+                    if v < 3 { v } else { r }
                 })
                 .collect();
             for f in [clique as fn(usize, usize) -> f64, aon] {

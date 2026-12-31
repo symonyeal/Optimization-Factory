@@ -18,5 +18,8 @@ hyper.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 
+[dev-dependencies]
+base.workspace = true
+
 [lints]
 workspace = true

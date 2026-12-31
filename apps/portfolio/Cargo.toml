@@ -18,9 +18,14 @@ nalgebra = { version = "0.35", default-features = false, features = ["std"] }
 rand = "0.9"
 sha2 = "0.10"
 zip = { version = "2", default-features = false, features = ["deflate"] }
+publication = { path = "../../crates/publication" }
 
 [build-dependencies]
+publication = { path = "../../crates/publication" }
 sha2 = "0.10"
+
+[dev-dependencies]
+base.workspace = true
 
 [lints.clippy]
 many_single_char_names = "allow"

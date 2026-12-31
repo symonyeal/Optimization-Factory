@@ -51,6 +51,7 @@ pub fn identity(r: &Path) -> Value {
             "../../.cargo/config.toml",
             "../../crates/lp",
             "../../crates/finance",
+            "../../crates/publication",
             ":!docs/results",
             ":!*.md",
         ],
@@ -83,20 +84,28 @@ pub fn bundle(key: &str, pa: &Value, r: Value, ip: &Value, cmd: &[String], code:
 fn payload_hash(b: &Value) -> String {
     let mut p = b.clone();
     p.as_object_mut().expect("bundle payload must be an object").remove("bundle");
-    format!("{:x}", Sha256::digest(serde_json::to_vec(&p).unwrap()))
+    format!("{:x}", Sha256::digest(serde_json::to_vec(&sorted(&p)).unwrap()))
+}
+
+/// v with every object's keys in ascending order, so hashes and files do not depend on whether a
+/// build enables serde_json's `preserve_order` (the workspace build does, through Panels).
+fn sorted(v: &Value) -> Value {
+    match v {
+        Value::Object(m) => {
+            let mut k: Vec<_> = m.iter().collect();
+            k.sort_by(|a, b| a.0.cmp(b.0));
+            Value::Object(k.into_iter().map(|(k, v)| (k.clone(), sorted(v))).collect())
+        }
+        Value::Array(a) => Value::Array(a.iter().map(sorted).collect()),
+        _ => v.clone(),
+    }
 }
 
 /// Flush and rename a complete file under exclusive ownership; preserves the previous file on failure.
 pub fn atomic(p: &Path, raw: &[u8]) -> Result<(), String> {
     std::fs::create_dir_all(p.parent().ok_or("output needs a parent directory")?).map_err(|e| e.to_string())?;
     let _lease = lease(p)?;
-    let tmp = p.with_file_name(format!(".{}.{}.pending", p.file_name().unwrap().to_string_lossy(), std::process::id()));
-    use std::io::Write;
-    let mut f = std::fs::File::create_new(&tmp).map_err(|e| e.to_string())?;
-    f.write_all(raw).map_err(|e| e.to_string())?;
-    f.sync_all().map_err(|e| e.to_string())?;
-    drop(f);
-    std::fs::rename(&tmp, p).map_err(|e| e.to_string())
+    publication::atomic(p, raw, false)
 }
 
 /// Atomically replace out/<key>.json after flushing a complete JSON record.
@@ -109,7 +118,7 @@ pub fn write(out: &Path, b: &Value) -> Result<PathBuf, String> {
     }
     std::fs::create_dir_all(out).map_err(|e| e.to_string())?;
     let p = out.join(format!("{key}.json"));
-    let raw = serde_json::to_string_pretty(b).map_err(|e| e.to_string())? + "\n";
+    let raw = serde_json::to_string_pretty(&sorted(b)).map_err(|e| e.to_string())? + "\n";
     atomic(&p, raw.as_bytes())?;
     Ok(p)
 }

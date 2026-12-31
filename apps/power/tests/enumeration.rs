@@ -65,11 +65,8 @@ fn best(g: &[Unit], d: &[f64]) -> Option<f64> {
 // Commitment cost matches enumeration.
 #[test]
 fn enumerated_commitment_cost() {
-    let mut seed = 12345u64;
-    let mut r = |n: u64| {
-        seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
-        (seed >> 33) % n
-    };
+    let mut seed = base::rng::Lcg(12345);
+    let mut r = |n: u64| seed.below(n);
     let (mut feasible, mut infeasible) = (0, 0);
     for _ in 0..40 {
         let g: Vec<Unit> = (0..N)

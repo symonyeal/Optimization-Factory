@@ -2,7 +2,8 @@ use sha2::{Digest, Sha256};
 use std::path::Path;
 
 /// Source trees shared by the build script and runtime certificate checks.
-pub const SOURCES: &[&str] = &["src", "../../crates/lp/src", "../../crates/finance/src"];
+pub const SOURCES: &[&str] =
+    &["src", "../../crates/lp/src", "../../crates/finance/src", "../../crates/publication/src"];
 
 pub const CODE: &[&str] = &[
     "Cargo.toml",
@@ -12,6 +13,7 @@ pub const CODE: &[&str] = &[
     "../../.cargo/config.toml",
     "../../crates/lp/Cargo.toml",
     "../../crates/finance/Cargo.toml",
+    "../../crates/publication/Cargo.toml",
     "../../crates/lp/build.rs",
     "data/orlib/SHA256",
 ];
@@ -30,7 +32,8 @@ fn rs(r: &Path, rel: &str, out: &mut Vec<String>) {
     }
 }
 
-/// Digest over (path, sha256 with LF line ends) of every source and configuration file.
+/// Digest over (path, sha256 with LF line ends) of every source and configuration file; of the workspace
+/// lock, only the packages pf reaches count.
 pub fn source(r: &Path) -> String {
     let mut f = Vec::new();
     for path in SOURCES {
@@ -42,6 +45,8 @@ pub fn source(r: &Path) -> String {
     for p in &f {
         let b = std::fs::read(r.join(p)).unwrap_or_default();
         let b = String::from_utf8_lossy(&b).replace("\r\n", "\n");
+        // Only the locked packages pf reaches, so unrelated lock edits keep the bundles current.
+        let b = if p == "../../Cargo.lock" { publication::lock_closure(&b, &["pf"]).unwrap_or(b) } else { b };
         h.update(format!("{p}\0{:x}\n", Sha256::digest(b.as_bytes())));
     }
     format!("{:x}", h.finalize())

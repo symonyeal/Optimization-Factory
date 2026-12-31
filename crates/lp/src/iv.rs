@@ -317,11 +317,8 @@ mod tests {
     /// Every function's value at points of an interval lies in its image, and so does the slope between two of them.
     #[test]
     fn contains() {
-        let mut s = 7u64;
-        let mut rnd = || {
-            s = s.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
-            (s >> 11) as f64 / (1u64 << 53) as f64
-        };
+        let mut s = base::rng::Lcg(7);
+        let mut rnd = || s.unit();
         let ops = [Op::Exp(0), Op::Log(0), Op::Abs(0), Op::Sin(0), Op::Cos(0)].into_iter();
         let ops: Vec<Op> = ops.chain([2.0, 3.0, -1.0, 0.5, 1.7, -2.3].map(|p| Op::Pow(0, p))).collect();
         for t in 0..4000 {

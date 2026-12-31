@@ -76,7 +76,8 @@ fn versioned_basket_pipeline() {
     let V = read(&v);
     assert_eq!((V["panels"].as_u64(), V["exhaustion"].as_str()), (Some(1284), Some("complete")));
     for m in ["fkb", "cuts", "mmcs"] {
-        assert!(srl(&["enum", b.to_str().unwrap(), "--method", m, "-o", e.to_str().unwrap()]).status.success());
+        let o = srl(&["enum", b.to_str().unwrap(), "--method", m, "-o", e.to_str().unwrap()]);
+        assert!(o.status.success(), "{m}: {}", String::from_utf8_lossy(&o.stderr));
         assert_eq!(read(&e)["run"]["count"].as_u64(), Some(1284), "{m}");
     }
     assert!(srl(&["count", b.to_str().unwrap(), "-o", v.to_str().unwrap()]).status.success());

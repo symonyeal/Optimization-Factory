@@ -110,12 +110,7 @@ pub fn basket_csv(path: &Path) -> Result<Vec<String>, String> {
 pub fn write(d: &Value, path: Option<&Path>) -> Result<(), String> {
     let text = json::dumps(d, Style::Indent(1)) + "\n";
     match path {
-        Some(p) => {
-            if let Some(dir) = p.parent().filter(|d| !d.as_os_str().is_empty()) {
-                std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
-            }
-            atomic(p, text.as_bytes(), false)
-        }
+        Some(p) => publication::atomic(p, text.as_bytes(), false),
         None => {
             use std::io::Write;
             std::io::stdout().write_all(text.as_bytes()).map_err(|e| e.to_string())
@@ -138,28 +133,7 @@ pub fn claim(path: &Path) -> Result<std::fs::File, String> {
     lock.try_lock().map_err(|e| format!("Output writer already active: {e}"))?;
     Ok(lock)
 }
-fn atomic(path: &Path, bytes: &[u8], once: bool) -> Result<(), String> {
-    use std::io::Write;
-    if let Some(parent) = path.parent().filter(|p| !p.as_os_str().is_empty()) {
-        std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
-    }
-    let candidate = path.with_extension(format!(
-        "{}-{}.candidate",
-        std::process::id(),
-        std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()
-    ));
-    let mut file =
-        std::fs::OpenOptions::new().write(true).create_new(true).open(&candidate).map_err(|e| e.to_string())?;
-    file.write_all(bytes).and_then(|()| file.sync_all()).map_err(|e| e.to_string())?;
-    drop(file);
-    if once {
-        std::fs::hard_link(&candidate, path).map_err(|e| e.to_string())?;
-        std::fs::remove_file(candidate).map_err(|e| e.to_string())
-    } else {
-        std::fs::rename(candidate, path).map_err(|e| e.to_string())
-    }
-}
 /// Publish a complete campaign once; an existing filename is never replaced.
 pub fn write_once(d: &Value, path: &Path) -> Result<(), String> {
-    atomic(path, json::dumps(d, Style::Indent(1)).as_bytes(), true)
+    publication::atomic(path, json::dumps(d, Style::Indent(1)).as_bytes(), true)
 }

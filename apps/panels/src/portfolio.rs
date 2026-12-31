@@ -412,7 +412,8 @@ pub fn cases(M: &Matrix, names: &BTreeMap<String, String>) -> Result<Vec<Value>,
     CASES.iter().map(|(id, t, n, P)| case(M, names, id, t, n, P)).collect()
 }
 
-/// SHA-256 over the crate sources (path, then LF-normalised bytes) in path order.
+/// SHA-256 over the crate sources (path, then LF-normalised bytes) in path order; of the workspace lock,
+/// only the packages `srl` reaches count.
 pub fn code_sha256(root: &Path) -> Result<String, String> {
     let mut files: Vec<PathBuf> =
         ["Cargo.toml", "../../Cargo.lock", "../../Cargo.toml", "../../crates/transversal/Cargo.toml", "build.rs"]
@@ -440,7 +441,10 @@ pub fn code_sha256(root: &Path) -> Result<String, String> {
     for p in &files {
         buf.extend(name(p).as_bytes());
         let b = std::fs::read(root.join(p)).map_err(|e| format!("{}: {e}", p.display()))?;
-        buf.extend(String::from_utf8_lossy(&b).replace("\r\n", "\n").as_bytes());
+        let text = String::from_utf8_lossy(&b).replace("\r\n", "\n");
+        // Only the locked packages this crate reaches, so unrelated lock edits keep the stamp.
+        let text = if name(p) == "../../Cargo.lock" { publication::lock_closure(&text, &["srl"])? } else { text };
+        buf.extend(text.as_bytes());
     }
     Ok(crate::data::sha256(&buf))
 }

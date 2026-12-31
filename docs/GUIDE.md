@@ -36,7 +36,7 @@ Every algorithm below is written in this repository. The exact ones are tested a
 | Nonlinear models from `.nl` files, portfolio | The same race with SCIP and [SHOT](https://github.com/coin-or/SHOT) as engines ([notes](MIP.md#nonlinear-models)) | `lp` `Model::nl`, `mip` |
 | Linear MIP from MPS, portfolio | Arms (HiGHS, SCIP, with settings, GCG, Benders, CP-SAT, or Glucose SAT) race in separate processes; incumbents replayed on the original model, dual bounds combined across arms; MIPLIB benchmark runner and grader | `mip` |
 | Elementary flux modes | Double description in exact integer arithmetic with a combinatorial adjacency test (Fukuda and Prodon 1996) | `apps/metabolic` `dd` |
-| Random numbers for the heuristics and tests | xorshift64* (Vigna 2016) | `rng` |
+| Random numbers for the heuristics and tests | xorshift64* (Vigna 2016); a Knuth MMIX linear congruential stream for seeded test models | `rng` |
 
 ## Written here and taken from libraries
 
@@ -51,7 +51,7 @@ Every algorithm below is written in this repository. The exact ones are tested a
 | Path | Contents |
 | --- | --- |
 | `crates/base` | The shared digraph, label-setting search (`graph`) and random stream (`rng`, also MIP's jump sampling) |
-| `crates/publication` | Write-once runs and recoverable site projection (writer lock, staging, rollback), MIT; Panels and Supply (from its own workspace) use it |
+| `crates/publication` | Write-once runs and recoverable site projection (writer lock, staging, rollback) and the one atomic file writer (`atomic`: replace, or write once), MIT; Panels, Portfolio, Fleet and Supply (from its own workspace) use it; Metabolic streams outputs too large to buffer and keeps its own staging file |
 | `crates/net` | Network modules: `routing`, `cch`, `flow`, `mcf`, `rcsp`, `longest`, `vrp`; `examples/route_bench.rs` |
 | `crates/discrete` | Max-Cut, QUBO and independent set: `branch`, `maxcut`, `sdp`, `reduce`, `qubo`, `mis` |
 | `crates/finance` | Portfolio and Hyperport share CVaR. Wealth and delisting returns need no solver. Enable `estimation` for moments, shrinkage and regression or `evaluation` for performance and inference. |

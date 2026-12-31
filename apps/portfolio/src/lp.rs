@@ -136,11 +136,8 @@ mod tests {
     fn scale_gap() {
         // 40 binaries, 5 knapsack rows, objective scale 5e-7: default HiGHS stops at f = -9.44e-6
         // with a gap of 9.6 %; the optimum is -1.012117667217e-5.
-        let mut s = 12345u64;
-        let mut u = || {
-            s = s.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
-            ((s >> 33) as f64) / (1u64 << 31) as f64
-        };
+        let mut s = base::rng::Lcg(12345);
+        let mut u = || ((s.bits() >> 33) as f64) / (1u64 << 31) as f64;
         let mut p = Lp::default();
         for _ in 0..40 {
             p.col(-(1.0 + u()) * 5e-7, 0.0, 1.0, true);

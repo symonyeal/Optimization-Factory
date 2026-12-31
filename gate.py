@@ -11,6 +11,7 @@ PY = sys.executable
 TC = "+1.99.1"
 CLIPPY = ["--workspace", "--locked", "--release", "--all-targets"]
 CASES = sorted(glob.glob("apps/examples/data/*.json"))
+BIN = Path(os.environ.get("CARGO_TARGET_DIR", "target")).resolve() / "release"
 LEAN = ["IndependentSet", "QuboBound", "ColorBound", "OddCycle", "SafeBound"]
 STEPS = [
     ["cargo", TC, "fmt", "--all", "--check"],
@@ -18,7 +19,7 @@ STEPS = [
     ["cargo", TC, "clippy", *CLIPPY, "--no-default-features", "--", "-D", "warnings"],
     ["cargo", TC, "test", "--workspace", "--locked", "--release"],
     ["cargo", TC, "build", "--workspace", "--locked", "--release"],
-    ["cargo", TC, "run", "--locked", "--release", "-p", "examples", "--bin", "mmi", "--", "run", *CASES],
+    [str(BIN / "mmi"), "run", *CASES],
     ["lake", "build"],
     ["lake", "env", "leanchecker", *LEAN],
     [PY, "-m", "ruff", "check", "."],
@@ -48,15 +49,13 @@ for cmd in [
     ["git", "diff", "--exit-code", "--", "site/data.js", "results/scale.md", "results/traffic.md"],
 ]:
     subprocess.run(cmd, cwd="apps/roads", check=True)
-subprocess.run(["cargo", TC, "run", "--locked", "--release", "-p", "efo", "--", "report"], cwd="apps/fleet", check=True)
+subprocess.run([str(BIN / "efo"), "report"], cwd="apps/fleet", check=True)
 subprocess.run(
     ["git", "diff", "--exit-code", "--", "README.md", "docs/results/README.md"], cwd="apps/fleet", check=True
 )
 subprocess.run([PY, "site.py"], check=True)
 subprocess.run([PY, "home.py"], check=True)
-subprocess.run(
-    ["cargo", TC, "run", "--locked", "--release", "-p", "pf", "--", "bench"], cwd="apps/portfolio", check=True
-)
+subprocess.run([str(BIN / "pf"), "bench"], cwd="apps/portfolio", check=True)
 table = "apps/portfolio/docs/results/factory/README.md"
 subprocess.run(["git", "ls-files", "--error-unmatch", "--", table], check=True)
 with open(table, encoding="utf-8") as f:

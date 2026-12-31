@@ -12,6 +12,7 @@ Every module builds on the same pieces, so each step exists once.
 | Label-setting search (Dijkstra / A*) over any `Weight` (`u128`, `i64`, `i128`, `f64`) | `graph::Search`, `graph::dijkstra` | `routing`, `flow::ssp`, `mcf` pricing, `rcsp` bounds, `longest` reachability, `vrp` lengths, `maxcut` odd-cycle separation |
 | Route type and arc-to-vertex path | `routing::Route`, `routing::vertices` | `routing`, `cch` |
 | Pseudo-random stream (xorshift64*) | `rng::Rng`, `rng::uniform` | `maxcut` annealing, `sdp` sampling, `vrp`, the Rust tests and the benchmark |
+| Linear congruential stream (Knuth MMIX) for seeded test models | `rng::Lcg` | tests in `lp`, `examples`, `fleet`, `hyperport`, `panels`, `portfolio`, `power` |
 | Capacity sentinel `INF` | `flow::INF` | `flow`, `mcf` |
 | Random Max-Cut instances and brute-force optimum | `crates/discrete/tests/common` | `crates/discrete/tests/maxcut.rs`, `crates/discrete/tests/sdp.rs` |
 

@@ -15,8 +15,6 @@
 use crate::cert::Record;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
-use std::fs::{self, OpenOptions};
-use std::io::Write;
 use std::path::Path;
 use std::process::Command;
 
@@ -85,36 +83,7 @@ pub struct Bundle {
 pub fn write_new(path: &Path, bundle: &Bundle) -> Result<(), String> {
     let mut bytes = serde_json::to_vec_pretty(bundle).map_err(|e| e.to_string())?;
     bytes.push(b'\n');
-    let name = path.file_name().ok_or_else(|| format!("{}: no file name", path.display()))?;
-    let dir = path.parent().unwrap_or_else(|| Path::new("."));
-    let mut staged = None;
-    let mut file = None;
-    for n in 0..128 {
-        let temp = dir.join(format!(".{}.{}.{}.tmp", name.to_string_lossy(), std::process::id(), n));
-        match OpenOptions::new().write(true).create_new(true).open(&temp) {
-            Ok(f) => {
-                staged = Some(temp);
-                file = Some(f);
-                break;
-            }
-            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
-            Err(e) => return Err(format!("{}: {e}", temp.display())),
-        }
-    }
-    let temp = staged.ok_or_else(|| format!("{}: could not reserve a staging path", path.display()))?;
-    let result = match file {
-        Some(mut file) => file
-            .write_all(&bytes)
-            .and_then(|_| file.sync_all())
-            .map_err(|e| format!("{}: {e}", temp.display()))
-            .and_then(|_| {
-                drop(file);
-                fs::hard_link(&temp, path).map_err(|e| format!("{}: {e}", path.display()))
-            }),
-        None => Err(format!("{}: staging file was not opened", temp.display())),
-    };
-    let _ = fs::remove_file(&temp);
-    result
+    publication::atomic(path, &bytes, true)
 }
 
 fn git(root: &Path, args: &[&str]) -> Result<String, String> {
@@ -170,6 +139,7 @@ pub fn host() -> BTreeMap<String, String> {
 mod tests {
     use super::*;
     use crate::cert::Record;
+    use std::fs;
 
     /// Code is an error where git cannot answer.
     #[test]

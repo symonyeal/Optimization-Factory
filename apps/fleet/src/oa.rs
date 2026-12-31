@@ -194,14 +194,9 @@ mod tests {
         // master cannot settle.
         let mut p = Lp::default();
         let x = p.vars(60, 1.0, 0.0, 1.0, true);
-        let mut a = 12345u64;
+        let mut a = base::rng::Lcg(12345);
         for _ in 0..2 {
-            let w: Vec<f64> = (0..60)
-                .map(|_| {
-                    a = a.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
-                    (1_000_000 + (a >> 44)) as f64
-                })
-                .collect();
+            let w: Vec<f64> = (0..60).map(|_| (1_000_000 + (a.bits() >> 44)) as f64).collect();
             let t = w.iter().step_by(2).sum();
             p.eq(w.into_iter().enumerate().map(|(k, c)| (x + k, c)).collect(), t);
         }

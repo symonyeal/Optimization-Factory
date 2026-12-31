@@ -597,11 +597,8 @@ mod tests {
     /// than another allows, no answer claims a point.
     #[test]
     fn planted() {
-        let mut s = 11u64;
-        let mut rnd = |k: u64| {
-            s = s.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
-            (s >> 33) % k
-        };
+        let mut s = base::rng::Lcg(11);
+        let mut rnd = |k: u64| s.below(k);
         let mut count = [0; 4];
         for t in 0..300 {
             let n = 3 + rnd(5) as usize;

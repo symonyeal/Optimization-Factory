@@ -240,11 +240,8 @@ mod tests {
     /// agent form a knapsack block; the assignment rows link them. Costs fall as weights rise, the
     /// hard type D of Martello and Toth. OUTPUT the model and its linking rows.
     fn assign(ag: usize, jobs: usize) -> (Model, Vec<usize>) {
-        let mut s = 7u64;
-        let mut rnd = |k: u64| {
-            s = s.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
-            (s >> 33) % k
-        };
+        let mut s = base::rng::Lcg(7);
+        let mut rnd = |k: u64| s.below(k);
         let w: Vec<Vec<f64>> = (0..ag).map(|_| (0..jobs).map(|_| (1 + rnd(100)) as f64).collect()).collect();
         let mut m = Model::new(false);
         let x: Vec<Vec<usize>> =

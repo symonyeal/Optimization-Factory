@@ -4,9 +4,9 @@
   "better_primal": false,
   "bundle": {
     "code": {
-      "commit": "0da1c1a2e6c098579fda5e6005d3cb68482e5f2f",
+      "commit": "0ba2ce50cb26c35862c985f38c150b4339b33699",
       "dirty": false,
-      "source": "be71448605f7e4448a2b6572f0b0316f792f2820dd672171b8e4afb768e81e9c"
+      "source": "5a67f38f072b442b0ef390f81f9cf486bdb69feff615094d247752689a7fffab"
     },
     "command": [
       "pf",
@@ -34,7 +34,7 @@
       "name": "meanvar-orl400_05_e_7",
       "tl": 60.0
     },
-    "payload": "c2d7f390903f89b5610a22b25b68a8a0538ea6ef3f731e80a1167e238902ba7b",
+    "payload": "ee58a9a415e1ebd853ff33d5a8b44688143c1a3893559c82a1b5ec68892f6039",
     "schema": 3
   },
   "c": {
@@ -51,9 +51,9 @@
     "sg": 1.0,
     "sn": "min",
     "st": "limit",
-    "t": 59.4194308
+    "t": 59.4097603
   },
   "db": 99.48264321,
   "pb": 99.48264489,
-  "wall": 60.4970915
+  "wall": 60.2250463
 }

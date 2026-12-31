@@ -204,26 +204,27 @@ pub fn encode<const W: usize>(labels: &[usize], S: &[usize]) -> Bits<W> {
     Bits::of(S.iter().map(|v| labels.iter().position(|x| x == v).expect("in the support")))
 }
 
-#[cfg(test)]
-pub mod tests {
-    use super::*;
+/// An instance whose suppliers and components are single letters, with parts p0, p1, ...
+pub fn letters(V: &str, E: &[&str], k: i64, F: &[&str]) -> Instance {
+    let s = |x: &str| x.chars().map(String::from).collect::<Vec<_>>();
+    Instance::new(
+        s(V),
+        (0..E.len()).map(|j| format!("p{j}")).collect(),
+        E.iter().map(|e| s(e)).collect(),
+        k,
+        F.iter().map(|f| s(f)).collect(),
+    )
+    .unwrap()
+}
 
-    pub fn inst(V: &str, E: &[&str], k: i64, F: &[&str]) -> Instance {
-        let s = |x: &str| x.chars().map(String::from).collect::<Vec<_>>();
-        Instance::new(
-            s(V),
-            (0..E.len()).map(|j| format!("p{j}")).collect(),
-            E.iter().map(|e| s(e)).collect(),
-            k,
-            F.iter().map(|f| s(f)).collect(),
-        )
-        .unwrap()
-    }
+#[cfg(test)]
+mod tests {
+    use super::*;
 
     /// Duplicate and superset edges removed with provenance.
     #[test]
     fn duplicate_edges() {
-        let I = inst("abc", &["ab", "ab", "abc"], 0, &[]);
+        let I = letters("abc", &["ab", "ab", "abc"], 0, &[]);
         let S = hypergraph::<1>(&I);
         assert_eq!(S.H.len(), 1);
         assert_eq!(S.prov[0].iter().map(|x| x.0).collect::<Vec<_>>(), vec![0, 1]);

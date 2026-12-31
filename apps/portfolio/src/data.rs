@@ -11,6 +11,7 @@
 //! refuses it unless the caller passes tail, and then reports the dropped values.
 
 pub use crate::storage::{root, set_root};
+use base::date;
 use nalgebra::{DMatrix, DVector};
 use sha2::{Digest, Sha256};
 use std::collections::BTreeMap;
@@ -394,9 +395,8 @@ fn date(d: &str) -> Option<i64> {
         return None;
     }
     let (y, m, k): (i64, i64, i64) = (d[..4].parse().ok()?, d[4..6].parse().ok()?, d[6..].parse().ok()?);
-    let leap = (y % 4 == 0 && y % 100 != 0) || y % 400 == 0;
-    let days = [31, if leap { 29 } else { 28 }, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
-    ((1..=12).contains(&m) && y >= 1 && k >= 1 && k <= days[m as usize - 1]).then_some(y * 100 + m)
+    let real = (1..=12).contains(&m) && y >= 1 && k >= 1 && date::civil(date::days(y, m, k)) == (y, m, k);
+    real.then_some(y * 100 + m)
 }
 
 /// D3 rows of a CRSP monthly stock extract with delisting fields (legacy SIZ layout).

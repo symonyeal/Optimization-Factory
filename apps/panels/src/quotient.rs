@@ -107,17 +107,17 @@ pub fn count(I: &Instance, clock: &Clock) -> Result<Count, Stop> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::instance::tests::inst;
+    use crate::instance::letters;
     use crate::solve::exhaustive;
 
     /// Count matches exhaustive with scenarios.
     #[test]
     fn count_scenarios() {
         // all pairs except ab are feasible; two orbits (cross-class pairs, cd)
-        let I = inst("abcd", &["abcd"], 1, &["ab"]);
+        let I = letters("abcd", &["abcd"], 1, &["ab"]);
         let c = count(&I, &Clock::unlimited()).unwrap();
         assert_eq!((c.panels, c.orbits), (exhaustive(&I).len() as u128, 2));
-        let J = inst("abcdef", &["abc", "cdef", "ef"], 1, &[]);
+        let J = letters("abcdef", &["abc", "cdef", "ef"], 1, &[]);
         assert_eq!(count(&J, &Clock::unlimited()).unwrap().panels, exhaustive(&J).len() as u128);
     }
 

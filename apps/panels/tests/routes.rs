@@ -6,25 +6,13 @@ use std::collections::BTreeSet;
 
 use srl::bench::{self, LIMITS};
 use srl::certify::{self, Completeness};
-use srl::instance::Instance;
+use srl::instance::{Instance, letters};
 use srl::pyrand::Random;
 use srl::quotient;
 use srl::run::Clock;
 use srl::solve::{self, Minimum};
 
 type Family = BTreeSet<Vec<usize>>;
-
-fn inst(V: &str, E: &[&str], k: i64, F: &[&str]) -> Instance {
-    let s = |x: &str| x.chars().map(String::from).collect::<Vec<_>>();
-    Instance::new(
-        s(V),
-        (0..E.len()).map(|j| format!("p{j}")).collect(),
-        E.iter().map(|e| s(e)).collect(),
-        k,
-        F.iter().map(|f| s(f)).collect(),
-    )
-    .unwrap()
-}
 
 fn fam(I: &Instance, C: &Family) -> BTreeSet<String> {
     C.iter().map(|T| I.labels(T).concat()).collect()
@@ -49,14 +37,14 @@ fn all_routes(I: &Instance) -> Family {
 /// Empty basket has only the empty panel.
 #[test]
 fn empty_basket() {
-    let I = inst("ab", &[], 0, &[]);
+    let I = letters("ab", &[], 0, &[]);
     assert_eq!(all_routes(&I), Family::from([vec![]]));
 }
 
 /// Empty edge is infeasible with witness.
 #[test]
 fn empty_edge() {
-    let I = inst("ab", &["a", ""], 0, &[]);
+    let I = letters("ab", &["a", ""], 0, &[]);
     assert!(all_routes(&I).is_empty());
     assert_eq!(certify::infeasibility(&I), Some((1, vec![])));
     assert_eq!(solve::minimum(&I, &[], &Clock::unlimited()), Minimum::Infeasible);
@@ -67,7 +55,7 @@ fn empty_edge() {
 #[test]
 fn single_supplier() {
     // E = {a, bc}: k=0 panels ab, ac with a essential; k=1 needs |E_p| ≥ 2, fails on p
-    let I = inst("abc", &["a", "bc"], 0, &[]);
+    let I = letters("abc", &["a", "bc"], 0, &[]);
     assert_eq!(fam(&I, &all_routes(&I)), BTreeSet::from(["ab".into(), "ac".into()]));
     assert_eq!(certify::essential(&I).unwrap().keys().copied().collect::<Vec<_>>(), vec![0]);
     assert!(all_routes(&I.with_k(1)).is_empty());
@@ -77,7 +65,7 @@ fn single_supplier() {
 /// Duplicate and superset edges leave tr unchanged.
 #[test]
 fn duplicate_edges() {
-    let I = inst("abc", &["ab", "ab", "abc"], 0, &[]);
+    let I = letters("abc", &["ab", "ab", "abc"], 0, &[]);
     assert_eq!(fam(&I, &all_routes(&I)), BTreeSet::from(["a".into(), "b".into()]));
 }
 
@@ -85,7 +73,7 @@ fn duplicate_edges() {
 #[test]
 fn identical_signatures() {
     // E_p = E_q = {a, b}: interchangeable for k=0 (panels a, b), both needed for k=1
-    let I = inst("abc", &["ab", "ab"], 0, &[]);
+    let I = letters("abc", &["ab", "ab"], 0, &[]);
     assert_eq!(fam(&I, &all_routes(&I)), BTreeSet::from(["a".into(), "b".into()]));
     assert_eq!(fam(&I, &all_routes(&I.with_k(1))), BTreeSet::from(["ab".into()]));
 }
@@ -94,7 +82,7 @@ fn identical_signatures() {
 #[test]
 fn correlated_scenario() {
     // E_p = abc, a and b fail together (F = ab): edges abc and c, so Tr = {c}
-    let I = inst("abc", &["abc"], 0, &["ab"]);
+    let I = letters("abc", &["abc"], 0, &["ab"]);
     assert_eq!(fam(&I, &all_routes(&I)), BTreeSet::from(["c".into()]));
     assert_eq!(certify::essential(&I).unwrap().keys().copied().collect::<Vec<_>>(), vec![2]);
 }
@@ -102,7 +90,7 @@ fn correlated_scenario() {
 #[test]
 fn hand_example() {
     // E = ab, bc, cd: Tr = {ac, bc, bd} (ad misses bc); k = 1 forces abcd
-    let I = inst("abcd", &["ab", "bc", "cd"], 0, &[]);
+    let I = letters("abcd", &["ab", "bc", "cd"], 0, &[]);
     assert_eq!(fam(&I, &all_routes(&I)), BTreeSet::from(["ac".into(), "bc".into(), "bd".into()]));
     assert_eq!(fam(&I, &all_routes(&I.with_k(1))), BTreeSet::from(["abcd".into()]));
     let W = certify::witnesses(&I, &[1, 3]);
@@ -185,7 +173,7 @@ fn correlated_scenarios_and_k() {
 #[test]
 fn signature_classes() {
     // all pairs except ab are feasible; cross-class pairs and cd are two orbits
-    let I = inst("abcd", &["abcd"], 1, &["ab"]);
+    let I = letters("abcd", &["abcd"], 1, &["ab"]);
     let C: Vec<Vec<usize>> = solve::exhaustive(&I);
     let (st, sig) = bench::stats(&I);
     assert_eq!(bench::orbits(&C, &sig), 2);
@@ -196,17 +184,17 @@ fn signature_classes() {
 /// Stats count edges before superset reduction.
 #[test]
 fn superset_reduction() {
-    let (st, _) = bench::stats(&inst("abc", &["ab", "ab", "abc"], 0, &[]));
+    let (st, _) = bench::stats(&letters("abc", &["ab", "ab", "abc"], 0, &[]));
     assert_eq!((st["H_edges_before_reduction"].as_u64(), st["H_edges_after_reduction"].as_u64()), (Some(3), Some(1)));
 }
 
 /// Completeness rejects invalid families.
 #[test]
 fn invalid_families() {
-    let I = inst("abc", &["abc"], 0, &[]);
+    let I = letters("abc", &["abc"], 0, &[]);
     assert_eq!(certify::complete(&I, &[vec![]]), Completeness::Invalid);
     assert_eq!(certify::complete(&I, &[vec![0, 1]]), Completeness::Invalid);
-    let J = inst("", &[], 0, &[]);
+    let J = letters("", &[], 0, &[]);
     assert_eq!(certify::complete(&J, &[]), Completeness::Missing(vec![]));
     assert_eq!(certify::complete(&J, &[vec![]]), Completeness::Complete);
 }
@@ -239,7 +227,7 @@ fn stream_cap() {
     assert_eq!((r["status"].as_str(), r["count"].as_u64(), r["stored"].as_u64()), (Some("cap"), Some(4), Some(3)));
     let (_, r) = bench::run("mmcs", &big(), 30.0, 3, &LIMITS);
     assert_eq!((r["status"].as_str(), r["count"].as_u64(), r["stored"].as_u64()), (Some("cap"), Some(4), Some(3)));
-    let (_, r) = bench::run("berge", &inst("abcd", &["ab", "bc", "cd"], 0, &[]), 30.0, 2, &LIMITS);
+    let (_, r) = bench::run("berge", &letters("abcd", &["ab", "bc", "cd"], 0, &[]), 30.0, 2, &LIMITS);
     assert_eq!((r["status"].as_str(), r["count"].as_u64(), r["stored"].as_u64()), (Some("complete"), Some(3), Some(2)));
 }
 
@@ -248,7 +236,7 @@ fn stream_cap() {
 fn failed_route() {
     let prev = std::panic::take_hook();
     std::panic::set_hook(Box::new(|_| {}));
-    let (_, r) = bench::run("no such method", &inst("ab", &["ab"], 0, &[]), 30.0, 10, &LIMITS);
+    let (_, r) = bench::run("no such method", &letters("ab", &["ab"], 0, &[]), 30.0, 10, &LIMITS);
     std::panic::set_hook(prev);
     assert_eq!((r["status"].as_str(), r["count"].as_u64()), (Some("error"), Some(0)));
 }

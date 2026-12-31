@@ -183,11 +183,7 @@ pub fn stale(retrieved_utc: &str, today: &str) -> bool {
 /// Days since 1970-01-01 of a proleptic Gregorian YYYY-MM-DD.
 pub fn days(iso: &str) -> i64 {
     let p: Vec<i64> = iso.split('-').map(|x| x.parse().unwrap()).collect();
-    let (y, m, d) = (p[0] - (p[1] <= 2) as i64, p[1], p[2]);
-    let era = y.div_euclid(400);
-    let yoe = y - era * 400;
-    let doy = (153 * (m + if m > 2 { -3 } else { 9 }) + 2) / 5 + d - 1;
-    era * 146097 + yoe * 365 + yoe / 4 - yoe / 100 + doy - 719468
+    base::date::days(p[0], p[1], p[2])
 }
 
 #[cfg(test)]

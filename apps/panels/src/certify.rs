@@ -236,13 +236,13 @@ impl Search<'_> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::instance::tests::inst;
+    use crate::instance::letters;
 
     /// Hand example witnesses.
     #[test]
     fn hand_witnesses() {
         // E = ab, bc, cd; T = bd is minimal; a is redundant in abd
-        let I = inst("abcd", &["ab", "bc", "cd"], 0, &[]);
+        let I = letters("abcd", &["ab", "bc", "cd"], 0, &[]);
         assert!(minimal(&I, &[1, 3]));
         let W = witnesses(&I, &[0, 1, 3]);
         assert_eq!(W[&0], None);
@@ -253,7 +253,7 @@ mod tests {
     /// Empty edge is infeasible.
     #[test]
     fn empty_edge() {
-        let I = inst("ab", &["a", ""], 0, &[]);
+        let I = letters("ab", &["a", ""], 0, &[]);
         assert_eq!(infeasibility(&I), Some((1, vec![])));
         assert_eq!(essential(&I), None);
     }
@@ -261,11 +261,11 @@ mod tests {
     // Completeness detects missing and invalid.
     #[test]
     fn invalid_and_missing() {
-        let I = inst("ab", &["ab"], 0, &[]);
+        let I = letters("ab", &["ab"], 0, &[]);
         assert_eq!(complete(&I, &[vec![0], vec![1]]), Completeness::Complete);
         assert_eq!(complete(&I, &[vec![0]]), Completeness::Missing(vec![1]));
         assert_eq!(complete(&I, &[vec![0, 1]]), Completeness::Invalid);
-        let J = inst("", &[], 0, &[]);
+        let J = letters("", &[], 0, &[]);
         assert_eq!(complete(&J, &[]), Completeness::Missing(vec![]));
         assert_eq!(complete(&J, &[vec![]]), Completeness::Complete);
     }
@@ -273,7 +273,7 @@ mod tests {
     /// Unknown supplier is never feasible.
     #[test]
     fn unknown_supplier() {
-        let I = inst("abc", &["abc"], 0, &[]);
+        let I = letters("abc", &["abc"], 0, &[]);
         assert!(I.index(&["a".into(), "unknown".into()]).is_none());
     }
 }

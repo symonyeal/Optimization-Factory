@@ -159,6 +159,27 @@ fn gamma(
     (used > 0 && out.is_finite()).then_some(out)
 }
 
+/// Minimum CVaR of each candidate (i, u), from the cache or in parallel; new values are cached.
+fn score(x: &Win, c: &Cfg, cache: &mut Cache, cand: Vec<(usize, Vec<usize>)>) -> Vec<(usize, Vec<usize>, Option<f64>)> {
+    let vals: Vec<_> = cand
+        .into_par_iter()
+        .map(|(i, u)| {
+            let mut key = u.clone();
+            key.sort_unstable();
+            let r = cache.get(&key).map(|v| v.0).or_else(|| risk(x, &u, c.b, 1.0, c.time).map(|v| v.0));
+            (i, u, r)
+        })
+        .collect();
+    for (_, u, r) in &vals {
+        if let Some(r) = r {
+            let mut key = u.clone();
+            key.sort_unstable();
+            cache.entry(key).or_insert((*r, vec![], 0.0));
+        }
+    }
+    vals
+}
+
 /// Run matroid greedy, a first-improvement swap pass, the capped LP, and diagnostic MILP.
 pub fn run(f: &History, c: &Cfg) -> (Option<Out>, Diag) {
     let (x, cl) = (&f.x, &f.cl);
@@ -182,22 +203,7 @@ pub fn run(f: &History, c: &Cfg) -> (Option<Out>, Diag) {
                 (i, u)
             })
             .collect();
-        let vals: Vec<_> = cand
-            .par_iter()
-            .map(|(i, u)| {
-                let mut key = u.clone();
-                key.sort_unstable();
-                let r = cache.get(&key).map(|v| v.0).or_else(|| risk(x, u, c.b, 1.0, c.time).map(|v| v.0));
-                (*i, u.clone(), r)
-            })
-            .collect();
-        for (_, u, r) in &vals {
-            if let Some(r) = r {
-                let mut key = u.clone();
-                key.sort_unstable();
-                cache.entry(key).or_insert((*r, vec![], 0.0));
-            }
-        }
+        let vals = score(x, c, &mut cache, cand);
         let best = vals
             .into_iter()
             .filter_map(|(i, _, r)| r.map(|r| (i, r)))
@@ -225,22 +231,7 @@ pub fn run(f: &History, c: &Cfg) -> (Option<Out>, Diag) {
                 (!cnt.values().any(|&v| v > c.m)).then_some((i, u))
             })
             .collect();
-        let vals: Vec<_> = cand
-            .par_iter()
-            .map(|(i, u)| {
-                let mut key = u.clone();
-                key.sort_unstable();
-                let r = cache.get(&key).map(|v| v.0).or_else(|| risk(x, u, c.b, 1.0, c.time).map(|v| v.0));
-                (*i, u.clone(), r)
-            })
-            .collect();
-        for (_, u, r) in &vals {
-            if let Some(r) = r {
-                let mut key = u.clone();
-                key.sort_unstable();
-                cache.entry(key).or_insert((*r, vec![], 0.0));
-            }
-        }
+        let vals = score(x, c, &mut cache, cand);
         if let Some((_, u, Some(r))) = vals.into_iter().find(|(_, _, r)| r.is_some_and(|r| r < cur - 1e-10)) {
             a = u;
             cur = r;

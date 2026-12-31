@@ -184,12 +184,12 @@ pub fn exhaustive(I: &Instance) -> Vec<Vec<usize>> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::instance::tests::inst;
+    use crate::instance::letters;
 
     /// Hand example minimum and resilience.
     #[test]
     fn hand_minimum() {
-        let I = inst("abcd", &["ab", "bc", "cd"], 0, &[]);
+        let I = letters("abcd", &["ab", "bc", "cd"], 0, &[]);
         let c = Clock::unlimited();
         let Minimum::Optimal(T) = minimum(&I, &[], &c) else { panic!() };
         assert_eq!(T.len(), 2);
@@ -208,7 +208,7 @@ mod tests {
     #[test]
     fn empty_cases() {
         let c = Clock::unlimited();
-        assert_eq!(minimum(&inst("ab", &[], 0, &[]), &[], &c), Minimum::Optimal(vec![]));
-        assert_eq!(minimum(&inst("ab", &["a", ""], 0, &[]), &[], &c), Minimum::Infeasible);
+        assert_eq!(minimum(&letters("ab", &[], 0, &[]), &[], &c), Minimum::Optimal(vec![]));
+        assert_eq!(minimum(&letters("ab", &["a", ""], 0, &[]), &[], &c), Minimum::Infeasible);
     }
 }
